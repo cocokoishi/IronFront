@@ -208,7 +208,25 @@ public sealed class Miniatures
     public void Sync(Simulation sim)
     {
         _shown=0;
-        if(Enabled && _table.Zoom>.82f)
+        if(Enabled && _table.Mode==WarTable.NavalMode)
+        {
+            foreach(var zone in Oceans.Waters)
+            {
+                var lead=sim.AtSea(zone.Id).FirstOrDefault();
+                if(lead==null)continue;
+                float x=(float)(zone.Longitude+180)*Width/360,z=(84-(float)zone.Latitude)*32;
+                if(!new Rect2(-260,-160,2120,1220).HasPoint(_table.Project(x,z,0)))continue;
+                int number=Math.Clamp((int)(sim.LocalPower(lead,zone.Id)/12)+1,1,4);
+                float scale=Math.Clamp(1/_table.Zoom,.7f,2f);
+                for(int i=0;i<number;i++)
+                {
+                    float dx=(i-(number-1)*.5f)*29*scale,dz=52*scale+(i%2)*16;
+                    if(_table.Id((int)(x+dx),(int)(z+dz))==0)
+                        Show(_ship,new Vector3(x+dx,1,z+dz),scale*6.5f,Mathf.Pi*.13f);
+                }
+            }
+        }
+        else if(Enabled && _table.Zoom>.82f)
         {
             float scale=Mathf.Clamp(1/Mathf.Sqrt(_table.Zoom),.48f,.95f);
             foreach(var p in Map)

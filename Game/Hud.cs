@@ -8,7 +8,7 @@ public partial class IronFront
     private static readonly string[] MenuTitles=["内阁","生产","建设","科研","陆军","外交","海空","电讯"];
     private static readonly string[] MenuIcons=["policy","factory","build","science","army","world","navy","news"];
     private static readonly string[] MenuKeys=["F2","F3","B","F4","F6","F7","","F8"];
-    private static readonly string[] ModesIcon=["flag","globe","world","trade","factory","army","air","fuel"];
+    private static readonly string[] ModesIcon=["flag","globe","world","trade","factory","army","air","fuel","navy"];
     private ImageTexture? _mini;
     private int _miniChange=-1;
     private GameState? _miniOwner;
@@ -197,7 +197,7 @@ public partial class IronFront
         for(int i=0;i<WarTable.Modes.Length;i++)
         {
             int mode=i;
-            Button(left+88*i,845,84,38,WarTable.Modes[i],()=>SetMode(mode),WarTable.Modes[i]+"地图   Tab 切换",_map.Mode==mode,ModesIcon[i],15);
+            Button(left+78*i,845,75,38,WarTable.Modes[i],()=>SetMode(mode),WarTable.Modes[i]+"地图   Tab 切换",_map.Mode==mode,ModesIcon[i],15);
         }
     }
     private void MapLegend()
@@ -211,6 +211,7 @@ public partial class IronFront
             5=>Player==null?[("未参战","777e76"),("参战国保留国色","e3c58a")]:
                 [("本国","618e75"),("交战","b75245"),("盟友","628aa1"),("其他","848a7d")],
             6=>[("空军基地 · 颜色越亮容量越高","66bcce")],
+            8=>[("航路","91c3d5"),("封闭","ed8873"),("海战","d0a95c"),("点击海面查看舰队","9fbbaa")],
             7=>[("石油","514062"),("钢铁","629cc7"),("橡胶","1a8b58"),("油运线","e3c58a"),("运输中断","ed8873")],
             _=>[]
         };

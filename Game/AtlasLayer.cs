@@ -49,6 +49,7 @@ public partial class IronFront
     partial void DrawCartography()
     {
         _labels.Clear();
+        if(_map.Mode==WarTable.NavalMode){DrawSeaLanes();return;}
         if(_map.Mode==7)DrawCorridors();
         if(_map.Zoom>1.62f && (_map.Mode==3 || _panel is "army" or "build"))DrawRailNetwork();
         if(_showNames)

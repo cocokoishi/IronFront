@@ -10,6 +10,7 @@ public partial class IronFront
     private void SetMode(int mode)
     {
         _map.Mode=Math.Clamp(mode,0,WarTable.Modes.Length-1);
+        if(_panel=="waters" && _map.Mode!=WarTable.NavalMode)Panel("");
         _map.Recolor(Game);RequestRedraw();
     }
     private void TogglePause()
@@ -38,6 +39,10 @@ public partial class IronFront
     {
         if(i==0)
         {
+            if(_screen==Screen.Campaign && (_order=="navy" || _order=="" && _map.Mode==WarTable.NavalMode))
+            {
+                InspectSea(_map.SeaAt(_pointer));return;
+            }
             if(_order!=""){_order="";RequestRedraw();}
             else if(_screen==Screen.Campaign)Panel("");
             return;
@@ -159,6 +164,7 @@ public partial class IronFront
             _hoverIndex=hovered;
             bool map=HasMap && hovered<0 && _modal=="";
             int picked=map?_map.Pick(_pointer):0;
+            if(map && picked==0 && _map.Mode==WarTable.NavalMode)picked=-1-_map.SeaAt(_pointer).Id;
             if(_lastPicked!=picked || changed || _overMap!=map)
             {
                 _lastPicked=picked;_overMap=map;_hoverSince=_now;
@@ -239,6 +245,11 @@ public partial class IronFront
             }
             if(r.Owner!=r.Control)text+="\n法理归属 "+Name(r.Owner);
             if(_order!="")text+="\n左键确认指令";
+        }
+        else if(HasMap && _modal=="" && _lastPicked<0 && _overMap && _map.Mode==WarTable.NavalMode)
+        {
+            var sea=Oceans.Waters[-_lastPicked-1];
+            text=OceanTip(sea);
         }
         if(text=="")return;
         var lines=text.Split('\n');

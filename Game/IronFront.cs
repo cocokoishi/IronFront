@@ -85,7 +85,7 @@ public partial class IronFront : Control
             StartGame(S.Player,true);
         }
         else if(Has("setup"))Setup();
-        else if(Has("map") || Has("country") || Has("observe") || _bench)
+        else if(Has("map") || Has("country") || Has("observe") || Has("sea") || _bench)
         {
             if(Has("at"))Prepare(Has("observe")?"":_pickedTag,Opt("at"));
             else StartGame(Has("observe")?"":_pickedTag);
@@ -176,6 +176,11 @@ public partial class IronFront : Control
             if(_panel=="army" && Side.Armies.Count>0)_army=Side.Armies[0].Id;
             _tab=int.Parse(Opt("tab","0"));
         }
+        if(initial && Has("sea") && Oceans.Zone(Opt("sea")) is {} water)
+        {
+            SetMode(WarTable.NavalMode);
+            InspectSea(water,true);_tab=Math.Clamp(int.Parse(Opt("tab","0")),0,2);
+        }
         if(initial && Has("overlay"))Modal(Opt("overlay"));
         if(initial && Has("article"))OpenArticle(S.News.Last().Id);
         if(initial && Has("cmd"))
@@ -262,7 +267,7 @@ public partial class IronFront : Control
             {
                 if(commandName=="production")_mix=[..Side.Production];
                 if(commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace"
-                    or "step" or "until" or "execute" or "fow" or "setowner" or "setcontroller")_map.Recolor(Game);
+                    or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller")_map.Recolor(Game);
                 if(commandName is "step" or "until" or "next" or "annex")AfterTurn();
             }
         }

@@ -139,6 +139,26 @@ public partial class IronFront
         Step("single day",()=>{Check(_paused);Press(Key.Period);});
         Step("map layers",()=>{Check(S.Day>=1);Tap("补给");});
         Step("3D controls",()=>{Check(_map.Mode==3);float old=_map.Tilt;Press(Key.Q);Check(_map.Tilt<old);});
+        Step("sea map",()=>Tap("海区"));
+        Step("north sea",()=>
+        {
+            Check(_map.Mode==WarTable.NavalMode);
+            Tap("北海");
+        });
+        Step("patrol",()=>
+        {
+            Check(_panel=="waters" && Oceans.Waters[_sea].Code=="NS");
+            Tap("争夺制海");
+        });
+        Step("sea lanes",()=>
+        {
+            Check(Side.Patrol==_sea && Side.SeaMission=="supremacy");
+            Tap("交通线");
+        });
+        Step("Danish straits",()=>Tap("波罗的海"));
+        Step("contacts",()=>{Check(Oceans.Waters[_sea].Code=="BAL");Tap("海战记录");});
+        Step("naval log",()=>{Check(_tab==2);Press(Key.Escape);});
+        Step("land map",()=>Tap("政区"));
         Step("console",()=>Press(Key.Quoteleft));
         Step("save",()=>ConsoleLine("save "+slot));
         Step("observer",()=>{Check(File.Exists(_testSave));ConsoleLine("observe");});

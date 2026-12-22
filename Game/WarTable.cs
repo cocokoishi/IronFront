@@ -11,13 +11,14 @@ public sealed class WarTable
 {
     public const float ScreenW=1600, ScreenH=900;
     public static readonly Vector2 ScreenMid=new(ScreenW/2,ScreenH/2);
-    public static readonly string[] Modes=["政区","地形","阵营","补给","工业","战线","空域","资源"];
+    public static readonly string[] Modes=["政区","地形","阵营","补给","工业","战线","空域","资源","海区"];
     public readonly SubViewport View;
     public readonly Camera3D Camera;
     public readonly Node3D Board;
     private readonly ShaderMaterial _terrain;
     private readonly byte[] _ids,_height;
     private readonly ImageTexture _palette;
+    private ImageTexture? _waters;
     private readonly Dictionary<(int,int,int),MeshInstance3D> _tiles=[];
     private readonly Dictionary<string,Color> _tints=[];
     private readonly Dictionary<string,byte> _nationIds=[];
@@ -223,6 +224,7 @@ public sealed class WarTable
                     sim.Player==c?new Color("618e75"):sim.Player.Hostile(c.Tag)?new Color("b75245"):
                     sim.Allies(sim.Player,c)?new Color("628aa1"):new Color("848a7d");break;
             case 6:tint=tint.Darkened(.32f).Lerp(new Color("66bcce"),r.Airfield/6f);break;
+            case NavalMode:tint=tint.Lerp(new Color("5e6860"),.63f);break;
             case 7:
                 var raw=sim.Accessible(i);
                 var site=new Color("8e8567");
@@ -231,6 +233,67 @@ public sealed class WarTable
                 tint=site.Lerp(shade,(float)Math.Clamp(Math.Log(1+level)/3.0,0,1));break;
         }
         return tint;
+    }
+
+    public const int NavalMode=8;
+
+    public Water SeaAt(Vector2 cursor)
+    {
+        var p=Unproject(cursor);
+        return Oceans.Nearest(p.X/Width*360-180,84-p.Y/32);
+    }
+
+    public void SailTo(Water sea)
+    {
+        Zoom=Math.Clamp(Zoom,.64f,1.45f);
+        Center=new((float)(sea.Longitude+180)*Width/360-94/Zoom,(84-(float)sea.Latitude)*32);
+        Orient();
+    }
+
+    private void ColorSea(Simulation sim,Image palette)
+    {
+        // The nearest great-circle center is also the maximum dot product
+        // between two unit vectors on a sphere. Rasterize this index once.
+        if(_waters==null)
+        {
+            const int w=1024,h=576;
+            static Vector3 Globe(float lon,float lat)
+            {
+                float x=Mathf.DegToRad(lon),y=Mathf.DegToRad(lat);
+                return new(Mathf.Cos(x)*Mathf.Cos(y),Mathf.Sin(y),Mathf.Sin(x)*Mathf.Cos(y));
+            }
+            var nodes=Oceans.Waters.Select(z=>Globe((float)z.Longitude,(float)z.Latitude)).ToArray();
+            var cells=new byte[w*h];
+            for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+            {
+                var v=Globe((x+.5f)*360/w-180,84-(y+.5f)*144/h);
+                float closest=-2;byte zone=0;
+                for(byte i=0;i<nodes.Length;i++)
+                {
+                    float dot=v.Dot(nodes[i]);
+                    if(dot<=closest)continue;
+                    closest=dot;zone=i;
+                }
+                cells[x+y*w]=zone;
+            }
+            using var raw=Image.CreateFromData(w,h,false,Image.Format.R8,cells);
+            _waters=ImageTexture.CreateFromImage(raw);
+            _terrain.SetShaderParameter("sea_zones",_waters);
+        }
+        foreach(var zone in Oceans.Waters)
+        {
+            var leader=sim.AtSea(zone.Id).FirstOrDefault();
+            var shade=new Color("2b5367");
+            if(leader!=null)
+            {
+                var hue=sim.Player==null?Tint(leader.Tag):sim.Allies(sim.Player,leader)?
+                    new Color("3e9180"):sim.Player.Hostile(leader.Tag)?new Color("b45446"):new Color("567896");
+                float influence=Math.Min(.72f,.29f+(float)sim.LocalPower(leader,zone.Id)*.029f);
+                shade=shade.Lerp(hue,influence);
+            }
+            palette.SetPixel(1920+zone.Id,0,shade);
+        }
     }
 
     public void Recolor(Simulation sim)
@@ -243,6 +306,7 @@ public sealed class WarTable
             image.SetPixel(i,0,new Color(t,_nationIds[r.Control]/255f));
             image.SetPixel(i,1,new Color(Tint(r.Owner),r.Owner!=r.Control && Mode is 0 or 5?1:0));
         }
+        if(Mode==NavalMode)ColorSea(sim,image);
         _palette.Update(image);
         _terrain.SetShaderParameter("season",sim.Date.Month switch { 1=>1.0f,12 or 2=>.85f,3 or 11=>.35f,_=>0f });
         _terrain.SetShaderParameter("map_style",Mode);

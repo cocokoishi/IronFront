@@ -262,11 +262,12 @@ public partial class IronFront
         for(int i=0;i<4;i++)
         {
             string intent=commands[i];
-            Button(Left+i%2*208,590+i/2*53,201,44,labels[i],()=>RunFor(concept+" "+intent+(target==0?"":" "+target)),active:current==intent);
+            Button(Left+i%2*208,590+i/2*53,201,44,labels[i],()=>RunFor(concept+" "+intent+
+                (!airForce && c.Patrol>=0?" "+Oceans.Waters[c.Patrol].Code:target==0?"":" "+target)),active:current==intent);
         }
-        KeyValue(713,"优先目标",target==0?"战区自动分配":Map[target].Name);
-        Button(Left,775,Pane,42,"在地图上指定目标",()=>Order(concept),active:_order==concept,glyph:"target");
-        Button(Left,823,Pane,37,"恢复自动选区",target>0?()=>RunFor(concept+" "+current):null,size:15);
+        KeyValue(713,"优先目标",!airForce && c.Patrol>=0?Oceans.Waters[c.Patrol].Name:target==0?"战区自动分配":Map[target].Name);
+        Button(Left,775,Pane,42,"在地图上指定目标",()=>{if(!airForce)SetMode(WarTable.NavalMode);Order(concept);},active:_order==concept,glyph:"target");
+        Button(Left,823,Pane,37,"恢复自动选区",target>0 || !airForce && c.Patrol>=0?()=>RunFor(concept+" "+current):null,size:15);
     }
 }
 
