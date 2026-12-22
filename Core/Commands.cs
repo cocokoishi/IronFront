@@ -1,0 +1,219 @@
+using System.Globalization;
+using System.Text;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+/// <summary>One command path for the window console, automation and terminal.</summary>
+public sealed partial class Desk
+{
+    private static string[] Tokens(string input)
+    {
+        if(input.Length>4096)throw new ArgumentException("单条命令不得超过 4096 字符");
+        var list=new List<string>();
+        bool quoted=false;
+        var part=new StringBuilder();
+        foreach(char ch in input.Trim())
+        {
+            if(ch=='"'){quoted=!quoted; continue;}
+            if(!quoted && char.IsWhiteSpace(ch))
+            {
+                if(part.Length>0){list.Add(part.ToString());part.Clear();}
+            }
+            else part.Append(ch);
+        }
+        if(quoted)throw new ArgumentException("双引号未闭合");
+        if(part.Length>0)list.Add(part.ToString());
+        return list.ToArray();
+    }
+    private bool Toggle(int n,bool current)=>Arg(n)==""?!current:One(n,"on","off","1","0") is "1" or "on";
+
+    public Reply Run(string input)
+    {
+        try
+        {
+            _args=Tokens(input);
+            var verb=Key(0);
+            if(verb.Length==0)return Reply.No("请输入命令");
+            switch(verb)
+            {
+                case "new":
+                    var fresh=new Simulation(Number(1,int.MinValue,int.MaxValue,1936),Arg(2));
+                    Game=fresh;return Summary(Game.Player);
+                case "observe" or "observer":
+                    Game.Switch("");return Reply.Yes("观察员模式，所有政权交由内阁决策");
+                case "tag" or "play":
+                    var tag=NationAt(1);
+                    Game.Switch(tag.Tag);return Summary(tag);
+                case "advance" or "step" or "tick" or "run" or "wait":return Step(Number(1,0,36525,1));
+                case "until":return Step(Day(Arg(1))-S.Day);
+                case "next":return Step(Number(2,1,36525,365),Number(1,0,4,3));
+                case "save":
+                    var target=PathFor(Arg(1,"quick"));
+                    Game.Save(target);return Reply.Yes("已保存 "+Arg(1,"quick"),new{path=target});
+                case "load":
+                    var loaded=Simulation.Load(PathFor(Arg(1,"quick")));
+                    Game=loaded;return Summary(Game.Player);
+                case "check":Game.Validate();return Reply.Yes("状态一致性检查通过");
+                case "decide":return Game.Decide(Number(1,1),One(2,"a","b"));
+                case "build" or "construct":return Game.Construct(Me,Key(1),Loc(2),Number(3,1,10,1));
+                case "train" or "recruit":return Game.Enlist(Me,Key(1),Number(2,1,24,1),_args.Length>3?Loc(3):0);
+                case "production" or "produce":
+                    if(Arg(1)=="")return Industry();
+                    return Game.Allocate(Me,[Number(1,0,100),Number(2,0,100),Number(3,0,100),Number(4,0,100)]);
+                case "tech" or "research":
+                    if(Arg(1)=="")return ProgramsView(false);
+                    if(Key(1)=="all")
+                    {
+                        Me.Studies.Clear();Me.Technologies=[..Simulation.Techs.Keys];
+                        return Reply.Yes("全部科技已解锁");
+                    }
+                    return Game.Research(Me,Key(1));
+                case "focus":
+                    if(Arg(1)=="")return ProgramsView(true);
+                    if(Key(1)=="cancel"){Me.Focus="";Me.FocusProgress=0;return Reply.Yes("国家任务已取消");}
+                    return Game.StartFocus(Me,Key(1));
+                case "law":return Game.ChangeLaw(Me,One(1,"draft","economy")=="draft",Number(2,0,5));
+                case "doctrine":
+                    var doctrine=One(1,"机动","筑垒","纵深","制海","步兵","游击");
+                    if(Me.Experience<20)return Reply.No("更换学说需要 20 陆军经验");
+                    Me.Experience-=20;Me.Doctrine=doctrine;return Reply.Yes("采用学说 · "+doctrine);
+                case "cancel":return CancelOrder();
+                case "trade":return Game.Buy(Me,NationAt(1),Key(2),Number(3,1,200));
+                case "aid" or "lendlease":return Game.Lend(Me,NationAt(1),Key(2),Number(3,1,5000));
+                case "embargo":return Game.Embargo(Me,NationAt(1));
+                case "improve":return Game.Improve(Me,NationAt(1));
+                case "ally":return Game.Ally(Me,NationAt(1));
+                case "pact":return Game.Pact(Me,NationAt(1));
+                case "guarantee":return Game.Guarantee(Me,NationAt(1));
+                case "access":
+                    var partner=NationAt(1);
+                    if(!partner.Active || partner==Me || Me.Hostile(partner.Tag) || Game.Agreement(Me.Tag,partner.Tag,"access"))return Reply.No("通行无效");
+                    if(partner.Opinion(Me.Tag)<32 && !S.FreeDiplomacy)return Reply.No("对方关系至少需达到 +32");
+                    S.Agreements.Add(new Relation {A=Me.Tag,B=partner.Tag,Start=S.Day,Kind="access"});
+                    return Reply.Yes("获得双向军事通行权");
+                case "leave":
+                    if(Me.AtWar || Me.Bloc=="")return Reply.No("需要处于和平时期且已加入阵营");
+                    Me.Bloc="";return Reply.Yes("已退出当前阵营");
+                case "justify":return Game.Justify(Me,NationAt(1));
+                case "war" or "declare":return Game.Declare(Me,NationAt(1));
+                case "peace":return Game.Peace(Me,NationAt(1));
+                case "whitepeace" or "wp":return _args.Length==3?Game.Peace(NationAt(1),NationAt(2),true):Game.Peace(Me,NationAt(1),true);
+                case "annex":
+                    var winner=_args.Length>2?NationAt(2):Me;
+                    return Game.Annex(winner,NationAt(1));
+                case "release":return Game.Release(Me,NationAt(1));
+                case "setcontroller" or "setowner":return Game.SetArea(NationAt(1),Loc(2),verb=="setowner");
+                case "move" or "attack" or "front" or "plan" or "land":return Game.Direct(Me,Number(1,1),verb,Loc(2));
+                case "execute" or "auto" or "stop" or "hold":return Game.Direct(Me,Number(1,1),verb);
+                case "split":return Game.Split(Me,Number(1,1));
+                case "merge":return Game.Merge(Me,Number(1,1),Number(2,1));
+                case "priority":Me.Priority=Key(1)=="off"?0:Loc(1);return Reply.Yes("主攻目标 · "+(Me.Priority==0?"无":Map[Me.Priority].Name));
+                case "posture":Me.Posture=One(1,"hold","rapid","balanced","cautious");return Reply.Yes("全军姿态 · "+Me.Posture);
+                case "air" or "navy":
+                    int dest=Arg(2)==""?0:Loc(2);
+                    if(verb=="air"){Me.AirMission=One(1,"support","superiority","bomb","reserve");Me.AirTarget=dest;}
+                    else {Me.SeaMission=One(1,"raid","escort","supremacy","reserve");Me.SeaTarget=dest;}
+                    return Reply.Yes("任务已更新 · "+Key(1)+(dest==0?"":" → "+Map[dest].Name));
+                case "delegate":
+                    bool old=Me.Decisions.Contains("delegate"),next=Toggle(1,old);
+                    if(old && !next)Me.Decisions.Remove("delegate");
+                    if(!old && next)Me.Decisions.Add("delegate");
+                    return Reply.Yes(next?"自动作战已开启，手动命令仍然优先":"仅自动防御，进攻由玩家下令");
+                case "ai":
+                    if(_args.Length>1)
+                    {
+                        var targetAi=NationAt(1);targetAi.Auto=Toggle(2,targetAi.Auto);
+                        return Reply.Yes(targetAi.Name+(targetAi.Auto?" AI 开启":" AI 关闭"));
+                    }
+                    S.GlobalAI=!S.GlobalAI;return Reply.Yes(S.GlobalAI?"全局 AI 已启用":"全局 AI 已禁用");
+                case "allowdiplo" or "ad" or "nocb" or "yesman":
+                    S.FreeDiplomacy=Toggle(1,S.FreeDiplomacy);return Reply.Yes("自由外交 "+S.FreeDiplomacy);
+                case "instantconstruction" or "ic":
+                    S.InstantBuild=Toggle(1,S.InstantBuild);return Reply.Yes("本国快速建设与研究 "+S.InstantBuild);
+                case "fow":S.Fog=Toggle(1,S.Fog);return Reply.Yes("地图情报限制 "+S.Fog);
+                case "godmode":
+                    One(1,"off");S.FreeDiplomacy=S.InstantBuild=false;return Reply.Yes("已关闭自由外交与快速建设");
+                case "add_equipment" or "ae":
+                    var equipment=Key(2) switch {"infantry_equipment_1" or "infantry_equipment"=>"guns",
+                        "light_tank" or "medium_tank"=>"tanks","motorized_equipment_1"=>"trucks",
+                        "fighter_equipment_1"=>"planes",_=>Key(2)};
+                    Me.AddStock(equipment,Number(1));return Reply.Yes("已增加"+Simulation.Goods(equipment));
+                case "ale" or "add_latest_equipment":
+                    int n=Number(1,1,1000000,1000);foreach(var good in new[]{"guns","tanks","trucks","planes"})Me.AddStock(good,n);
+                    return Reply.Yes("已增加 "+n+" 套装备");
+                case "manpower" or "pp" or "political_power" or "xp" or "st" or "ws" or "fuel":
+                    int amount=Number(1,-10000000,100000000,verb=="manpower"?100000:verb=="fuel"?5000:100);
+                    switch(verb)
+                    {
+                        case "manpower": Me.Reserves=Math.Max(0,Me.Reserves+amount); break;
+                        case "pp" or "political_power": Me.Power=Limit(Me.Power+amount,0,600);break;
+                        case "xp": Me.Experience=Limit(Me.Experience+amount,0,500);break;
+                        case "st": Me.Stability=Limit(Me.Stability+amount,0,100);break;
+                        case "ws": Me.Support=Limit(Me.Support+amount,0,100);break;
+                        case "fuel": Me.Fuel=Math.Max(0,Me.Fuel+amount);break;
+                    }
+                    return Reply.Yes("已修改 · "+verb,Facts(Me));
+                default:return Brief(verb);
+            }
+        }
+        catch(Exception e) when(e is ArgumentException or InvalidOperationException or KeyNotFoundException or IOException
+            or FormatException or System.Text.Json.JsonException or InvalidDataException or UnauthorizedAccessException or OverflowException)
+        {return Reply.No(e.Message);}
+    }
+
+    private Reply CancelOrder()
+    {
+        var c=Me;
+        switch(Key(1))
+        {
+            case "train":return Game.CancelRecruit(c,Number(2,1)-1);
+            case "research":
+                if(c.Studies.RemoveAll(t=>t.Id==Key(2))==0)return Reply.No("课题不在队列");
+                break;
+            case "build":c.Building.RemoveAt(Number(2,1,c.Building.Count)-1);break;
+            case "justify":
+                var country=NationAt(2);
+                if(S.Orders.RemoveAll(o=>o.Target==country.Tag && o.Side==c.Tag)==0)return Reply.No("没有对应准备命令");
+                break;
+            case "deal":
+                var agreements=S.Agreements.Where(r=>r.A==c.Tag||r.B==c.Tag).ToList();
+                var deal=agreements[Number(2,1,agreements.Count)-1];
+                if(deal.Kind is "pact" or "truce")return Reply.No("不能单方面取消有效条约");
+                Game.Cancel(deal);break;
+            default:return Reply.No("请指定要取消的队列类型");
+        }
+        return Reply.Yes("已取消该项目");
+    }
+
+    private Reply Step(int days,int severity=5)
+    {
+        int first=S.NextNotice;
+        int stop=first;
+        var taken=Game.Advance(days,severity>4?null:sim=>
+        {
+            if(sim.S.NextNotice==stop)return false;
+            bool hit=sim.S.News.AsEnumerable().Reverse().TakeWhile(p=>p.Id>=stop).Any(n=>n.Severity>=severity);
+            stop=sim.S.NextNotice;return hit;
+        });
+        return Reply.Yes($"推进 {taken} 天 · {Game.Today} · {S.NextNotice-first} 条电讯",
+            new { days=taken, date=Game.Today, tension=Math.Round(S.Tension,1),wars=Game.Fighting.Count(),S.Ending,S.EndDay,
+                headlines=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(24).Select(n=>new{n.Id,n.Day,n.Title,n.Topic}),
+                agenda=S.Choices.Where(q=>q.Tag==S.Player),player=Game.Player==null?null:Facts(Game.Player)});
+    }
+}
+
+public sealed partial class Simulation
+{
+    public Result SetArea(Country c,int id,bool owner)
+    {
+        if(!c.Active || id<=0 || id>=Map.Length)return Result.No("控制权目标无效");
+        var old=Controller(id);
+        if(old!=c && Lands(old.Tag).Count<=1)return Result.No("最后一个省区请使用 annex 命令处置");
+        Transfer(id,c.Tag,owner);
+        if(old.Capital==id && old!=c)old.Capital=Lands(old.Tag).MaxBy(i=>Map[i].Value);
+        UpdateIndustry(c);UpdateIndustry(old);
+        return Result.Yes(At(id)+" → "+c.Name);
+    }
+}
+
