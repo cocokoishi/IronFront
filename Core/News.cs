@@ -5,7 +5,7 @@ namespace IronFront.Core;
 public sealed partial class Simulation
 {
     public static readonly Dictionary<string,string[]> Wire = Rows("Wire").ToDictionary(p=>p[0]);
-    public static readonly string[][] Press = Rows("Press").ToArray();
+    public static readonly string[][] Press = Rows("Press").Concat(Rows("Correspondents")).ToArray();
 
     // Editorial variations have their own stable selector. Adding a story
     // must not advance the random stream used by battles or diplomacy.
@@ -33,6 +33,22 @@ public sealed partial class Simulation
             .Replace("{日}",F(a.WarDays)).Replace("{盟}",a.Bloc).Replace("{进}",F(a.Imports))
             .Replace("{槽}",F(a.ResearchSlots)).Replace("{敌}",string.Join("、",a.Rivals.Select(Name)))
             .Replace("{补}",P(a.Supply*100));
+        s=s.Replace("{坦}",F(a.Tanks)).Replace("{产}",F(a.FactoryFlow)).Replace("{可机}",F(ReadyPlanes(a))).Replace("{机组}",F(a.Crews))
+            .Replace("{产油}",F(Extraction(a,"oil"))).Replace("{耗油}",F(a.Consumption))
+            .Replace("{船运}",P(a.SeaAccess*100)).Replace("{后方}",P(a.SecurityFraction*100))
+            .Replace("{民安}",F(a.Displaced)).Replace("{伤疲}",P(a.Fatigue)).Replace("{支}",P(a.Support))
+            .Replace("{预}",P(a.Readiness*100)).Replace("{征}",DraftNames[a.Conscription]).Replace("{经}",EconomyNames[a.Economy])
+            .Replace("{在训}",F(a.Recruits.Sum(r=>r.Count))).Replace("{人口}",F(a.Population/10000))
+            .Replace("{战数}",F(Fighting.Count())).Replace("{年度}",Date.Year.ToString());
+        if(at>0 && s.Contains('{'))
+        {
+            var r=R(at);
+            s=s.Replace("{地貌}",Map[at].Terrain).Replace("{天气}",Weather(at))
+                .Replace("{铁路}",r.Rail.ToString()).Replace("{修损}",P(r.Damage*100))
+                .Replace("{港级}",r.Port.ToString()).Replace("{空场}",r.Airfield.ToString())
+                .Replace("{地方油}",F(Accessible(at).Oil)).Replace("{地方钢}",F(Accessible(at).Steel))
+                .Replace("{地方胶}",F(Accessible(at).Rubber)).Replace("{抵抗}",P(r.Resistance));
+        }
         if(s.Contains("{研}")) s=s.Replace("{研}",a.Studies.Count>0?Techs[a.Studies[0].Id].Name:"基础工程");
         if(s.Contains("{占}")) s=s.Replace("{占}",F(Lands(a.Tag).Count(i=>R(i).Owner!=a.Tag)));
         if(s.Contains("{港}")) s=s.Replace("{港}",F(Lands(a.Tag).Count(i=>R(i).Port>0)));
@@ -75,23 +91,84 @@ public sealed partial class Simulation
         "war"=>c.AtWar && c.WarDays>20, "danger"=>c.Stability<42, "stress"=>S.Tension>=55,
         "occupied"=>Lands(c.Tag).Count(i=>R(i).Owner!=c.Tag)>2, "trade"=>c.Imports>1,
         "allied"=>c.Bloc!="", "island"=>Lands(c.Tag).Count(i=>R(i).Port>0)>4,
-        _=>false
+        "staff"=>c.Recruits.Count>0, "alert"=>c.Readiness>.7, "mobilized"=>c.Conscription>=2,
+        "opinion"=>c.Support>68, "short"=>c.Supply<.7, "exhausted"=>c.Fatigue>23,
+        "refugee"=>c.Displaced>5000,"shortoil"=>c.Consumption>5 && c.Fuel<c.Consumption*40,
+        "blockade"=>c.SeaAccess<.72 && c.AtWar && c.Convoys>0,"recovery"=>c.PeaceDays>5 && c.FirstWar>=0,
+        "relief"=>c.Has("relief") || c.Has("medic"),"electronics"=>c.Has("radio"),
+        "curfew"=>c.AtWar && c.Rivals.Any(t=>C(t).Aircraft>100),
+        "reserve"=>c.Aircraft>=100 && ReadyPlanes(c)<c.Aircraft*.8,
+        "highway"=>c.Trucks>800,"tanks"=>c.Tanks>600,"science"=>c.Technologies.Count>=4,
+        "wartime"=>c.Economy>=3, "labor"=>c.Efficiency>.78 && c.Mills>=5,
+        "supplyline"=>c.SecurityNeed>8000, "border"=>c.AtWar && c.VictoryLoss>.05,
+        "hemisphere"=>Map[c.Capital].Longitude< -30, "eastasia"=>Map[c.Capital].Longitude>97 && Map[c.Capital].Latitude>10,
+        "monsoon" or "winter" or "heat" or "rain" or "mud" or "port" or "damaged" or "steel" or "oil" or "rubber" or
+        "tropical" or "river" or "airfield" or "mountain" or "forest" or "railway" or "resistance" or "islet"=>true,
+        _=>throw new InvalidDataException("未定义的编辑部条件 "+rule)
     };
+
+    internal int Dateline(Country c,string rule)
+    {
+        Func<int,bool>? location=rule switch {
+            "monsoon"=>i=>Weather(i)=="季风", "winter"=>i=>Weather(i)=="严寒",
+            "heat"=>i=>Weather(i)=="酷热", "rain"=>i=>Weather(i)=="阴雨", "mud"=>i=>Weather(i)=="泥泞",
+            "damaged"=>i=>R(i).Damage>.13, "resistance"=>i=>R(i).Resistance>20,
+            "tropical"=>i=>Math.Abs(Map[i].Latitude)<20,"river"=>i=>Map[i].River,
+            "airfield"=>i=>R(i).Airfield>0,"port"=>i=>R(i).Port>0,"railway"=>i=>R(i).Rail>=4,
+            "steel"=>i=>Accessible(i).Steel>=3, "oil"=>i=>Accessible(i).Oil>=3, "rubber"=>i=>Accessible(i).Rubber>=2,
+            "mountain"=>i=>Map[i].Terrain=="山地", "forest"=>i=>Map[i].Terrain=="森林",
+            "islet"=>i=>Map[i].Port && Map[i].Adjacent.Length==0,
+            _=>null };
+        if(location==null)return c.Capital;
+        var positions=Lands(c.Tag).Where(location).ToArray();
+        return positions.Length==0?0:positions[Select(c.Tag+rule,D,positions.Length)];
+    }
+
+    public void ValidateNewsroom()
+    {
+        var sample=C("GER");
+        var country="SOV";
+        var checkedTitles=new HashSet<string>();
+        foreach(var (source,library) in new[]{("wire",Wire.Values.ToArray()),("press",Press)})
+        foreach(var row in library)
+        {
+            bool wire=source=="wire";
+            int title=wire?4:3;
+            if(row.Length!=title+2 || row.Any(string.IsNullOrWhiteSpace) ||
+                !int.TryParse(row[2],out int photo) || photo is <0 or >=48)
+                throw new InvalidDataException("新闻列数或插图索引无效 "+string.Join("|",row));
+            if(!wire)
+            {
+                Fits(sample,row[0]);Dateline(sample,row[0]);
+                if(!checkedTitles.Add(row[title]))throw new InvalidDataException("重复的通讯标题 "+row[title]);
+            }
+            foreach(var raw in row.Skip(title).SelectMany(t=>t.Split('^')))
+            {
+                string text=Expand(raw,sample,country,sample.Capital,"示例说明","123");
+                if(text.Contains('{') || text.Contains('}') || text.Trim().Length==0)
+                    throw new InvalidDataException("新闻变量未解析 "+text);
+            }
+        }
+    }
 
     private void Gazette()
     {
-        if(D%8!=0)return;
+        if(D%4!=0)return;
         var candidates=Active.Where(c=>Lands(c.Tag).Count>0).ToArray();
         if(candidates.Length==0)return;
-        var target=(D%32==0 && Player?.Active==true) ? Player : candidates[Select("desk",D*73,candidates.Length)];
-        int first=Select(target.Tag,D,Press.Length);
+        int first=Select("desk/"+S.Seed+"/"+D,D*73,candidates.Length);
+        var target=D%24==0 && Player?.Active==true ? Player :
+            D%12==0 ? candidates.Skip(first).Concat(candidates.Take(first)).FirstOrDefault(c=>c.AtWar || c.Def.GreatPower)??candidates[first] :
+            candidates[first];
+        int start=Select(target.Tag+"/"+D,S.Seed,Press.Length);
         for(int k=0;k<Press.Length;k++)
         {
-            int index=(first+k)%Press.Length;
+            int index=(start+k)%Press.Length;
             var row=Press[index];
-            if(!Ready("press/"+index,240) || !Fits(target,row[0]))continue;
-            Mark("press/"+index,240);
-            int at=target.Capital;
+            if(!Ready("press/"+index,Math.Min(650,Press.Length*2)) || !Fits(target,row[0]))continue;
+            int at=Dateline(target,row[0]);
+            if(at==0)continue;
+            Mark("press/"+index,0);
             Record(new Notice { Topic="press",Actor=target.Tag,Category=row[1],At=at,Photo=int.Parse(row[2]),
                 Title=Expand(row[3],target,"",at,"",""), Text=Expand(row[4],target,"",at,"",""),Severity=0 });
             break;

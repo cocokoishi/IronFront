@@ -56,3 +56,38 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 ## 海区与航路
 
 `Data/Waters.psv` 包含 53 个游戏海区的中心、97 条连接和海峡通行权节点。重新生成 `Assets/Map/Territory.bin` 后可用 `python3 Tools/waters.py` 构建 `Data/Shipping.json` 和 `Assets/Map/Oceans.bin`。前者按水域网格搜索通航路径，再简化折线。极窄的海峡和运河使用人工控制点。后者保存最近海区编号及边界距离，供地形着色器绘制。这些航路是游戏用的抽象网络。
+
+### Assets/Art/Civic.png
+
+Use case: historical-scene
+Asset type: A 1536 x 1024 landscape rectangular sprite sheet of twelve original black-and-white newspaper photogravures for a 1936–1946 historical strategy game. This will be cut into equal cells by the game.
+Layout is exact, not a freeform collage: THREE EQUAL COLUMNS and FOUR EQUAL ROWS, FULL BLEED, 12 edge-to-edge photos. Each cell is an independent wide 2:1 photograph 512x256. Dividing lines at one third and two thirds of width, and one quarter, one half and three quarters of height. No visible gutters, margins or printed lines, zero frames. Each photograph fills its area, no overlapping of subjects across the cell edges.
+Subjects, exactly in reading order:
+Row 1 left to right: An adult newspaper printer arranging lead type in a busy printing room, side angle; a group of adult women casually talking in line at a 1940s bakery, paper bag and coins, European city street; a farmer with a horse-drawn plough in a vast field at evening.
+Row 2 left to right: Adult nurses in white uniforms working in a tidy civilian hospital, a fully clothed convalescent adult man in the foreground; a 1930s factory worker in goggles turning metal at a lathe with sunlight across his face; interior of a timbered trade union assembly hall during an animated discussion among adult workers.
+Row 3 left to right: A woman radio announcer in headphones at a large vintage art-deco microphone; a street market in a 1930s Asian city, vendors with produce baskets and a covered rickshaw; a tram passing a line of commuters on a cobbled European boulevard.
+Row 4 left to right: An adult young man in military clothing sitting at a desk writing a letter to family by lamplight; a fully clothed adult crowd at a 1930s stadium cheering on two male runners in modest athletic attire; a 1930s cinema interior with a visible projector beam over the seated adult audience.
+Style: varied photojournalistic framing, period analog silver gelatin, subtly imperfect film grain, natural lighting, crisp legible silhouettes and clean faces, evocative contrasts and deep blacks, entirely grayscale. Realistic scenes from ordinary lives. No obvious famous individuals. Only adults. No colors, borders, labels, signs, numbers, logos, lettering, readable writing, modern equipment, modern vehicles, or watermark.
+
+### Assets/Art/Routes.png
+
+Use case: historical-scene
+Asset type: A 1536 x 1024 landscape rectangular sprite sheet of twelve original black-and-white newspaper pictures for a 1936–1946 historical strategy game. This will be divided by the game into 12 separate wide photographs of equipment and landscapes of the era.
+Layout is exact: THREE EQUAL COLUMNS and FOUR EQUAL ROWS, FULL BLEED, 12 edge-to-edge photos. Each cell is an independent wide 2:1 photograph 512x256. Dividing lines at one third and two thirds of width, and one quarter, one half and three quarters of height. No visible gutters, margins or printed lines, zero frames. Each photograph fills its area, no overlapping of subjects across the cell edges.
+Subjects, exactly in reading order:
+Row 1 (left to right): Muddy trucks and a line of adult soldiers carrying supplies along an autumn dirt road on the Eastern European plain; an armored column halted by snowdrifts and bare birches, seen from far away; dramatic view across a very broad river toward a winter industrial city, smoking chimneys and distant ruins.
+Row 2: Perspective along a timber railway trestle being restored by a group of adult workers in 1940s East Asia; uniformed adult Chinese troops in cloth caps resting along a stone city wall with a traditional gate, 1937; an overloaded 1930s truck on a winding mountain road among steep rice terraces in south China.
+Row 3: A supply convoy crossing North African desert sand dunes; cargo carried by adult men wearing simple cotton clothing at the docks of a colonial Southeast Asian shipping port with wooden cranes; wide tropical plantation with tall rubber trees growing in rows and worker tapping latex.
+Row 4: Snowcapped Caucasus mountains with a cluster of oil derricks at their foot; period 1940s rail shunting yard and goods wagons seen elevated at dusk; an adult woman truck driver in overalls talking to a dispatcher at a convoy rest stop, fuel drums stacked nearby.
+Style: varied photojournalistic framing, period analog silver gelatin film photographs, subtle film grain, natural lighting, clean legible faces, evocative contrasts, entirely grayscale. Original compositions. No injuries, no bodies, only adults. No obvious famous individuals. No colors, borders, labels, signs, numbers, flags, logos, lettering, readable writing, modern equipment, modern vehicles, or watermark.
+
+### Assets/Art/Maritime.png
+
+Use case: historical-scene
+Asset type: Black-and-white illustrated newspaper sprite sheet of twelve different photographs for the naval, aviation and reconstruction pages of a historical strategy game. 1536 x 1024 landscape image, exactly THREE EQUAL COLUMNS and FOUR EQUAL ROWS, edge to edge rectangles, no margins, 12 unconnected images. One distinct 2:1 panorama per cell 512×256. Hard cuts at 1/3 and 2/3 of the width and at 1/4, 1/2 and 3/4 of the height of the sheet. No lines or gutters. All 12 subjects fill their own cells. Do not combine images.
+Reading order:
+Row 1: Authentic circa 1942 aircraft carrier flight deck with naval fighters lined up, seen from high on island superstructure; a merchantman and two escort destroyers on a rough North Atlantic sea, high seas breaking over the bows; a 1940s submarine moving on the surface in profile at sunset.
+Row 2: Shipyard workers welding a large steel hull in slipway, sparks; adults in 1940s naval uniforms studying bearings and plotting on a large nautical chart; island harbor in the Pacific with palms, a pier and a small 1940s cargo ship.
+Row 3: 1940s propeller bomber parked on a muddy airstrip and mechanics changing a radial engine; two adult young training pilots in leather helmets, standing on sunlit field by a biplane; searchlight beams crisscross a dark wartime city night sky, anti-aircraft silhouette.
+Row 4: 1940s civilian adults sheltering in a crowded underground railway station; men and women sorting salvaged bricks together among the ruins of a town after the war; returning uniformed adult soldier embracing his adult wife on a station platform with white steam from locomotive.
+A unified archival feel, realistic black and white silver gelatin film grain, broad tonal range, details accurate for the early 1940s. Documentary stories, unrecognized anonymous people. Only adults. No violence, no injuries, no flags, war insignia, writing, readable letters or numbers, logos, captions, framing, or watermarks.

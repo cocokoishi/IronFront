@@ -232,8 +232,8 @@ public partial class IronFront
         int fs=Math.Min(31,(int)(636/Math.Max(1,news.Title.Length)));
         CenterText(x+26,y+153,w-52,news.Title,fs,print,_bold);
         Box(x+31,y+213,w-62,305,print);
-        var frame=Rect((news.Photo%3)*512+3,(news.Photo/3)*256+3,506,250);
-        _pen.DrawTextureRectRegion(_press,Rect(x+34,y+216,w-68,299),frame,new Color("fff0d4"));
+        var frame=Rect((news.Photo%3)*512+3,(news.Photo%12/3)*256+3,506,250);
+        _pen.DrawTextureRectRegion(Sheet(news.Photo),Rect(x+34,y+216,w-68,299),frame,new Color("fff0d4"));
         LabelAt(x+33,y+525,"本报插图    /    模拟战时新闻，非历史档案",13,new Color("746550"),480);
         Para(x+40,y+559,w-80,news.Text,19,print,6,8);
         Box(x+30,y+735,w-60,1,print);

@@ -13,6 +13,8 @@ public partial class IronFront
         BoardInk=new("182226"), Black=new("070b0d"), Rust=new("a75141"), Tan=new("d0c5a6");
     private Font _zh=null!,_bold=null!,_display=null!,_mono=null!,_serif=null!;
     private Texture2D _cover=null!,_press=null!,_insignia=null!,_grain=null!,_grad=null!,_wash=null!,_edge=null!,_bottom=null!;
+    private Texture2D[] _sheets=[];
+    private Texture2D Sheet(int photo)=>_sheets[Math.Clamp(photo/12,0,_sheets.Length-1)];
     private readonly List<Hit> _hits=[];
     private int _hoverIndex=-1;
     private Vector2 _pointer=new(-99,-99);
@@ -33,6 +35,7 @@ public partial class IronFront
         _serif=GD.Load<FontFile>("res://Assets/Type/Cinzel.ttf");
         _cover=GD.Load<Texture2D>("res://Assets/Art/Valley.png");
         _press=GD.Load<Texture2D>("res://Assets/Art/Press.png");
+        _sheets=[_press,GD.Load<Texture2D>("res://Assets/Art/Civic.png"),GD.Load<Texture2D>("res://Assets/Art/Routes.png"),GD.Load<Texture2D>("res://Assets/Art/Maritime.png")];
         _insignia=GD.Load<Texture2D>("res://Assets/Art/Insignia.svg");
         _grad=Gradient(false,Colors.White,new Color(0,0,0,.4f));
         _wash=Gradient(true,new Color("0b141af8"),new Color("0b141a00"));

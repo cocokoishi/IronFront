@@ -61,8 +61,8 @@ public partial class IronFront
         float width=rect.Size.X/rect.Size.Y;
         float h=width>=2?502/width:246;
         float w=h*width;
-        var uv=Rect((photo%3)*512+256-w/2,(photo/3)*256+128-h/2,w,h);
-        _pen.DrawTextureRectRegion(_press,rect,uv,tint??new Color("cebfa6"));
+        var uv=Rect((photo%3)*512+256-w/2,(photo%12/3)*256+128-h/2,w,h);
+        _pen.DrawTextureRectRegion(Sheet(photo),rect,uv,tint??new Color("cebfa6"));
         _pen.DrawRect(rect,Black,false,1);
     }
     private int LimitPage(int count,int perPage)
