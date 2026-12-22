@@ -22,10 +22,10 @@ public partial class IronFront
     };
     private void DrawTitle()
     {
-        DrawTextureRect(_cover,Full,false);
-        DrawTextureRect(_wash,Rect(0,0,1070,900),false,Op(White,.77f));
-        DrawTextureRect(_edge,Rect(0,0,1600,180),false,Op(White,.67f));
-        DrawTextureRect(_bottom,Rect(0,609,1600,291),false,Op(White,.84f));
+        _pen.DrawTextureRect(_cover,Full,false);
+        _pen.DrawTextureRect(_wash,Rect(0,0,1070,900),false,Op(White,.77f));
+        _pen.DrawTextureRect(_edge,Rect(0,0,1600,180),false,Op(White,.67f));
+        _pen.DrawTextureRect(_bottom,Rect(0,609,1600,291),false,Op(White,.84f));
         if(_screen==Screen.Preparing)
         {
             Box(0,0,1600,900,Op(Black,.38f));
@@ -36,7 +36,7 @@ public partial class IronFront
             Small(120,500,"正在依据各国的决策和资源结算开局，战线可能与史实不同。",Paper,575);
             return;
         }
-        DrawTextureRect(_insignia,Rect(94,66,53,53),false);
+        _pen.DrawTextureRect(_insignia,Rect(94,66,53,53),false);
         Cap(163,69,"STRATEGIC COMMAND",Gold,15);
         Small(163,92,"世 界 战 略 推 演",Paper);
         Rule(94,138,532);
@@ -80,7 +80,7 @@ public partial class IronFront
         HitArea(Rect(0,0,1600,78),"");
         Bevel(0,0,1600,76,Ink);
         Box(0,73,1600,2,Brass);
-        DrawTextureRect(_insignia,Rect(23,12,50,50),false);
+        _pen.DrawTextureRect(_insignia,Rect(23,12,50,50),false);
         LabelAt(88,10,"选择政权",29,Paper,205,_bold);
         Cap(253,28,"CAMPAIGN",Dim,14);
         for(int i=0;i<Eras.Length;i++)

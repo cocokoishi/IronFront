@@ -56,7 +56,7 @@ public partial class IronFront
                 {
                     var d=Vector2.Up.Rotated(Mathf.Tau*i/12);
                     var sun=new Vector2(x+w*.26f,y+h*.27f);
-                    DrawLine(sun+d*h*.115f,sun+d*h*.19f,ivory,Mathf.Max(.8f,h*.028f),true);
+                    _pen.DrawLine(sun+d*h*.115f,sun+d*h*.19f,ivory,Mathf.Max(.8f,h*.028f),true);
                 }
                 Dot(x+w*.26f,y+h*.27f,h*.096f,ivory);break;
             case "JAP":Roundel(ivory,red);break;
@@ -73,7 +73,7 @@ public partial class IronFront
                 else if(tag=="FIN")Cross(ivory,blue);
                 else if(tag=="GRE")Cross(blue,ivory);
                 else {Cross(red,ivory);if(tag=="NOR"){Box(x+w*.35f,y,w*.07f,h,blue);Box(x,y+h*.45f,w,h*.1f,blue);}}break;
-            case "BRA":Band(green);DrawColoredPolygon([new Vector2(x+w*.06f,y+h/2),new(x+w*.5f,y+h*.05f),new(x+w*.94f,y+h/2),new(x+w/2,y+h*.95f)],yellow);Dot(x+w/2,y+h/2,h*.25f,blue);break;
+            case "BRA":Band(green);_pen.DrawColoredPolygon([new Vector2(x+w*.06f,y+h/2),new(x+w*.5f,y+h*.05f),new(x+w*.94f,y+h/2),new(x+w/2,y+h*.95f)],yellow);Dot(x+w/2,y+h/2,h*.25f,blue);break;
             case "LIT":Band(yellow,green,red);break;
             case "EST":Band(blue,black,ivory);break;
             case "LAT":Band(red,red,ivory,red,red);break;
@@ -93,7 +93,7 @@ public partial class IronFront
                 if(h>=20)CenterText(x,y+h*.14f,w,tag,(int)(h*.58),White,_mono,2);else Diamond(x+w*.5f,y+h*.5f,h*.29f,ivory);
                 break;
         }
-        DrawTextureRect(_grad,Rect(x,y,w,h),false,Op(Colors.White,.10f));
+        _pen.DrawTextureRect(_grad,Rect(x,y,w,h),false,Op(Colors.White,.10f));
         Frame(x,y,w,h,Op(Black,.83f));
         Box(x+1,y+1,w-2,1,Op(White,.22f));
     }

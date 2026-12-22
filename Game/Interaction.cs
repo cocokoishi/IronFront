@@ -152,15 +152,17 @@ public partial class IronFront
                 if(_moved)_map.Pan(move.Relative);
                 return;
             }
-            if(_order!="" && Unit!=null)RequestRedraw();
+            if(_order!="" && Unit!=null)MapChanged();
             int hovered=HitAt(_pointer);
             bool changed=_hoverIndex!=hovered;
+            bool overUi=Buffered && (_hoverIndex>=_mapHits.Count || hovered>=_mapHits.Count);
             _hoverIndex=hovered;
             bool map=HasMap && hovered<0 && _modal=="";
             int picked=map?_map.Pick(_pointer):0;
             if(_lastPicked!=picked || changed || _overMap!=map)
             {
-                _lastPicked=picked;_overMap=map;_hoverSince=_now;RequestRedraw();
+                _lastPicked=picked;_overMap=map;_hoverSince=_now;
+                if(Buffered && !overUi && _modal=="")MapChanged();else RequestRedraw();
                 Input.SetDefaultCursorShape(hovered>=0 && _hits[hovered].Left!=null?
                     Input.CursorShape.PointingHand:_order!="" && map?Input.CursorShape.Cross:Input.CursorShape.Arrow);
             }
@@ -215,34 +217,6 @@ public partial class IronFront
         }
     }
     private int _lastPicked;
-    public override void _Draw()
-    {
-        _hits.Clear();
-        if(_screen is Screen.Title or Screen.Preparing)DrawTitle();
-        else
-        {
-            DrawTextureRectRegion(_map.Texture,Full,_map.Source);
-            DrawCartography();
-            if(_screen==Screen.Setup)DrawSetup();
-            else {Hud(); SidePanel();}
-        }
-        if(_modal!="")
-        {
-            _hits.Clear();HitArea(Full,"");
-            Box(0,0,1600,900,Op(Black,.56f));
-            DrawModal();
-        }
-        _hoverIndex=HitAt(_pointer);
-        if(_toastShown && _now<_notifyEnd)
-        {
-            float width=Math.Clamp(Measure(_zh,17,_notice)+75,245,850);
-            float x=800-width/2;
-            Bevel(x,785,width,44,Ink,_noticeColor==1?Rust:Brass);
-            CenterText(x+8,793,width-16,_notice,17,_noticeColor==1?Red:Paper);
-        }
-        if(!_moving && _hoverSince<0)Tooltip();
-    }
-
     private void Tooltip()
     {
         string text="";

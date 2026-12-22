@@ -41,7 +41,7 @@ public partial class IronFront
             int n=i;
             Button(341,210+i*62,225,48,$"0{i+1}    {Handbook[i].title}",()=>_modalPage=n,active:_modalPage==i);
         }
-        DrawTextureRectRegion(_press,Rect(343,546,220,140),Rect(516,262,500,240),Tan);
+        _pen.DrawTextureRectRegion(_press,Rect(343,546,220,140),Rect(516,262,500,240),Tan);
         Box(594,208,1,521,Line);
         var page=Handbook[_modalPage];
         LabelAt(633,211,page.title,25,Gold,565,_bold);
@@ -132,7 +132,7 @@ public partial class IronFront
             {
                 if(!S.History[i].Powers.TryGetValue(tag,out var sample)){last=null;continue;}
                 Vector2 p=new(x+w*i/Math.Max(1,S.History.Count-1),y+h-h*(float)(sample.Industry/max));
-                if(last is Vector2 from)DrawLine(from,p,tint,2.6f,true);
+                if(last is Vector2 from)_pen.DrawLine(from,p,tint,2.6f,true);
                 last=p;
             }
             if(last.HasValue)Dot(last.Value.X,last.Value.Y,4,tint);

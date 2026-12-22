@@ -62,6 +62,7 @@ public partial class IronFront : Control
         _seed=int.Parse(Opt("seed","1936"));
         _quality=Math.Clamp(int.Parse(Opt("quality","1")),0,2);
         LoadArt();
+        CreateCanvas();
         _desk=new Desk(new Simulation(_seed));
         LoadPrefs();
         SoundStart();
@@ -322,7 +323,6 @@ public partial class IronFront : Control
         if(_autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save"))_desk.Run("save autosave");
         RequestRedraw();
     }
-    private void RequestRedraw()=>QueueRedraw();
     private void Refresh()
     {
         if(!HasMap || _map==null)return;
@@ -335,7 +335,7 @@ public partial class IronFront : Control
         if(!_map.Dirty)return;
         if(_map.NeedsRender())_models.Sync(Game);
         _map.Refresh();
-        RequestRedraw();
+        MapChanged();
     }
     private void Jump(int days)
     {
@@ -382,7 +382,7 @@ public partial class IronFront : Control
             }
         }
         if(_toastShown && _now>=_notifyEnd){_toastShown=false;RequestRedraw();}
-        if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;RequestRedraw();}
+        if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;MapChanged();}
         Refresh();
         DiagnosticsFrame();
         DriveGui();

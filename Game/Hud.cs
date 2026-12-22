@@ -150,6 +150,15 @@ public partial class IronFront
         }
     }
 
+    private void MiniLocator()
+    {
+        const int mx=1300,my=700,mw=268,mh=151;
+        Right(1564,662,$"×{_map.Zoom:0.0}",16,Gold,_mono,62);
+        var a=_map.Unproject(Vector2.Zero);var b=_map.Unproject(new(1600,900));
+        float x0=mx+Mathf.Clamp(a.X/Width,0,1)*mw,y0=my+Mathf.Clamp(a.Y/Height,0,1)*mh;
+        float x1=mx+Mathf.Clamp(b.X/Width,0,1)*mw,y1=my+Mathf.Clamp(b.Y/Height,0,1)*mh;
+        Frame(x0,y0,x1-x0,y1-y0,Black,3);Frame(x0,y0,x1-x0,y1-y0,White,1.4f);
+    }
     private void MapTools()
     {
         const int mx=1300,my=700,mw=268,mh=151;
@@ -158,7 +167,6 @@ public partial class IronFront
         Button(1342,656,38,34,"",()=>_map.ScaleAt(WarTable.ScreenMid,1.21f),"放大",glyph:"plus");
         Button(1386,656,61,34,"俯仰",()=>{_map.Tilt=_map.Tilt<46?60:_map.Tilt<70?84:36;_map.Orient();},"改变相机俯仰角   Q / E",size:15);
         Button(1453,656,43,34,"",()=>_map.Focus(Side.Capital),"定位首都   Home",glyph:"target");
-        Right(1564,662,$"×{_map.Zoom:0.0}",16,Gold,_mono,62);
         if(_miniOwner!=S || _mini==null || _miniChange!=S.Revision)
         {
             _miniOwner=S;_miniChange=S.Revision;
@@ -177,12 +185,8 @@ public partial class IronFront
             using var img=Image.CreateFromData(mw,mh,false,Image.Format.Rgb8,data);
             if(_mini==null)_mini=ImageTexture.CreateFromImage(img);else _mini.Update(img);
         }
-        DrawTextureRect(_mini,Rect(mx,my,mw,mh),false);
+        _pen.DrawTextureRect(_mini,Rect(mx,my,mw,mh),false);
         Frame(mx,my,mw,mh,Op(Brass,.84f));
-        var a=_map.Unproject(Vector2.Zero);var b=_map.Unproject(new(1600,900));
-        float x0=mx+Mathf.Clamp(a.X/Width,0,1)*mw,y0=my+Mathf.Clamp(a.Y/Height,0,1)*mh;
-        float x1=mx+Mathf.Clamp(b.X/Width,0,1)*mw,y1=my+Mathf.Clamp(b.Y/Height,0,1)*mh;
-        Frame(x0,y0,x1-x0,y1-y0,Black,3);Frame(x0,y0,x1-x0,y1-y0,White,1.4f);
         HitArea(Rect(mx,my,mw,mh),"小地图",()=>{
             _map.Center=new Vector2((_pointer.X-mx)*Width/mw,(_pointer.Y-my)*Height/mh);
             _map.Orient();

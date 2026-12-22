@@ -219,7 +219,7 @@ public partial class IronFront
         Color page=new("dacdad"),print=new("322d26"),red=new("853e31");
         Box(x+8,y+10,w,h,Op(Black,.68f));
         Box(x,y,w,h,page);Frame(x,y,w,h,new Color("b4a171"),2);
-        DrawTextureRect(_grain,Rect(x,y,w,h),true,Op(White,.12f));
+        _pen.DrawTextureRect(_grain,Rect(x,y,w,h),true,Op(White,.12f));
         Box(x+26,y+22,w-52,2,print);
         LabelAt(x+38,y+32,"前  线  电  讯",36,print,360,_bold);
         Right(x+w-38,y+35,"THE FRONT DISPATCH",19,print,_serif,321);
@@ -233,7 +233,7 @@ public partial class IronFront
         CenterText(x+26,y+153,w-52,news.Title,fs,print,_bold);
         Box(x+31,y+213,w-62,305,print);
         var frame=Rect((news.Photo%3)*512+3,(news.Photo/3)*256+3,506,250);
-        DrawTextureRectRegion(_press,Rect(x+34,y+216,w-68,299),frame,new Color("fff0d4"));
+        _pen.DrawTextureRectRegion(_press,Rect(x+34,y+216,w-68,299),frame,new Color("fff0d4"));
         LabelAt(x+33,y+525,"本报插图    /    模拟战时新闻，非历史档案",13,new Color("746550"),480);
         Para(x+40,y+559,w-80,news.Text,19,print,6,8);
         Box(x+30,y+735,w-60,1,print);
