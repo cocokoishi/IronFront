@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="replay"){ Replay.DamagedSaves();Replay.CampaignReplay(args.Length>1?int.Parse(args[1]):1936);return; }
 if(args.FirstOrDefault()=="watch"){ Environment.ExitCode=Watch.Run(args); return; }
 if(args.FirstOrDefault()=="campaign"){ Environment.ExitCode=Campaign.Run(args); return; }
 static void Check(bool ok, string reason)
@@ -160,3 +161,5 @@ var comparison=Simulation.Deserialize(counter.Serialize());
 comparison.S.GlobalAI=false;
 comparison.Advance(90);
 Check(comparison.S.Orders.Count==0 && comparison.S.Wars.Count==1,"Disabled AI does not create a scripted crisis");
+
+Replay.DamagedSaves();

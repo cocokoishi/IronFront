@@ -1,0 +1,73 @@
+using static IronFront.Core.Catalog;
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    // Day-boundary saves must be safe to inspect in either client before
+    // advancing time. Validate foreign keys and table indexes used by the UI,
+    // not just the aggregate economic invariants in Validate().
+    private void ValidateReferences()
+    {
+        static void Need(bool condition,string area)
+        {
+            if(!condition)throw new InvalidDataException("存档中的"+area+"无效");
+        }
+        static bool Tag(string tag)=>Nations.ContainsKey(tag);
+        static bool Optional(string tag)=>tag=="" || Tag(tag);
+        static bool Index(int pos)=>pos>=0 && pos<Map.Length;
+        static bool Land(int pos)=>pos>0 && pos<Map.Length;
+        static bool Fraction(double n)=>n is >=0 and <=1.00001;
+        static bool Useful(double n)=>double.IsFinite(n) && n>=-.01;
+        static void CheckPlan(Offensive op)
+        {
+            Need(Index(op.Goal) && Index(op.Staging) && Fraction(op.Preparation) &&
+                (!op.Active || op.Staging>0) && Useful(op.FuelCost),"战役计划");
+        }
+        Need(S.Countries.All(k=>k.Key==k.Value.Tag && Tag(k.Key)),"国家名录");
+        Need(S.History.Count>0 && S.History.All(m=>m.Day>=0 && m.Day<=D && m.Powers.All(
+            k=>Tag(k.Key) && k.Value!=null)),"月报");
+        foreach(var c in S.Countries.Values)
+        {
+            Need(Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
+                Index(c.SeaTarget) && Index(c.AirTarget) && Optional(c.Overlord) && Optional(c.Aim),"地图目标");
+            Need(c.Rivals.All(Tag) && c.Guarantees.All(Tag) && c.Trust.Keys.All(Tag),"国家关系");
+            Need(c.Technologies.All(Techs.ContainsKey) && c.Policies.All(Focuses.ContainsKey) &&
+                (c.Focus=="" || Focuses.ContainsKey(c.Focus)) &&
+                c.Studies.All(t=>Techs.ContainsKey(t.Id) && Useful(t.Progress)),"研究与国家任务");
+            Need(c.Building.All(job=>Land(job.At) && Buildings.ContainsKey(job.Kind) && Useful(job.Done)) &&
+                c.Recruits.All(job=>Land(job.At) && Divisions.ContainsKey(job.Kind) && job.Count>0),"训练和工程");
+            Need(c.Occupation is "standard" or "local" or "guard" && c.Posture is "rapid" or "balanced" or "hold" or "cautious" &&
+                Fraction(c.SecurityFraction) && Fraction(c.FuelFulfilled),"指挥设置");
+            Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
+                Useful(c.Rubber) && Useful(c.Steel),"物资数量");
+            Need(c.Armies.All(a=>a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
+                Index(a.To) && Index(a.From) && Index(a.Front) && Index(a.Objective) &&
+                Optional(a.Theatre) && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "front" or "plan" or "land"),
+                "部队命令");
+        }
+        foreach(var r in S.Regions)
+            Need(r.Rail is >=0 and <=10 && r.Fort is >=0 and <=10 && r.Industry>=0 && r.Arsenal>=0 &&
+                r.Airfield>=0 && r.Port>=0 && Fraction(r.Damage) && Fraction(r.Entrenchment) &&
+                r.Resistance is >=0 and <=100,"省区设施");
+        var wars=new HashSet<int>();
+        foreach(var w in S.Wars)
+        {
+            Need(w.Id>0 && w.Id<S.NextWar && wars.Add(w.Id) && Tag(w.A) && Tag(w.B) &&
+                w.A!=w.B && Optional(w.Winner) && w.Start<=D && w.End<=D,"交战方");
+            CheckPlan(w.PlanA);CheckPlan(w.PlanB);
+        }
+        Need(S.Battles.All(b=>wars.Contains(b.War) && Land(b.From) && Land(b.To) &&
+            Tag(b.Attacker) && Tag(b.Defender) && Fraction(b.Progress)),"交战位置");
+        Need(S.Movements.All(m=>Land(m.From) && Land(m.To) && Tag(m.Side)) &&
+            S.Strikes.All(s=>Land(s.At) && Tag(s.Side) && Tag(s.Target)),"军队位置");
+        Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
+        Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
+            Index(q.At)),"内阁议题");
+        Need(S.Agreements.All(r=>Tag(r.A) && Tag(r.B) && r.A!=r.B && Useful(r.Amount) &&
+            (r.Kind switch { "trade"=>Raw.Contains(r.Goods),
+                "aid"=>r.Goods is "guns" or "planes" or "trucks" or "tanks" or "oil",
+                "pact" or "truce" or "access"=>true,_=>false })),"外交协议");
+        Need(S.News.Count>0 && S.NextNotice>0 && S.News.All(n=>n.Id>0 && n.Id<S.NextNotice && Index(n.At) &&
+            n.Day>=0 && n.Day<=D && Optional(n.Actor) && Optional(n.Other) && n.Photo>=0),"新闻索引");
+    }
+}

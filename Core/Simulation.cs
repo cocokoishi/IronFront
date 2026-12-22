@@ -16,7 +16,7 @@ public sealed partial class Simulation
     public static string UnitName(string type) => UnitNames[Math.Max(0, Array.IndexOf(UnitKinds,type))];
     public static readonly JsonSerializerOptions Json = new()
     {
-        IncludeFields = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        IncludeFields = true, RespectNullableAnnotations = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, MaxDepth = 64,
     };
     public GameState S { get; private set; }
@@ -249,16 +249,29 @@ public sealed partial class Simulation
         S=s;
         if(s.Schema!=1 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
+        ValidateReferences();
         Reindex();
         Validate();
     }
 
     public string Serialize() => JsonSerializer.Serialize(S,Json);
-    public static Simulation Deserialize(string json) => new(JsonSerializer.Deserialize<GameState>(json,Json) ??
-        throw new InvalidDataException("空存档"));
+    public static Simulation Deserialize(string json)
+    {
+        try
+        {
+            var snapshot=JsonSerializer.Deserialize<GameState>(json,Json);
+            return new Simulation(snapshot??throw new InvalidDataException("空存档"));
+        }
+        catch(Exception e) when(e is JsonException or KeyNotFoundException or ArgumentException or
+            NullReferenceException or IndexOutOfRangeException or OverflowException)
+        {
+            throw new InvalidDataException("无法读取存档，数据缺失或已损坏",e);
+        }
+    }
 
     public void Save(string path)
     {
+        ValidateReferences();Validate();
         string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         try
@@ -277,7 +290,7 @@ public sealed partial class Simulation
             if(!good) throw new InvalidDataException(Today+" · "+failure);
         }
         Require(S.Player=="" || S.Countries.ContainsKey(S.Player),"玩家代号");
-        Require(S.RandomState!=0 && S.Day>=0 && S.Day<1000000,"时间或随机状态");
+        Require(S.RandomState!=0 && S.Day>=0 && S.Day<=1000000,"时间或随机状态");
         Require(S.Tension>=0 && S.Tension<=100,"紧张度");
         var ids=new HashSet<int>();
         foreach(var c in S.Countries.Values)
