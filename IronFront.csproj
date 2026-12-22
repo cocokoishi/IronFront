@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Game/**/*.cs" />
+    <EmbeddedResource Include="Assets/Map/*.bin" LogicalName="%(Filename)%(Extension)" />
     <ProjectReference Include="Core/IronFront.Core.csproj" />
   </ItemGroup>
 </Project>
