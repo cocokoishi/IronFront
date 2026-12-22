@@ -1,0 +1,110 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+
+namespace IronFront.Core;
+
+/// <summary>Read-only scenario definitions shared by every simulation instance.</summary>
+public static class Catalog
+{
+    public const int Width = 8192, Height = 4608;
+    public static readonly DateOnly Epoch = new(1936, 1, 1);
+    public static readonly Dictionary<string, Nation> Nations = Rows("Nations")
+        .Select(x => new Nation(x)).ToDictionary(x => x.Tag);
+    public static readonly Place[] Map = LoadMap();
+    public static readonly Dictionary<string, int> Capitals = Map.Where(p => p.Capital)
+        .ToDictionary(p => p.Tag, p => p.Id);
+    public static readonly Dictionary<string, int[]> Origins = Nations.Keys.ToDictionary(
+        tag => tag, tag => Map.Where(p => p.Tag == tag).Select(p => p.Id).ToArray());
+
+    public static string Text(string file)
+    {
+        using var input = typeof(Catalog).Assembly.GetManifestResourceStream(file)
+            ?? throw new FileNotFoundException("找不到内嵌资料 " + file);
+        using var reader = new StreamReader(input, Encoding.UTF8);
+        return reader.ReadToEnd();
+    }
+
+    public static IEnumerable<string[]> Rows(string name) =>
+        Text(name + ".psv").Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Where(line => !line.StartsWith('#')).Select(line => line.Split('|'));
+
+    private static Place[] LoadMap()
+    {
+        var map = JsonSerializer.Deserialize<Place[]>(Text("Atlas.json"))!;
+        for (int id = 0; id < map.Length; id++)
+        {
+            var p = map[id];
+            p.Id = id;
+            if (id == 0) continue;
+            if (!Nations.ContainsKey(p.Tag) || !p.Adjacent.All(b => map[b].Adjacent.Contains(id)))
+                throw new InvalidDataException("无效的地形网络 " + p.Name);
+        }
+        return map;
+    }
+
+    public static int Find(string text, string prefer = "")
+    {
+        if (int.TryParse(text.TrimStart('#'), out int id)) return id > 0 && id < Map.Length ? id : 0;
+        if (Capitals.TryGetValue(text.ToUpperInvariant(), out int at)) return at;
+        if (text.Contains('/'))
+        {
+            var parts = text.Split('/', 2);
+            prefer = parts[0].ToUpperInvariant();
+            text = parts[1];
+        }
+        if (prefer.Length > 0)
+        {
+            var p = Array.Find(Map, p => p.Tag == prefer && p.Name == text);
+            if (p != null) return p.Id;
+        }
+        return Array.Find(Map, p => p.Name == text)?.Id ?? 0;
+    }
+
+    public static string Name(string tag) => Nations.GetValueOrDefault(tag)?.Name ?? (tag == "" ? "观察者" : tag);
+
+    public static double Distance(int a, int b) => Map[a].Distance(Map[b]);
+    public static double Limit(double x, double low = 0, double high = 1) => Math.Clamp(x, low, high);
+    public static string Format(int day) => Epoch.AddDays(day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public static int Day(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber - Epoch.DayNumber;
+}
+
+public sealed class Place
+{
+    public int Id;
+    public string Tag { get; set; } = "";
+    public string Name { get; set; } = "";
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Value { get; set; }
+    public string Flags { get; set; } = "";
+    public int Area { get; set; }
+    public string Terrain { get; set; } = "海域";
+    public int[] Adjacent { get; set; } = [];
+    public bool Port => Flags.Contains('p');
+    public bool Capital => Flags.Contains('c');
+    public bool River => Flags.Contains('v');
+    public double Longitude => X * 360.0 / Catalog.Width - 180;
+    public double Latitude => 84 - Y / 32.0;
+    public double Difficulty => Terrain switch { "山地" => 1.48, "丘陵" => 1.19, "丛林" => 1.42, "森林" => 1.25, "沙漠" => 1.16, _ => 1 };
+    public double Distance(Place b)
+    {
+        double dx = Math.Abs(Longitude - b.Longitude);
+        dx = Math.Min(dx,360-dx) * Math.Cos((Latitude + b.Latitude) * Math.PI / 360);
+        double dy = Latitude - b.Latitude;
+        return Math.Sqrt(dx * dx + dy * dy) * 111.2;
+    }
+}
+
+public sealed class Nation(string[] row)
+{
+    public readonly string Tag = row[0], Name = row[1], Capital = row[2], Color = row[5],
+        Government = row[6], Bloc = row[7] == "无" ? "" : row[7], Doctrine = row[18];
+    public readonly double Population = double.Parse(row[8], CultureInfo.InvariantCulture);
+    public readonly int Civil = int.Parse(row[9]), Arms = int.Parse(row[10]), Docks = int.Parse(row[11]),
+        Divisions = int.Parse(row[12]), Air = int.Parse(row[13]), Fleet = int.Parse(row[14]),
+        Oil = int.Parse(row[15]), Steel = int.Parse(row[16]), Rubber = int.Parse(row[17]);
+    public bool GreatPower => Tag is "GER" or "SOV" or "FRA" or "ITA" or "JAP" or "CHI" or "USA" or "ENG";
+    public bool Expansionist => Tag is "GER" or "ITA" or "JAP" or "SPA";
+}
+

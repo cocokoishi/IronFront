@@ -28,3 +28,13 @@ Row 2: 1930s winter steam train pushing through the snow seen diagonally; a nava
 Row 3: urban battle among ruined tenement streets with silhouettes of soldiers, no graphic content; adult civilian refugees walking with bags on the roadside; an East Asian city under siege seen from the air with plumes of smoke. 
 Row 4: adult scientists at a 1930s radio laboratory; a crowd of adult civilians waving in a big European city at peace celebrations with paper falling through the air; oil derricks at a large old oilfield with a refinery smoking in the background.
 All 12 have varied intentional compositions, photoreal vintage 35mm period press photography, consistent black and white silver gelatin, classic newspaper ink dots and slight film grain, bold tonal contrast. Historically grounded generic adults only, no identifiable public figures, no text, no dates, no watermarks, no insignia, no banners or symbols. Keep exactly twelve separate rectangular images.
+
+## 地图资料
+
+Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅运行游戏时不需要下载原始 GIS 文件。
+
+* [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) 的 [1:50M 地形栅格](https://www.naturalearthdata.com/downloads/50m-raster-data/) 和 [v5.1.2 矢量数据](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2) 属于公有领域。使用海岸、地貌、海底、河湖、地名和现代行政区几何，现代城市规模仅用于筛选次级地名。
+* [André Ourednik 等人的 Historical Basemaps](https://github.com/aourednik/historical-basemaps/tree/2bc211ee968eef5706857a171e68c199ae47c80f) 采用 GNU GPL v3。改编了 1938 年图层中德国、捷克斯洛伐克、波兰、罗马尼亚、芬兰、立陶宛的部分几何。修改包括恢复独立奥地利、调整边境、在更细的海岸线上栅格化，另按游戏尺度近似东亚与非洲的控制区。修改后的地图与生成程序同样按 GPL v3 提供。
+* 投影为纬度 84°N 至 60°S、经线等间距的矩形图。极地、殖民地、部分争议区、微型岛屿与军阀边界有简化，港口或交通枢纽会取代过小的地块。省区由城市种子和扰动的最近点剖分生成，不是法定省界。少数历史地名可能使用现代译名。
+
+使用 Python 3.12、NumPy 1.26、SciPy 1.11 与 Pillow 10.2，从仓库根目录执行 `python3 Tools/atlas.py`。脚本在 .cache 内下载并核对源数据，生成 Data/Atlas.json 与 Assets/Map 中两份 GZip 压缩的 8192 × 4608 双字节栅格。Territory 为小端序省区号，Surface 两字节分别表示地形明暗和环境色。渲染器在运行中根据控制权动态重绘。
