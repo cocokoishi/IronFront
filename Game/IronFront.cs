@@ -11,6 +11,7 @@ public partial class IronFront : Control
     private enum Screen { Title, Setup, Campaign, Preparing }
     private Screen _screen=Screen.Title;
     private string _modal="",_panel="",_foreign="POL",_pickedTag="GER",_order="",_category="",_build="arms",_recruit="infantry";
+    private string _archiveQuery="";
     private string _goods="oil",_source="ROM",_slot="",_notice="",_consoleOutput="",_returnTo="";
     private int _frame,_seed=1936,_era,_area,_army,_article,_issue,_tab,_page,_offset,_countryPage,_modalPage,_clockSpeed=2;
     private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
@@ -152,7 +153,7 @@ public partial class IronFront : Control
         MakeTable();
         Close();_panel="";
         _screen=Screen.Campaign;
-        _suspended=null;
+        _suspended=null;_archiveQuery="";
         _issue=0;_pausedDay=-1;_renderDay=-1;_lastPicked=0;_hoverSince=0;_overMap=false;
         _ticks=0;_moving=false;_moved=false;
         bool initial=!_appliedArgs;_appliedArgs=true;
@@ -193,12 +194,18 @@ public partial class IronFront : Control
     {
         _modal=name;_modalPage=0;_returnTo="";
         if(_input!=null)_input.Visible=false;
-        if(name is "console" or "search")
+        if(name is "console" or "search" or "archive")
         {
             _input!.Position=name=="console"?new Vector2(314,639):new Vector2(522,266);
             _input.Size=name=="console"?new Vector2(961,44):new Vector2(560,41);
             _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令，例如 help、tag CHI、observe":"输入城市名、政权代号或省区编号";
+            if(name=="archive")
+            {
+                _input.Text=_archiveQuery;
+                _input.PlaceholderText="标题、正文、年月、政权或 @地点，多词用空格分隔";
+            }
             _input.Visible=true;_input.GrabFocus();
+            _input.CaretColumn=_input.Text.Length;
             _past=_history.Count;
         }
         RequestRedraw();
@@ -280,6 +287,10 @@ public partial class IronFront : Control
     }
     private void Submitted(string input)
     {
+        if(_modal=="archive")
+        {
+            _archiveQuery=input.Trim();_page=0;Close();return;
+        }
         if(_modal=="search")
         {
             int id=Find(input.Trim());

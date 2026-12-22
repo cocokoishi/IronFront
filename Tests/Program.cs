@@ -199,3 +199,19 @@ Check(seas.Declare(navy,seas.C("EGY"),true).Ok && navy.Hostile("ENG") &&
 seas.Advance(24);
 Check(seas.Active.All(c=>c.FleetShare.Sum()<=1.0001 && c.FleetShare.All(x=>x>=0)),"No fleet duplicated across seas");
 Check(Simulation.Deserialize(seas.Serialize()).Serialize()==seas.Serialize(),"Patrol orders survive file round trip");
+
+var newspaper=new Simulation();
+var desk=new Desk(newspaper);
+var fuelStory=newspaper.Report("fuel","GER",at:Find("柏林"));
+var pinnedIssue=fuelStory.Id;
+Check(desk.Run($"clip #{pinnedIssue}").Ok && desk.Run($"clip {pinnedIssue}").Ok &&
+    !desk.Run("clip 55555").Ok && newspaper.S.Clippings.SequenceEqual([pinnedIssue]),
+    "Bookmark commands are idempotent and refuse unknown editions");
+Check(newspaper.Archive("#"+pinnedIssue+" 1936 @柏 GER").Single()==fuelStory &&
+    !newspaper.Archive("#"+pinnedIssue+" 1938").Any(),"Archive intersects date, issue, dateline and country");
+for(int i=0;i<3800;i++) newspaper.Report("fuel","GER");
+var shelf=Simulation.Deserialize(newspaper.Serialize());
+Check(shelf.Archive("柏林",4).Single().Id==pinnedIssue && shelf.S.News.Count<3601,
+    "Retain clippings through archive pruning and a save cycle");
+Check(new Desk(shelf).Run($"unclip {pinnedIssue}").Ok && !shelf.Archive("",4).Any(),
+    "Removing a clipping keeps it out of the saved-article tab");

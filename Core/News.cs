@@ -70,13 +70,54 @@ public sealed partial class Simulation
         notice.Day=D;
         if(notice.Severity>=3) S.LastMajor=D;
         S.News.Add(notice);
-        if(S.News.Count>3200)
+        if(S.News.Count-S.Clippings.Count>3200)
         {
             int trim=400;
-            S.News.RemoveAll(p=>p.Severity<=1 && trim-->0);
-            if(S.News.Count>3600) S.News.RemoveRange(0,250);
+            var retained=S.Clippings.ToHashSet();
+            foreach(var q in S.Choices)retained.Add(q.Id);
+            S.News.RemoveAll(p=>p.Severity<=1 && p.Day<D-90 && !retained.Contains(p.Id) && trim-->0);
+            if(S.News.Count-S.Clippings.Count>3600)
+            {
+                trim=250;
+                S.News.RemoveAll(p=>!retained.Contains(p.Id) && trim-->0);
+            }
         }
         return notice;
+    }
+
+    public Result Clip(int id,bool retain)
+    {
+        if(!S.News.Any(n=>n.Id==id))return Result.No("该期电讯不存在");
+        if(retain)
+        {
+            if(!S.Clippings.Contains(id))S.Clippings.Add(id);
+            return Result.Yes("已收藏电讯 #"+id);
+        }
+        S.Clippings.Remove(id);
+        return Result.Yes("已移除收藏 #"+id);
+    }
+
+    public IEnumerable<Notice> Archive(string query="",int tab=0,string tag="")
+    {
+        string[] terms=query.Trim().Split(' ',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries);
+        bool Contains(Notice n,string term)
+        {
+            if(term.StartsWith('#'))return term[1..]==n.Id.ToString();
+            if(term.StartsWith('@'))return n.At>0 && Map[n.At].Name.Contains(term[1..]);
+            bool Matches(string value)=>value.Contains(term,StringComparison.OrdinalIgnoreCase);
+            return Matches(n.Title)||Matches(n.Text)||Matches(n.Category)||Matches(n.Topic)||Matches(n.Actor)||Matches(n.Other)||
+                Matches(Name(n.Actor))||n.Other!="" && Matches(Name(n.Other))||Matches(Format(n.Day))||
+                n.At>0 && Matches(Map[n.At].Name);
+        }
+        for(int i=S.News.Count-1;i>=0;i--)
+        {
+            var n=S.News[i];
+            if(tab==1 && n.Actor!=tag && n.Other!=tag || tab==2 && n.Severity<3 ||
+                tab==3 && n.Topic!="press" || tab==4 && !S.Clippings.Contains(n.Id))continue;
+            bool keep=true;
+            foreach(string term in terms)if(!Contains(n,term)){keep=false;break;}
+            if(keep)yield return n;
+        }
     }
 
     public bool Relevant(Notice n,string tag) => n.Severity>=3 || n.Actor==tag || n.Other==tag ||

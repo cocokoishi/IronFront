@@ -65,7 +65,7 @@ public sealed partial class Desk
 
     public static readonly Dictionary<string,string[]> Topics = new()
     {
-        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","occupation [local|standard|guard]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
+        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","archive [关键词…]","clip ID","unclip ID","clips [关键词…]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","occupation [local|standard|guard]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
         ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
@@ -207,6 +207,11 @@ public sealed partial class Desk
                 int n=Number(1,1,1000,8);
                 var news=S.News.AsEnumerable().Reverse().Where(x=>Arg(2)=="" || x.Actor==Arg(2).ToUpperInvariant() || x.Other==Arg(2).ToUpperInvariant()).Take(n).ToList();
                 return Reply.Yes(string.Join("\n",news.Select(e=>$"#{e.Id} {Format(e.Day)}  {e.Title}")),news);
+            case "clip":case "unclip":return Game.Clip(Number(1,1),verb=="clip");
+            case "archive":case "clips":
+                var items=Game.Archive(string.Join(' ',_args.Skip(1)),verb=="clips"?4:0).Take(250).ToList();
+                return Reply.Yes(items.Count==0?"无匹配电讯":string.Join("\n",items.Select(e=>
+                    $"#{e.Id}  {Format(e.Day)}  {e.Category}  {e.Title}")),items);
             case "article":
                 var notice=S.News.Find(p=>p.Id==Number(1,1));
                 return notice==null?Reply.No("没有这期报纸"):Reply.Yes(notice.Title+"\n"+notice.Text,notice);

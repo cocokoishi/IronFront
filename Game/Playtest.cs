@@ -102,7 +102,14 @@ public partial class IronFront
         Step("relations",()=>Tap("改善关系"));
         Step("news",()=>{Check(Selected.Opinion("GER")>0);Tap("电讯");});
         Step("read",()=>Tap(S.News[0].Title));
-        Step("archive back",()=>{Check(_modal=="article");Tap("已阅");});
+        Step("clip article",()=>{Check(_modal=="article");Tap("收藏");});
+        Step("archive back",()=>{Check(S.Clippings.Contains(S.News[0].Id));Tap("已阅");});
+        Step("saved articles",()=>Tap("收藏"));
+        Step("press search",()=>{Check(_tab==4);Tap("检索新闻");});
+        Step("search entry",()=>{Check(_modal=="archive");_input.Text="1936 谈判";});
+        Step("search apply",()=>Tap("筛选本栏"));
+        Step("search results",()=>{Check(_archiveQuery=="1936 谈判");Tap(S.News[0].Title);});
+        Step("reopen article",()=>{Check(_modal=="article");Tap("已阅");});
         Step("map",()=>Press(Key.Escape));
         Vector2 originalBerlin=default;
         var movement=new Vector2(83,48);
@@ -163,7 +170,7 @@ public partial class IronFront
         Step("save",()=>ConsoleLine("save "+slot));
         Step("observer",()=>{Check(File.Exists(_testSave));ConsoleLine("observe");});
         Step("restore",()=>{Check(S.Player=="");Check(Send("load "+slot).Ok);});
-        Step("validate",()=>{Check(S.Player=="GER");Game.Validate();Press(Key.Escape);});
+        Step("validate",()=>{Check(S.Player=="GER" && S.Clippings.Contains(S.News[0].Id));Game.Validate();Press(Key.Escape);});
         Step("menu",()=>{Check(_modal=="pause");Tap("世界局势");});
         Step("industrial graph",()=>Tap("工业曲线"));
         Step("back",()=>{Check(_yearIndex==3);Back();});

@@ -17,6 +17,7 @@ public sealed class GameState
     public Region[] Regions = [];
     public List<War> Wars = [];
     public List<Notice> News = [];
+    public List<int> Clippings = [];
     public List<Incident> Choices = [];
     public List<Relation> Agreements = [];
     public List<Order> Orders = [];

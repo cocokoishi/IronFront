@@ -59,6 +59,7 @@ public partial class IronFront
             case "decision":DecisionView();break;
             case "console":ConsoleView();break;
             case "search":SearchView();break;
+            case "archive":SearchPapers();break;
             case "help":Guide();break;
             case "options":Preferences();break;
             case "load":case "save":Saves();break;
@@ -172,6 +173,28 @@ public partial class IronFront
         Small(314,692,"Enter 执行     ↑ ↓ 历史命令     滚轮翻页     Esc 关闭",Muted,741);
         Right(1270,692,$"{_modalPage+1} / {Math.Max(1,(lines.Count+12)/13)}",15,Brass,_mono);
     }
+    private void SearchPapers()
+    {
+        Window(488,157,624,563,"检索新闻","ARCHIVE");
+        Small(522,232,"多个关键词同时匹配    ·    Enter 筛选当前版面",Muted,570);
+        var matches=Game.Archive(_input.Text,_tab,Side.Tag).Take(6).ToArray();
+        if(matches.Length==0)CenterText(522,453,558,"没有找到符合条件的报道",17,Muted);
+        for(int i=0;i<matches.Length;i++)
+        {
+            var story=matches[i];int y=325+i*51;
+            bool hover=HitArea(Rect(518,y,564,46),story.Title,()=>
+            {
+                _archiveQuery=_input.Text.Trim();_page=0;
+                OpenArticle(story.Id,true);
+            },story.Text);
+            Bevel(518,y,564,46,hover?Steel:Ink,hover?Gold:Line);
+            LabelAt(533,y+11,Format(story.Day),14,Brass,102,_mono);
+            LabelAt(646,y+9,story.Title,16,Paper,421);
+        }
+        Button(518,652,192,41,"清除",()=>{_input.Text="";_input.GrabFocus();},size:16);
+        Button(720,652,362,41,"筛选本栏",()=>Submitted(_input.Text),active:true,glyph:"search");
+    }
+
     private void SearchView()
     {
         Window(488,157,624,563,"地图检索","FIND");
@@ -237,11 +260,15 @@ public partial class IronFront
         LabelAt(x+33,y+525,"本报插图    /    模拟战时新闻，非历史档案",13,new Color("746550"),480);
         Para(x+40,y+559,w-80,news.Text,19,print,6,8);
         Box(x+30,y+735,w-60,1,print);
-        int index=S.News.IndexOf(news);
-        Button(x+32,y+755,61,44,"",index>0?()=>_article=S.News[index-1].Id:null,"上一期",glyph:"prev");
-        Button(x+101,y+755,61,44,"",index+1<S.News.Count?()=>_article=S.News[index+1].Id:null,"下一期",glyph:"next");
-        Button(x+179,y+755,219,44,"定位事发地",news.At>0?()=>{Close();Panel("");CenterOn(news.At);Select(news.At);}:null,glyph:"target");
-        Button(x+416,y+755,268,44,"已阅",Close,"空格 / Esc",true,"check",18);
+        int index=Array.IndexOf(_editions,news.Id);
+        if(index>=0)Right(x+w-35,y+525,$"{index+1}  /  {_editions.Length}",14,print,_mono,155);
+        Button(x+32,y+755,61,44,"",index>0?()=>TurnEdition(-1):null,"上一期    ←",glyph:"prev");
+        Button(x+101,y+755,61,44,"",index+1<_editions.Length?()=>TurnEdition(1):null,"下一期    →",glyph:"next");
+        Button(x+178,y+755,170,44,"定位事发地",news.At>0?()=>{Close();Panel("");CenterOn(news.At);Select(news.At);}:null,glyph:"target");
+        bool pinned=S.Clippings.Contains(news.Id);
+        Button(x+360,y+755,140,44,pinned?"取消收藏":"收藏",
+            ()=>Send((pinned?"unclip ":"clip ")+news.Id,false),"收藏的电讯会跟随存档保留",active:pinned,size:16);
+        Button(x+513,y+755,171,44,"已阅",Close,"空格 / Esc",true,"check",18);
     }
 }
 

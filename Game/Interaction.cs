@@ -23,9 +23,21 @@ public partial class IronFront
         _clockSpeed=Math.Clamp(slot,0,4);
         _paused=false;_ticks=0;RequestRedraw();
     }
-    private void OpenArticle(int id)
+    // Freeze the current reading list so removing a bookmark does not move
+    // the reader to an unrelated item in the middle of a search.
+    private int[] _editions=[];
+    private void OpenArticle(int id,bool filtered=false)
     {
+        _editions=filtered?Game.Archive(_archiveQuery,_tab,Side.Tag).Select(n=>n.Id).Reverse().ToArray():
+            S.News.Select(n=>n.Id).ToArray();
         _article=id;Modal("article");
+    }
+    private void TurnEdition(int delta)
+    {
+        int i=Array.IndexOf(_editions,_article)+delta;
+        if(i<0 || i>=_editions.Length)return;
+        _article=_editions[i];
+        Sound("wire");RequestRedraw();
     }
     private void SelectArmy(int id,bool focus=false)
     {
@@ -89,7 +101,7 @@ public partial class IronFront
         if(ev is InputEventKey {Pressed:true} key)
         {
             if(key.Keycode==Key.Escape && !key.Echo){Back();GetViewport().SetInputAsHandled();return;}
-            if(_modal is "console" or "search")
+            if(_modal is "console" or "search" or "archive")
             {
                 if(_modal=="console" && key.Keycode is Key.Up or Key.Down && _history.Count>0)
                 {
@@ -103,7 +115,13 @@ public partial class IronFront
             if(_modal!="")
             {
                 if(key.Keycode is Key.Space or Key.Enter && _modal=="article")Back();
+                if(key.Keycode is Key.Left or Key.Right && _modal=="article")TurnEdition(key.Keycode==Key.Left?-1:1);
                 return;
+            }
+            if(key.CtrlPressed && key.Keycode==Key.F && _screen==Screen.Campaign)
+            {
+                if(_panel!="wire")Panel("wire");
+                Modal("archive");GetViewport().SetInputAsHandled();return;
             }
             if(key.Keycode==Key.F1){Modal("help");return;}
             if(!HasMap)

@@ -219,22 +219,26 @@ public partial class IronFront
 
     private void NewsPane()
     {
-        Tabs("全部","本国","要闻","社会");
-        var list=S.News.AsEnumerable().Reverse().Where(n=>_tab switch{
-            1=>n.Actor==Side.Tag || n.Other==Side.Tag,2=>n.Severity>=3,3=>n.Topic=="press",_=>true}).ToArray();
-        int first=LimitPage(list.Length,7);
-        for(int k=0;k<7 && first+k<list.Length;k++)
+        Tabs("全部","本国","要闻","社会","收藏");
+        var list=Game.Archive(_archiveQuery,_tab,Side.Tag).ToArray();
+        int first=LimitPage(list.Length,6);
+        bool filtered=_archiveQuery!="";
+        Button(Left,234,filtered?293:347,42,filtered?_archiveQuery:"检索新闻",()=>Modal("archive"),"Ctrl + F    搜索标题、正文、地区、政权与日期",glyph:"search",size:16);
+        if(filtered)Button(Left+298,234,49,42,"",()=>{_archiveQuery="";_page=0;},"清除搜索",glyph:"close");
+        Right(End-4,244,list.Length.ToString(),15,Brass,_mono,58);
+        for(int k=0;k<6 && first+k<list.Length;k++)
         {
-            var item=list[first+k];int y=238+k*82;
-            bool over=HitArea(Rect(Left,y,Pane,76),item.Title,()=>OpenArticle(item.Id),item.Title+"\n右键定位",()=>{if(item.At>0)CenterOn(item.At);});
+            var item=list[first+k];int y=293+k*82;
+            bool over=HitArea(Rect(Left,y,Pane,76),item.Title,()=>OpenArticle(item.Id,true),item.Title+"\n右键定位",()=>{if(item.At>0)CenterOn(item.At);});
             Bevel(Left,y,Pane,76,over?Gun:Ink,over?Brass:Steel);
             Picture(item.Photo,Rect(Left+9,y+10,105,56));
+            if(S.Clippings.Contains(item.Id))Star(Left+218,y+18,7,Gold);
             LabelAt(Left+125,y+8,item.Category,14,item.Severity>=3?Red:Brass,118);
             Right(End-10,y+9,Format(item.Day),13,Muted,_mono,124);
             Para(Left+125,y+30,Pane-132,item.Title,15,Paper,2,5,_bold);
         }
         if(list.Length==0)CenterText(Left,359,Pane,"本栏暂无电讯",17,Muted);
-        PageControls(list.Length,7);
+        PageControls(list.Length,6);
     }
 }
 
