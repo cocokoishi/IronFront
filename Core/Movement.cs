@@ -36,6 +36,7 @@ public sealed partial class Simulation
             {
                 int next=road.To;
                 if(costs[next]<=price || next!=to && !Friendly(c,next))continue;
+                if(next==to && attack && c.Hostile(R(to).Control) && !HostileBase(c,_holder[to],i))continue;
                 double cost=price+RoadCost(road);
                 if(cost>=costs[next])continue;
                 costs[next]=cost;
@@ -161,19 +162,20 @@ public sealed partial class Simulation
         return Result.Yes("合并完成");
     }
 
-    private void Rebase(Country c, Army army,int dest,bool forced=false)
+    private void Rebase(Country c, Army army,int dest,string kind="march")
     {
         int from=army.At;
         if(from==dest || dest<=0)return;
         army.At=dest;army.LastMoved=D;army.Dig=0;
-        army.Org=Limit(army.Org-(forced?.21:.043),.06,1);
+        army.Org=Limit(army.Org-(kind is "return" or "retreat"?.21:.043),.06,1);
         if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);
         army.From=0;army.Depart=army.Arrive=0;army.To=0;
         if(army.At==army.Objective && army.Order!="auto")
         {
             ResetOrder(army);army.Order="hold";
         }
-        S.Movements.Add(new Movement{Id=army.Id,From=from,To=dest,Side=c.Tag,Start=D,End=D+5});
+        if(kind=="march" && !Map[from].Adjacent.Contains(dest))kind="transport";
+        S.Movements.Add(new Movement{Id=army.Id,From=from,To=dest,Side=c.Tag,Kind=kind,Start=D,End=D+5});
     }
 
     private void ReturnForces(Country c)
@@ -183,7 +185,11 @@ public sealed partial class Simulation
             if(Friendly(c,army.At))continue;
             int next=Lands(c.Tag).MinByOrDefault(i=>Distance(army.At,i));
             ResetOrder(army);
-            if(next>0) Rebase(c,army,next,true);
+            if(next<=0)continue;
+            // Repatriation follows a truce or the withdrawal of military
+            // access. Units remain unavailable while travelling back.
+            int days=(int)Math.Ceiling(Distance(army.At,next)/65);
+            Rebase(c,army,next,"return");army.RestUntil=Math.Max(army.RestUntil,D+days);
         }
     }
     public int LegDays(Country c,Army unit,int from,int next)
@@ -196,7 +202,8 @@ public sealed partial class Simulation
     {
         foreach(var a in c.Armies)
         {
-            if(a.RestUntil>D)continue;
+            if(a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
+            if(S.Battles.Count>0 && S.Battles.Any(b=>b.Lead==a.Id))continue;
             if(a.Arrive>D)continue;
             if(a.To!=0)
             {

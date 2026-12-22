@@ -31,6 +31,8 @@ public sealed partial class Simulation
         }
         foreach(var army in Active.Where(c=>c.AtWar))
             army.Armies.RemoveAll(a=>a.Strength<=.015);
+        S.Battles.RemoveAll(e=>!C(e.Attacker).Armies.Any(u=>u.Id==e.Lead && u.At==e.From) ||
+            !e.Landing && !HostileBase(C(e.Attacker),C(e.Defender),e.From));
         Review();
         if(D%28==0)WarNews();
     }
@@ -39,7 +41,7 @@ public sealed partial class Simulation
     {
         Country a=C(e.Attacker),b=C(e.Defender);
         var lead=a.Armies.Find(u=>u.Id==e.Lead);
-        if(lead==null || lead.Order=="hold" || lead.Theatre!=b.Tag || lead.Order is "front" or "plan" && !lead.Executing)
+        if(lead==null || lead.At!=e.From || !e.Landing && !HostileBase(a,b,e.From) || lead.Order=="hold" || lead.Theatre!=b.Tag || lead.Order is "front" or "plan" && !lead.Executing)
         { S.Battles.Remove(e);return; }
         int to=e.To, from=e.From;
         var p=Map[to];
@@ -129,7 +131,9 @@ public sealed partial class Simulation
         if(a.Has("motorpool"))speed*=1.12;
         if(a.Posture=="rapid")speed*=1.18;
         speed*=.65+.35*FuelReadiness(a,2);
-        double span=e.Landing?140:Limit(e.Km,98,540);
+        // A cell represents tens of kilometres. Assembly and fighting time
+        // scales with actual terrain, urban density and opposing formations.
+        double span=e.Landing?140:Limit(e.Km,30,220)+Math.Min(39,garrison*2.1)+p.Value*2.6;
         double pace=Limit((ratio*draw-.79)*1.35,-.7,1.58);
         e.Progress=Limit(e.Progress+Pulse*pace*speed*(.51+.49*attackSupply)/span);
         e.Last=D;
@@ -226,7 +230,7 @@ public sealed partial class Simulation
             else
             {
                 ResetOrder(u);u.Theatre=a.Tag;
-                Rebase(b,u,exit,true);u.RestUntil=D+4;
+                Rebase(b,u,exit,"retreat");u.RestUntil=D+4;
             }
         }
         if(fall>0 && Mark("pocket/"+w.Id,35))Report("encircle",a.Tag,b.Tag,id,$"约 {fall:N0} 人失去有组织撤退的条件。");
@@ -244,7 +248,7 @@ public sealed partial class Simulation
         w.Milestones.TryAdd("take/"+At(id),D);
         if(lead.Order=="auto")lead.Route.Clear();
         lead.RestUntil=D+(w.Type=="civil"?35:4);
-        Rebase(a,lead,id);lead.Theatre=b.Tag;
+        Rebase(a,lead,id,e.Landing?"landing":"advance");lead.Theatre=b.Tag;
         if(e.Landing)w.Siege*=.27;
         if(capital)b.CapitalLostDay=D;
         if(p.Value>=6 || capital || back || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))

@@ -100,6 +100,7 @@ public sealed partial class Simulation
             string topic=eastern?"east":a.Tag=="JAP" && b.Tag=="CHI"?"china":a.Tag=="JAP" && b.Tag=="USA"?"pacific":"war";
             Report(topic,a.Tag,b.Tag,initial,"冲突缘由为"+reason+"。",severity:topic!="war"?4:call?3:2);
         }
+        if(!civil && a.Overlord=="")RallySubjects(a,b);
         if(call)
         {
             // A defense commitment never forces the human into an offensive war.

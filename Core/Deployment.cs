@@ -1,0 +1,129 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    // A passage right permits movement. It does not turn a neutral territory
+    // into an attack base, even when the territory is a subject of the attacker.
+    private bool HostileBase(Country a,Country b,int tile)
+    {
+        var host=Controller(tile);
+        return host==a || Allies(host,a) && host.Hostile(b.Tag);
+    }
+    private void RallySubjects(Country senior,Country enemy)
+    {
+        foreach(var client in Active.Where(c=>c.Overlord==senior.Tag && c.Autonomy<50 &&
+            Contact(c,enemy) && MayFight(c,enemy)).ToArray())
+        {
+            if(!AI(client))
+            {
+                if(client.Tag==S.Player)InviteToWar(client,senior,enemy);
+                continue;
+            }
+            OpenWar(client,enemy,"边境基地被宗主国用于共同作战",false);
+        }
+    }
+
+    // Buildup is based on visible political pressure, the state of the
+    // current front, and war preparations, with a reserve against surprises.
+    private void AlertBorders()
+    {
+        if(D%28!=0)return;
+        foreach(var actor in Active)
+        {
+            if(!AI(actor) || actor.Aim=="" || actor.Pressure<.28 || actor.VictoryLoss>.1)continue;
+            var target=C(actor.Aim);
+            if(!target.Active || !MayFight(actor,target))continue;
+            var border=ContactLine(actor,target);
+            if(border.Count==0)continue;
+            var program=Goals.GetValueOrDefault(actor.Tag)?.FirstOrDefault(i=>i.Target==target.Tag);
+            if(program?.Kind is "protector" or "union" or "coerce" or "security")continue;
+            int other=HomeFronts(actor);
+            if(other==0 || actor.Pressure>.65)
+            {
+                double commitment=Limit(actor.Pressure+.13,.32,.91)*(other>0?.42:1);
+                StageReserves(actor,target,border,commitment);
+            }
+            if(actor.Pressure<.68 || !AI(target) || target.AtWar && target.VictoryLoss>.06)continue;
+            // The defending staff sees troop concentrations, not the hidden
+            // next move of an adversary.
+            int seen=actor.Armies.Count(a=>a.Theatre==target.Tag && a.Front>0 && Distance(a.At,a.Front)<190);
+            if(seen<2)continue;
+            var forward=border.Select(e=>new Edge(e.To,e.From)).ToList();
+            double alarm=.19+Limit(seen/(double)Math.Max(1,target.Armies.Count))*.43;
+            StageReserves(target,actor,forward,target.AtWar?alarm*.46:alarm);
+        }
+    }
+
+    private void StageReserves(Country side,Country enemy,List<Edge> edges,double share)
+    {
+        int amount=Math.Max(1,(int)Math.Ceiling(side.Armies.Count*share));
+        if(amount<1 || edges.Count==0)return;
+        var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
+        var reserves=side.Armies.Where(a=>a.Order=="auto" && a.RestUntil<=D &&
+                !S.Battles.Any(e=>e.Lead==a.Id || e.To==a.At) &&
+                (!side.Hostile(a.Theatre) || !Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre)))
+            .OrderByDescending(a=>a.Theatre==enemy.Tag)
+            .ThenBy(a=>Distance(a.At,center)*(a.Type is "armor" or "motor"?.58:1)).Take(amount).ToArray();
+        foreach(var a in reserves)
+        {
+            if(a.Theatre==enemy.Tag)continue;
+            a.Theatre=enemy.Tag;
+            a.Route.Clear();a.To=a.Arrive=a.Depart=a.From=0;a.Front=0;
+        }
+        Distribute(side,enemy,edges,reserves,true);
+    }
+
+    private void Distribute(Country side,Country foe,List<Edge> edges,IEnumerable<Army> source,bool assembling)
+    {
+        var units=source.ToArray();
+        if(units.Length==0 || edges.Count==0)return;
+        var cells=edges.Select(e=>e.From).Distinct().ToArray();
+        var used=new Dictionary<int,int>();
+        var waiting=new List<Army>();
+        foreach(var u in units)
+        {
+            int target=u.Route.Count==0?u.At:u.Route[^1];
+            bool placed=cells.Contains(target);
+            bool locked=u.Arrive>D || u.RestUntil>D || u.Route.Count>0 || S.Battles.Any(b=>b.Lead==u.Id);
+            if(locked || placed && used.GetValueOrDefault(target)==0)
+            {
+                if(placed){used[target]=used.GetValueOrDefault(target)+u.Divisions;u.Front=target;}
+                continue;
+            }
+            waiting.Add(u);
+        }
+        int goal=side.Priority>0 && R(side.Priority).Control==foe.Tag?side.Priority:foe.Capital;
+        if(Conflict(side.Tag,foe.Tag)?.For(side.Tag) is {Advancing:true} op)goal=op.Goal;
+        var charges=new double[cells.Length];
+        for(int k=0;k<cells.Length;k++)
+        {
+            int place=cells[k];
+            double ahead=Distance(place,goal);
+            charges[k]=ahead*(assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
+            if(side.Posture=="hold")charges[k]-=R(place).Fort*12;
+        }
+        foreach(var army in waiting)
+        {
+            int pick=0;
+            double least=double.PositiveInfinity;
+            for(int k=0;k<cells.Length;k++)
+            {
+                int id=cells[k];
+                double price=Distance(army.At,id)+charges[k]+used.GetValueOrDefault(id)*(assembling?45:66);
+                if(price>=least)continue;
+                least=price;pick=id;
+            }
+            if(pick==0)continue;
+            if(pick!=army.At)
+            {
+                var path=Route(side,army.At,pick);
+                if(path.Count==0)continue;
+                army.Route=path;
+            }
+            army.Front=pick;
+            used[pick]=used.GetValueOrDefault(pick)+army.Divisions;
+        }
+    }
+}

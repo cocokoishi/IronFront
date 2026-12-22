@@ -166,7 +166,7 @@ public sealed partial class Simulation
             if(manual==null && unit.At!=port)
             {
                 if(unit.Route.Count==0 && unit.To==0)unit.Route=Route(side,unit.At,port);
-                if(unit.Route.Count>0 || unit.To!=0 || Distance(unit.At,port)>450)continue;
+                continue;
             }
             if(manual==null && Weather(target) is "严寒" or "季风")continue;
             side.Convoys=Math.Max(0,side.Convoys-1);

@@ -289,6 +289,7 @@ public sealed partial class Simulation
             var c=C(tag);
             if(c.Active && AI(c))Consider(c);
         }
+        AlertBorders();
         foreach(var c in Active.Where(c=>!Goals.ContainsKey(c.Tag) && AI(c)))
         {
             c.Plan=c.AtWar?"保卫枢纽":c.RubberSupply<.8 || c.SteelSupply<.8?"寻求贸易":"保持国内发展";

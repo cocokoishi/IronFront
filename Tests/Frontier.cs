@@ -1,0 +1,72 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+using static System.Console;
+
+internal static class Frontier
+{
+    internal static int Run(string[] args)
+    {
+        var sim=new Simulation(args.Length>1?int.Parse(args[1]):1936);
+        var stop=Day((args.Length>2?args[2]:"1949")+"-01-01");
+        var side=args.Length>3?args[3]:"GER";
+        var enemy=args.Length>4?args[4]:"SOV";
+        var a=sim.C(side);var b=sim.C(enemy);
+        int battles=0,remote=0,impossible=0,displaced=0,returns=0,voyages=0,walks=0;
+        int last=0;
+        int[] check=side=="GER"?new[]{"莫斯科","斯大林格勒","基辅","明斯克","列宁格勒","华沙","巴黎","斯摩棱斯克"}.Select(s=>Find(s)).ToArray():
+            new[]{"北平","天津","南京","上海","武汉","重庆","广州"}.Select(s=>Find(s)).ToArray();
+        int AtBorder(string country,string against)=>sim.Lands(country).Count(i=>Map[i].Adjacent.Any(j=>sim.R(j).Control==against));
+        double DistanceTo(int point,string country)=>sim.Lands(country).Select(j=>Distance(point,j)).DefaultIfEmpty(9999).Min();
+        bool announced=false;
+        while(sim.D<stop && sim.S.EndDay<0)
+        {
+            sim.Advance(1);
+            foreach(var e in sim.S.Battles.Where(e=>!e.Landing))
+            {
+                if(e.Begin!=sim.D)continue;
+                battles++;
+                var lead=sim.C(e.Attacker).Armies.FirstOrDefault(u=>u.Id==e.Lead);
+                if(lead==null || lead.At!=e.From)remote++;
+                if(!Map[e.From].Adjacent.Contains(e.To))impossible++;
+            }
+            var w=sim.Conflict(side,enemy);
+            foreach(var m in sim.S.Movements.Where(m=>m.Start==sim.D))
+            {
+                if(m.Kind=="return"){returns++;continue;}
+                if(Map[m.From].Adjacent.Contains(m.To)){walks++;continue;}
+                if(Map[m.From].Port && Map[m.To].Port && m.Kind is "transport" or "landing" or "retreat")voyages++;
+                else
+                {
+                    displaced++;
+                    WriteLine($"! {sim.Today} {m.Side} #{m.Id} {Map[m.From].Name} → {Map[m.To].Name} ({Distance(m.From,m.To):0}km)");
+                }
+            }
+            if(sim.D%28!=0)continue;
+            sim.Validate();
+            foreach(var n in sim.S.News.Where(n=>n.Id>last && (n.Actor==side || n.Other==side) &&
+                (n.Severity>=3 || n.Topic is "repulse" or "redirect" or "city" or "capital" or "siege" or "encircle" or "liberate" &&
+                check.Contains(n.At))))
+                WriteLine($"* {Format(n.Day)} {n.Actor}/{n.Other} {n.Topic} {n.Title}");
+            last=sim.S.NextNotice-1;
+            if(w==null)
+            {
+                if(a.Active && b.Active && !announced && sim.Date.Month is 1 or 6)
+                    WriteLine($"{sim.Today} {side} {a.Aim} {a.Pressure:0.00} {a.Divisions}d · {b.Tag} {b.Divisions}d · {a.Rivals.Count} wars {a.Plan}");
+                continue;
+            }
+            announced=true;
+            var units=a.Armies.Where(u=>u.Theatre==enemy).ToArray();
+            var present=units.Where(u=>Map[u.At].Adjacent.Any(i=>sim.R(i).Control==enemy)).ToArray();
+            string attacks=string.Join(" ",sim.S.Battles.Where(e=>e.War==w.Id).Select(e=>
+                $"{(e.Attacker==side?"+":"-")}{Map[e.To].Name}({e.Attack/Math.Max(.1,e.Defense):0.00}/{e.Progress:0.0})"));
+            var nearest=string.Join(" ",check.Take(2).Select(id=>$"{Map[id].Name} {DistanceTo(id,side):0}"));
+            WriteLine($"{sim.Today} {w.EffortA:0}/{w.EffortB:0} units{units.Length} on{present.Length}/{AtBorder(side,enemy)} " +
+                $"held{w.Occupied} goal{Map[w.For(side).Goal].Name} {w.For(side).Preparation:0.00} oil{a.Fuel:0} s{a.Supply:0.00} "+
+                $"vp{a.VictoryLoss:0.00}/{b.VictoryLoss:0.00} {nearest} {a.Posture}/{b.Posture} bs{b.Supply:0.00} bo{b.Fuel:0} " +
+                $"air{Simulation.ReadyPlanes(a):0}/{Simulation.ReadyPlanes(b):0} {attacks}");
+        }
+        WriteLine($"{sim.Today} {sim.S.Ending} active {side}={a.Active} {enemy}={b.Active}");
+        WriteLine($"Field checks · {battles} multi-day starts · {remote} remote leads · {impossible} non-adjacent attacks · {walks} steps · {voyages} voyages · {returns} repatriations · {displaced} invalid relocations");
+        return remote+impossible+displaced>0?2:0;
+    }
+}

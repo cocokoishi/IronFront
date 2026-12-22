@@ -3,6 +3,7 @@ using static IronFront.Core.Catalog;
 using static System.Console;
 
 if(args.FirstOrDefault() is "trace" or "time"){DailyTrace.Run(args);return;}
+if(args.FirstOrDefault()=="frontier"){Environment.ExitCode=Frontier.Run(args);return;}
 if(args.FirstOrDefault()=="commands"){Environment.ExitCode=Vocabulary.Run(args);return;}
 if(args.FirstOrDefault()=="replay"){ Replay.DamagedSaves();Replay.CampaignReplay(args.Length>1?int.Parse(args[1]):1936);return; }
 if(args.FirstOrDefault()=="watch"){ Environment.ExitCode=Watch.Run(args); return; }
@@ -43,6 +44,20 @@ int destination=traveller.To;
 columnCopy.Advance(traveller.Arrive-columnCopy.D);
 Check(traveller.At==destination && traveller.Depart==columnCopy.D && traveller.To!=destination,
     "The first leg and the next departure remain in sync across a mid-march save");
+var crossing=new Simulation(1936,"JAP");
+var tokyo=crossing.Player!;
+var hebei=crossing.C("EHB");
+var republic=crossing.C("CHI");
+var bridge=Origins["EHB"].First(i=>Map[i].Adjacent.Any(j=>Map[j].Tag=="CHI"));
+var gate=Map[bridge].Adjacent.First(i=>Map[i].Tag=="CHI");
+hebei.Autonomy=91;
+Check(crossing.Declare(tokyo,republic,true).Ok && !hebei.Hostile("CHI") &&
+    crossing.Route(tokyo,bridge,gate,true,false).Count==0,
+    "Military passage through a neutral subject does not open an attack route");
+var coalition=new Simulation(1936,"JAP");
+Check(coalition.Declare(coalition.Player!,coalition.C("CHI"),true).Ok &&
+    coalition.C("EHB").Hostile("CHI") && coalition.Route(coalition.Player!,bridge,gate,true,false).SequenceEqual([gate]),
+    "A mobilized border subject makes an actual contiguous front");
 var staffGame=new Simulation(1936,"GER");
 var staff=new Desk(staffGame);
 var hq=staffGame.Player!;

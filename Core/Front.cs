@@ -13,15 +13,20 @@ public sealed partial class Simulation
     private List<Edge> ContactLine(Country a,Country b)
     {
         var result=new List<Edge>(Border(a,b));
-        foreach(var t in Subjects.GetValueOrDefault(a.Tag,[]))
-            if(C(t).Overlord==a.Tag && C(t).Active)result.AddRange(Border(C(t),b));
-        foreach(var side in S.Countries.Values)
-            if(side.Overlord==a.Tag && side.Active && !(Subjects.GetValueOrDefault(a.Tag)?.Contains(side.Tag)??false))
-                result.AddRange(Border(side,b));
+        bool war=a.Hostile(b.Tag);
+        foreach(var subject in S.Countries.Values)
+            if(subject.Overlord==a.Tag && subject.Active && (!war || subject.Hostile(b.Tag)))
+                result.AddRange(Border(subject,b));
+        // Expeditionary forces can attack from an active coalition partner.
+        if(war)foreach(var army in a.Armies)
+        {
+            int from=army.At;
+            if(_holder[from]==a || _holder[from].Overlord==a.Tag || !HostileBase(a,b,from))continue;
+            foreach(int to in Map[from].Adjacent)
+                if(_holder[to]==b && !result.Contains(new(from,to)))result.Add(new(from,to));
+        }
         return result;
     }
-    private static readonly Dictionary<string,string[]> Subjects=new(){
-        ["ENG"]=["RAJ","MAL"], ["JAP"]=["MAN","EHB"], ["USA"]=["PHI"], ["HOL"]=["INS"] };
 
     private void Assign(Country c,List<Theatre> all)
     {
@@ -53,7 +58,9 @@ public sealed partial class Simulation
         }
         foreach(var a in c.Armies)
         {
-            if(a.Order!="auto" && assigned.ContainsKey(a.Theatre))
+            if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
+                !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1)continue;
+            if((a.Order!="auto" || S.Battles.Any(b=>b.Lead==a.Id)) && assigned.ContainsKey(a.Theatre))
             {
                 assigned[a.Theatre]+=a.Divisions;
                 continue;
@@ -75,19 +82,7 @@ public sealed partial class Simulation
             var edges=t.Edges(c.Tag);
             if(edges.Count==0)continue;
             var other=t.War.Other(c.Tag);
-            var taken=new HashSet<int>();
-            foreach(var army in c.Armies.Where(a=>a.Order=="auto" && a.Theatre==other))
-            {
-                if(army.Arrive>D || army.Route.Count>0 || army.RestUntil>D)continue;
-                if(edges.Any(e=>e.From==army.At)){taken.Add(army.At);continue;}
-                int best=edges.Select(e=>e.From).Distinct().MinByOrDefault(i=>
-                    Distance(army.At,i)+(taken.Contains(i)?510:0)-Map[i].Value*9);
-                if(best==0)continue;
-                taken.Add(best);
-                army.Front=best;
-                var path=Route(c,army.At,best);
-                if(path.Count>0)army.Route=path;
-            }
+            Distribute(c,C(other),edges,c.Armies.Where(a=>a.Order=="auto" && a.Theatre==other),false);
         }
     }
 
@@ -180,7 +175,7 @@ public sealed partial class Simulation
         return Math.Pow(place.Difficulty,.7)*river*fort*urban;
     }
 
-    private bool Ordered(Country c,string other) => c.Armies.Any(a=>a.Theatre==other && a.Executing);
+    private bool Ordered(Country c,string other) => c.Armies.Any(a=>a.Theatre==other && a.Executing && a.Order is "attack" or "plan" or "front");
     private bool Attacking(Country c,string other) => Ordered(c,other) || AI(c) && c.Posture!="hold"
         || !c.Auto && c.Armies.Any(a=>a.Theatre==other && a.Order=="auto") && c.Decisions.Contains("delegate");
 
@@ -241,39 +236,44 @@ public sealed partial class Simulation
         bool manual=Ordered(a,b.Tag);
         int groups=a.Armies.Count(u=>u.Theatre==b.Tag && u.RestUntil<=D);
         if(groups==0)return;
-        int limit=Math.Clamp((int)Math.Ceiling(Math.Sqrt(groups)*.91),1,6);
-        if(a.Posture=="rapid" && groups>=4)limit++;
+        int limit=Math.Clamp((int)Math.Ceiling(Math.Sqrt(groups)*1.33),1,11);
+        if(a.Posture=="rapid" && groups>=4)limit+=2;
         if(a.Posture=="cautious")limit=Math.Max(1,limit-1);
         var plan=w.For(a.Tag);
-        if(plan.Advancing && !manual)limit=Math.Min(limit,3);
+        if(plan.Advancing && !manual)limit=Math.Min(limit,7);
         var engaged=S.Battles.Where(k=>k.Attacker==a.Tag && k.War==w.Id).ToList();
         if(engaged.Count>=limit)return;
-        var orders=a.Armies.Where(u=>u.Theatre==b.Tag && u.Executing && u.Objective>0 && u.RestUntil<=D).ToArray();
+        bool free=AI(a) || a.Decisions.Contains("delegate");
+        var available=a.Armies.Where(u=>u.Theatre==b.Tag && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
+            u.Strength>.09 && (u.Order=="auto" && free || u.Executing && u.Order is "plan" or "attack" or "front") &&
+            !S.Battles.Any(k=>k.Lead==u.Id)).ToLookup(u=>u.At);
         var candidates=new List<(Edge edge,double score,Army lead)>();
         foreach(var e in edges)
         {
-            if(S.Battles.Any(s=>s.To==e.To) || (!manual && !Ready("rest/"+a.Tag+"/"+e.To,36)))continue;
-            var order=orders.FirstOrDefault(u=>u.Objective==e.To && u.At==e.From);
-            var near=orders.FirstOrDefault(u=>u.At==e.From && u.Order is "plan" or "front");
-            bool selected=order!=null || near!=null;
-            if(!selected && !AI(a) && !a.Decisions.Contains("delegate"))continue;
-            var group=order??near??a.Armies.Where(u=>u.Theatre==b.Tag && u.Order=="auto" && u.RestUntil<=D &&
-                u.Strength>.14 && u.Org>.17 && !engaged.Any(k=>k.Lead==u.Id)).MaxBy(u=>UnitWeight(u)/(1+Distance(u.At,e.From)*.005));
+            if(!available.Contains(e.From) || !HostileBase(a,b,e.From) ||
+                S.Battles.Any(s=>s.To==e.To) || (!manual && !Ready("rest/"+a.Tag+"/"+e.To,20)))continue;
+            var stationed=available[e.From];
+            var chosen=stationed.FirstOrDefault(u=>u.Order=="attack" && u.Objective==e.To)
+                ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && u.Route.Count==0);
+            bool selected=chosen!=null;
+            var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(UnitWeight);
             if(group==null)continue;
-            double far=Distance(group.At,e.From);
-            if(!selected && far>750 && !Map[e.From].Port && !a.Armies.Any(u=>Distance(u.At,e.From)<550))continue;
             var p=Map[e.To];
             int goal=selected?group.Objective:plan.Advancing?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
             int flanks=p.Adjacent.Count(i=>R(i).Control==a.Tag);
             double value=p.Value*1.3+(p.Capital?5:0)+(p.Flags.Contains('o') && a.Consumption>Extraction(a,"oil")?7:0);
-            double score=value+Math.Clamp(closer*.031,-6,6)+flanks*1.75-Obstacle(a,b,e.To)*3.9-
-                Math.Min(4,far*.004)+SupplyAt(a,e.From)*4+Range(0,2.8);
+            double approach=goal>0?Math.Exp(-Distance(e.To,goal)/410):0;
+            double defense=Obstacle(a,b,e.To);
+            double score=value+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
+                SupplyAt(a,e.From)*4+Range(0,1.7)+approach*10;
+            if(e.To==goal)score+=22;
+            if(group.Type is "armor" or "motor" && a.Posture=="rapid")score+=1.4;
             if(plan.Advancing && !selected)
             {
                 double sector=Sector(plan,e.To);
                 if(sector<.17 && p.Tag!=a.Tag)continue;
-                score+=sector*22+Math.Clamp(closer*.047,-8,8);
+                score+=sector*18+Math.Clamp(closer*.094,-9,9);
                 if(e.To==goal)score+=50;
             }
             if(p.Tag==a.Tag)score+=3;
@@ -286,7 +286,7 @@ public sealed partial class Simulation
         {
             double Priority((Edge edge,double score,Army lead) item)
             {
-                double penalty=engaged.Count==0?0:Math.Max(0,280-engaged.Min(k=>Distance(k.To,item.edge.To)))*.05;
+                double penalty=engaged.Count==0?0:Math.Max(0,132-engaged.Min(k=>Distance(k.To,item.edge.To)))*.024;
                 return item.score-penalty;
             }
             var selected=candidates.MaxBy(Priority);

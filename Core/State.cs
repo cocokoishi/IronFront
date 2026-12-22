@@ -161,7 +161,7 @@ public sealed class Engagement
     public double Progress, Attack, Defense, Supply, Terrain, LossA, LossB, Km;
     public bool Landing;
 }
-public sealed class Movement { public int Id, From, To, End, Start; public string Side = ""; }
+public sealed class Movement { public int Id, From, To, End, Start; public string Side = "", Kind = "march"; }
 public sealed class Strike { public string Side = "", Target = "", Kind = ""; public int At, Day; public double Damage; }
 public sealed class Relation
 {
