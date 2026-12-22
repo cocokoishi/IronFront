@@ -38,3 +38,9 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 * 投影为纬度 84°N 至 60°S、经线等间距的矩形图。极地、殖民地、部分争议区、微型岛屿与军阀边界有简化，港口或交通枢纽会取代过小的地块。省区由城市种子和扰动的最近点剖分生成，不是法定省界。少数历史地名可能使用现代译名。
 
 使用 Python 3.12、NumPy 1.26、SciPy 1.11 与 Pillow 10.2，从仓库根目录执行 `python3 Tools/atlas.py`。脚本在 .cache 内下载并核对源数据，生成 Data/Atlas.json 与 Assets/Map 中两份 GZip 压缩的 8192 × 4608 双字节栅格。Territory 为小端序省区号，Surface 两字节分别表示地形明暗和环境色。渲染器在运行中根据控制权动态重绘。
+
+### 三维地形
+
+[NOAA ETOPO1 Ice Surface](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/tiled/) 采用格网点配准的 1 弧分双字节公开高程数据。[NOAA 对公有领域数据的说明](https://www.ngdc.noaa.gov/mgg/global/dem_faq.html)适用于本数据集。原始资料请参见 Amante & Eakins (2009), ETOPO1 1 Arc-Minute Global Relief Model, [doi:10.7289/V5C8276M](https://doi.org/10.7289/V5C8276M)。
+
+运行 `python3 Tools/elevation.py` 可单独重建 Assets/Map/Height.bin。对每个顶点周围 5 × 5 个高程样本取平均并用 25 米为单位量化。地形纵向夸张便于用户在战略尺度分辨山脉。亚海平面地表按海平面处理，沿海的极小地块受战略地图分辨率限制。
