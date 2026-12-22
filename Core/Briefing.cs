@@ -65,7 +65,7 @@ public sealed partial class Desk
 
     public static readonly Dictionary<string,string[]> Topics = new()
     {
-        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","article ID","history [N]","why [TAG]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
+        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
         ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
@@ -131,7 +131,7 @@ public sealed partial class Desk
 
     private Reply Brief(string verb)
     {
-        Country? side=_args.Length>1 && verb is "status" or "why" or "relations" or "armies" or "map" ? NationAt(1) : Game.Player;
+        Country? side=_args.Length>1 && verb is "status" or "why" or "explain" or "operations" or "relations" or "armies" or "map" ? NationAt(1) : Game.Player;
         switch(verb)
         {
             case "help" or "?" or "commands":
@@ -152,9 +152,20 @@ public sealed partial class Desk
             case "path":
                 var route=Game.Route(Me,Loc(1),Loc(2),true);
                 return route.Count>0?Reply.Yes(string.Join(" → ",route.Select(i=>Map[i].Name)),route):Reply.No("路线不可达");
+            case "objectives":
+                var opponent=NationAt(1);
+                var planner=_args.Length>2?NationAt(2):Me;
+                var ranked=Game.Objectives(planner,opponent).Take(20).ToArray();
+                return Reply.Yes(ranked.Length==0?"没有可达的经济目标":string.Join("\n",ranked.Select(o=>
+                    $"{o.Score:0.0} · #{o.At} {o.Name} · {o.Reason}")),ranked);
+            case "operations":
+                var command=side??Me;
+                var plans=Game.Fighting.Where(w=>w.Involves(command.Tag)).Select(w=>w.For(command.Tag)).Where(x=>x.Active).ToArray();
+                return Reply.Yes(plans.Length==0?"暂无集中进攻计划":string.Join("\n",plans.Select(op=>
+                    $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}")),Game.OperationsOf(command));
             case "why" or "explain":
                 var c=side??Me;
-                return Reply.Yes(c.Plan+" · "+c.PlanReason,new{c.Plan,c.Aim,c.PlanReason,c.Pressure,c.LastAction,alternatives=Game.Assess(c)});
+                return Reply.Yes(c.Plan+" · "+c.PlanReason,new{c.Plan,c.Aim,c.PlanReason,c.Pressure,c.LastAction,operations=Game.OperationsOf(c),alternatives=Game.Assess(c)});
             case "armies" or "army":
                 var units=(side??Me).Armies;
                 return Reply.Yes(string.Join("  ",units.Select(a=>$"#{a.Id} {a.Divisions}师 {Map[a.At].Name}")),units);

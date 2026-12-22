@@ -269,6 +269,22 @@ public partial class IronFront
         foreach(var b in S.Battles)
             if(VisibleMap.HasPoint(_map.Project(b.To)))Arrow(_map.Project(b.From),_map.Project(b.To),
                 b.Attacker==S.Player?Green:Op(Red,.91f),b.Landing);
+        foreach(var war in Game.Fighting)
+        foreach(var tag in new[]{war.A,war.B})
+        {
+            var plan=war.For(tag);
+            if(!plan.Active || plan.Staging<=0 || S.Player!=tag && (_map.Mode!=5 || Player!=null && S.Fog && !Game.Allies(Player,Game.C(tag))))continue;
+            Vector2 end=_map.Project(plan.Goal);
+            if(!VisibleMap.HasPoint(end))continue;
+            var ink=plan.Advancing?Red:Gold;
+            Arrow(_map.Project(plan.Staging),end,ink,!plan.Advancing);
+            Ring(end.X,end.Y,25,ink,2);
+            string note=AtName(plan.Goal)+"   "+plan.Stage+"   "+plan.Preparation.ToString("P0");
+            float x=end.X-98,y=end.Y+31;
+            Bevel(x,y,196,27,Ink,ink);
+            CenterText(x+4,y+3,188,note,14,Paper);
+            HitArea(Rect(x,y,196,27),"战役计划",()=>Select(plan.Goal),plan.Reason);
+        }
         if(Player==null)return;
         foreach(var a in Player.Armies.Where(u=>u.Order!="auto" || u.Id==_army))
         {

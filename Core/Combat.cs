@@ -74,6 +74,18 @@ public sealed partial class Simulation
         }
         double concentration=1+Math.Min(.25,nearby*.012);
         double reserves=1+Math.Min(.33,garrison*.015);
+        var offensive=w.For(a.Tag);
+        var response=w.For(b.Tag);
+        if(!e.Landing && offensive.Advancing)
+        {
+            // The operational reserve is committed to fewer simultaneous
+            // engagements, leaving less support for the unselected sectors.
+            double bulk=Limit(left/145)*Limit((a.Divisions-8)/65.0);
+            double direction=Sector(offensive,to);
+            concentration*=.83+bulk*1.32*direction;
+            attackSupply=Limit(attackSupply+.15*direction*FuelReadiness(a));
+        }
+        if(!e.Landing && response.Advancing)reserves*=.84+.25*Sector(response,to);
         if(a.Priority==to)concentration*=1.15;
         if(b.Priority==to)reserves*=1.17;
         if(lead.Order is "plan" or "attack" && lead.Executing)concentration*=1.14;
@@ -130,6 +142,13 @@ public sealed partial class Simulation
         else if((duration>=12 && e.Progress<.045) || duration>(w.Type=="civil"?196:84) || lead.Org<.12 || lead.Strength<.09)
         {
             w.Repulses++;
+            if(!e.Landing)
+            {
+                if(to==b.Capital)offensive.CapitalHeld=true;
+                if(offensive.Advancing && to==offensive.Goal)
+                    Finish(offensive,a,At(to)+"战役受阻");
+                offensive.Setbacks++;offensive.LastFailure=D;
+            }
             S.Timers["rest/"+a.Tag+"/"+to]=D;
             lead.RestUntil=D+8;
             if(e.Landing){a.Convoys=Math.Max(0,a.Convoys-3);w.Siege*=.53;}

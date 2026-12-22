@@ -126,6 +126,8 @@ public sealed class War
     public bool Naval, Eastern;
     public int Occupied, HighWater, Repulses;
     public Dictionary<string,int> Milestones = [];
+    public Offensive PlanA=new(), PlanB=new();
+    public Offensive For(string tag)=>tag==A?PlanA:PlanB;
     [JsonIgnore] public bool Active => End < 0;
     public bool Involves(string t) => A == t || B == t;
     public string Other(string t) => A == t ? B : A;

@@ -216,6 +216,7 @@ public sealed partial class Simulation
         w.EffortA=strengthA;w.EffortB=strengthB;
         Entrench(a,left);Entrench(b,right);
         double lead=strengthA/strengthB;
+        Direction(w,a,b,left,lead);Direction(w,b,a,right,1/lead);
         w.Momentum=w.Momentum*.72+Math.Clamp(Math.Log(lead),-2,2)*.28;
         if(!w.Active)return;
         bool forward=left.Count>0 && Attacking(a,b.Tag);
@@ -226,6 +227,8 @@ public sealed partial class Simulation
         double y=reverse ? AttackFactor(b,a)/lead/right.Min(e=>Obstacle(b,a,e.To)):0;
         if(forward && left.All(e=>R(e.To).Fort>=4) && x<2.45)x=0;
         if(reverse && right.All(e=>R(e.To).Fort>=4) && y<2.45)y=0;
+        if(w.PlanA.Advancing)x*=1.28;
+        if(w.PlanB.Advancing)y*=1.28;
         if(Ordered(a,b.Tag))x+=3;
         if(Ordered(b,a.Tag))y+=3;
         if(x>.76 && (x>=y || x>1.05)) Launch(w,a,b,left,x);
@@ -245,6 +248,8 @@ public sealed partial class Simulation
         int limit=Math.Clamp((int)Math.Ceiling(Math.Sqrt(groups)*.91),1,6);
         if(a.Posture=="rapid" && groups>=4)limit++;
         if(a.Posture=="cautious")limit=Math.Max(1,limit-1);
+        var plan=w.For(a.Tag);
+        if(plan.Advancing && !manual)limit=Math.Min(limit,3);
         var engaged=S.Battles.Where(k=>k.Attacker==a.Tag && k.War==w.Id).ToList();
         if(engaged.Count>=limit)return;
         var orders=a.Armies.Where(u=>u.Theatre==b.Tag && u.Executing && u.Objective>0 && u.RestUntil<=D).ToArray();
@@ -262,12 +267,19 @@ public sealed partial class Simulation
             double far=Distance(group.At,e.From);
             if(!selected && far>750 && !Map[e.From].Port && !a.Armies.Any(u=>Distance(u.At,e.From)<550))continue;
             var p=Map[e.To];
-            int goal=selected?group.Objective:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
+            int goal=selected?group.Objective:plan.Advancing?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
             int flanks=p.Adjacent.Count(i=>R(i).Control==a.Tag);
             double value=p.Value*1.3+(p.Capital?5:0)+(p.Flags.Contains('o') && a.Consumption>Extraction(a,"oil")?7:0);
             double score=value+Math.Clamp(closer*.031,-6,6)+flanks*1.75-Obstacle(a,b,e.To)*3.9-
                 Math.Min(4,far*.004)+SupplyAt(a,e.From)*4+Range(0,2.8);
+            if(plan.Advancing && !selected)
+            {
+                double sector=Sector(plan,e.To);
+                if(sector<.17 && p.Tag!=a.Tag)continue;
+                score+=sector*22+Math.Clamp(closer*.047,-8,8);
+                if(e.To==goal)score+=50;
+            }
             if(p.Tag==a.Tag)score+=3;
             if(a.Priority==e.To || selected)score+=100;
             if(p.Tag!=b.Tag && p.Tag!=a.Tag && IsOverseas(b,p.Id))score-=6;

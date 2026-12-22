@@ -94,7 +94,13 @@ public partial class IronFront
             Button(Left,407,Pane,44,auto?"自动作战 · 已开启":"委托参谋部主动进攻",()=>RunFor("delegate"),"不覆盖手动命令",auto,"army");
             Small(Left,465,"未委托时，未编入计划的部队只自动防守。",Muted,Pane);
             Button(Left,516,Pane,42,c.Priority>0?"主攻方向 · "+AtName(c.Priority):"在地图上指定主攻方向",()=>Order("priority"),active:_order=="priority");
+            var op=Game.Fighting.Where(w=>w.Involves(c.Tag)).Select(w=>w.For(c.Tag)).FirstOrDefault(p=>p.Active);
             Button(Left,570,Pane,36,"清除主攻方向",c.Priority>0?()=>RunFor("priority off"):null,size:16);
+            if(op!=null)
+            {
+                Small(Left,613,$"{op.Stage}  {op.Preparation:P0}   ·   {AtName(op.Staging)} → {AtName(op.Goal)}",Gold,Pane);
+                Meter(Left,638,Pane,5,op.Preparation,Brass);
+            }
             Section(Left,647,Pane,"军事学说","20 XP");
             string[] types=["机动","纵深","步兵","筑垒","制海","游击"];
             Selector(695,types,d=>{if(c.Doctrine!=d)RunFor("doctrine "+d);},c.Doctrine,3,44);

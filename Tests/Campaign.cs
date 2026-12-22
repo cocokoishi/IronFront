@@ -58,6 +58,8 @@ internal static class Campaign
         string trade=string.Join(" ",sim.S.Agreements.Where(a=>a.A=="GER" && a.Kind=="trade" && a.Goods=="oil")
             .Select(a=>$"{a.B}:{a.Delivered:0.0}/{a.Amount:0.0}"));
         var line=sim.S.Battles.Where(b=>b.War==east?.Id).Select(b=>$"{b.Attacker}{sim.At(b.To)}{b.Attack/Math.Max(.1,b.Defense):0.0}");
+        if(east is {PlanA.Active:true})
+            Console.Error.WriteLine($"# {sim.Today} {sim.At(east.PlanA.Staging)} → {sim.At(east.PlanA.Goal)} {east.PlanA.Stage} {east.PlanA.Preparation:P0} {east.PlanA.Setbacks} {east.PlanA.Reason}");
         Console.Error.WriteLine($"{sim.Today} {g.Posture,-8} oil {g.Fuel,6:0} extract {Simulation.Extraction(g,"oil"),5:0.0}"+
             $" demand {g.Consumption,5:0.0} synth {g.StoredOil:0.0} sea {g.SeaAccess:0.00} supply {g.Supply:0.00}"+
             $" vp {g.VictoryLoss:0.00} {east?.Occupied??0} {east?.EffortA:0}/{east?.EffortB:0} {trade} | {string.Join(' ',line)}");

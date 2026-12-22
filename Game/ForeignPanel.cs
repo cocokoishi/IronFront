@@ -43,6 +43,18 @@ public partial class IronFront
             string aim=b.Aim==""?"暂无行动":Catalog.Name(b.Aim)+"    "+b.Pressure.ToString("P0");
             KeyValue(492,"行动准备",aim);
             Meter(Left,533,Pane,7,b.Pressure,Brass);
+            var operation=Game.Fighting.Where(w=>w.Involves(b.Tag)).Select(w=>w.For(b.Tag)).FirstOrDefault(op=>op.Active);
+            if(operation!=null)
+            {
+                Section(Left,567,Pane,"陆上主攻方向","OPERATIONS");
+                Button(Left,613,Pane,42,AtName(operation.Staging)+"  →  "+AtName(operation.Goal),
+                    ()=>{SetMode(5);CenterOn(operation.Goal);},"显示作战地区",glyph:"target");
+                KeyValue(663,operation.Stage,operation.Preparation.ToString("P0"));
+                Meter(Left,700,Pane,6,operation.Preparation,Brass);
+                Para(Left,728,Pane,operation.Reason,16,White,3);
+                Small(Left,818,$"累计投入燃料 {operation.FuelCost:N0}",Muted,Pane);
+                return;
+            }
             Section(Left,567,Pane,"其他目标","ASSESSMENT");
             var options=Game.Assess(b);
             int first=LimitPage(options.Length,3);
