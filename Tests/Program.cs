@@ -45,6 +45,7 @@ var staffGame=new Simulation(1936,"GER");
 var staff=new Desk(staffGame);
 var hq=staffGame.Player!;
 Check(staffGame.Active.All(c=>c.Officers.Count==12 && c.Officers.Select(o=>o.Name).Distinct().Count()==12 &&
+    c.Officers.Select(o=>o.Portrait).Distinct().Count()==12 &&
     c.Armies.All(a=>Simulation.Commander(c,a)!=null)),"Every deployed army has a named staff officer");
 Check(staff.Run("assign 1,2 1").Ok && !staff.Run("assign 3,4,5 1").Ok && Simulation.Assigned(hq,1)==12,
     "Officer capacity applies before changing assignments");

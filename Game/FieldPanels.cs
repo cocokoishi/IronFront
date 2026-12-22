@@ -184,11 +184,19 @@ public partial class IronFront
     }
     private void UnitPane()
     {
+        if(_team.Count>1){GroupPanel();return;}
         if(Unit is not {} a){Small(Left,260,"该部队已不在编制内。");Button(Left,320,Pane,47,"查看陆军",()=>Panel("military"));return;}
         var c=Side;
-        LabelAt(Left,191,a.Name,22,Paper,300,_bold);
+        if(Simulation.Commander(c,a) is {} captain)
+        {
+            Portrait(captain,Rect(Left,182,61,74));
+            RankPips(Left+30,247,captain.Rank);
+        }
+        else Badge(5,Left+31,214,40);
+        HitArea(Rect(Left,182,65,75),"军官档案",()=>OpenStaff(a.Leader),"查看军官、调整隶属、下达限时命令");
+        LabelAt(Left+76,187,a.Name,21,Paper,236,_bold);
         Right(End,195,"#"+a.Id,17,Brass,_mono,88);
-        Small(Left,230,$"{a.Divisions} 师   /   {K(a.Men)} 人    ·    "+Map[a.At].Name,White,Pane);
+        Small(Left+76,225,$"{a.Divisions} 师    {K(a.Men)} 人  ·  "+Map[a.At].Name,White,Pane-76);
         void Bar(int top,string name,double value)
         {
             Small(Left,top,name,Muted);

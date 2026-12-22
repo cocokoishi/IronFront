@@ -44,7 +44,7 @@ public sealed partial class Simulation
             Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
                 Useful(c.Rubber) && Useful(c.Steel),"物资数量");
             Need(c.Officers.Count==12 && c.CommandPower is >=0 and <=100 &&
-                c.Officers.Select((o,i)=>o.Id==i+1 && o.Portrait is >=0 and <24 && o.Rank is >=1 and <=5 &&
+                c.Officers.Select((o,i)=>o.Id==i+1 && o.Portrait is >=0 and <48 && o.Rank is >=1 and <=5 &&
                     Specialties.ContainsKey(o.Trait) && (o.Ability=="" || Directives.ContainsKey(o.Ability)) &&
                     Useful(o.Merit) && o.Until>=0 && o.Cooldown>=o.Until && o.Engagements>=0).All(v=>v),"军官档案");
             Need(c.Armies.All(a=>a.Leader>=0 && a.Leader<=c.Officers.Count && a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&

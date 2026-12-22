@@ -52,7 +52,7 @@ public partial class IronFront
             RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled
         };
         AddChild(_hudBuffer);
-        _controls=new Control{Name="Instruments",Size=Full.Size,MouseFilter=MouseFilterEnum.Ignore};
+        _controls=new Control{Name="Instruments",TextureFilter=TextureFilterEnum.LinearWithMipmaps,Size=Full.Size,MouseFilter=MouseFilterEnum.Ignore};
         _hudBuffer.AddChild(_controls);
         _controls.Draw+=DrawCachedUi;
         _composite=new TextureRect
@@ -61,6 +61,8 @@ public partial class IronFront
             TextureFilter=TextureFilterEnum.Nearest,Texture=_hudBuffer.GetTexture(),MouseFilter=MouseFilterEnum.Ignore,Visible=false,
             Material=new CanvasItemMaterial {BlendMode=CanvasItemMaterial.BlendModeEnum.PremultAlpha}
         };
+        _signals=new Node2D{Name="FieldOrders"};
+        AddChild(_signals);_signals.Draw+=DrawSignals;
         AddChild(_composite);
         _annotations=new Node2D {Name="MapLocator",Visible=false};
         AddChild(_annotations);
@@ -88,6 +90,7 @@ public partial class IronFront
         Material=UseChart?_format:null;
         TextureFilter=UseChart?TextureFilterEnum.Nearest:TextureFilterEnum.Linear;
         _composite.Visible=use;_annotations.Visible=use;
+        _signals.Visible=use;if(use)_signals.QueueRedraw();
         if(!use)return;
         _hudBuffer.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
         _controls.QueueRedraw();
@@ -130,7 +133,7 @@ public partial class IronFront
     private void MapChanged()
     {
         QueueRedraw();
-        if(Buffered)_annotations.QueueRedraw();
+        if(Buffered){_signals.QueueRedraw();_annotations.QueueRedraw();}
     }
     private void UpdateTargets()
     {
@@ -162,7 +165,7 @@ public partial class IronFront
         else if(HasMap)DrawCartography();
         else DrawTitle();
         if(buffered){UpdateTargets();return;}
-        DrawControls();
+        DrawSignals();DrawControls();
         _hoverIndex=HitAt(_pointer);
         DrawAnnotations();
     }
@@ -179,7 +182,14 @@ public partial class IronFront
     private void DrawControls()
     {
         if(_screen==Screen.Setup)DrawSetup();
-        if(_screen==Screen.Campaign && !_atlasOnly){Hud();SidePanel();}
+        if(_screen==Screen.Campaign && !_atlasOnly)
+        {
+            Hud();
+            _hitShift=new(-MathF.Round(223*(1-Slide)),0);
+            _pen.DrawSetTransform(_hitShift);
+            SidePanel();
+            _pen.DrawSetTransform(Vector2.Zero);_hitShift=Vector2.Zero;
+        }
         if(_modal!="")
         {
             _targets.Clear();HitArea(Full,"");
@@ -195,7 +205,7 @@ public partial class IronFront
             MiniLocator();
             if(UseChart && _hoverIndex>=0 && _hoverIndex<_mapHits.Count)
                 _pen.DrawRect(_mapHits[_hoverIndex].Rect,Gold,false,1.5f);
-            if(UseChart && Unit!=null && _order!="")Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+            if(UseChart && Unit!=null && _order is not ("" or "line"))Arrow(_map.Project(Unit.At),_pointer,Paper,true);
         }
         if(_toastShown && _now<_notifyEnd)
         {

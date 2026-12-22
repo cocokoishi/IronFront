@@ -164,6 +164,7 @@ public partial class IronFront : Control
         if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
+        _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
         _map.Selected=-1;
         _atlasOnly=initial && Has("atlas");
@@ -181,7 +182,7 @@ public partial class IronFront : Control
         if(initial && Has("panel"))
         {
             Panel(Opt("panel"));
-            if(_panel=="army" && Side.Armies.Count>0)_army=Side.Armies[0].Id;
+            if(_panel=="army" && Side.Armies.Count>0){_army=Side.Armies[0].Id;_team.Add(_army);}
             _tab=int.Parse(Opt("tab","0"));
         }
         if(initial && Has("sea") && Oceans.Zone(Opt("sea")) is {} water)
@@ -232,7 +233,7 @@ public partial class IronFront : Control
             if(previous!="")Modal(previous);
         }
         else if(_atlasOnly)ToggleAtlas();
-        else if(_order!=""){_order="";Notify("已取消地图指令");}
+        else if(_order!=""){_lineStart=0;_selecting=_drawingLine=false;_order="";Notify("已取消地图指令");}
         else if(_panel!="")Panel("");
         else if(_screen==Screen.Campaign)Modal("pause");
         else if(_screen==Screen.Setup)
@@ -251,9 +252,11 @@ public partial class IronFront : Control
     {
         if(name!="" && _screen!=Screen.Campaign)return;
         if(name!="" && _atlasOnly)ToggleAtlas();
+        if(_panel!=name && name!="")_rise=_now;
         _panel=name;_tab=_page=_offset=0;_category="";_order="";
         if(name=="industry")_mix=[..Side.Production];
-        if(name!="army")_army=0;
+        if(name is not ("army" or "command")){_army=0;_team.Clear();}
+        _lineStart=0;_selecting=false;
         if(_map!=null)
         {
             _map.Selected=name=="area" || name is "industry" or "build"?_area:-1;
@@ -337,6 +340,8 @@ public partial class IronFront : Control
     private void AfterTurn()
     {
         if(!HasMap)return;
+        _team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
+        if(_army!=0 && Unit==null)_army=_team.FirstOrDefault();
         if(Player is {Defeated:true} && _modal!=""){RequestRedraw();return;}
         var eventLog=S.News.AsEnumerable().Reverse().TakeWhile(x=>x.Id>_seen).ToArray();
         _seen=S.NextNotice-1;
@@ -431,6 +436,7 @@ public partial class IronFront : Control
         if(_toastShown && _now>=_notifyEnd){_toastShown=false;MapChanged();}
         if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;MapChanged();}
         Refresh();
+        AnimateUi();
         DiagnosticsFrame();
         DriveGui();
     }

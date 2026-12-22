@@ -42,8 +42,12 @@ public sealed partial class Simulation
     // Portrait and name choices are presentation data. They never draw from
     // the campaign RNG or change a recruitment date.
     private static readonly int[][] Galleries=[
-        [0,1,2,3,4,5],[6,7,8,9,10,11],[12,14,15,16,17,13],
-        [18,19,20,23],[21,22],[10,8,11,7,6,9]
+        [0,1,2,3,4,5,14,15,12,16,11,8],
+        [6,7,8,9,10,11,2,4,12,14,15,17],
+        [12,14,15,16,17,13,2,4,1,5,3,0],
+        [24,25,26,27,28,29,30,31,32,33,34,35],
+        [36,37,38,39,40,41,42,43,44,45,46,47],
+        [10,8,11,7,6,9,2,4,14,16,20,33]
     ];
     private static void Staff(Country c)
     {
@@ -55,7 +59,7 @@ public sealed partial class Simulation
         {
             c.Officers.Add(new Officer {
                 Id=i+1,Name=list.names[(i+shift)%12],Rank=i<2?3:i<6?2:1,
-                Portrait=faces[(i+shift)%faces.Length],Trait=keys[i%keys.Length]
+                Portrait=faces[i/6*6+(i+shift)%6],Trait=keys[i%keys.Length]
             });
         }
     }

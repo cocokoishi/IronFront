@@ -44,14 +44,25 @@ public partial class IronFront
             }
             DrawTitles();
         }
-        if(_area>0 && _screen==Screen.Campaign && _panel is "army" or "area" or "build")
+        if(_area>0 && _screen==Screen.Campaign && _panel is "area" or "build")
         {
             var pt=_map.Project(_area);Ring(pt.X,pt.Y,16,Gold,2.2f);
-            if(_panel=="army")Ring(pt.X,pt.Y,21,Op(Gold,.66f),1);
         }
         if(_screen==Screen.Campaign && !_atlasOnly)DrawOrders();
         if(_map.Zoom>.36f && _showNames)
         {
+            if(_map.Zoom>=1.78f)
+            {
+                // Reserve the actual dots before placing labels. At strategic
+                // scale, adjacent capitals and rail junctions can be closer
+                // together than the width of either name.
+                foreach(var p in Hubs)
+                {
+                    if(p.Value<6 && !p.Capital)continue;
+                    var pos=_map.Project(p.Id);
+                    if(VisibleMap.HasPoint(pos))_labels.Add(Rect(pos.X-6,pos.Y-6,12,12));
+                }
+            }
             foreach(var c in Game.Active)
             {
                 if(c.Capital<=0 || _map.Zoom<1.06f && !c.Def.GreatPower && c!=Side)continue;
@@ -99,8 +110,8 @@ public partial class IronFront
            Game.Controller(p.Id).Armies.Any(a=>a.At==p.Id) && (_map.Mode!=WarTable.NavalMode))
         {
             var berth=_field.Berth(p.Id);
-            var animal=_map.Project(berth.X,berth.Y,_map.Ground(berth.X,berth.Y));
-            var delta=new Vector2(animal.X<x?1:-1,-.2f).Normalized()*Math.Clamp(_map.Zoom*2.36f,10,29);
+            var station=_map.Project(berth.X,berth.Y,_map.Ground(berth.X,berth.Y));
+            var delta=new Vector2(station.X<x?1:-1,-.2f).Normalized()*Math.Clamp(_map.Zoom*2.36f,10,29);
             _pen.DrawLine(loc,loc+delta,Op(Black,.81f),2.9f,true);
             _pen.DrawLine(loc,loc+delta,Op(Paper,.76f),1.1f,true);
             loc+=delta;x=loc.X;y=loc.Y;
@@ -123,7 +134,7 @@ public partial class IronFront
             Dot(x+1,y+1,r+1.1f,Op(Black,.46f));
             Dot(x,y,r,Paper);Dot(x,y+.55f,r-.78f,Black);
             Dot(x-.8f,y-1,r*.57f,Steel);Dot(x-1.25f,y-1.65f,r*.29f,White);
-            if(_map.Mode==0 && _map.Zoom<2.32f)return;
+            if(_map.Mode==0 && _map.Zoom<(p.Value>=7?1.77f:2.32f))return;
         }
         if(p.Port && _map.Zoom>2.7f && _map.Mode!=0)Icon("navy",x-11,y+6,12,Op(White,.85f));
         int fs=capital?16:p.Value>=5?15:13;
@@ -132,21 +143,31 @@ public partial class IronFront
         var w=Measure(_zh,fs,label)+6;
         float margin=capital?14:9;
         bool left=_map.Zoom>3.15f && x<_map.Project(p.Id).X;
-        Rect2 spot=Rect(left?x-w-margin:x+margin,y-11,w,22);
-        if(!Reserve(spot))
+        float near=left?x-w-margin:x+margin,far=left?x+margin:x-w-margin;
+        Rect2 spot=default;
+        foreach(var option in new[]{Rect(near,y-11,w,22),Rect(far,y-11,w,22),Rect(x-w*.5f,y+14,w,22),
+            Rect(x-w*.5f,y-36,w,22),Rect(near,y+8,w,22),Rect(far,y+8,w,22),
+            Rect(near,y-31,w,22),Rect(far,y-31,w,22),Rect(x-w*.5f,y+35,w,22)})
         {
-            spot=Rect(left?x+margin:x-w-margin,y-11,w,22);
-            if(!Reserve(spot))
-            {
-                if(!capital)return;
-                spot=Rect(x-w*.5f,y-36,w,22);
-                if(!Reserve(spot))
-                {
-                    spot=Rect(x-w*.5f,y+13,w,22);
-                    if(!Reserve(spot))spot=Rect(x+margin,y-11,w,22);
-                }
-            }
+            if(!Reserve(option))continue;
+            spot=option;break;
         }
+        if(spot.Size==Vector2.Zero)
+        {
+            if(!capital && p.Value<7)return;
+            spot=Rect(near,y-33,w,22);
+            _labels.Add(spot);
+        }
+        Vector2 join=loc.Clamp(spot.Position,spot.End);
+        if(loc.DistanceTo(join)>margin+3)
+        {
+            var start=loc.MoveToward(join,capital?10:5);
+            _pen.DrawLine(start,join,Op(Black,.75f),2.8f,true);
+            _pen.DrawLine(start,join,Op(Paper,.83f),1.1f,true);
+        }
+        if(_order=="" && !_atlasOnly && _screen==Screen.Campaign)
+            HitArea(spot,"地名 "+p.Name,()=>Select(p.Id),
+                $"{p.Name}  ·  {Name(Game.R(p.Id).Control)}  #{p.Id}\n{p.Terrain}    胜利点 {p.Value}",()=>Alternate(p.Id));
         LabelAt(spot.Position.X+2,spot.Position.Y-1,label,fs,White,w,_bold,HorizontalAlignment.Left,4);
     }
 
@@ -196,7 +217,7 @@ public partial class IronFront
                         _labels.Add(rect);
                     }
                 }
-                bool chosen=stack.Any(a=>a.Id==_army);
+                bool chosen=stack.Any(a=>_team.Contains(a.Id));
                 bool hover=!UseChart && rect.HasPoint(_pointer);
                 var shade=ours?new Color("40534a"):c.Hostile(S.Player)?new Color("673c38"):new Color("354449");
                 Box(x+2,y+3,w,h,Op(Black,.52f));
@@ -321,11 +342,10 @@ public partial class IronFront
         if(Player==null)return;
         foreach(var a in Player.Armies.Where(u=>u.Order!="auto" || u.Id==_army))
         {
-            if(a.To>0)Arrow(_map.Project(a.At),_map.Project(a.To),new Color("f3c978"));
-            if(a.Objective>0 && a.Objective!=a.To)
+            if(a.Objective>0 && a.Route.Count==0 && a.Objective!=a.To && a.Order!="front")
                 Arrow(_map.Project(a.At),_map.Project(a.Objective),a.Executing?Green:Gold,true);
         }
-        if(!UseChart && Unit!=null && _order!="")Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+        if(!UseChart && Unit!=null && _order is not ("" or "line"))Arrow(_map.Project(Unit.At),_pointer,Paper,true);
     }
 }
 

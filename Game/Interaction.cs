@@ -5,7 +5,6 @@ using static IronFront.Core.Catalog;
 namespace IronFront.Game;
 public partial class IronFront
 {
-    private static readonly string[] Screens=["nation","industry","build","research","military","diplomacy","fleet","wire"];
     private void CenterOn(int id){_flight=null;_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(_panel!=""?889:706,454));}
     private void SetMode(int mode)
     {
@@ -42,13 +41,12 @@ public partial class IronFront
     private void SelectArmy(int id,bool focus=false)
     {
         if(Player==null){Notify("观察模式下请先接管政权");return;}
-        _army=id;Panel("army");
-        if(Unit==null){Panel("military");return;}
-        _area=Unit.At;
-        if(focus)CenterOn(_area);
+        if(_extend && _team.Contains(id)){SelectForces(_team.Where(army=>army!=id));return;}
+        SelectForces([id],focus && !_extend,_extend);
     }
     private void Select(int i)
     {
+        if(_order=="line" && Unit!=null){LinePoint(i);return;}
         if(i==0)
         {
             if(_screen==Screen.Campaign && (_order=="navy" || _order=="" && _map.Mode==WarTable.NavalMode))
@@ -69,7 +67,7 @@ public partial class IronFront
             else if(pending=="air")RunFor($"air {Side.AirMission} {i}");
             else if(pending=="navy")RunFor($"navy {Side.SeaMission} {i}");
             else if(pending=="priority")RunFor("priority "+i);
-            else if(Unit!=null)RunFor($"{pending} {_army} {i}");
+            else if(Unit!=null)GroupOrder(pending,i);
             _order="";_map.Selected=i;_map.Dirty=true;
             RequestRedraw();return;
         }
@@ -84,14 +82,14 @@ public partial class IronFront
         if(i<=0){Panel("");return;}
         if(_panel=="army" && Unit!=null)
         {
-            RunFor($"move {_army} {i}");_order="";return;
+            GroupOrder("move",i);return;
         }
         _area=i;_foreign=Game.R(i).Control;
         if(_foreign!=Side.Tag)Panel("diplomacy");else Select(i);
     }
     private void Order(string command)
     {
-        _order=_order==command?"":command;
+        _lineStart=0;_order=_order==command?"":command;
         RequestRedraw();
     }
 
@@ -142,6 +140,7 @@ public partial class IronFront
                 if(key.Keycode==Key.Enter)Prepare(_pickedTag,Eras[_era]);
                 return;
             }
+            if(TeamKey(key)){GetViewport().SetInputAsHandled();return;}
             if(key.CtrlPressed && key.Keycode==Key.S){SaveSlot("quick");return;}
             switch(key.Keycode)
             {
@@ -163,7 +162,12 @@ public partial class IronFront
                 case Key.F10:ToggleAtlas();break;
                 case Key.L:_englishMap=!_englishMap;SettingsChanged();break;
                 case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
-                case Key.H:if(Unit!=null)RunFor("hold "+Unit.Id);break;
+                case Key.H:if(Unit!=null)GroupOrder("hold");break;
+                case Key.M:_showMini=!_showMini;break;
+                case Key.J:if(_panel=="command")Panel("");else OpenStaff();break;
+                case Key.T:ToggleDesk("industry",1);break;
+                case Key.V:TogglePanel("fleet");break;
+                case Key.X:if(Unit!=null)Order("line");break;
                 case Key.B:TogglePanel("build");break;
                 case Key.N:if(S.News.Count>0)OpenArticle(S.News.Last().Id);break;
             }
@@ -172,6 +176,7 @@ public partial class IronFront
         if(ev is InputEventMouseMotion move)
         {
             _pointer=move.Position;
+            if(_selecting || _drawingLine){MapChanged();return;}
             if(_moving && HasMap && _modal=="")
             {
                 if(move.Position.DistanceTo(_dragAt)>4)_moved=true;
@@ -201,6 +206,14 @@ public partial class IronFront
         }
         if(ev is not InputEventMouseButton m)return;
         _pointer=m.Position;
+        _extend=m.ShiftPressed;
+        if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}
+        if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _drawingLine)
+        {
+            _drawingLine=false;int id=_map.Pick(m.Position);
+            if(id!=_lineStart && _lineStart!=0)LinePoint(id);
+            MapChanged();return;
+        }
         if(!m.Pressed)
         {
             if(m.ButtonIndex is MouseButton.Middle or MouseButton.Left && _moving)
@@ -208,7 +221,7 @@ public partial class IronFront
                 _moving=false;
                 if(!_moved && m.ButtonIndex==MouseButton.Left && HasMap && _modal=="")
                 {
-                    Select(_map.Pick(_pointer)); Sound("tick");
+                    MapPulse(_pointer);Select(_map.Pick(_pointer)); Sound("tick");
                 }
                 else if(_moved)
                 {
@@ -245,7 +258,19 @@ public partial class IronFront
             return;
         }
         if(_modal!="" || !HasMap)return;
-        if(m.ButtonIndex==MouseButton.Right){Alternate(_map.Pick(m.Position));return;}
+        if(m.ButtonIndex==MouseButton.Right){MapPulse(m.Position);Alternate(_map.Pick(m.Position));return;}
+        if(m.ButtonIndex==MouseButton.Left && Player!=null && _screen==Screen.Campaign)
+        {
+            if(_order=="line" && Unit!=null)
+            {
+                bool start=_lineStart==0;LinePoint(_map.Pick(m.Position));
+                _drawingLine=start && _lineStart!=0;return;
+            }
+            if(m.ShiftPressed && _order=="")
+            {
+                _selecting=true;_box=m.Position;_hoverSince=0;MapChanged();return;
+            }
+        }
         if(m.ButtonIndex is MouseButton.Left or MouseButton.Middle)
         {
             _moving=true;_moved=false;_dragAt=m.Position;_flight=null;

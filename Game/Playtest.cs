@@ -89,6 +89,72 @@ public partial class IronFront
             Check(_map.Camera.IsCurrent() && _map.VisibleTiles>0,"Atlas lost the 3D surface");
             Press(Key.Escape);
         });
+        Vector2 EmptyPoint(int id)
+        {
+            var center=_map.Project(id);
+            for(int y=-2;y<=2;y++)
+            for(int x=-2;x<=2;x++)
+            {
+                var p=center+new Vector2(x,y);
+                if(HitAt(p)<0 && _map.Pick(p)==id)return p;
+            }
+            throw new Exception("Field is covered by controls "+id);
+        }
+        void Drag(Vector2 from,Vector2 to,bool shift=false)
+        {
+            _Input(new InputEventMouseButton{Position=from,ButtonIndex=MouseButton.Left,Pressed=true,ShiftPressed=shift});
+            _Input(new InputEventMouseMotion{Position=to,Relative=to-from,ShiftPressed=shift});
+            _Input(new InputEventMouseButton{Position=to,ButtonIndex=MouseButton.Left,Pressed=false,ShiftPressed=shift});
+        }
+        Step("box selection",()=>
+        {
+            var from=new Vector2(505,244);
+            while(HitAt(from)>=0 && from.X<603)from.X+=5;
+            Drag(from,new(1105,658),true);
+            Check(_team.Count>=2 && _panel=="army","Missing rectangle selection");
+        });
+        Step("remember troops",()=>
+        {
+            _Input(new InputEventKey{Keycode=Key.Key6,Pressed=true,CtrlPressed=true});
+            Check(_savedTeams.TryGetValue(6,out var saved) && saved.Length==_team.Count);
+            Press(Key.Escape);
+        });
+        Step("restore troops",()=>
+        {
+            _Input(new InputEventKey{Keycode=Key.Key6,Pressed=true,AltPressed=true});
+            Check(_savedTeams[6].ToHashSet().SetEquals(_team));
+            SelectForces(Side.Armies.Take(2).Select(u=>u.Id));
+            _map.Focus(Find("柏林"),2.1f,new(794,407));
+        });
+        Step("defensive line tool",()=>{Tap("布置防线");Check(_order=="line");});
+        Step("draw deployment",()=>
+        {
+            int west=Find("马格德堡"),east=Find("德累斯顿");
+            Drag(EmptyPoint(west),EmptyPoint(east));
+            Check(Chosen.All(a=>a.Order=="front") && Chosen.Select(a=>a.Front).ToHashSet().SetEquals([west,east]),"Orders did not follow the line");
+        });
+        Step("stand down",()=>{Press(Key.H);Check(Chosen.All(a=>a.Order=="hold"));Press(Key.J);});
+        Step("field staff",()=>
+        {
+            Check(_panel=="command" && _team.Count==2);
+            Tap("编入 2 支");
+        });
+        Step("command action",()=>
+        {
+            Check(Chosen.All(a=>a.Leader==_leader));
+            Tap("强行军   15 点");
+        });
+        Step("commander portrait",()=>
+        {
+            var o=Side.Officers[_leader-1];
+            Check(o.Using("march",Game.D) && Side.CommandPower==27,"Officer order missing");
+            Press(Key.Escape);Tap("选中 "+o.Name);
+        });
+        Step("command selection",()=>
+        {
+            Check(_team.Count==2 && Chosen.All(a=>a.Leader==_leader));
+            Press(Key.Escape);ResetSurvey();_map.Focus(Side.Capital,1.8f,new(745,430));
+        });
         Step("view",()=>
         {
             Check(S.Player=="GER" && _paused);

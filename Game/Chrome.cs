@@ -33,6 +33,8 @@ public partial class IronFront
         _mono=GD.Load<FontFile>("res://Assets/Type/IBMPlexMono-Medium.ttf");
         _display=GD.Load<FontFile>("res://Assets/Type/BarlowCondensed-Bold.ttf");
         _serif=GD.Load<FontFile>("res://Assets/Type/Cinzel.ttf");
+        _brassIcons=GD.Load<Texture2D>("res://Assets/Art/Brass.png");
+        _officers=[GD.Load<Texture2D>("res://Assets/Art/Cadre.png"),GD.Load<Texture2D>("res://Assets/Art/StaffEast.png")];
         _cover=GD.Load<Texture2D>("res://Assets/Art/Valley.png");
         _press=GD.Load<Texture2D>("res://Assets/Art/Press.png");
         _sheets=[_press,GD.Load<Texture2D>("res://Assets/Art/Civic.png"),GD.Load<Texture2D>("res://Assets/Art/Routes.png"),GD.Load<Texture2D>("res://Assets/Art/Maritime.png")];
@@ -160,6 +162,7 @@ public partial class IronFront
     }
     private bool HitArea(Rect2 rect,string label,Action? action=null,string hint="",Action? secondary=null)
     {
+        rect.Position+=_hitShift;
         _targets.Add(new Hit(rect,label,action,secondary,hint));
         return rect.HasPoint(_pointer);
     }
