@@ -176,3 +176,25 @@ airForce.Aircraft*=2;
 Check(Simulation.Burn(airForce)==demand,"Stored aircraft do not burn sortie fuel");
 airForce.AirMission="reserve";
 Check(Simulation.Burn(airForce)<demand,"Grounded aircraft save fuel");
+
+var seas=new Simulation(118,"GER");
+var navy=seas.Player!;
+Check(Oceans.Waters.All(z=>seas.SeaRoute(navy,0,z.Id).Length>0 && !Nations.ContainsKey(z.Code)),
+    "Every sea area is connected and has an unambiguous code");
+int baltic=Oceans.Zone("BAL")!.Id,north=Oceans.Zone("北海")!.Id;
+int med=Oceans.Zone("AEG")!.Id,red=Oceans.Zone("RED")!.Id;
+Check(seas.SeaRoute(navy,baltic,north).Length==2 && seas.SeaRoute(navy,med,red).Length==2,
+    "Peaceful strait and canal transit");
+Check(seas.SetNavalTask(navy,"supremacy",0,baltic).Ok && navy.FleetShare[baltic]>=.47 &&
+    Math.Abs(navy.FleetShare.Sum()-1)<.00001,"Focusing a fleet reallocates existing strength");
+Check(!seas.SetNavalTask(navy,"raid",0,Oceans.Zone("COR")!.Id).Ok,"Remote fleet orders require a forward base");
+Check(seas.Declare(navy,seas.C("DEN"),true).Ok && seas.SeaRoute(navy,baltic,north).Length==0,"Hostile Danish straits close Baltic passage");
+// Isolate a single canal closure first. Declaring on Egypt also calls
+// its guarantor, which controls both Gibraltar and the route via Aden.
+Check(seas.SetArea(seas.C("DEN"),Find("苏伊士"),false).Ok && seas.SeaRoute(navy,med,red).Length>5,
+    "Closing only Suez forces the long route around Africa");
+Check(seas.Declare(navy,seas.C("EGY"),true).Ok && navy.Hostile("ENG") &&
+    seas.SeaRoute(navy,med,red).Length==0,"Defense commitments can close the remaining straits");
+seas.Advance(24);
+Check(seas.Active.All(c=>c.FleetShare.Sum()<=1.0001 && c.FleetShare.All(x=>x>=0)),"No fleet duplicated across seas");
+Check(Simulation.Deserialize(seas.Serialize()).Serialize()==seas.Serialize(),"Patrol orders survive file round trip");

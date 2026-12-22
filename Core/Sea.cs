@@ -14,6 +14,8 @@ public sealed partial class Simulation
     private void AirAndSea(List<Theatre> fronts)
     {
         if(D%12!=0)return;
+        DeployFleets();
+        S.SeaBattles.RemoveAll(b=>D-b.Day>90);
         foreach(var c in Active)
         {
             c.Blockade=0;
@@ -26,14 +28,12 @@ public sealed partial class Simulation
             double x=FleetScreen(a,b),y=FleetScreen(b,a);
             if(x+y>5 && (a.Ships>3 || b.Ships>3))
             {
-                Block(w,a,b,x,y); Block(w,b,a,y,x);
-                if(a.Ships>3 && b.Ships>3 && Roll()<.23 && a.SeaMission!="reserve" && b.SeaMission!="reserve")
+                int zone=ContestedZone(a,b);
+                if(zone>=0)
                 {
-                    double aa=Math.Min(a.Ships,y/(x+y)*Range(.31,2.45));
-                    double bb=Math.Min(b.Ships,x/(x+y)*Range(.31,2.45));
-                    a.Ships-=aa;b.Ships-=bb;a.NavalLosses+=aa;b.NavalLosses+=bb;
-                    if(aa+bb>1.65 && Mark("battlefleet/"+w.Id,240))
-                        Report("naval",a.Tag,b.Tag,note:$"{a.Name}损失 {aa:0.0} 舰艇当量，{b.Name}损失 {bb:0.0}。");
+                    Block(w,a,b,x,y); Block(w,b,a,y,x);
+                    if(a.Ships>3 && b.Ships>3 && Roll()<.23 && a.SeaMission!="reserve" && b.SeaMission!="reserve")
+                        SeaBattle(a,b,w,zone,x,y);
                 }
             }
             Fly(a,b,t);Fly(b,a,t);
@@ -145,14 +145,16 @@ public sealed partial class Simulation
                 {
                     var p=Map[dest];
                     if(!p.Port || !Ready("rest/"+side.Tag+"/"+dest,150))continue;
-                    int src=ports.MinByOrDefault(i=>Distance(i,dest)+Distance(i,side.Capital)*.12);
-                    double range=Distance(src,dest);
+                    int src=ports.MinByOrDefault(i=>SailingKm(side,i,dest)+Distance(i,side.Capital)*.12);
+                    if(src<=0)continue;
+                    double range=SailingKm(side,src,dest);
                     double projection=AmphibiousRange(side);
                     if(range>projection || (range>4500 && side.Convoys<90))continue;
                     double score=9*Math.Exp(-range/1300)+p.Value*.28-R(dest).Fort*1.25;
                     if(R(dest).Owner!=enemy.Tag && R(dest).Owner!="" && Allies(side,C(R(dest).Owner)))score+=5;
                     if(IsOverseas(enemy,dest))score-=4;
                     if(side.SeaTarget==dest)score+=20;
+                    if(side.Patrol>=0 && Oceans.Harbor[dest]==side.Patrol)score+=6;
                     if(p.Tag==side.Tag)score+=6;
                     if(score>best){target=dest;port=src;best=score;}
                 }

@@ -108,6 +108,7 @@ public sealed partial class Simulation
             c.AirStations=Stations(c);
             c.FactoryFlow=MillRate(c);c.Consumption=Burn(c);c.OilFlow=Extraction(c,"oil")-c.Consumption;
         }
+        DeployFleets();
         Switch(player);
         MonthlyRecord();
         S.News.Add(new Notice { Id=S.NextNotice++,Day=0,Category="国际",Topic="opening",Severity=2,Photo=0,
@@ -252,6 +253,7 @@ public sealed partial class Simulation
             throw new InvalidDataException("存档版本或地图不匹配");
         ValidateReferences();
         Reindex();
+        if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();
         foreach(var c in Active.Where(c=>c.Crews<0))
         {
             c.Crews=c.Def.Air;c.AirStations=Stations(c);

@@ -30,6 +30,9 @@ public sealed partial class Simulation
         {
             Need(Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
                 Index(c.SeaTarget) && Index(c.AirTarget) && Optional(c.Overlord) && Optional(c.Aim),"地图目标");
+            Need(c.Patrol>=-1 && c.Patrol<Oceans.Waters.Length &&
+                (c.FleetShare.Length==0 || c.FleetShare.Length==Oceans.Waters.Length) &&
+                c.FleetShare.All(Fraction) && c.FleetShare.Sum()<=1.0001,"海军部署");
             Need(c.Rivals.All(Tag) && c.Guarantees.All(Tag) && c.Trust.Keys.All(Tag),"国家关系");
             Need(c.Technologies.All(Techs.ContainsKey) && c.Policies.All(Focuses.ContainsKey) &&
                 (c.Focus=="" || Focuses.ContainsKey(c.Focus)) &&
@@ -56,6 +59,7 @@ public sealed partial class Simulation
                 w.A!=w.B && Optional(w.Winner) && w.Start<=D && w.End<=D,"交战方");
             CheckPlan(w.PlanA);CheckPlan(w.PlanB);
         }
+        Need(S.SeaBattles.All(b=>b.At>=0 && b.At<Oceans.Waters.Length && Tag(b.A) && Tag(b.B)),"海战记录");
         Need(S.Battles.All(b=>wars.Contains(b.War) && Land(b.From) && Land(b.To) &&
             Tag(b.Attacker) && Tag(b.Defender) && Fraction(b.Progress)),"交战位置");
         Need(S.Movements.All(m=>Land(m.From) && Land(m.To) && Tag(m.Side)) &&

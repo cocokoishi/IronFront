@@ -123,11 +123,13 @@ public sealed partial class Desk
                                 ready=Simulation.ReadyPlanes(service),service.FuelFulfilled});
                         return Reply.Yes($"舰队 {service.Ships:0} · 运输船 {service.Convoys:0} · 海运可达率 {service.SeaAccess:P0}",
                             new {service.SeaMission,service.SeaTarget,service.Ships,service.Convoys,service.NavalLosses,
-                                service.SeaAccess,range=Simulation.AmphibiousRange(service)});
+                                service.SeaAccess,zone=Game.TargetSea(service)?.Code,range=Simulation.AmphibiousRange(service)});
                     }
+                    if(verb=="navy" && Arg(2)!="" && Oceans.Zone(Arg(2)) is {} water)
+                        return Game.SetNavalTask(Me,Key(1),0,water.Id);
                     int dest=Arg(2)==""?0:Loc(2);
                     if(verb=="air"){Me.AirMission=One(1,"support","superiority","bomb","reserve");Me.AirTarget=dest;}
-                    else {Me.SeaMission=One(1,"raid","escort","supremacy","reserve");Me.SeaTarget=dest;}
+                    else return Game.SetNavalTask(Me,Key(1),dest);
                     return Reply.Yes("任务已更新 · "+Key(1)+(dest==0?"":" → "+Map[dest].Name));
                 case "delegate":
                     bool old=Me.Decisions.Contains("delegate"),next=Toggle(1,old);

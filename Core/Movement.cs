@@ -18,7 +18,7 @@ public sealed partial class Simulation
         var queue=new PriorityQueue<int,double>();
         queue.Enqueue(from,0);
         costs[from]=0;
-        bool sailed=false;
+        HashSet<int> departures=[];
         while(queue.TryDequeue(out int i,out double price))
         {
             if(price>costs[i])continue;
@@ -32,12 +32,11 @@ public sealed partial class Simulation
                 prev[next]=i;
                 queue.Enqueue(next,cost);
             }
-            if(!embark || sailed || !Map[i].Port || c.Convoys<4 || c.SeaAccess<.22)continue;
-            sailed=true;
+            if(!embark || !Map[i].Port || c.Convoys<4 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
             foreach(var p in Map)
             {
                 if(!p.Port || p.Id==i || !Friendly(c,p.Id))continue;
-                double cost=price+Distance(i,p.Id)*.21+380;
+                double cost=price+SailingKm(c,i,p.Id)*.21+380;
                 if(cost>=costs[p.Id])continue;
                 costs[p.Id]=cost;prev[p.Id]=i;queue.Enqueue(p.Id,cost);
             }
@@ -86,10 +85,10 @@ public sealed partial class Simulation
         {
             if(!hostile || R(at).Port==0 || !Map[a.At].Port || c.Convoys<a.Divisions*2 || c.Ships<5)
                 return Result.No("需要从友方港口出发、敌方港口目标、舰队及每师两艘运输船");
-            if(Distance(a.At,at)>AmphibiousRange(c))
+            if(SailingKm(c,a.At,at)>AmphibiousRange(c))
                 return Result.No($"超过登陆航程 {AmphibiousRange(c):N0} 千米，请寻找前进港口");
             ResetOrder(a); a.Order="land"; a.Objective=at;a.Theatre=R(at).Control;
-            a.Executing=true;a.ReadyDay=D+Math.Clamp((int)(Distance(a.At,at)/340)+8,10,65);
+            a.Executing=true;a.ReadyDay=D+Math.Clamp((int)(SailingKm(c,a.At,at)/340)+8,10,65);
             return Result.Yes("海运准备完成日 "+Format(a.ReadyDay));
         }
         if(instruction is "plan" or "front")
@@ -185,12 +184,12 @@ public sealed partial class Simulation
                 continue;
             }
             bool water=!Map[a.At].Adjacent.Contains(next);
-            if(water && (!Map[next].Port || !Map[a.At].Port || c.Convoys<4))
+            if(water && (!Map[next].Port || !Map[a.At].Port || c.Convoys<4 || !double.IsFinite(SailingKm(c,a.At,next))))
             {
                 ResetOrder(a);continue;
             }
             double speed=(a.Type is "armor" or "motor"?47:31)*(c.Has("motorpool")?1.15:1)*Limit(a.Supply,.45);
-            int days=water?(int)(Distance(a.At,next)/370)+3:(int)Math.Ceiling(RoadCost(a.At,next)/speed);
+            int days=water?(int)(SailingKm(c,a.At,next)/370)+3:(int)Math.Ceiling(RoadCost(a.At,next)/speed);
             a.To=next;a.From=a.At;a.Arrive=D+Math.Clamp(days,1,95);
         }
     }

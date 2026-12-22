@@ -1,0 +1,54 @@
+# 代号|海区名|中心经度|中心纬度|相连海区和控制航道的省区（无向，每条连接写一次）
+ARC|巴伦支海|36|72|NWS
+NWS|挪威海|3.3|67|NS IC
+IC|冰岛海盆|-21|60.7|NA NS LAB
+LAB|拉布拉多海|-54|56|NA WAT
+NS|北海|3.5|56.15|CH BAL:哥本哈根
+BAL|波罗的海|19.3|56.6|
+CH|英吉利海峡|-1.8|50|BIS NA
+BIS|比斯开湾|-7.4|45.6|IBE NA
+NA|北大西洋|-34|43|WAT IBE MID
+WAT|西北大西洋|-66|35|CAR MID
+IBE|伊比利亚外海|-13|35.3|MED:直布罗陀 MID
+MED|西地中海|5.5|38.7|ION
+ION|中地中海|16.7|35.8|ADR AEG
+ADR|亚得里亚海|16.3|42.4|
+AEG|东地中海|29.7|34.4|BS:伊斯坦布尔 RED:苏伊士
+BS|黑海|34|43|
+MID|中大西洋|-30|17|CAR GUI SAT
+CAR|加勒比海|-76|16|GOM EP:巴拿马城
+GOM|墨西哥湾|-90|24.6|
+GUI|几内亚湾|0|0|SAT CAPE
+SAT|南大西洋|-25|-23|PAT CAPE
+PAT|阿根廷海|-53|-43|MAG
+MAG|德雷克海峡|-67|-58|SE
+CAPE|好望角外海|15|-36|MOZ SIO
+MOZ|莫桑比克海峡|41|-18|SIO ARAB
+RED|红海|38.7|20.8|ARAB:亚丁
+GULF|波斯湾|51.6|26.6|ARAB
+ARAB|阿拉伯海|63|12.9|BAY SIO
+BAY|孟加拉湾|88.9|12|SIO STR
+SIO|南印度洋|81|-28|STR JAVA NWA
+STR|安达曼海|94|7.3|JAVA SCS:新加坡
+JAVA|爪哇海|112.3|-5.4|SCS CELE NWA
+SCS|南海|113.8|14.3|ECS PH CELE
+CELE|苏拉威西海|122|3|PH BISMARCK NWA
+NWA|澳大利亚西北外海|118|-16.2|COR TAS
+ECS|东海|126.1|28.7|YEL JPN PH
+YEL|黄海|123.4|35.1|JPN
+JPN|日本海|135.4|40.2|OK JP
+OK|鄂霍次克海|149|54|JP BNG
+JP|日本东部外海|145.4|33.5|PH NW BNG
+PH|菲律宾海|136.2|16|MIC BISMARCK NW
+MIC|密克罗尼西亚海域|160|8.3|NW BISMARCK CP
+BISMARCK|俾斯麦海|147.3|-3.3|COR
+COR|珊瑚海|155|-16.1|TAS SP
+TAS|塔斯曼海|161|-38.9|SP
+SP|西南太平洋|-173|-25|SE CP
+NW|西北太平洋|169.6|34|BNG NP CP
+BNG|白令海|-177|57|NP
+NP|东北太平洋|-146.4|44.8|CAL CP
+CAL|加利福尼亚外海|-126.5|33|CP EP
+CP|中太平洋|-158|13|EP SE
+EP|中美洲外海|-100|11|SE
+SE|东南太平洋|-100|-30|

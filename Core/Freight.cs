@@ -98,5 +98,24 @@ public sealed partial class Simulation
             return _freight;
         }
     }
-    public Delivery Transport(Country from,Country to)=>Freight.Assess(from,to);
+    private int HomePort(Country c)
+    {
+        int capital=c.Capital;
+        if(capital>0 && Oceans.Harbor[capital]>=0)return capital;
+        return Lands(c.Tag).Where(i=>Oceans.Harbor[i]>=0 && Freight.Connected(capital,i))
+            .MinByOrDefault(i=>Distance(capital,i)-5*R(i).Port);
+    }
+
+    public Delivery Transport(Country from,Country to)
+    {
+        var lane=Freight.Assess(from,to);
+        if(lane.Route!="海运")return lane;
+        int mask=ClosedLanes(from)|ClosedLanes(to);
+        if(mask==0)return lane;
+        int a=Oceans.Harbor[HomePort(from)],b=Oceans.Harbor[HomePort(to)];
+        if(a<0 || b<0)return new Delivery("中断",0);
+        double detour=Shipping(mask).Cost[a,b]-Shipping(0).Cost[a,b];
+        if(!double.IsFinite(detour))return new Delivery("中断",0);
+        return detour>1?new Delivery("绕航",lane.Efficiency/(1+detour/8500)):lane;
+    }
 }

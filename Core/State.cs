@@ -26,6 +26,7 @@ public sealed class GameState
     public List<Engagement> Battles = [];
     public List<Movement> Movements = [];
     public List<Strike> Strikes = [];
+    public List<NavalContact> SeaBattles = [];
     public int LastCouncil = -1;
     public long Displaced;
     public int Revision;
@@ -60,7 +61,8 @@ public sealed class Country
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",
         AirMission = "support", SeaMission = "escort", Posture = "balanced",
         Focus = "", Aim = "", AidTarget = "";
-    public int AirTarget, SeaTarget, Priority, ResearchSlots = 1;
+    public int AirTarget, SeaTarget, Priority, ResearchSlots = 1, Patrol=-1;
+    public double[] FleetShare=[];
     public double FocusProgress, Planning, FocusSpeed = 1, AidQuantity;
     public int[] Production = [45,15,20,20];
     public List<string> Technologies = [], Policies = [], Decisions = [], Rivals = [];

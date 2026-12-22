@@ -69,7 +69,7 @@ public sealed partial class Desk
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
         ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
-        ["军事"]=["armies [TAG]","move 军号 省区","attack 军号 省区","front 军号 省区","plan 军号 省区","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 省区|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [省区]","navy escort|raid|supremacy|reserve [省区]","delegate [on|off]","ai [TAG]"],
+        ["军事"]=["armies [TAG]","move 军号 省区","attack 军号 省区","front 军号 省区","plan 军号 省区","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 省区|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [省区]","navy escort|raid|supremacy|reserve [海区|省区]","seas [海区]","searoute 起点 终点 [TAG]","delegate [on|off]","ai [TAG]"],
         ["沙盒"]=["annex TAG [目标接收国]","release TAG","setcontroller TAG 省区","add_equipment 数量 物资","manpower 数量","pp 数量","xp 数量","st 数量","ws 数量","fuel 数量","research all","instantconstruction","allowdiplo","whitepeace TAG","fow","godmode off"]
     };
     public object Facts(Country c) => new {
@@ -152,6 +152,26 @@ public sealed partial class Desk
             case "path":
                 var route=Game.Route(Me,Loc(1),Loc(2),true);
                 return route.Count>0?Reply.Yes(string.Join(" → ",route.Select(i=>Map[i].Name)),route):Reply.No("路线不可达");
+            case "seas" or "sea":
+                if(Arg(1)=="")
+                    return Reply.Yes(string.Join("   ",Oceans.Waters.Select(z=>z.Code+" "+z.Name)),Oceans.Waters);
+                var area=Oceans.Zone(Arg(1))??throw new ArgumentException("未知海区，请用 seas 查询代号");
+                var squadrons=Game.AtSea(area.Id).Select(n=>new{n.Tag,n.Name,power=Game.LocalPower(n,area.Id),
+                    share=n.FleetShare[area.Id],n.SeaMission}).ToArray();
+                return Reply.Yes(area.Name+"  "+string.Join("   ",squadrons.Select(q=>$"{q.Name} {q.power:0.0}")),new
+                {
+                    area,squadrons,
+                    neighbors=Oceans.Lanes.Where(p=>p.From==area.Id || p.To==area.Id).Select(p=>new {
+                        next=Oceans.Waters[p.From==area.Id?p.To:p.From].Code,gate=p.Lock==0?"":Map[p.Lock].Name,
+                        controller=p.Lock==0?"":Game.R(p.Lock).Control,km=p.Km}),
+                    battles=S.SeaBattles.Where(b=>b.At==area.Id)
+                });
+            case "searoute":
+                var captain=Arg(3)==""?Me:NationAt(3);
+                var from=Oceans.Zone(Arg(1))??throw new ArgumentException("未知起点海区");
+                var to=Oceans.Zone(Arg(2))??throw new ArgumentException("未知终点海区");
+                var proposed=Game.SeaRoute(captain,from.Id,to.Id).Select(i=>Oceans.Waters[i]).ToArray();
+                return proposed.Length==0?Reply.No("航道被封锁"):Reply.Yes(string.Join(" → ",proposed.Select(q=>q.Name)),proposed);
             case "objectives":
                 var opponent=NationAt(1);
                 var planner=_args.Length>2?NationAt(2):Me;
