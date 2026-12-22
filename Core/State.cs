@@ -1,0 +1,170 @@
+using System.Text.Json.Serialization;
+
+namespace IronFront.Core;
+
+// All mutable simulation inputs live in this object, including decision clocks
+// and the random stream. A save resumes at a day boundary, never mid-update.
+public sealed class GameState
+{
+    public int Schema = 1, Seed, Day, NextArmy = 1, NextNotice = 1, NextWar = 1;
+    public ulong RandomState;
+    public string Player = "";
+    public bool GlobalAI = true, InstantBuild, FreeDiplomacy, IndustrialRush, Fog = true;
+    public double Tension = 7, Polarization = 18;
+    public int WorldWarDay = -1, EndDay = -1, LastMajor = -1;
+    public string Ending = "";
+    public Dictionary<string,Country> Countries = [];
+    public Region[] Regions = [];
+    public List<War> Wars = [];
+    public List<Notice> News = [];
+    public List<Incident> Choices = [];
+    public List<Relation> Agreements = [];
+    public List<Order> Orders = [];
+    public List<Month> History = [];
+    public Dictionary<string,int> Timers = [];
+    public Dictionary<string,double> Pressures = [];
+    public List<Engagement> Battles = [];
+    public List<Movement> Movements = [];
+    public List<Strike> Strikes = [];
+    public int LastCouncil = -1;
+    public long Displaced;
+    public int Revision;
+}
+
+public sealed class Region
+{
+    public string Owner = "", Control = "";
+    public int Rail, Fort, Industry, Arsenal, Port, Airfield, Refinery, Radar, Flak, LastChange = -300;
+    public double Damage, Resistance, Entrenchment;
+}
+
+public sealed class Country
+{
+    public string Tag = "", Bloc = "", Government = "", Doctrine = "", Overlord = "";
+    public int Capital, OriginalCapital, DefeatedDay = -1, WarDays, PeaceDays, Mobilization,
+        Conscription = 1, Economy = 1, NextPlan, LastPolicy = -100, NextInitiative, LastTraining,
+        LastDraft, LastTech, LastAttack, NextResponse, NextReport, LastAirAction;
+    public bool Exists = true, Defeated, Auto = true, Occupied, Embargoed;
+    public double Stability, Support, Power, Experience, Unity, Fatigue, Training, Readiness,
+        Population, Reserves, IndustryBase, ArmsBase, Yards, CivBonus, ArmsBonus,
+        Efficiency = .65, IndustryHealth = 1, SeaAccess = 1, RubberSupply = 1, SteelSupply = 1,
+        Fuel, Steel, Rubber, Guns, Tanks, Trucks, Aircraft, Ships, Convoys, StoredOil,
+        RailStock, AidGuns, AidFuel, OilFlow, FactoryFlow, Mobilized, Losses,
+        NavalLosses, AirLosses, Displaced, Consumption, Supply, Imports, Exports, TradeSlots,
+        VictoryLoss, Recovered, Blockade, Bank, Criticality, WeatherTraining, Pressure;
+    public int BaseOil, BaseSteel, BaseRubber;
+    public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",
+        AirMission = "support", SeaMission = "escort", Posture = "balanced",
+        Focus = "", Aim = "", AidTarget = "";
+    public int AirTarget, SeaTarget, Priority, ResearchSlots = 1;
+    public double FocusProgress, Planning, FocusSpeed = 1, AidQuantity;
+    public int[] Production = [45,15,20,20];
+    public List<string> Technologies = [], Policies = [], Decisions = [], Rivals = [];
+    public List<Study> Studies = [];
+    public List<Build> Building = [];
+    public List<Recruit> Recruits = [];
+    public List<Army> Armies = [];
+    public List<string> Guarantees = [];
+    public List<string> Notes = [];
+    public Dictionary<string,double> Trust = [];
+    public Dictionary<string,int> Cooldown = [];
+    public int Captures, FirstWar = -1, LastFall = -1, CapitalLostDay = -1;
+    [JsonIgnore] public Nation Def => Catalog.Nations[Tag];
+    [JsonIgnore] public string Name => Def.Name;
+    [JsonIgnore] public bool Active => Exists && !Defeated;
+    [JsonIgnore] public int Divisions => Armies.Sum(a => a.Divisions);
+    [JsonIgnore] public double Fielded => Armies.Sum(a => a.Men);
+    [JsonIgnore] public int Factories => Math.Max(0,(int)Math.Round(IndustryBase + CivBonus));
+    [JsonIgnore] public int Mills => Math.Max(0,(int)Math.Round(ArmsBase + ArmsBonus));
+    [JsonIgnore] public bool AtWar => Rivals.Count>0;
+    [JsonIgnore] public double DraftFraction => Simulation.DraftRates[Conscription];
+    [JsonIgnore] public double TotalFactories => Factories + Mills + Yards;
+    public bool Has(string key) => Technologies.Contains(key) || Policies.Contains(key);
+    public bool Hostile(string side) => Rivals.Contains(side);
+    public double Opinion(string side) => Trust.GetValueOrDefault(side);
+    public double Stock(string name) => name switch {
+        "oil" or "fuel"=>Fuel, "steel"=>Steel, "rubber"=>Rubber, "guns"=>Guns, "tanks"=>Tanks,
+        "trucks"=>Trucks,"planes"=>Aircraft, "ships"=>Ships, "convoys"=>Convoys, _=>0 };
+    public void AddStock(string name, double amount)
+    {
+        switch(name)
+        {
+            case "oil": case "fuel": Fuel+=amount; break;
+            case "steel": Steel+=amount; break;
+            case "rubber": Rubber+=amount; break;
+            case "guns": Guns+=amount; break;
+            case "trucks": Trucks+=amount; break;
+            case "tanks": Tanks+=amount; break;
+            case "ships": Ships+=amount; break;
+            case "planes": Aircraft+=amount; break;
+            case "convoys": Convoys+=amount; break;
+            default: throw new ArgumentException("未知物资");
+        }
+    }
+}
+
+public sealed class Army
+{
+    public int Id, At, Divisions, To, Objective, Front, Arrive, From, LastMoved, RestUntil, ReadyDay;
+    public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
+    public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
+    public bool SelectedByAI, Executing;
+    public List<int> Route = [];
+    [JsonIgnore] public double Men => Divisions * Strength * Size(Type);
+    public static int Size(string type) => type switch { "armor"=>12000,"motor"=>13000, "militia"=>8000, "marines"=>10000, _=>14000 };
+}
+
+public sealed class Study { public string Id = ""; public double Progress; }
+public sealed class Build { public string Kind = ""; public int At; public double Done; }
+public sealed class Recruit { public string Kind = ""; public int Count, At, Days, Raised; }
+public sealed class War
+{
+    public int Id, Start, End = -1, LastBattle, LastAdvance, LastNote, Peak, Trigger;
+    public string A = "", B = "", Reason = "", Winner = "", Type = "";
+    public double LossA, LossB, EffortA, EffortB, Siege, Surprise, Momentum, MobilizedA, MobilizedB;
+    public bool Naval, Eastern;
+    public int Occupied, HighWater, Repulses;
+    public Dictionary<string,int> Milestones = [];
+    [JsonIgnore] public bool Active => End < 0;
+    public bool Involves(string t) => A == t || B == t;
+    public string Other(string t) => A == t ? B : A;
+}
+public sealed class Engagement
+{
+    public int War, From, To, Begin, Last, Lead;
+    public string Attacker = "", Defender = "", Weather = "", Type = "";
+    public double Progress, Attack, Defense, Supply, Terrain, LossA, LossB, Km;
+    public bool Landing;
+}
+public sealed class Movement { public int Id, From, To, End, Start; public string Side = ""; }
+public sealed class Strike { public string Side = "", Target = "", Kind = ""; public int At, Day; public double Damage; }
+public sealed class Relation
+{
+    public string Kind = "", A = "", B = "", Goods = "";
+    public int Start, Until = -1;
+    public double Amount, Delivered;
+    public bool Matches(string a,string b) => (A==a && B==b) || (A==b && B==a);
+}
+public sealed class Order { public string Side = "", Target = "", Kind = "", Reason = ""; public int Start, Due; }
+public sealed class Notice
+{
+    public int Id, Day, Severity, Photo, At;
+    public string Category = "", Topic = "", Title = "", Text = "", Actor = "", Other = "";
+}
+public sealed class Incident
+{
+    public string Tag = "", Key = "";
+    public int Id, Expire, At;
+}
+public sealed class Month
+{
+    public int Day, Wars;
+    public double Tension;
+    public Dictionary<string,Snapshot> Powers = [];
+}
+public sealed class Snapshot
+{
+    public int Industry, Divisions, Provinces;
+    public double Men, Losses, Stability, Fuel;
+}
+
