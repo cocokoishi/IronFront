@@ -33,7 +33,7 @@ foreach(var library in new[]{Simulation.Focuses,Simulation.Techs})
     Check(unlocked.Count==library.Count,"Acyclic program tree");
 }
 baseline.ValidateNewsroom();
-Check(Simulation.Wire.Count+Simulation.Press.Length>=215,"Validate template syntax, editorial criteria and photo references");
+Check(Simulation.Wire.Count+Simulation.Press.Length>=322,"Validate template syntax, editorial criteria and photo references");
 var german=baseline.C("GER");
 Check(!baseline.Research(german,"jets").Ok && baseline.Research(german,"fighter").Ok,"Prerequisites and research slot");
 var story=baseline.Report("fuel","GER");

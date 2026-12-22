@@ -5,7 +5,7 @@ namespace IronFront.Core;
 public sealed partial class Simulation
 {
     public static readonly Dictionary<string,string[]> Wire = Rows("Wire").ToDictionary(p=>p[0]);
-    public static readonly string[][] Press = Rows("Press").Concat(Rows("Correspondents")).ToArray();
+    public static readonly string[][] Press = Rows("Press").Concat(Rows("Correspondents")).Concat(Rows("Homefront")).ToArray();
 
     // Editorial variations have their own stable selector. Adding a story
     // must not advance the random stream used by battles or diplomacy.
@@ -202,9 +202,14 @@ public sealed partial class Simulation
             D%12==0 ? candidates.Skip(first).Concat(candidates.Take(first)).FirstOrDefault(c=>c.AtWar || c.Def.GreatPower)??candidates[first] :
             candidates[first];
         int start=Select(target.Tag+"/"+D,S.Seed,Press.Length);
+        // A coprime step visits every row exactly once. Varying the order
+        // avoids favoring the first eligible topic below a long group of
+        // inapplicable stories, without drawing from the simulation stream.
+        int step=1+Select("edition/"+D,S.Seed,Press.Length-1);
+        while(System.Numerics.BigInteger.GreatestCommonDivisor(step,Press.Length)!=1)step++;
         for(int k=0;k<Press.Length;k++)
         {
-            int index=(start+k)%Press.Length;
+            int index=(start+k*step)%Press.Length;
             var row=Press[index];
             if(!Ready("press/"+index,Math.Min(650,Press.Length*2)) || !Fits(target,row[0]))continue;
             int at=Dateline(target,row[0]);
