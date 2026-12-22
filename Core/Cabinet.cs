@@ -35,8 +35,13 @@ public sealed partial class Simulation
         BuildPriorities(c);
         TrainArmy(c,threatened);
         if(c.AtWar && c.Supply<.52 && c.Posture!="hold") c.Posture="hold";
-        else if(c.AtWar && c.Supply>.71 && c.Posture=="hold" && c.Readiness>.78 && c.Doctrine!="筑垒")
-            c.Posture=c.Def.Expansionist?"rapid":"balanced";
+        else if(c.AtWar && c.Posture=="hold" && c.Readiness>.78 && c.Doctrine!="筑垒")
+        {
+            var deployed=c.Armies.Where(a=>a.Theatre!="").ToList();
+            double conditions=deployed.Count>0?deployed.Average(a=>WeatherFactor(c,a.At)):1;
+            if(c.Supply>.73 || c.Supply>.57 && conditions>.86)
+                c.Posture=c.Def.Expansionist?"rapid":"balanced";
+        }
         if(!c.AtWar && c.Support>72 && c.Def.Expansionist)c.Posture="rapid";
         c.LastAction=c.Building.Count>0 ? $"建设{Buildings[c.Building[0].Kind].Name} · {At(c.Building[0].At)}" : "维持库存";
     }

@@ -109,3 +109,22 @@ buyer.Consumption=100;buyer.Fuel=0;buyer.FuelFulfilled=.8;
 double onDeliveries=Simulation.FuelReadiness(buyer);
 buyer.FuelFulfilled=.05;
 Check(onDeliveries>Simulation.FuelReadiness(buyer) && onDeliveries<1,"Fuel use accounts for current deliveries and reserve");
+
+var rally=new Simulation(27,"GER");
+var center=Find("柏林");
+var outpost=Find("慕尼黑");
+var ramp=rally.C("GER");
+var interior=rally.C("AUS");
+foreach(var border in Map[outpost].Adjacent)
+    if(rally.R(border).Control=="GER")rally.SetArea(interior,border,false);
+Check(double.IsPositiveInfinity(rally.TransitKm(ramp,outpost)) && rally.SupplyAt(ramp,outpost)<.2,
+    "An encircled inland hub cannot replenish itself");
+Check(rally.SupplyAt(ramp,center)>.8,"The connected capital remains provisioned");
+var field=new Simulation(2,"ETH");
+field.S.GlobalAI=false;
+field.Player!.Posture="hold";
+field.Advance(20);
+Check(field.Lands("ETH").Any(i=>field.R(i).Entrenchment>.25),
+    "Defensive posture builds field fortifications in contact");
+Check(Distance(Find("横须贺"),Find("鹿特丹"))>Simulation.AmphibiousRange(field.C("JAP")),
+    "Amphibious reach requires intermediate bases");

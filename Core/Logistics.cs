@@ -51,8 +51,13 @@ public sealed partial class Simulation
         foreach(int id in Lands(c.Tag))
         {
             var p=Map[id];var r=R(id);
-            bool source=p.Tag==c.Tag && (p.Value>=4 || r.Rail>=5) && !IsOverseas(c,id);
-            if(id==c.Capital || source)Consider(id,r.Damage*135);
+            bool source=p.Tag==c.Tag && (p.Value>=4 || r.Rail>=5) && !IsOverseas(c,id)
+                && Freight.Connected(c.Capital,id);
+            if(id==c.Capital || source)
+            {
+                double repairs=id==c.Capital?0:Math.Max(0,88-(D-r.LastChange))*(c.Has("repair")?7:12);
+                Consider(id,r.Damage*180+repairs);
+            }
             else if(p.Port && r.Port>0 && c.Convoys>3 && c.SeaAccess>.12)
             {
                 double crossing=Distance(c.Capital,id);
@@ -73,7 +78,13 @@ public sealed partial class Simulation
                 var r=R(j);
                 if(r.Control!=c.Tag && !Allies(c,C(r.Control)))continue;
                 var surcharge=(r.Owner!=c.Tag && r.Control==c.Tag)?1+Math.Max(0,1-(D-r.LastChange)/180.0)*(c.Has("gauge")?.18:.37):1;
-                if(r.Owner!=c.Tag && r.Control==c.Tag && NeedsConversion(j,c))surcharge*=c.Has("gauge")?1.18:1.36;
+                if(r.Owner!=c.Tag && r.Control==c.Tag && NeedsConversion(j,c))
+                {
+                    double convert=Limit(1-(D-r.LastChange)/(c.Has("gauge")?175.0:360.0));
+                    surcharge*=1+.07+convert*(c.Has("gauge")?.11:.29);
+                }
+                if(r.Control==c.Tag && r.Owner==c.Tag && D-r.LastChange<60)
+                    surcharge*=1+(.23+r.Damage)*Limit(1-(D-r.LastChange)/60.0);
                 double occupied=r.Control!=c.Tag?1.17:1;
                 Consider(j,price+RoadCost(id,j)*surcharge*occupied);
             }
@@ -86,6 +97,24 @@ public sealed partial class Simulation
     {
         static bool Broad(string tag) => tag is "SOV" or "FIN" or "EST" or "LIT" or "LAT" or "SPR" or "POR";
         return Broad(Map[id].Tag)!=Broad(c.Tag);
+    }
+
+    // Transport limits for a bridgehead with no land link to the national
+    // command area. Only connected ports can supply newly arrived formations.
+    private double BeachCapacity(Country c,List<Edge> edges)
+    {
+        if(edges.Count==0 || edges.Any(e=>Freight.Connected(c.Capital,e.From) ||
+            R(e.From).Control!=c.Tag || Map[e.From].Tag==c.Tag))return double.PositiveInfinity;
+        double ports=0;
+        foreach(int i in Lands(c.Tag))
+        {
+            var r=R(i);
+            if(r.Port<=0 || !edges.Any(e=>Freight.Connected(e.From,i)))continue;
+            var repair=Limit((D-r.LastChange+8)/120.0);
+            ports+=r.Port*(.86+4.6*repair)*(1-.72*r.Damage);
+        }
+        double lift=Math.Min(ports,Math.Max(1,c.Convoys*.54));
+        return 1.2+lift*c.SeaAccess*(c.Has("landing")?1.3:1)*(c.Has("logistics")?1.14:1);
     }
 
     public double SupplyAt(Country c,int i)

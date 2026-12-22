@@ -50,6 +50,8 @@ internal sealed class FreightGraph
         }
     }
 
+    public bool Connected(int a,int b)=>a>0 && b>0 && _at[a]==_at[b];
+
     public Delivery Assess(Country from,Country to)
     {
         if(from==to)return new Delivery("境内",1);
@@ -88,9 +90,13 @@ internal sealed class FreightGraph
 public sealed partial class Simulation
 {
     private FreightGraph? _freight;
-    public Delivery Transport(Country from,Country to)
+    private FreightGraph Freight
     {
-        if(_freight==null || _freight.Revision!=S.Revision)_freight=new(this);
-        return _freight.Assess(from,to);
+        get
+        {
+            if(_freight==null || _freight.Revision!=S.Revision)_freight=new(this);
+            return _freight;
+        }
     }
+    public Delivery Transport(Country from,Country to)=>Freight.Assess(from,to);
 }

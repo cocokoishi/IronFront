@@ -82,6 +82,15 @@ public sealed partial class Simulation
             Report("air",a.Tag,b.Tag,target,$"两军合计损失 {lostA+lostB:0} 架飞机。");
     }
 
+    public static double AmphibiousRange(Country side)
+    {
+        double endurance=380+side.Ships*19+Math.Min(900,side.Convoys*3);
+        double maximum=side.Doctrine=="制海"?3400:2200;
+        if(side.Has("landing"))maximum+=520;
+        if(side.Has("carrier"))maximum+=710;
+        return Math.Min(endurance,maximum);
+    }
+
     private void NavalFront(War w,Country a,Country b)
     {
         if(S.Battles.Any(e=>e.War==w.Id))return;
@@ -123,7 +132,7 @@ public sealed partial class Simulation
             {
                 if(!side.Has("landing") && serious && air<1.7)continue;
                 if(side.Def.GreatPower && side.AtWar && side.Rivals.Count>2 && !serious)threshold*=1.7;
-                w.Siege+=build;
+                w.Siege=Math.Min(threshold*1.12,w.Siege+build);
                 if(w.Siege<threshold)continue;
             }
             int port=manual?.At??0;int target=manual?.Objective??0;
@@ -138,7 +147,7 @@ public sealed partial class Simulation
                     if(!p.Port || !Ready("rest/"+side.Tag+"/"+dest,150))continue;
                     int src=ports.MinByOrDefault(i=>Distance(i,dest)+Distance(i,side.Capital)*.12);
                     double range=Distance(src,dest);
-                    double projection=side.Doctrine=="制海"?Math.Min(11500,2000+47*side.Ships):Math.Min(2600,380+24*side.Ships);
+                    double projection=AmphibiousRange(side);
                     if(range>projection || (range>4500 && side.Convoys<90))continue;
                     double score=9*Math.Exp(-range/1300)+p.Value*.28-R(dest).Fort*1.25;
                     if(R(dest).Owner!=enemy.Tag && R(dest).Owner!="" && Allies(side,C(R(dest).Owner)))score+=5;
@@ -151,12 +160,13 @@ public sealed partial class Simulation
             if(target==0 || port==0 || R(target).Control!=enemy.Tag)continue;
             var unit=manual??side.Armies.Where(u=>u.Order=="auto" && u.Theatre==enemy.Tag && u.Org>.41)
                 .MaxBy(u=>UnitWeight(u)*(u.Type=="marines"?2:1));
-            if(unit==null)continue;
+            if(unit==null || S.Battles.Any(e=>e.Lead==unit.Id || e.To==target))continue;
             if(manual==null && unit.At!=port)
             {
                 if(unit.Route.Count==0 && unit.To==0)unit.Route=Route(side,unit.At,port);
                 if(unit.Route.Count>0 || unit.To!=0 || Distance(unit.At,port)>450)continue;
             }
+            if(manual==null && Weather(target) is "严寒" or "季风")continue;
             side.Convoys=Math.Max(0,side.Convoys-1);
             Begin(w,side,enemy,port,target,unit,true);
             return;

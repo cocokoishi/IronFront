@@ -98,7 +98,7 @@ public partial class IronFront
             Section(Left,647,Pane,"军事学说","20 XP");
             string[] types=["机动","纵深","步兵","筑垒","制海","游击"];
             Selector(695,types,d=>{if(c.Doctrine!=d)RunFor("doctrine "+d);},c.Doctrine,3,44);
-            Small(Left,815,"学说改变协同、推进、防御与后勤的权重。",Muted,Pane);
+            Small(Left,815,$"当前最大登陆航程 {Simulation.AmphibiousRange(c):N0} 千米",Muted,Pane);
             return;
         }
         Section(Left,245,Pane,$"现役 {c.Divisions} 师   /   {K(c.Fielded)} 人",c.Armies.Count+" ARMIES");

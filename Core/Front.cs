@@ -48,7 +48,11 @@ public sealed partial class Simulation
             if(c.AirTarget>0 && R(c.AirTarget).Control==enemy.Tag)exposure*=1.22;
             if(w.A==c.Tag && theatre.Land && w.Start+100>D)exposure*=1.45;
             if(!theatre.Land && all.Any(t=>t.Land && t.War.Involves(c.Tag)))exposure*=.17;
-            weights[enemy.Tag]=Math.Max(.001,exposure*Math.Pow(2+Math.Min(400,enemy.Divisions),.74)*(home?1.06:1));
+            // A new beachhead cannot immediately receive every opposing
+            // division. Keep a mobile reserve against further landings.
+            double lift=BeachCapacity(enemy,theatre.Edges(enemy.Tag));
+            double reachable=Math.Min(enemy.Divisions,4+lift*1.65);
+            weights[enemy.Tag]=Math.Max(.001,exposure*Math.Pow(2+Math.Min(400,reachable),.74)*(home?1.06:1));
             assigned[enemy.Tag]=0;
         }
         foreach(var a in c.Armies)
@@ -105,6 +109,7 @@ public sealed partial class Simulation
             groups++;
         }
         if(groups==0)operational=.46;
+        operational=Math.Min(operational,BeachCapacity(c,edges));
         double uncommitted=c.Divisions>0?c.Reserves/(c.Divisions*14000):0;
         double kit=.74+.26*Limit(c.Guns/Math.Max(500,c.Divisions*125));
         double armor=Limit(c.Tanks/Math.Max(20,c.Divisions*86));
@@ -164,7 +169,7 @@ public sealed partial class Simulation
         double fixedWorks=(b.Doctrine=="筑垒"?1.14:1)*(b.Has("defense")?1.12:1);
         double guerrilla=b.Doctrine=="游击" && Map[at].Tag==b.Tag?1.21:1;
         double posture=b.Posture switch {"hold"=>1.09,"rapid"=>.95,_=>1};
-        return fixedWorks*posture*guerrilla;
+        return fixedWorks*posture*guerrilla*(1+R(at).Entrenchment*.44);
     }
 
     public double Obstacle(Country a,Country b,int target)
@@ -183,6 +188,21 @@ public sealed partial class Simulation
     private bool Attacking(Country c,string other) => Ordered(c,other) || AI(c) && c.Posture!="hold"
         || !c.Auto && c.Armies.Any(a=>a.Theatre==other && a.Order=="auto") && c.Decisions.Contains("delegate");
 
+    private readonly int[] _fortified=new int[Map.Length];
+    private void Entrench(Country side,List<Edge> edges)
+    {
+        foreach(var e in edges)
+        {
+            if(_fortified[e.From]==D || R(e.From).Control!=side.Tag)continue;
+            _fortified[e.From]=D;
+            var r=R(e.From);
+            bool staying=side.Posture=="hold" || side.Armies.Any(u=>u.At==e.From &&
+                u.Order is "hold" or "front" && !u.Executing);
+            double work=staying?.024*(.5+.5*SupplyAt(side,e.From))*(side.Has("engineer")?1.18:1):-.003;
+            r.Entrenchment=Limit(r.Entrenchment+Pulse*work);
+        }
+    }
+
     private void StrikeLand(Theatre front)
     {
         var w=front.War;
@@ -193,6 +213,8 @@ public sealed partial class Simulation
         if(!front.Land) {NavalFront(w,a,b);return;}
         if(left.Count>0 && right.Count==0) strengthB=Effective(b,a,w,left.Select(e=>new Edge(e.To,e.From)).ToList());
         if(right.Count>0 && left.Count==0) strengthA=Effective(a,b,w,right.Select(e=>new Edge(e.To,e.From)).ToList());
+        w.EffortA=strengthA;w.EffortB=strengthB;
+        Entrench(a,left);Entrench(b,right);
         double lead=strengthA/strengthB;
         w.Momentum=w.Momentum*.72+Math.Clamp(Math.Log(lead),-2,2)*.28;
         if(!w.Active)return;
@@ -272,6 +294,7 @@ public sealed partial class Simulation
         var battle=new Engagement { War=w.Id,From=from,To=to,Attacker=a.Tag,Defender=b.Tag,Lead=lead.Id,
             Begin=D,Last=D,Km=Distance(from,to),Landing=landing,Type=landing?"两栖":"陆战",Weather=Weather(to) };
         S.Battles.Add(battle);w.LastBattle=D;
+        if(!landing)R(from).Entrenchment*=.52;
         if(landing || (Map[to].Value>=8 && Mark("critical/"+to,125)))
             Report(landing?"landing":"siege",a.Tag,b.Tag,to,$"集结区为{At(from)}，战区天气为{battle.Weather}。");
         else if((a.Tag==S.Player || b.Tag==S.Player) && Mark("contact/"+w.Id,32))
