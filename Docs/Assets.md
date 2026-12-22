@@ -48,3 +48,7 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 ## 音乐和音效
 
 配乐《站台夜班》（Night Platform）和来电、按钮、时钟音效使用 Tools/score.py 中的原创旋律和合成器生成，不依赖任何采样库。安装 NumPy、SciPy 和含 libvorbis 的 FFmpeg 后执行 `python3 Tools/score.py` 可重建 Assets/Audio 目录内的声音。
+
+## 桌面发行包
+
+随附 [Godot 4.8 stable](https://godotengine.org/download/archive/4.8-stable/) 引擎的 [MIT 许可](Licenses/Godot.txt)和[第三方声明](Licenses/GodotThirdParty.txt)，以及 .NET 10 运行时的[许可](Licenses/Dotnet.txt)和[第三方声明](Licenses/DotnetThirdParty.txt)。生成发行包时复制这些文本及全部字体许可。Godot 提供了[引擎许可说明](https://godotengine.org/license/)。

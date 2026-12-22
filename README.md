@@ -98,3 +98,13 @@ dotnet run -c Release --project Tests -- campaign 1936 42 777
 
 代码与项目采用 [GNU GPL 第 3 版](LICENSE)。随附的字体和第三方资料保留各自许可，详见[素材清单](Docs/Assets.md)。
 
+
+## 制作桌面发行包
+
+安装与编辑器匹配的 Godot 4.8 .NET 导出模板后，可以用 Python 3.10 或更高版本运行下列命令。每个平台都会在 `dist/` 生成含游戏、独立 CLI、使用说明和许可文件的 ZIP，以及对应的 SHA-256 校验文件。
+
+```sh
+python3 Tools/package.py linux-arm64 linux-x64 win-x64
+```
+
+可以只指定一个目标平台。导出模板的安装位置和导出选项见 [Godot 导出指南](https://docs.godotengine.org/en/stable/tutorials/export/exporting_projects.html)。

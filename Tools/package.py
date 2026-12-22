@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Export native GUI and command-line packages, including third-party notices."""
+import argparse
+import hashlib
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+PRESETS = {"linux-arm64": "Linux ARM64", "linux-x64": "Linux x64", "win-x64": "Windows x64"}
+
+
+def resolve(variable, names):
+    if os.environ.get(variable):
+        return os.environ[variable]
+    for name in names:
+        if (ROOT / name).is_file():
+            return str(ROOT / name)
+    for name in names:
+        if shutil.which(name):
+            return name
+    raise SystemExit("Set " + variable + " to the executable path")
+
+
+def run(*args):
+    print(">", *args, flush=True)
+    subprocess.run(args, cwd=ROOT, check=True)
+
+
+def source_url():
+    upstream = "https://github.com/cocokoishi/IronFront"
+    try:
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                                      stderr=subprocess.DEVNULL, text=True).strip()
+        return upstream + "/tree/" + rev
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return upstream
+
+
+def add_docs(dst, windows):
+    notices = dst / "Licenses"
+    shutil.copytree(ROOT / "Docs" / "Licenses", notices)
+    for font in (ROOT / "Assets" / "Type").glob("*-OFL.txt"):
+        shutil.copy2(font, notices)
+    shutil.copy2(ROOT / "Docs" / "Assets.md", notices)
+    shutil.copy2(ROOT / "LICENSE", dst / "LICENSE.txt")
+    cli = "ironfront-cli.exe" if windows else "./ironfront-cli"
+    gui = "IronFront.exe" if windows else "./IronFront"
+    source = source_url()
+    (dst / "开始游戏.txt").write_text(f"""IRONFRONT · 铁锋
+
+完整解压后，启动 {gui}。请保留同目录下的 .pck 文件和 data_IronFront 目录。
+进入游戏后，F1 查看操作，空格暂停，F5 快存，F9 快读，Esc 返回上一级。
+若需要强制指定静音驱动，可在终端启动 {gui} --audio-driver Dummy
+直接接管中国可使用 {gui} -- --country CHI
+无独立显卡时可降低画质。Linux 桌面可尝试 LIBGL_ALWAYS_SOFTWARE=1 ./IronFront -- --quality 0
+
+独立命令行不需要图形桌面。
+{cli} --country CHI
+{cli} --observe -c "until 1941-06-01" -c "wars"
+{cli} --json
+在命令行输入 help 查询更多指令。
+
+Source / 源码与手册
+{source}
+
+GPL-3.0. See LICENSE.txt and Licenses/ for engine, runtime, font and data credits.
+Godot Engine https://godotengine.org/license/
+""", encoding="utf-8-sig")
+
+
+def package(sdk, godot, rid, out):
+    windows = rid.startswith("win")
+    suffix = ".exe" if windows else ""
+    target = out / ("IronFront-" + rid + ".zip")
+    with tempfile.TemporaryDirectory(dir=ROOT / "build", prefix=".export-") as tmp:
+        work = Path(tmp)
+        stage = work / "IronFront"
+        stage.mkdir()
+        exe = stage / ("IronFront" + suffix)
+        run(godot, "--headless", "--export-release", PRESETS[rid], str(exe))
+        gui_data = next(stage.glob("data_IronFront_*"), None)
+        if not exe.is_file() or not (stage / "IronFront.pck").is_file() or not gui_data or not (gui_data / "IronFront.dll").is_file():
+            raise SystemExit(f"Incomplete export for {rid}")
+        run(sdk, "publish", "Cli/IronFront.Cli.csproj", "-c", "Release", "-r", rid,
+            "--self-contained", "true", "-p:PublishSingleFile=true",
+            "-p:IncludeNativeLibrariesForSelfExtract=true", "-p:EnableCompressionInSingleFile=true",
+            "-p:DebugType=None", "--nologo", "-o", str(work / "cli"))
+        cli = stage / ("ironfront-cli" + suffix)
+        shutil.copy2(work / "cli" / ("IronFront.Cli" + suffix), cli)
+        if not windows:
+            exe.chmod(0o755)
+            cli.chmod(0o755)
+        add_docs(stage, windows)
+        archive = work / target.name
+        with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            for asset in sorted(stage.rglob("*")):
+                if asset.is_file() and asset.suffix not in {".pdb", ".tmp", ".log"}:
+                    z.write(asset, str(asset.relative_to(work)))
+        with archive.open("rb") as f:
+            digest = hashlib.sha256()
+            for block in iter(lambda: f.read(2 ** 20), b""):
+                digest.update(block)
+        out.mkdir(exist_ok=True, parents=True)
+        shutil.move(archive, target)
+        target.with_suffix(".zip.sha256").write_text(digest.hexdigest() + "  " + target.name + "\n")
+        print("Built", target, target.stat().st_size, digest.hexdigest(), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("targets", choices=PRESETS, nargs="+")
+    parser.add_argument("--output", type=Path, default=ROOT / "dist")
+    args = parser.parse_args()
+    godot = resolve("GODOT", ("godot", "godot4"))
+    sdk = resolve("DOTNET", ("dotnet",))
+    (ROOT / "build").mkdir(exist_ok=True)
+    run(sdk, "build", "IronFront.csproj", "--nologo")
+    run(godot, "--headless", "--import")
+    for rid in dict.fromkeys(args.targets):
+        package(sdk, godot, rid, args.output.resolve())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode or 1)

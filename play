@@ -12,4 +12,9 @@ if [ ! -d .godot/imported ] || [ ! -f .godot/.ironfront-imported ] || [ -n "$(fi
     "$engine" --headless --import
     touch .godot/.ironfront-imported
 fi
+for option in "$@"; do
+    case "$option" in
+        --mute|--smoke) exec "$engine" --path . --audio-driver Dummy -- "$@" ;;
+    esac
+done
 exec "$engine" --path . -- "$@"
