@@ -153,7 +153,7 @@ public sealed class Notice
 }
 public sealed class Incident
 {
-    public string Tag = "", Key = "";
+    public string Tag = "", Key = "", Other = "";
     public int Id, Expire, At;
 }
 public sealed class Month

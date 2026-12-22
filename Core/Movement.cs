@@ -1,0 +1,210 @@
+using static IronFront.Core.Catalog;
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    public bool Friendly(Country c,int at) => at>0 && (R(at).Control==c.Tag || Allies(c,Controller(at)) ||
+        Agreement(c.Tag,R(at).Control,"access"));
+
+    // Dijkstra costs are in equivalent road kilometres and include transshipment
+    // at a friendly port. Enemy territory may only be the last step of an order.
+    public List<int> Route(Country c,int from,int to,bool attack=false,bool embark=true)
+    {
+        if(from<=0 || to<=0 || from>=Map.Length || to>=Map.Length || from==to)return [];
+        if(!Friendly(c,to) && !(attack && c.Hostile(R(to).Control)))return [];
+        var costs=new double[Map.Length];
+        var prev=new int[Map.Length];
+        Array.Fill(costs,double.PositiveInfinity);
+        var queue=new PriorityQueue<int,double>();
+        queue.Enqueue(from,0);
+        costs[from]=0;
+        bool sailed=false;
+        while(queue.TryDequeue(out int i,out double price))
+        {
+            if(price>costs[i])continue;
+            if(i==to)break;
+            foreach(int next in Map[i].Adjacent)
+            {
+                if(next!=to && !Friendly(c,next))continue;
+                double cost=price+RoadCost(i,next);
+                if(cost>=costs[next])continue;
+                costs[next]=cost;
+                prev[next]=i;
+                queue.Enqueue(next,cost);
+            }
+            if(!embark || sailed || !Map[i].Port || c.Convoys<4 || c.SeaAccess<.22)continue;
+            sailed=true;
+            foreach(var p in Map)
+            {
+                if(!p.Port || p.Id==i || !Friendly(c,p.Id))continue;
+                double cost=price+Distance(i,p.Id)*.21+380;
+                if(cost>=costs[p.Id])continue;
+                costs[p.Id]=cost;prev[p.Id]=i;queue.Enqueue(p.Id,cost);
+            }
+        }
+        if(prev[to]==0)return [];
+        var result=new List<int>();
+        for(int i=to;i!=from;i=prev[i])result.Add(i);
+        result.Reverse();
+        return result;
+    }
+
+    public double RoadCost(int from,int to)
+    {
+        var r=R(to);var p=Map[to];
+        return Math.Max(28,Distance(from,to))*p.Difficulty*(1+r.Damage*.72+r.Resistance*.003)*
+            (1.24-.067*r.Rail)*(p.River?1.07:1);
+    }
+
+    public static void ResetOrder(Army a)
+    {
+        a.Order="auto";a.Objective=a.Front=a.To=a.Arrive=a.From=0;
+        a.Executing=false;a.Route.Clear();a.Theatre="";
+    }
+
+    public Result Direct(Country c,int armyId,string instruction,int at=0)
+    {
+        var a=c.Armies.Find(x=>x.Id==armyId);
+        if(a==null)return Result.No("部队不存在或不归当前国家指挥");
+        if(instruction is "hold" or "auto" or "stop")
+        {
+            ResetOrder(a);a.Order=instruction=="auto"?"auto":"hold";
+            return Result.Yes(instruction=="auto"?"交还参谋部调度":"保持阵地");
+        }
+        if(instruction=="execute")
+        {
+            if(a.Order is not ("plan" or "front"))return Result.No("请先设置前线或进攻计划");
+            a.Executing=!a.Executing;
+            return Result.Yes(a.Executing?"执行战役计划":"战役计划已暂停");
+        }
+        if(at<=0 || at>=Map.Length)return Result.No("目标省区不存在");
+        bool friendly=Friendly(c,at),hostile=c.Hostile(R(at).Control);
+        if(instruction=="move" && !friendly)instruction="attack";
+        if(instruction=="attack" && !hostile)return Result.No("需要先与目标控制国交战");
+        if(instruction is not ("attack" or "move" or "front" or "plan" or "land"))return Result.No("未知作战命令");
+        if(instruction=="land")
+        {
+            if(!hostile || R(at).Port==0 || !Map[a.At].Port || c.Convoys<a.Divisions*2 || c.Ships<5)
+                return Result.No("需要从友方港口出发、敌方港口目标、舰队及每师两艘运输船");
+            ResetOrder(a); a.Order="land"; a.Objective=at;a.Theatre=R(at).Control;
+            a.Executing=true;a.ReadyDay=D+Math.Clamp((int)(Distance(a.At,at)/340)+8,10,65);
+            return Result.Yes("海运准备完成日 "+Format(a.ReadyDay));
+        }
+        if(instruction is "plan" or "front")
+        {
+            int front=friendly?at:NearestBorder(c,R(at).Control,at);
+            if(front==0)return Result.No("两国之间没有可用的陆上前线");
+            var path=Route(c,a.At,front);
+            if(front!=a.At && path.Count==0)return Result.No("无法抵达前线，请先移动到可达港口");
+            ResetOrder(a);
+            a.Order=instruction;a.Front=front;a.Objective=at;a.Theatre=friendly?"":R(at).Control;
+            a.Route=path;
+            return Result.Yes($"设定集结区 {At(front)}，选择执行后转入攻势");
+        }
+        if(a.At==at)return Result.No("已在目标位置");
+        var route=Route(c,a.At,at,hostile);
+        if(route.Count==0)
+        {
+            if(hostile && Map[at].Port && Map[a.At].Port)return Direct(c,a.Id,"land",at);
+            return Result.No("没有连续的友方路线，不能穿越中立国或跳过敌军防线");
+        }
+        ResetOrder(a);
+        a.Order=instruction;a.Route=route;a.Objective=at;
+        a.Theatre=hostile?R(at).Control:"";a.Executing=true;
+        return Result.Yes($"{a.Name} → {At(at)} · 共 {route.Count} 段");
+    }
+
+    public int NearestBorder(Country c,string enemy,int target) =>
+        Lands(c.Tag).Where(i=>Map[i].Adjacent.Any(j=>R(j).Control==enemy))
+            .MinByOrDefault(i=>Distance(i,target));
+
+    public Result Split(Country c,int id)
+    {
+        var a=c.Armies.Find(a=>a.Id==id);
+        if(a==null || a.Divisions<2 || a.To!=0)return Result.No("至少两个师，且须停止移动");
+        var b=Raise(c,a.Type,a.Divisions/2,a.At);
+        a.Divisions-=b.Divisions;
+        b.Org=a.Org;b.Strength=a.Strength;b.Experience=a.Experience;b.Supply=a.Supply;b.Order="hold";
+        return Result.Yes($"组建新部队 #{b.Id}");
+    }
+    public Result Merge(Country c,int first,int second)
+    {
+        var a=c.Armies.Find(a=>a.Id==first);var b=c.Armies.Find(a=>a.Id==second);
+        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0)
+            return Result.No("部队须同地、同类、停止移动且合计不超过 24 师");
+        double prop=b.Divisions/(double)(b.Divisions+a.Divisions);
+        a.Experience+=(b.Experience-a.Experience)*prop;a.Org+=(b.Org-a.Org)*prop;
+        a.Strength+=(b.Strength-a.Strength)*prop;a.Divisions+=b.Divisions;
+        c.Armies.Remove(b);
+        return Result.Yes("合并完成");
+    }
+
+    private void Rebase(Country c, Army army,int dest,bool forced=false)
+    {
+        int from=army.At;
+        if(from==dest || dest<=0)return;
+        army.At=dest;army.LastMoved=D;army.Dig=0;
+        army.Org=Limit(army.Org-(forced?.21:.043),.06,1);
+        if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);
+        army.From=0;army.Arrive=0;army.To=0;
+        if(army.At==army.Objective && army.Order!="auto")
+        {
+            ResetOrder(army);army.Order="hold";
+        }
+        S.Movements.Add(new Movement{Id=army.Id,From=from,To=dest,Side=c.Tag,Start=D,End=D+5});
+    }
+
+    private void ReturnForces(Country c)
+    {
+        foreach(var army in c.Armies)
+        {
+            if(Friendly(c,army.At))continue;
+            int next=Lands(c.Tag).MinByOrDefault(i=>Distance(army.At,i));
+            ResetOrder(army);
+            if(next>0) Rebase(c,army,next,true);
+        }
+    }
+    private void Travel(Country c)
+    {
+        foreach(var a in c.Armies)
+        {
+            if(a.RestUntil>D)continue;
+            if(a.Arrive>D)continue;
+            if(a.To!=0)
+            {
+                if(Friendly(c,a.To))Rebase(c,a,a.To);
+                else {a.To=a.Arrive=0; a.Route.Clear();}
+            }
+            if(a.Route.Count==0 || a.To!=0)continue;
+            int next=a.Route[0];
+            if(!Friendly(c,next))
+            {
+                if(!c.Hostile(R(next).Control) || a.Objective!=next)ResetOrder(a);
+                continue;
+            }
+            bool water=!Map[a.At].Adjacent.Contains(next);
+            if(water && (!Map[next].Port || !Map[a.At].Port || c.Convoys<4))
+            {
+                ResetOrder(a);continue;
+            }
+            double speed=(a.Type is "armor" or "motor"?47:31)*(c.Has("motorpool")?1.15:1)*Limit(a.Supply,.45);
+            int days=water?(int)(Distance(a.At,next)/370)+3:(int)Math.Ceiling(RoadCost(a.At,next)/speed);
+            a.To=next;a.From=a.At;a.Arrive=D+Math.Clamp(days,1,95);
+        }
+    }
+}
+
+internal static class EnumerableExtensions
+{
+    public static int MinByOrDefault(this IEnumerable<int> ids,Func<int,double> score)
+    {
+        int best=0;double value=double.MaxValue;
+        foreach(int id in ids)
+        {
+            double cost=score(id);
+            if(cost<value){value=cost;best=id;}
+        }
+        return best;
+    }
+}
+

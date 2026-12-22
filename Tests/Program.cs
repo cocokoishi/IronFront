@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="watch"){ Environment.ExitCode=Watch.Run(args); return; }
 static void Check(bool ok, string reason)
 {
     if(!ok) throw new Exception(reason);
@@ -53,3 +54,15 @@ var save=Simulation.Deserialize(home.Serialize());
 home.Advance(40);
 save.Advance(40);
 Check(home.Serialize()==save.Serialize(),"Deterministic daily update after restore");
+var geo=new Simulation(1,"GER");
+german=geo.C("GER");
+Check(geo.Route(german,Find("柏林"),Find("慕尼黑")).Count>1,"Routes use adjacent provinces");
+Check(geo.Route(german,Find("柏林"),Find("巴黎")).Count==0,"Cannot cross a neutral border");
+var army=german.Armies[0];
+var men=german.Fielded;
+geo.Split(german,army.Id);
+geo.Merge(german,army.Id,german.Armies.Last().Id);
+Check(Math.Abs(men-german.Fielded)<.001,"Split/merge conserves soldiers");
+Check(geo.Pact(german,geo.C("POL"),true).Ok && !geo.Declare(german,geo.C("POL"),true).Ok,"Pact blocks war");
+Check(geo.Annex(german,geo.C("AUS")).Ok && geo.Lands("AUS").Count==0 && geo.Release(german,geo.C("AUS")).Ok,"Annex and release");
+geo.Validate();
