@@ -192,11 +192,38 @@ public partial class IronFront
             _map.Orient();
         },"点击跳转至世界任意地点");
         float left=555;
+        if(_map.Mode>0 && !_toastShown)MapLegend();
         Bevel(left-5,840,714,49,Op(Ink,.96f),Black);
         for(int i=0;i<WarTable.Modes.Length;i++)
         {
             int mode=i;
             Button(left+88*i,845,84,38,WarTable.Modes[i],()=>SetMode(mode),WarTable.Modes[i]+"地图   Tab 切换",_map.Mode==mode,ModesIcon[i],15);
+        }
+    }
+    private void MapLegend()
+    {
+        (string name,string color)[] key=_map.Mode switch
+        {
+            1=>[("林地","455a46"),("平原","898c59"),("干旱区","bc965e"),("山地","b5b3aa"),("积雪","ecead7")],
+            2=>[("轴心","a6584e"),("同盟","5483ae"),("共产国际","903833"),("统一战线","cca95c"),("未结盟","8a8d7f")],
+            3=>[("补给不足","a74437"),("约六成","d9b15e"),("补给充足","43957a"),("干线铁路","eee2c3")],
+            4=>[("产能较低","465c61"),("工业集聚","d9a14a")],
+            5=>Player==null?[("未参战","777e76"),("参战国保留国色","e3c58a")]:
+                [("本国","618e75"),("交战","b75245"),("盟友","628aa1"),("其他","848a7d")],
+            6=>[("空军基地 · 颜色越亮容量越高","66bcce")],
+            7=>[("石油","514062"),("钢铁","629cc7"),("橡胶","1a8b58"),("油运线","e3c58a"),("运输中断","ed8873")],
+            _=>[]
+        };
+        float width=key.Sum(k=>Measure(_zh,14,k.name)+44);
+        float x=907-width*.5f;
+        Bevel(x-6,800,width+12,34,Op(Ink,.91f),Steel);
+        HitArea(Rect(x-6,800,width+12,34),"图例");
+        foreach(var entry in key)
+        {
+            Box(x+10,810,14,14,new Color(entry.color));
+            Frame(x+10,810,14,14,Muted);
+            LabelAt(x+32,806,entry.name,14,Paper);
+            x+=Measure(_zh,14,entry.name)+44;
         }
     }
     private void CommandStrip()

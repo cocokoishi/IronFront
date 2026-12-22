@@ -18,6 +18,9 @@ public static class Catalog
         tag => tag, tag => Map.Where(p => p.Tag == tag).Select(p => p.Id).ToArray());
 
     public static readonly Yield[] Deposits = ResourceMap.Load();
+    public static readonly Corridor[] Corridors = Corridor.Load();
+    public static readonly Corridor[][] Departures = Corridor.Index(Corridors,true);
+    public static readonly Corridor[][] Junctions = Corridor.Index(Corridors,false);
 
     public static string Text(string file)
     {

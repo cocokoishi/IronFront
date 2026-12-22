@@ -80,7 +80,9 @@ public sealed partial class Simulation
             double repair=Limit((D-r.LastChange)/150.0);
             access=(r.Owner==r.Control?.62:.45)*(.42+.58*repair)*Limit(1-r.Resistance*.008);
         }
-        return Deposits[id]*(access*Limit(1-r.Damage*.72));
+        var output=Deposits[id];
+        if(home && Departures[id].Length!=0)output+=RouteLoss(id)*-1;
+        return output*(access*Limit(1-r.Damage*.72));
     }
 
     // Foreign fuel dependence remains a strategic risk even with a full tank.

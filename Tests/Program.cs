@@ -128,3 +128,16 @@ Check(field.Lands("ETH").Any(i=>field.R(i).Entrenchment>.25),
     "Defensive posture builds field fortifications in contact");
 Check(Distance(Find("横须贺"),Find("鹿特丹"))>Simulation.AmphibiousRange(field.C("JAP")),
     "Amphibious reach requires intermediate bases");
+
+var arteries=new Simulation();
+var volga=Corridors.Single(path=>path.Source==baku && path.Hubs.Contains(Find("斯大林格勒")));
+double initial=arteries.Accessible(baku).Oil;
+Check(arteries.Throughput(volga)==1 && Math.Abs(initial-Deposits[baku].Oil)<.00001,"Corridors carry their starting volumes");
+foreach(int i in volga.Hubs.Take(2))
+{
+    arteries.SetArea(arteries.C("GER"),i,false);
+    Check(arteries.Throughput(volga)==0 && Math.Abs(arteries.Accessible(baku).Oil-(initial-volga.Gross))<.00001,
+        "A second cut of the same line cannot remove the same oil twice");
+}
+foreach(int i in volga.Hubs.Take(2))arteries.SetArea(arteries.C("SOV"),i,false);
+Check(Math.Abs(arteries.Accessible(baku).Oil-initial)<.00001,"Reopening junctions restores access to the source");

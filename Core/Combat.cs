@@ -196,7 +196,10 @@ public sealed partial class Simulation
             }
         }
         if(fall>0 && Mark("pocket/"+w.Id,35))Report("encircle",a.Tag,b.Tag,id,$"约 {fall:N0} 人失去有组织撤退的条件。");
+        var traffic=Passing(id);
         Transfer(id,a.Tag);
+        if(traffic.Oil+traffic.Steel*.5+traffic.Rubber>8 && Mark("supply_cut/"+id,120))
+            Report("supply_cut",a.Tag,b.Tag,id,$"预计受影响的每日转运量为燃料 {traffic.Oil:0.#}、钢铁 {traffic.Steel:0.#}、橡胶 {traffic.Rubber:0.#}。");
         var r=R(id);
         r.Damage=Limit(r.Damage+.13);
         r.Fort=Math.Max(0,r.Fort-2);r.Rail=Math.Max(1,r.Rail-1);

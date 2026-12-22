@@ -230,7 +230,13 @@ public partial class IronFront
             var p=Map[_lastPicked];var r=Game.R(p.Id);
             text=$"{p.Name}   /   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
             if(r.Entrenchment>.05)text+=$"\n野战工事 {r.Entrenchment:P0}";
-            if(_map.Mode==7)text+="\n日产   "+Game.Accessible(p.Id).Summary;
+            if(_map.Mode==7)
+            {
+                text+="\n日产   "+Game.Accessible(p.Id).Summary;
+                if(Junctions[p.Id].Length>0)text+="\n转运   "+Game.Passing(p.Id).Summary;
+                foreach(var line in Junctions[p.Id].Concat(Departures[p.Id]).Take(3))
+                    text+="\n"+line.Name+"   "+Game.Throughput(line).ToString("P0");
+            }
             if(r.Owner!=r.Control)text+="\n法理归属 "+Name(r.Owner);
             if(_order!="")text+="\n左键确认指令";
         }

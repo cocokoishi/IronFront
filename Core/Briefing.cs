@@ -67,7 +67,7 @@ public sealed partial class Desk
     {
         ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","article ID","history [N]","why [TAG]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
-        ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
+        ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
         ["军事"]=["armies [TAG]","move 军号 省区","attack 军号 省区","front 军号 省区","plan 军号 省区","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 省区|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [省区]","navy escort|raid|supremacy|reserve [省区]","delegate [on|off]","ai [TAG]"],
         ["沙盒"]=["annex TAG [目标接收国]","release TAG","setcontroller TAG 省区","add_equipment 数量 物资","manpower 数量","pp 数量","xp 数量","st 数量","ws 数量","fuel 数量","research all","instantconstruction","allowdiplo","whitepeace TAG","fow","godmode off"]
@@ -97,7 +97,8 @@ public sealed partial class Desk
         var p=Map[id];var r=Game.R(id);var c=Game.Controller(id);
         return new {id,p.Name,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
             p.Longitude,p.Latitude,r.Rail,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
-            r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),
+            r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
+            corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
             weather=Game.Weather(id),supply=Math.Round(Game.SupplyAt(c,id),3),
             orders=c.Armies.Where(a=>a.At==id).Select(a=>new{a.Id,a.Divisions,a.Type,a.Order}),
             battles=S.Battles.Where(b=>b.To==id)};
@@ -174,6 +175,13 @@ public sealed partial class Desk
                 return Reply.Yes(string.Join("  ",wars.Select(w=>$"#{w.Id} {w.A}—{w.B}")),wars);
             case "battles":
                 return Reply.Yes(string.Join("  ",S.Battles.Select(b=>$"{b.Attacker} → {Map[b.To].Name} {b.Progress:P0}")),S.Battles);
+            case "corridors":
+                string filter=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;
+                var lines=Corridors.Where(p=>filter=="" || filter==p.Tag).Select(p=>new {
+                    p.Name,p.Tag,p.Source,p.Hubs,p.Goods,p.Gross,efficiency=Game.Throughput(p)
+                }).ToArray();
+                return Reply.Yes(string.Join("\n",lines.Select(p=>
+                    $"{p.Tag} {p.Name} · {Game.At(p.Source)} → {string.Join(" → ",p.Hubs.Select(Game.At))} · {Simulation.Goods(p.Goods)} {p.Gross*p.efficiency:0.#}/{p.Gross:0.#}")),lines);
             case "suppliers":
                 var suppliers=Game.Suppliers(Me,One(1,"oil","steel","rubber")).ToArray();
                 return Reply.Yes(string.Join("\n",suppliers.Select(t=>

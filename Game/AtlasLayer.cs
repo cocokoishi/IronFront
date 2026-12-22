@@ -49,6 +49,7 @@ public partial class IronFront
     partial void DrawCartography()
     {
         _labels.Clear();
+        if(_map.Mode==7)DrawCorridors();
         if(_map.Zoom>1.62f && (_map.Mode==3 || _panel is "army" or "build"))DrawRailNetwork();
         if(_showNames)
         {
@@ -91,11 +92,18 @@ public partial class IronFront
                 if(c.Capital<=0 || _map.Zoom<1.2f && !c.Def.GreatPower || _map.Zoom<1.65f && !c.Def.GreatPower && c!=Side)continue;
                 City(Map[c.Capital],true);
             }
+            if(_map.Mode==7 && _map.Zoom>.8f)
+            {
+                foreach(int id in Corridors.SelectMany(line=>line.Hubs.Prepend(line.Source)).Distinct())
+                    if(Map[id].Value>=(_map.Zoom<1.05f?7:3) && id!=Game.Controller(id).Capital)
+                        City(Map[id],false);
+            }
             if(_map.Zoom>1.72f)
             {
                 int threshold=_map.Zoom switch { <2.1f=>7,<2.8f=>5,<3.3f=>4,<4.3f=>3,_=>1 };
                 foreach(var p in Map)
-                    if(p.Id>0 && p.Value>=threshold && !p.Capital && p.Id!=Game.Controller(p.Id).Capital)City(p,false);
+                    if(p.Id>0 && p.Value>=threshold && !p.Capital && p.Id!=Game.Controller(p.Id).Capital &&
+                       (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
             }
         }
         if(_screen==Screen.Campaign)
@@ -190,6 +198,33 @@ public partial class IronFront
         }
     }
     private string AtName(int i)=>Map[i].Name;
+    private void DrawCorridors()
+    {
+        foreach(var line in Corridors)
+        {
+            int start=line.Source;
+            bool open=Game.Throughput(line)>.2;
+            var col=open?line.Goods=="rubber"?Green:line.Goods=="steel"?Blue:Gold:Red;
+            foreach(int junction in line.Hubs)
+            {
+                Vector2 a=_map.Project(start),b=_map.Project(junction);
+                if(VisibleMap.HasPoint(a) || VisibleMap.HasPoint(b))
+                {
+                    _pen.DrawLine(a,b,Op(Black,.72f),5,true);
+                    if(open)_pen.DrawLine(a,b,col,2.2f,true);
+                    else _pen.DrawDashedLine(a,b,col,2,6,true,true);
+                    Dot(b.X,b.Y,5,Black);Diamond(b.X,b.Y,4,col);
+                }
+                start=junction;
+            }
+            var point=_map.Project(line.Source);
+            if(VisibleMap.HasPoint(point))
+            {
+                Ring(point.X,point.Y,9,Black,4);
+                Ring(point.X,point.Y,9,col,2);
+            }
+        }
+    }
     private void DrawRailNetwork()
     {
         foreach(var p in Map)
