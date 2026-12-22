@@ -63,7 +63,7 @@ public sealed partial class FieldStage
                 !game.Player!.Armies.Any(x=>Distance(x.At,a.At)<200))continue;
             bool heavy=a.Type is "armor" or "motor";
             if(!ours && _map.Mode==0 && _map.Zoom<2.24f && !c.AtWar && !heavy)continue;
-            if(!heavy && _map.Zoom<(ours?1.2f:1.59f))continue;
+            if(!heavy && _map.Zoom<(ours?.98f:1.59f))continue;
             _stacks.Add(a.At);
             var kit=Livery(c.Tag);
             float phase=a.Id*1.7137f;

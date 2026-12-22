@@ -330,6 +330,38 @@ public partial class IronFront
         Step("naval log",()=>{Check(_tab==2);Press(Key.Escape);});
         Step("land map",()=>Tap("政区"));
         Step("console",()=>Press(Key.Quoteleft));
+        Step("browse command library",()=>{Check(_modal=="console");Tap("研判");});
+        Step("click a suggestion",()=>
+        {
+            Tap("补全 forecast");
+            Check(_input.Text=="forecast ");
+            EditLine("tag CH");Press(Key.Tab);
+            Check(_input.Text=="tag CHI","First candidate");
+        });
+        Step("cycle command parameters",()=>
+        {
+            Press(Key.Tab);Check(_input.Text=="tag CHL","Tab did not cycle");
+            EditLine("search 补给");ConsoleLine(_input.Text);
+            Check(_transcript.Any(s=>s.Contains("supply")));
+            Press(Key.Up);Check(_input.Text=="search 补给");
+            Press(Key.Down);Check(_input.Text=="");
+        });
+        Step("game console preview",()=>
+        {
+            int prior=S.Day;
+            ConsoleLine("preview step 5");
+            Check(S.Day==prior && _transcript.Any(s=>s.Contains("保持原状")));
+            ConsoleLine("tdebug on");Check(S.DebugMap);
+            ConsoleLine("tdebug off");Check(!S.DebugMap);
+        });
+        Step("camera from console",()=>
+        {
+            ConsoleLine("goto 南京");Check(_area==Find("南京"));
+            ConsoleLine("mapmode 工业");Check(_map.Mode==4);
+            ConsoleLine("mapmode 0");ConsoleLine("rotate 35");
+            ConsoleLine("resetview");Check(_map.Mode==0 && _map.Yaw==0);
+            ConsoleLine("cls");Check(_transcript.Count==0);
+        });
         Step("save",()=>ConsoleLine("save "+slot));
         Step("observer",()=>{Check(File.Exists(_testSave));ConsoleLine("observe");});
         Step("restore",()=>{Check(S.Player=="");Check(Send("load "+slot).Ok);});

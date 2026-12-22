@@ -193,19 +193,24 @@ public partial class IronFront
         if(_modal!="")
         {
             _targets.Clear();HitArea(Full,"");
-            Box(0,0,1600,900,Op(Black,.56f));
+            if(_modal!="console")Box(0,0,1600,900,Op(Black,.56f));
             DrawModal();
         }
     }
     private void DrawAnnotations()
     {
         _pen=Buffered?_annotations:this;
+        if(_screen==Screen.Campaign && (_modal=="" || _modal=="console") && !_atlasOnly)MiniLocator();
         if(_screen==Screen.Campaign && _modal=="" && !_atlasOnly)
         {
-            MiniLocator();
             if(UseChart && _hoverIndex>=0 && _hoverIndex<_mapHits.Count)
                 _pen.DrawRect(_mapHits[_hoverIndex].Rect,Gold,false,1.5f);
             if(UseChart && Unit!=null && _order is not ("" or "line"))Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+        }
+        if(_debugFps && HasMap && !_atlasOnly)
+        {
+            Bevel(1102,95,228,30,Ink,Line);
+            Cap(1112,101,$"{Engine.GetFramesPerSecond():0} FPS   3D {_map.DrawCount} / {_field.Frames}",Green,14,209);
         }
         if(_toastShown && _now<_notifyEnd)
         {

@@ -12,7 +12,7 @@ public partial class IronFront : Control
     private Screen _screen=Screen.Title;
     private string _modal="",_panel="",_foreign="POL",_pickedTag="GER",_order="",_category="",_build="arms",_recruit="infantry";
     private string _archiveQuery="";
-    private string _goods="oil",_source="ROM",_slot="",_notice="",_consoleOutput="",_returnTo="";
+    private string _goods="oil",_source="ROM",_slot="",_notice="",_returnTo="";
     private int _frame,_seed=1936,_era,_area,_army,_article,_issue,_tab,_page,_offset,_countryPage,_modalPage,_clockSpeed=2;
     private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
     private int[] _mix=[40,20,20,20];
@@ -76,7 +76,7 @@ public partial class IronFront : Control
         _input.AddThemeColorOverride("font_color",White);
         _input.AddThemeColorOverride("caret_color",Gold);
         _input.TextSubmitted+=Submitted;
-        _input.TextChanged+=_=>RequestRedraw();
+        _input.TextChanged+=LineEdited;
         AddChild(_input);
         _slot=_desk.Saves().FirstOrDefault()??"";
         _pickedTag=Opt("country","GER").ToUpperInvariant();
@@ -205,9 +205,10 @@ public partial class IronFront : Control
         if(_input!=null)_input.Visible=false;
         if(name is "console" or "search" or "archive")
         {
-            _input!.Position=name=="console"?new Vector2(314,639):new Vector2(522,266);
-            _input.Size=name=="console"?new Vector2(961,44):new Vector2(560,41);
-            _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令，例如 help、tag CHI、observe":"输入城市名、政权代号或地块编号";
+            _input!.Position=name=="console"?new Vector2(70,688):new Vector2(522,266);
+            _input.Size=name=="console"?new Vector2(820,43):new Vector2(560,41);
+            if(name=="console"){Welcome();_cycle=-1;_indexTop=0;_typed="";}
+            _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令或中文关键词，Tab 补全，Enter 执行":"输入城市名、政权代号或地块编号";
             if(name=="archive")
             {
                 _input.Text=_archiveQuery;
@@ -279,7 +280,8 @@ public partial class IronFront : Control
     private Reply Send(string command,bool announce=true)
     {
         var before=S.Player;
-        var commandName=command.Trim().Split(' ')[0].ToLowerInvariant();
+        var commandName=Desk.Canonical(command.Trim().Split(' ')[0]);
+        int priorRevision=S.Revision;
         Reply reply=_desk.Run(command);
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
@@ -292,9 +294,14 @@ public partial class IronFront : Control
             else
             {
                 if(commandName=="production")_mix=[..Side.Production];
-                if(commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace"
+                if(priorRevision!=S.Revision || commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace" or "rununtil"
                     or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller")_map.Recolor(Game);
-                if(commandName is "step" or "until" or "next" or "annex")AfterTurn();
+                if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();
+                if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air")
+                {
+                    _map.Invalidate();_team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
+                    if(_army>0 && Unit==null)_army=_team.FirstOrDefault();
+                }
             }
         }
         RequestRedraw();return reply;
@@ -317,13 +324,7 @@ public partial class IronFront : Control
             if(id==0){Notify("未找到这个地点",true);return;}
             Close();CenterOn(id);Select(id);return;
         }
-        if(input.Trim()=="")return;
-        _history.Add(input);_past=_history.Count;
-        var result=Send(input,false);
-        _consoleOutput="› "+input+"\n"+(result.Ok?"":"! ")+result.Message+"\n\n"+_consoleOutput;
-        if(_consoleOutput.Length>12000)_consoleOutput=_consoleOutput[..12000];
-        _input.Text="";_modalPage=0;
-        RequestRedraw();
+        RunLine(input);
     }
     private void SaveSlot(string name)
     {

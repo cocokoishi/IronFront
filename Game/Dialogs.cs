@@ -149,34 +149,6 @@ public partial class IronFront
         Pager(459,688,679,_modalPage,slots.Length,6,v=>_modalPage=v);
         LabelAt(460,750,_desk.DirectoryPath,14,Muted,685,_mono);
     }
-    private void ConsoleView()
-    {
-        Window(283,147,1034,594,"指挥控制台","COMMAND CONSOLE");
-        Box(308,234,982,382,Shade);
-        var output=_consoleOutput==""?
-            "输入 help 查看指令。命令与终端共用同一局推演。\n\nobserve          切换到观察模式\ntag GER          接管德国\nstatus CHI        查看中国状态\nwhy JAP           查询日本内阁判断\nstep 30           推演一个月\nnews 5            阅读最新电讯\nsave quick        保存当前战局\n\n战争、兼并与资源指令会改变当前进度。":_consoleOutput;
-        var lines=new List<string>();
-        foreach(string line in output.Split('\n'))
-        {
-            if(line.Length==0){lines.Add("");continue;}
-            string remain=line;
-            while(remain.Length>0)
-            {
-                int n=Math.Min(remain.Length,60);
-                while(n>1 && Measure(_zh,16,remain[..n])>924)n--;
-                lines.Add(remain[..n]);remain=remain[n..];
-            }
-            if(lines.Count>240)break;
-        }
-        _modalPage=Math.Clamp(_modalPage,0,Math.Max(0,(lines.Count-1)/13));
-        for(int i=0;i<13 && i+_modalPage*13<lines.Count;i++)
-        {
-            var line=lines[_modalPage*13+i];
-            LabelAt(327,248+i*27,line,16,line.StartsWith('›')?Gold:line.StartsWith('!')?Red:White,934);
-        }
-        Small(314,692,"Enter 执行     ↑ ↓ 历史命令     滚轮翻页     Esc 关闭",Muted,741);
-        Right(1270,692,$"{_modalPage+1} / {Math.Max(1,(lines.Count+12)/13)}",15,Brass,_mono);
-    }
     private void SearchPapers()
     {
         Window(488,157,624,563,"检索新闻","ARCHIVE");

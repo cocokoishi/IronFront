@@ -1,0 +1,296 @@
+# IronFront 指令索引
+
+开发版现有 206 条共享命令和 126 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+
+在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
+
+在终端试用 `./ironfront --country GER -c 'help tp' -c 'search 补给' -c 'catalog 指挥'`。脚本、存档与 AI 接口见 [CLI 手册](CLI.md)。
+
+[入门](#入门) · [时间](#时间) · [地图](#地图) · [内政](#内政) · [贸易](#贸易) · [外交](#外交) · [军事](#军事) · [指挥](#指挥) · [海空](#海空) · [新闻](#新闻) · [沙盒](#沙盒) · [物资](#物资) · [研判](#研判) · [编辑](#编辑) · [政局](#政局)
+
+## 入门
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `help [命令或分类]` | 按命令名或别名查语法、作用、示例 | `help formation` | `?`  `commands` |
+| `catalog [分类]` | 列出可用命令，JSON 包含每个参数格式和示例 | `catalog 军事` | `commandlist` |
+| `search [关键词]` | 搜索用途、参数、命令名和别名 | `search 补给` | `findcmd` |
+| `complete [部分命令]` | 获取当前战局可用的参数补全 | `complete tag CH` |  |
+| `status [TAG]` | 查看本国、其他政权或观察局摘要 | `status CHI` | `info` |
+| `nations [all]` | 列出当前活跃政权，all 包含已战败及潜在政权 | `nations all` | `countries` |
+| `observe` | 切换至观察模式并交还原国决策权 | `observe` | `observer` |
+| `tag TAG` | 接管一个仍在活动的政权 | `tag CHI` | `play` |
+| `why [TAG]` | 查看政府当前目标、理由和外交压力 | `why JAP` | `explain` |
+| `state` | 输出完整战局快照，适合程序处理 | `state` |  |
+| `check` | 检查档案和战局状态一致性 | `check` | `validate` |
+
+## 时间
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `step [天数]` | 按天推进，默认一天 | `step 30` | `advance`  `tick`  `run`  `wait` |
+| `until YYYY-MM-DD` | 推演至指定日期 | `until 1939-09-01` |  |
+| `next [重要度] [上限天数]` | 遇到达到重要度的新电讯时暂停 | `next 3 90` |  |
+| `new [种子] [TAG]` | 开始全新战局，替换当前进度 | `new 1936 GER` |  |
+| `saves` | 列出可读的存档槽 | `saves` | `list_saves` |
+| `save [名称]` | 保存至本地，省略名称时使用 quick | `save east` | `savegame` |
+| `load [名称]` | 读取存档，替换当前战局 | `load east` | `loadgame` |
+| `history [月数]` | 查看各国近期月报，最多 360 期 | `history 24` | `ledger` |
+
+## 地图
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `map [TAG]` | 列出控制的全部地块，JSON 还返回邻接表 | `map PRC` |  |
+| `find 关键词` | 按地名、省名或代号查地块编号 | `find 北平` | `locate` |
+| `tile 地块` | 查看地块控制权、驻军、产出和天气 | `tile 卢沟桥` | `cell`  `province`  `region`  `show` |
+| `neighbors 地块` | 查看所有相邻的可行军地块 | `neighbors 北平` | `adjacent`  `neighbours` |
+| `nearby 地块 [公里]` | 列出一定距离内的据点 | `nearby 南京 170` |  |
+| `distance 起点 终点` | 估算两个地块间的地表距离 | `distance 上海 南京` |  |
+| `districts [TAG]` | 列出政权的上级行政区 | `districts CHI` |  |
+| `district 省名或地块` | 查看行政区范围、控制分布和据点 | `district 河北` |  |
+| `tiles 省名或地块` | 列出行政区内每一块可操作地块 | `tiles 江苏` | `cells` |
+| `catchment 城市` | 列出城市和周边地块 | `catchment 延安` |  |
+| `ports [TAG]` | 列出港口与所在海区 | `ports ENG` |  |
+| `border TAG [TAG]` | 查两国接壤点和陆上通道 | `border CHI EHB` | `frontier` |
+| `path 起点 终点` | 按通行权、道路、港口计算路线 | `path 上海 南京` | `route` |
+
+## 内政
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `agenda` | 列出内阁待决事项和期限 | `agenda` | `decisions` |
+| `decide 编号 a/b` | 选择处理内阁议题的方案 | `decide 1 a` | `decision` |
+| `focus [编号或 cancel]` | 查看、立项或取消国家任务 | `focus works` | `national_focus` |
+| `tech` | 列出研究状态和科技编号 | `tech` | `technologies` |
+| `research [编号或 all]` | 安排研究项目，all 直接解锁全部科技 | `research logistics` |  |
+| `law draft/economy 等级` | 调整征兵法或经济动员 | `law economy 2` |  |
+| `doctrine 学说` | 花费陆军经验更换军事学说 | `doctrine 纵深` |  |
+| `industry` | 查看工业、训练、资源、模板、建设和生产数据 | `industry` | `queue` |
+| `production [枪 坦克 卡车 飞机]` | 按百分比分配军工产能并重算效率 | `production 40 25 15 20` | `produce` |
+| `build 类型 地块 [数目]` | 在本国控制的地块安排工程 | `build rail 天津 2` | `construct` |
+| `cancel 类别 编号` | 取消 train、build、research、deal 或 justify | `cancel build 1` |  |
+| `prioritize 序号` | 将施工队列中的项目移到队首 | `prioritize 2` |  |
+| `train 编制 [师数] [地块]` | 扣留人力和装备，开训新部队 | `train infantry 1 南京` | `recruit` |
+| `occupation [local/standard/guard]` | 查询或调整后方占领政策 | `occupation guard` |  |
+
+## 贸易
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `suppliers 原料` | 按交付能力列出原料供应国 | `suppliers oil` |  |
+| `corridors [TAG或 all]` | 查看原料通道、转运量和损失 | `corridors GER` |  |
+| `trade TAG 原料 数量` | 使用民用产能换取每日进口 | `trade ROM oil 3` | `buy` |
+| `aid TAG 物资 数量` | 安排持续的装备或燃料援助 | `aid CHI guns 50` | `lendlease` |
+| `deals` | 查询条约和物资交付记录 | `deals` | `agreements` |
+
+## 外交
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `relations [TAG]` | 列出外交关系和约定 | `relations ENG` | `diplomacy` |
+| `improve TAG` | 消耗政治点改善双边关系 | `improve USA` |  |
+| `ally TAG` | 邀请对方结盟 | `ally ITA` |  |
+| `access TAG` | 寻求陆上双向军事通行权 | `access HUN` | `military_access` |
+| `guarantee TAG` | 保障一国独立 | `guarantee POL` |  |
+| `pact TAG` | 缔结互不侵犯条约 | `pact SOV` | `non_aggression` |
+| `justify TAG` | 准备战争理由，完成后手动宣战 | `justify POL` |  |
+| `declare TAG` | 使用已经准备好的理由开战 | `declare POL` | `war`  `declare_war` |
+| `peace TAG` | 发起和平谈判 | `peace ITA` |  |
+| `embargo TAG` | 停止和对方的贸易往来 | `embargo JAP` |  |
+| `leave` | 在和平时期退出阵营 | `leave` | `leave_faction` |
+
+## 军事
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `wars` | 列出活跃战争、交战方和损失 | `wars` |  |
+| `battles` | 查看进行中的地面战斗 | `battles` | `combats` |
+| `armies [TAG]` | 列出现役军号、兵力、部署和命令 | `armies CHI` | `army`  `units` |
+| `unit 军号` | 查看单支部队的指挥官、路线和状态 | `unit 1` |  |
+| `move 军号 地块` | 沿逐块路线移动，对敌占地自动转为进攻 | `move 1 马格德堡` | `march` |
+| `attack 军号 地块` | 向可达的敌军地块发起进攻 | `attack 1 但泽` |  |
+| `front 军号 地块` | 进驻指定防线或向敌方最近边境集结 | `front 1 汉堡` |  |
+| `plan 军号 地块` | 准备攻势，待执行命令 | `plan 1 华沙` |  |
+| `execute 军号` | 执行或暂停已编制的前线计划 | `execute 1` |  |
+| `land 军号 敌港` | 从己方港口开始登陆准备 | `land 4 多佛` |  |
+| `hold 军号` | 停止行军和进攻，留守现地 | `hold 1` | `stop` |
+| `auto 军号` | 交回参谋部调度，清除手动命令 | `auto 1` |  |
+| `split 军号` | 拆分一个停止移动的军 | `split 1` |  |
+| `merge 军号 军号` | 合并同地同类的军 | `merge 1 2` |  |
+| `priority 地块或 off` | 指定或清除全军主攻方向 | `priority 华沙` |  |
+| `posture rapid/balanced/hold/cautious` | 改为快速、均衡、坚守或谨慎 | `posture cautious` |  |
+| `objectives 敌方代号 [我方代号]` | 查看战场目标和决策依据 | `objectives SOV GER` |  |
+| `operations [TAG]` | 检查战役计划、阶段与准备情况 | `operations GER` |  |
+| `delegate [on/off]` | 自动进攻，保留手动下达的命令 | `delegate on` |  |
+| `ai [TAG] [on/off]` | 切换全局或单一政权的自动决策 | `ai JAP off` |  |
+
+## 指挥
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `leaders [TAG]` | 列出 12 位军官及其下辖部队 | `leaders CHI` | `generals` |
+| `leader 军官号 [TAG]` | 查询一名军官的专长、战功与能力 | `leader 1 GER` | `general` |
+| `assign 军号列表 军官号` | 将一个或多个军编入同一指挥组 | `assign 1,2 1` |  |
+| `unassign 军号列表` | 解除隶属关系 | `unassign 2` |  |
+| `promote 军官号` | 消耗战功和指挥点晋升 | `promote 1` |  |
+| `abilities` | 列出限时指令、花费、持续时间与代价 | `abilities` |  |
+| `ability 军官号 能力` | 下令强行军、固守、突击或轮换 | `ability 1 march` |  |
+| `group 军官号 指令 [地块]` | 向一位指挥官指挥的所有军下令 | `group 1 move 马格德堡` | `formation` |
+| `order 军号列表 指令 [地块]` | 批量下令，全部单位可执行时才生效 | `order 1,2 hold` |  |
+| `line 军号列表 起点 终点` | 沿连续的陆地部署防线 | `line 1,2 柏林 马格德堡` | `frontline` |
+| `stance 军号列表 rapid/balanced/cautious` | 调整指定部队的进攻姿态 | `stance 1,2 rapid` |  |
+| `rename 军号 名称` | 重命名一支部队 | `rename 1 机动预备军` |  |
+
+## 海空
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `air [任务] [地块]` | 查看航空兵或下达支援、制空、轰炸、待机任务 | `air superiority 上海` |  |
+| `navy [任务] [海区或地块]` | 查询舰队，安排护航、袭击、制海或待机 | `navy escort BAL` |  |
+| `seas [海区]` | 查看海区、航路、海峡和舰队估算 | `seas BAL` | `sea` |
+| `searoute 起点 终点 [TAG]` | 查询受海峡和封锁影响的实际航路 | `searoute BAL NS ENG` |  |
+
+## 新闻
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `news [条数] [TAG]` | 读取最近的战地及民生电讯 | `news 10 CHI` |  |
+| `archive [关键词...]` | 交叉搜索标题、日期、政权或 @地点 | `archive 1936 谈判` |  |
+| `article 编号` | 读取单篇报道正文 | `article 1` |  |
+| `clip 编号` | 保留一份剪报 | `clip 1` | `bookmark` |
+| `unclip 编号` | 移除剪报 | `unclip 1` |  |
+| `clips [关键词...]` | 查阅收藏的电讯 | `clips` |  |
+
+## 沙盒
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `annex TAG或 all [接收国]` | 兼并指定政权或全部其他政权 | `annex LUX GER` |  |
+| `release TAG` | 从本国控制范围内恢复被兼并国家 | `release LUX` |  |
+| `setcontroller TAG 地块` | 只改变实际控制权 | `setcontroller CHI 通县` |  |
+| `setowner TAG 地块` | 改变单一地块的归属和控制权 | `setowner CHI 通县` |  |
+| `whitepeace TAG [TAG]` | 强制签署停战，可指定两个交战方 | `whitepeace ITA ETH` | `wp` |
+| `allowdiplo [on/off]` | 放宽外交请求和战争理由限制 | `allowdiplo on` | `ad`  `nocb`  `yesman` |
+| `instantconstruction [on/off]` | 加速本国建设、训练、科研与国家任务 | `instantconstruction on` | `ic` |
+| `fow [on/off]` | 切换军事情报限制 | `fow off` | `fog` |
+| `godmode [on/off]` | 切换玩家陆上交战伤亡豁免，off 同时清除快速模式 | `godmode off` | `god` |
+| `instanttraining [on/off]` | 加速玩家的训练队列 | `instanttraining on` | `it` |
+| `research_on_icon_click [on/off]` | 在窗口点选或命令选择科技时立即掌握 | `research_on_icon_click on` | `roic` |
+| `focus.autocomplete [on/off]` | 立即完成所选国家任务 | `focus.autocomplete on` | `fa`  `focusautocomplete` |
+| `focus.nochecks [on/off]` | 忽略国家任务前置条件 | `focus.nochecks on` | `fnc`  `focus.ignoreprerequisites` |
+| `complete_focus [编号]` | 完成当前任务或指定一项未完成的任务 | `complete_focus works` | `finish_focus` |
+| `unlock 科技编号` | 直接解锁指定科技并终止其研究队列 | `unlock synthetic` | `unlock_tech` |
+| `ai_invasion [on/off]` | 切换 AI 主动登陆 | `ai_invasion off` |  |
+| `forced_ai TAG [on/off]` | 单独设置指定国家的决策权 | `forced_ai GER on` | `country_ai` |
+| `tdebug [on/off]` | 开关地块与战区调试详情，窗口悬停可见 | `tdebug on` | `debug`  `debug_mode` |
+| `cheats` | 列出当前启用的快速规则 | `cheats` | `rules` |
+
+## 物资
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `add_equipment 数量 物资` | 增加指定库存，支持枪、坦克、卡车、飞机、舰艇等 | `ae 500 infantry_equipment_1` | `ae` |
+| `add_latest_equipment [数量]` | 同时增加四类主力装备 | `ale 500` | `ale` |
+| `manpower [数量]` | 调整后备人力 | `manpower 50000` | `mp` |
+| `pp [数量]` | 调整政治点，范围 0 到 600 | `pp 50` | `political_power` |
+| `xp [数量]` | 调整陆军经验 | `xp 20` | `army_experience` |
+| `cp [数量]` | 调整指挥点，范围 0 到 100 | `cp 30` | `command_power` |
+| `st [数量]` | 调整稳定度 | `st 5` | `stability` |
+| `ws [数量]` | 调整战争支持度 | `ws 10` | `war_support` |
+| `fuel [数量]` | 调整燃料储备 | `fuel 900` |  |
+| `stock 物资 数量 [TAG]` | 指定政权增减物资，支持负数和上下限 | `stock guns 500 CHI` | `give` |
+| `add_oil 数量` | 增加或减少每日基础石油供给 | `add_oil 10` |  |
+| `add_steel 数量` | 增加或减少每日基础钢铁供给 | `add_steel 12` |  |
+| `add_rubber 数量` | 增加或减少每日基础橡胶供给 | `add_rubber 5` |  |
+| `add_aircraft 数量` | 增减飞机库存，仍需机组与场站 | `add_aircraft 500` | `planes` |
+| `add_ships 数量` | 增减舰艇并重算海区部署 | `add_ships 10` | `ships` |
+| `add_convoys 数量` | 增减运输船 | `add_convoys 25` | `convoys` |
+| `add_crew 数量` | 增减训练合格的飞行机组 | `add_crew 200` | `aircrew` |
+| `add_civ 数量` | 调整国内民用工业基础 | `add_civ 4` |  |
+| `add_mil 数量` | 调整国内军工基础 | `add_mil 3` |  |
+| `add_dockyard 数量` | 增减船坞 | `add_dockyard 2` |  |
+| `war_exhaustion 数值` | 调整战争疲劳 | `war_exhaustion -5` | `fatigue` |
+| `set_political_power 数量` | 直接指定政治点余额 | `set_political_power 300` | `set_pp` |
+
+## 研判
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `brief [TAG]` | 综合兵力、军备瓶颈、待办、接壤方与威胁 | `brief CHI` | `briefing` |
+| `actions [分类]` | 依据当前局势给出可执行指令、用途与理由 | `actions` | `suggest`  `recommendations` |
+| `preview 命令 参数...` | 在隔离的同一战局副本上试算一条命令 | `preview move 1 马格德堡` | `dryrun` |
+| `rununtil 条件 [天数]` | 推演至内阁决策、战斗、开战、停战、科研或国家任务完成 | `rununtil decision 90` | `autoplay` |
+| `forecast 军号 地块` | 预览通行路线、里程、抵达和补给风险 | `forecast 1 马格德堡` | `eta` |
+| `fronts [TAG]` | 列出活跃陆地前线、接触长度和损失 | `fronts ITA` |  |
+| `battle 地块` | 查询一场地面战斗的交战双方、进度、天气和伤亡 | `battle 华沙` |  |
+| `losses [TAG]` | 按战区统计陆海空消耗 | `losses ITA` | `casualties` |
+| `supply 地块 [TAG]` | 估算从该国补给网到达目标的能力 | `supply 上海 CHI` | `logistics` |
+| `weather 地块` | 读取地形、天气和行动系数 | `weather 列宁格勒` | `climate` |
+| `stockpile [TAG]` | 查询各类物资与储备 | `stockpile CHI` | `stocks` |
+| `resources [TAG]` | 查看原料的产出、需求和库存 | `resources JAP` |  |
+| `construction [TAG]` | 查询施工次序和剩余工作量 | `construction GER` | `buildqueue` |
+| `training [TAG]` | 查询训练队列、剩余天数和部署点 | `training CHI` |  |
+| `templates` | 列出可训练编制和装备、人力、技术要求 | `templates` | `divisions` |
+| `buildings [地块]` | 列出建设项目、造价与指定地块等级 | `buildings 南京` |  |
+| `laws [TAG]` | 列出现行法案和可供选择的等级 | `laws ENG` |  |
+| `factions` | 列出各阵营成员、现役兵力和工业规模 | `factions` | `blocs` |
+| `peaceoffers [TAG]` | 列出交战方是否会同意停战及原因 | `peaceoffers ETH` |  |
+| `rank [指标]` | 按师数、工业、燃料、海空力量或损失排序 | `rank industry` | `ranking` |
+| `date` | 显示战局日期、已过天数和种子 | `date` | `time` |
+
+## 编辑
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `set_state_owner TAG 省名或地块` | 批量改变对应行政区的控制权与归属 | `set_state_owner CHI 辽宁` | `setstateowner` |
+| `set_state_controller TAG 省名或地块` | 仅改变行政区控制权 | `set_state_controller CHI 辽宁` | `setstatecontroller` |
+| `setcapital 地块 [TAG]` | 将首都和本土补给中心迁至本国控制地块 | `setcapital 武汉 CHI` | `capital_move` |
+| `add_core 地块 [TAG]` | 在地块增加一个政权的核心主张 | `add_core 通县 CHI` | `addcore` |
+| `remove_core 地块 [TAG]` | 移除一项地块核心主张 | `remove_core 通县 EHB` | `removecore` |
+| `cores 地块` | 查询该地块的所有核心主张 | `cores 唐山` |  |
+| `damage 地块 百分比` | 设置设施损坏并重算工业和补给 | `damage 柏林 40` |  |
+| `repair 地块` | 直接修复指定地块设施 | `repair 北平` |  |
+| `setbuilding 类型 地块 等级` | 设置工厂、铁路、港口、要塞或防空等设施 | `setbuilding rail 北平 8` |  |
+| `resistance 地块 百分比` | 调整当地抵抗强度 | `resistance 唐山 20` |  |
+| `spawn 编制 地块 [师数] [TAG]` | 在本国控制地块直接生成一支部队 | `spawn infantry 北平 3 CHI` |  |
+| `teleport 军号 地块` | 立即迁移指定部队到友方地块 | `tp 1 汉堡` | `tp` |
+| `deleteallunits TAG` | 移除指定政权现役陆军，不返还装备 | `delall LUX` | `delall` |
+| `deleteunit 军号` | 直接移除一支本国部队 | `deleteunit 1` |  |
+| `disband 军号` | 解散已脱离战斗的部队并回收一部分装备 | `disband 1` |  |
+| `setstrength 军号 百分比` | 调整部队现有兵力比例 | `setstrength 1 90` |  |
+| `org 军号 百分比` | 调整部队组织度 | `org 1 100` | `organization` |
+| `gain_xp 军官号 数量` | 增加将领战功 | `gain_xp 1 75` | `leader_xp` |
+| `set_trait 军官号 专长` | 替换军官专长 | `set_trait 2 engineer` | `add_trait` |
+| `traits` | 查看专长名称和适用条件 | `traits` |  |
+
+## 政局
+
+| 语法 | 用途 | 示例 | 别名 |
+| --- | --- | --- | --- |
+| `puppet 宗主国 附属国` | 建立宗主关系，检查现有盟约、交战和循环 | `puppet GER AUS` | `subject` |
+| `free TAG` | 解除政权的附庸关系 | `free MAN` | `independence` |
+| `add_autonomy TAG 数量` | 调整附庸自治度，到 100 时恢复独立 | `add_autonomy MAN 20` | `autonomy` |
+| `add_opinion TAG [数值] [对象]` | 调整指定政权对目标的看法 | `add_opinion ITA 50 GER` | `opinion` |
+| `create_faction 名称` | 创建并加入一个未使用的阵营 | `create_faction 太平洋协约` |  |
+| `add_to_faction TAG [阵营成员]` | 使一个政权加入目标阵营 | `add_to_faction ITA GER` | `faction_join` |
+| `remove_from_faction TAG` | 使一个政权退出阵营 | `remove_from_faction ITA` | `faction_kick` |
+| `allowaccess TAG [TAG]` | 立即授予两国双向通行权 | `allowaccess GER ITA` |  |
+| `revokeaccess TAG [TAG]` | 撤销两国通行权，撤回驻军 | `revokeaccess GER ITA` |  |
+| `revoke_guarantee TAG [保证国]` | 撤销一项安全保证 | `revoke_guarantee BEL ENG` |  |
+| `diplomatic_status TAG TAG` | 查看两国外交、阵营、敌对状态及条约 | `diplomatic_status ENG FRA` |  |
+| `parties [TAG]` | 查看国内政治派别支持度、执政派和自治度 | `parties CHI` |  |
+| `add_party_popularity 派别 数值 [TAG]` | 增减一派支持率，其他派别按比例变化 | `add_party_popularity democratic 10 CHI` | `add_popularity` |
+| `set_ruling_party 派别 [TAG]` | 更换执政派并按民意结算交接代价 | `set_ruling_party democratic GER` | `ruling_party` |
+| `threat 数值` | 增减世界紧张度 | `threat 15` | `tension`  `set_threat` |
+| `declarewar 进攻国 防守国` | 跳过战争理由准备并按盟约处理参战 | `declarewar GER POL` | `forcewar` |
+| `peaceall [TAG]` | 让一个政权与所有交战方停战 | `peaceall ITA` |  |
+| `giveguarantee 保证国 受保障国` | 直接建立有效的独立保证 | `giveguarantee ENG POL` |  |
+| `campaign 派别` | 花费 22 政治点开展政治活动，每月一次 | `campaign democratic` |  |
+| `reform 派别` | 独立政权获得 51% 支持后花费 75 政治点和平改组 | `reform democratic` |  |
+
+## 窗口专用
+
+镜头和界面另有 `goto 卢沟桥`、`mapmode 补给`、`zoom 9`、`tilt 36`、`rotate 45`、`speed 2`、`pause`、`fps`、`clear` 和 `resetview`。单独执行 `tp` 可以开关选中部队后右键瞬移。
+
+这份索引由 `python3 Tools/command_reference.py` 从 [Commands.psv](../Data/Commands.psv) 生成。

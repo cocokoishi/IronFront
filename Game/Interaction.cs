@@ -82,7 +82,13 @@ public partial class IronFront
         if(i<=0){Panel("");return;}
         if(_panel=="army" && Unit!=null)
         {
-            GroupOrder("move",i);return;
+            if(_instantMove)
+            {
+                if(Player==null || !Game.Friendly(Player,i)){Notify("瞬移要求友方地块",true);return;}
+                foreach(var a in Chosen)RunFor($"tp {a.Id} {i}");
+            }
+            else GroupOrder("move",i);
+            return;
         }
         _area=i;_foreign=Game.R(i).Control;
         if(_foreign!=Side.Tag)Panel("diplomacy");else Select(i);
@@ -101,12 +107,7 @@ public partial class IronFront
             if(key.Keycode==Key.Escape && !key.Echo){Back();GetViewport().SetInputAsHandled();return;}
             if(_modal is "console" or "search" or "archive")
             {
-                if(_modal=="console" && key.Keycode is Key.Up or Key.Down && _history.Count>0)
-                {
-                    _past=Math.Clamp(_past+(key.Keycode==Key.Up?-1:1),0,_history.Count);
-                    _input.Text=_past<_history.Count?_history[_past]:"";_input.CaretColumn=_input.Text.Length;
-                    GetViewport().SetInputAsHandled();
-                }
+                if(_modal=="console" && ConsoleKey(key))GetViewport().SetInputAsHandled();
                 return;
             }
             if(key.Echo && key.Keycode is not (Key.Q or Key.E))return;
@@ -234,6 +235,12 @@ public partial class IronFront
         if(m.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp)
         {
             bool up=m.ButtonIndex==MouseButton.WheelUp;
+            if(_modal=="console")
+            {
+                if(m.Position.X>=645 && m.Position.X<1036)_indexTop+=up?-3:3;
+                else _scrollback+=up?3:-3;
+                RequestInterface();GetViewport().SetInputAsHandled();return;
+            }
             if(_modal!="")
             {
                 _modalPage=Math.Max(0,_modalPage+(up?-1:1));RequestRedraw();
@@ -286,6 +293,7 @@ public partial class IronFront
         {
             var p=Map[_lastPicked];var r=Game.R(p.Id);
             text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
+            if(S.DebugMap)text+=$"\n地块 {p.Id}  区域 {p.District}  据点 {p.Hub}  坐标 {p.X},{p.Y}\n核心 {string.Join(" ",Game.Cores(p.Id))}   归属 {r.Owner}   控制 {r.Control}";
             if(r.Entrenchment>.05)text+=$"\n野战工事 {r.Entrenchment:P0}";
             if(_map.Mode==7)
             {

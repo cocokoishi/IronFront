@@ -85,6 +85,10 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## CLI 和 AI 接口
 
+[全部命令与别名](Docs/Commands.md) · [终端接口、试算与联合作战](Docs/CLI.md)
+
+![开发版作战控制台，分类检索与实时补全](Docs/Screenshots/command-console.png)
+
 命令行与游戏内控制台使用同一个 C# 指令处理器和存档格式。可以按天推进，也可以在重要新闻或内阁议题出现时停下。GUI 与 CLI 支持相互读档。
 
 ```sh
@@ -120,6 +124,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ```sh
 dotnet run -c Release --project Tests
+dotnet run -c Release --project Tests -- commands
 dotnet run -c Release --project Tests -- replay
 dotnet run -c Release --project Tests -- campaign 1936 42 777
 ./play --smoke --no-save
