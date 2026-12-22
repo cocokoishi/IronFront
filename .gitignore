@@ -1,0 +1,28 @@
+# Local toolchain and desktop shortcuts
+/.tools/
+/godot
+/dotnet
+/*.desktop
+.dev/
+# Godot / .NET
+.godot/
+.mono/
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.suo
+*.pdb
+# Local state and packages
+*.save
+*.save.json
+*.log
+*.tmp
+*.env
+.DS_Store
+/build/
+/dist/
+/artifacts/
+/.cache/
+__pycache__/
