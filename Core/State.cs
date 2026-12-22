@@ -112,7 +112,7 @@ public sealed class Country
 
 public sealed class Army
 {
-    public int Id, At, Divisions, To, Objective, Front, Arrive, From, LastMoved, RestUntil, ReadyDay;
+    public int Id, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
     public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
     public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
     public bool SelectedByAI, Executing;

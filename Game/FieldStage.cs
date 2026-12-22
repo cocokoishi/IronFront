@@ -1,0 +1,151 @@
+using Godot;
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Game;
+
+// A transparent 3D pass sharing the survey camera's frustum. On a stationary
+// camera it is independent of all terrain rasterization and text layout.
+public sealed partial class FieldStage
+{
+    private sealed class Instances
+    {
+        private readonly MultiMesh _mesh;
+        private readonly List<Transform3D> _frame=[];
+        private int _count;
+        public Instances(Node parent,ArrayMesh geometry)
+        {
+            _mesh=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=geometry,InstanceCount=4};
+            parent.AddChild(new MultiMeshInstance3D{Multimesh=_mesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+        }
+        public void Place(Transform3D tr)=>_frame.Add(tr);
+        public void Finish()
+        {
+            int count=_frame.Count;
+            if(count==0 && _count==0)return;
+            if(_mesh.InstanceCount<count)_mesh.InstanceCount=(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)count);
+            for(int i=0;i<count;i++)_mesh.SetInstanceTransform(i,_frame[i]);
+            if(count!=_count || _mesh.VisibleInstanceCount!=count)_mesh.VisibleInstanceCount=count;
+            _count=count;
+            _frame.Clear();
+        }
+    }
+
+    private sealed class ServiceKit(string tone,string pennant)
+    {
+        public readonly ArrayMesh Hull=ModelBuilder.Hull(tone),Turret=ModelBuilder.Turret(tone,pennant),
+            Coat=ModelBuilder.Coat(tone),Head=ModelBuilder.Helmet(tone),Thigh=ModelBuilder.Thigh(tone),
+            Shin=ModelBuilder.Shin(tone),Lorry=ModelBuilder.Lorry(tone),Cloth=ModelBuilder.Silk(pennant);
+    }
+    private readonly Dictionary<ArrayMesh,Instances> _batches=[];
+    private readonly Dictionary<string,ServiceKit> _kits=[];
+    private readonly ArrayMesh _barrel=ModelBuilder.Barrel(),_boot=ModelBuilder.Boot(),
+        _mast=ModelBuilder.Piece(Vector3.Zero,new(0,3.34f,0),.032f,"675638"),
+        _shot=ModelBuilder.Piece(Vector3.Zero,Vector3.Right,.03f,"fff094"),
+        _shadow=ModelBuilder.Disc("16191ec4"),_faint=ModelBuilder.Disc("111a2162"),
+        _foam=ModelBuilder.Disc("b4d8d987"),_white=ModelBuilder.Puff("d8d5c53c"),
+        _fire=ModelBuilder.Puff("ffad35e9"),_light=ModelBuilder.Puff("fff8c5ff"),
+        _smoke=ModelBuilder.Puff("423d38a6"),_dust=ModelBuilder.Puff("beaa83a3"),
+        _ship=ModelBuilder.Warship(),_plane=ModelBuilder.Aircraft(),_prop=ModelBuilder.Propeller();
+    private readonly WarTable _map;
+    private readonly SubViewport _view;
+    private readonly Node3D _scene;
+    public readonly Camera3D Lens;
+    public Texture2D Texture=>_view.GetTexture();
+    public int Frames { get; private set; }
+    public int Count { get; private set; }
+    public int Formations { get; private set; }
+    public int Sorties { get; private set; }
+    public int Ships { get; private set; }
+    public Vector3 Inspector { get; private set; }
+    private double _last=-5;
+    private float _time,_day,_size;
+    private bool _march;
+    private int _quality=-1;
+    private readonly HashSet<int> _stacks=[];
+    private static readonly Rect2 Window=new(-165,-136,1930,1172);
+    public FieldStage(Node parent,WarTable map)
+    {
+        _map=map;
+        _view=new SubViewport
+        {
+            Name="Operations",OwnWorld3D=true,TransparentBg=true,HandleInputLocally=false,
+            RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled,RenderTargetClearMode=SubViewport.ClearMode.Always
+        };
+        parent.AddChild(_view);
+        _scene=new Node3D{Name="FieldUnits"};_view.AddChild(_scene);
+        Lens=new Camera3D{Name="FieldCamera",Near=.75f,Far=36000,KeepAspect=Camera3D.KeepAspectEnum.Height};
+        _view.AddChild(Lens);Lens.MakeCurrent();
+    }
+    private void Show(ArrayMesh geometry,Transform3D tr)
+    {
+        if(!_batches.TryGetValue(geometry,out var batch))_batches[geometry]=batch=new(_scene,geometry);
+        batch.Place(tr);
+        Count++;
+    }
+    private ServiceKit Livery(string tag)
+    {
+        if(_kits.TryGetValue(tag,out var kit))return kit;
+        var body=tag switch
+        {
+            "GER"=>"656e61","ITA"=>"87876b","JAP"=>"938459","CHI" or "YUE" or "SIC"=>"727954",
+            "SOV" or "PRC"=>"80794e","ENG"=>"91815b","USA"=>"6f7446","FRA"=>"667989",
+            _=>_map.Tint(tag).Lerp(new Color("77775b"),.75f).ToHtml(false)
+        };
+        var trim=_map.Tint(tag).Lerp(new Color("c6ae78"),.13f).ToHtml(false);
+        return _kits[tag]=new(body,trim);
+    }
+    private static Transform3D Place(Vector3 p,float size=1,float yaw=0,float roll=0,float pitch=0)
+    {
+        var b=new Basis(Vector3.Up,yaw);
+        if(roll!=0)b*=new Basis(Vector3.Right,roll);
+        if(pitch!=0)b*=new Basis(Vector3.Back,pitch);
+        return new(b.Scaled(Vector3.One*size),p);
+    }
+    private static Transform3D Stretch(Vector3 p,float x,float y,float z,float yaw=0)
+        => new(new Basis(Vector3.Up,yaw)*Basis.FromScale(new(x,y,z)),p);
+    private static float Cycle(float a)=>a-Mathf.Floor(a);
+    private static Vector2 At(int id)=>new(Map[id].X,Map[id].Y);
+    private Vector3 OnGround(Vector2 loc,float extra=0)=>new(loc.X,_map.Ground(loc.X,loc.Y)+extra,loc.Y);
+    private bool InView(Vector2 loc,float margin=0)
+        =>Window.Grow(margin).HasPoint(_map.Project(loc.X,loc.Y,_map.Ground(loc.X,loc.Y)));
+    public static Vector2 Position(Army a,float day)
+    {
+        if(a.To==0 || a.From<=0 || a.Arrive<=a.Depart || !Map[a.At].Adjacent.Contains(a.To))return At(a.At);
+        float t=Math.Clamp((day-a.Depart)/(a.Arrive-a.Depart),0,1);
+        return At(a.From).Lerp(At(a.To),t);
+    }
+    public bool Refresh(Simulation game,double time,float fraction,bool enabled,bool running,bool changed,bool capture)
+    {
+        float hz=_map.Software?_map.Quality switch {0=>12,1=>20,_=>26}:60;
+        bool on=enabled && (_map.Zoom>=.68f || _map.Mode==WarTable.NavalMode);
+        if(!on && Count==0)return false;
+        if(!capture && !changed && time-_last<1/hz-.001)return false;
+        _time=(float)(time%3600);_last=time;_day=game.D+Math.Clamp(fraction,0,.999f);_march=running;
+        var previous=Count;
+        Count=Formations=Sorties=Ships=0;
+        _size=Math.Clamp(5.05f/Mathf.Sqrt(_map.Zoom),1.84f,5.88f);
+        if(_quality!=_map.Quality)
+        {
+            _quality=_map.Quality;
+            _view.Size=_quality switch {0=>new(960,540),1=>new(1280,720),_=>new(1600,900)};
+            _view.Msaa3D=_quality==2?Viewport.Msaa.Msaa2X:Viewport.Msaa.Disabled;
+        }
+        _map.SetLens(Lens,_map.Center);
+        if(on)
+        {
+            if(_map.Mode!=WarTable.NavalMode)
+            {
+                FormUp(game);
+                Aircraft(game);
+                FireAndIndustry(game);
+            }
+            Fleets(game);
+        }
+        if(Count==0 && previous==0)return false;
+        foreach(var batch in _batches.Values)batch.Finish();
+        _view.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+        Frames++;
+        return true;
+    }
+}

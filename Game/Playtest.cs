@@ -158,6 +158,7 @@ public partial class IronFront
             _map.Pan(-longPan-new Vector2(55,0));
         });
         Vector2 oldCenter=default;
+        Vector3 barrel=default;int priorParts=0,retained=0;
         Step("switch to perspective",()=>
         {
             oldCenter=_map.Center;
@@ -188,12 +189,24 @@ public partial class IronFront
             var point=_map.Unproject(grab);_map.Drag(grab,drop);
             Check(_map.Unproject(drop).DistanceTo(point)<.08f,"Drag moved off anchor");
             Orbit(78,9);
+            Check(_field.Formations>0 && _field.Lens.IsCurrent(),"Moving 3D pass hidden");
+            foreach(var unit in Side.Armies)
+            {
+                var berth=_field.Berth(unit.At);
+                Check(_map.Id((int)berth.X,(int)berth.Y)==unit.At,"Miniature outside the commanded cell");
+            }
         });
         Step("camera after orbit",()=>
         {
             Check(_map.Yaw==51 && _map.Tilt==43);
             int id=Find("柏林");
             Check(_map.Pick(_map.Project(id))==id);
+            barrel=_field.Inspector;priorParts=_field.Frames;retained=_map.DrawCount;
+        });
+        Step("idle motion while paused",()=>
+        {
+            Check(_paused && _field.Frames>priorParts && barrel.DistanceTo(_field.Inspector)>.001f,"Articulation stopped");
+            Check(_map.DrawCount==retained,"Idle animation redrew the terrain");
             ResetSurvey();_map.Center=oldCenter;_map.Orient();
         });
         var movement=new Vector2(83,48);

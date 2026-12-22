@@ -28,6 +28,19 @@ Check(sector.SetArea(sector.C("POL"),nearBerlin,false).Ok && sector.ControlOf("�
     "Taking a single field does not transfer the rest of the region");
 Check(baseline.Route(baseline.C("CHI"),Find("上海"),Find("南京"),false,false).Count>=6,
     "The Nanking–Shanghai line runs through multiple independent fields");
+var road=new Simulation(1936,"GER");
+var vanguard=road.Player!.Armies[0];
+Check(road.Direct(road.Player,vanguard.Id,"move",Find("马格德堡")).Ok && vanguard.Route.Count>2,
+    "Berlin column receives an order to march through intermediate fields");
+road.Advance(1);
+Check(vanguard.At==Find("柏林") && vanguard.From==vanguard.At && vanguard.To==vanguard.Route[0] &&
+    vanguard.Depart==road.D && vanguard.Arrive>vanguard.Depart,"Travel starts at a real departure day and does not skip a cell");
+var columnCopy=Simulation.Deserialize(road.Serialize());
+var traveller=columnCopy.Player!.Armies[0];
+int destination=traveller.To;
+columnCopy.Advance(traveller.Arrive-columnCopy.D);
+Check(traveller.At==destination && traveller.Depart==columnCopy.D && traveller.To!=destination,
+    "The first leg and the next departure remain in sync across a mid-march save");
 var localMap=new Desk(baseline);
 Check(new[]{"district 河北","tiles 江苏","neighbors 卢沟桥","border CHI EHB","distance 南京 上海","tile 通县"}
     .All(c=>localMap.Run(c).Ok),"Political and tactical queries share the map");
@@ -79,7 +92,7 @@ save.Advance(40);
 Check(home.Serialize()==save.Serialize(),"Deterministic daily update after restore");
 var geo=new Simulation(1,"GER");
 german=geo.C("GER");
-Check(geo.Route(german,Find("柏林"),Find("慕尼黑")).Count>1,"Routes use adjacent provinces");
+Check(geo.Route(german,Find("柏林"),Find("慕尼黑")).Count>1,"Routes use adjacent maneuver cells");
 Check(geo.Route(german,Find("柏林"),Find("巴黎")).Count==0,"Cannot cross a neutral border");
 var army=german.Armies[0];
 var men=german.Fielded;

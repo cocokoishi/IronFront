@@ -70,7 +70,7 @@ public sealed partial class Simulation
             assigned[which]+=a.Divisions;
             if(a.Theatre!=which && a.Order=="auto")
             {
-                a.Route.Clear();a.To=a.Arrive=0;a.Front=0;
+                a.Route.Clear();a.To=a.Depart=a.Arrive=0;a.Front=0;
             }
             a.Theatre=which;
         }

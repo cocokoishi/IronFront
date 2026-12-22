@@ -95,6 +95,16 @@ public partial class IronFront
     {
         var loc=_map.Project(p.Id);float x=loc.X,y=loc.Y;
         if(!VisibleMap.HasPoint(loc))return;
+        if(_map.Zoom>3.15f && _screen==Screen.Campaign && !_atlasOnly && _showTroops &&
+           Game.Controller(p.Id).Armies.Any(a=>a.At==p.Id) && (_map.Mode!=WarTable.NavalMode))
+        {
+            var berth=_field.Berth(p.Id);
+            var animal=_map.Project(berth.X,berth.Y,_map.Ground(berth.X,berth.Y));
+            var delta=new Vector2(animal.X<x?1:-1,-.2f).Normalized()*Math.Clamp(_map.Zoom*2.36f,10,29);
+            _pen.DrawLine(loc,loc+delta,Op(Black,.81f),2.9f,true);
+            _pen.DrawLine(loc,loc+delta,Op(Paper,.76f),1.1f,true);
+            loc+=delta;x=loc.X;y=loc.Y;
+        }
         if(capital)
         {
             float r=_map.Zoom>1.2f?12.0f:9.5f;
@@ -121,10 +131,11 @@ public partial class IronFront
         if(_map.Mode==3 && _map.Zoom>2 && !capital)label+="  "+Game.R(p.Id).Rail;
         var w=Measure(_zh,fs,label)+6;
         float margin=capital?14:9;
-        Rect2 spot=Rect(x+margin,y-11,w,22);
+        bool left=_map.Zoom>3.15f && x<_map.Project(p.Id).X;
+        Rect2 spot=Rect(left?x-w-margin:x+margin,y-11,w,22);
         if(!Reserve(spot))
         {
-            spot=Rect(x-w-margin,y-11,w,22);
+            spot=Rect(left?x+margin:x-w-margin,y-11,w,22);
             if(!Reserve(spot))
             {
                 if(!capital)return;

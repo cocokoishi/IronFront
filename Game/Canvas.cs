@@ -7,6 +7,7 @@ public partial class IronFront
     // CPU rasterizers pay for every triangle and glyph even if a Godot draw
     // list is unchanged. Composite the controls once, independently of the
     // camera and its map markers. The last layer moves with the cursor.
+    private readonly CanvasItemMaterial _format=new(){BlendMode=CanvasItemMaterial.BlendModeEnum.PremultAlpha};
     private SubViewport _hudBuffer=null!;
     private Control _controls=null!;
     private Node2D _annotations=null!;
@@ -36,7 +37,7 @@ public partial class IronFront
         _targets=_hits;
         _chartBuffer=new SubViewport
         {
-            Name="SurveyBuffer",Disable3D=true,TransparentBg=false,HandleInputLocally=false,
+            Name="SurveyBuffer",Disable3D=true,TransparentBg=true,HandleInputLocally=false,
             Size2DOverride=new(ChartWidth,ChartHeight),Size2DOverrideStretch=true,
             RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled
         };
@@ -84,6 +85,7 @@ public partial class IronFront
         QueueRedraw();
         if(_hudBuffer==null)return;
         bool use=Buffered;
+        Material=UseChart?_format:null;
         TextureFilter=UseChart?TextureFilterEnum.Nearest:TextureFilterEnum.Linear;
         _composite.Visible=use;_annotations.Visible=use;
         if(!use)return;
@@ -114,12 +116,6 @@ public partial class IronFront
         if(!UseChart)return;
         _targets=_chartHits;_chartHits.Clear();
         _pen=_chart;
-        var original=_map.Source;
-        Vector2 start=_startOffset-ChartMargin;
-        var size=new Vector2(ChartWidth,ChartHeight);
-        var ratio=original.Size/Full.Size;
-        _chart.DrawTextureRectRegion(_map.Texture,new(start,size),
-            new(original.Position+ratio*start,size*ratio));
         DrawCartography();
         _pen=this;
         TranslateHits();
@@ -150,6 +146,11 @@ public partial class IronFront
         bool buffered=Buffered;
         _targets=buffered?_mapHits:_hits;
         _targets.Clear();
+        if(HasMap)
+        {
+            DrawTextureRectRegion(_map.Texture,Full,_map.Source);
+            if(_field.Count>0)DrawTextureRect(_field.Texture,Full,false);
+        }
         if(UseChart)
         {
             CacheChart();
@@ -158,11 +159,7 @@ public partial class IronFront
                 new((ChartMargin-_chartOffset)*scale,Full.Size*scale));
             TranslateHits();
         }
-        else if(HasMap)
-        {
-            DrawTextureRectRegion(_map.Texture,Full,_map.Source);
-            DrawCartography();
-        }
+        else if(HasMap)DrawCartography();
         else DrawTitle();
         if(buffered){UpdateTargets();return;}
         DrawControls();

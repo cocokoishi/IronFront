@@ -16,12 +16,12 @@ public partial class IronFront
     private void TogglePause()
     {
         _paused=!_paused;
-        _ticks=0;Sound("tick");RequestRedraw();
+        Sound("tick");RequestRedraw();
     }
     private void Speed(int slot)
     {
         _clockSpeed=Math.Clamp(slot,0,4);
-        _paused=false;_ticks=0;RequestRedraw();
+        _paused=false;RequestRedraw();
     }
     // Freeze the current reading list so removing a bookmark does not move
     // the reader to an unrelated item in the middle of a search.

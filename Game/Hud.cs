@@ -73,7 +73,7 @@ public partial class IronFront
         Button(1499,51,34,41,"",()=>Speed(_clockSpeed+1),"加速   +",glyph:"plus");
         Button(1538,51,52,41,"单日",()=>{_paused=true;Jump(1);},"暂停并推进一天   .",size:15);
         bool stopped=_paused||_modal!="";
-        var status=stopped?"已暂停":Rates[_clockSpeed]+" 天/秒";
+        var status=stopped?"已暂停":(Recording?_captureRate:Rates[_clockSpeed])+" 天/秒";
         Bevel(1434,102,163,27,stopped?new Color("693930"):new Color("395447"),Black);
         CenterText(1438,104,155,status,15,Paper,_bold);
         HitArea(Rect(1434,102,163,27),status,TogglePause);

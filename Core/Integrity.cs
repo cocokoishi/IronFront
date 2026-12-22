@@ -44,7 +44,8 @@ public sealed partial class Simulation
             Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
                 Useful(c.Rubber) && Useful(c.Steel),"物资数量");
             Need(c.Armies.All(a=>a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
-                Index(a.To) && Index(a.From) && Index(a.Front) && Index(a.Objective) &&
+                Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
+                (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
                 Optional(a.Theatre) && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "front" or "plan" or "land"),
                 "部队命令");
         }

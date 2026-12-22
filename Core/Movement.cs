@@ -57,7 +57,7 @@ public sealed partial class Simulation
 
     public static void ResetOrder(Army a)
     {
-        a.Order="auto";a.Objective=a.Front=a.To=a.Arrive=a.From=0;
+        a.Order="auto";a.Objective=a.Front=a.To=a.Depart=a.Arrive=a.From=0;
         a.Executing=false;a.Route.Clear();a.Theatre="";
     }
 
@@ -147,7 +147,7 @@ public sealed partial class Simulation
         army.At=dest;army.LastMoved=D;army.Dig=0;
         army.Org=Limit(army.Org-(forced?.21:.043),.06,1);
         if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);
-        army.From=0;army.Arrive=0;army.To=0;
+        army.From=0;army.Depart=army.Arrive=0;army.To=0;
         if(army.At==army.Objective && army.Order!="auto")
         {
             ResetOrder(army);army.Order="hold";
@@ -174,7 +174,7 @@ public sealed partial class Simulation
             if(a.To!=0)
             {
                 if(Friendly(c,a.To))Rebase(c,a,a.To);
-                else {a.To=a.Arrive=0; a.Route.Clear();}
+                else {a.To=a.Depart=a.Arrive=0; a.Route.Clear();}
             }
             if(a.Route.Count==0 || a.To!=0)continue;
             int next=a.Route[0];
@@ -190,7 +190,7 @@ public sealed partial class Simulation
             }
             double speed=(a.Type is "armor" or "motor"?47:31)*(c.Has("motorpool")?1.15:1)*Limit(a.Supply,.45);
             int days=water?(int)(SailingKm(c,a.At,next)/370)+3:(int)Math.Ceiling(RoadCost(a.At,next)/speed);
-            a.To=next;a.From=a.At;a.Arrive=D+Math.Clamp(days,1,95);
+            a.To=next;a.From=a.At;a.Depart=D;a.Arrive=D+Math.Clamp(days,1,95);
         }
     }
 }

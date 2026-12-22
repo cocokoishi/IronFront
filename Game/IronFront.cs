@@ -28,6 +28,7 @@ public partial class IronFront : Control
     private Screen _previous;
     private WarTable _map=null!;
     private Miniatures _models=null!;
+    private FieldStage _field=null!;
     private Desk _desk=null!;
     private Desk? _suspended;
     private string _priorTag="";
@@ -86,7 +87,7 @@ public partial class IronFront : Control
             StartGame(S.Player,true);
         }
         else if(Has("setup"))Setup();
-        else if(Has("atlas") || Has("map") || Has("country") || Has("observe") || Has("sea") || _bench)
+        else if(Has("atlas") || Has("map") || Has("record") || Has("tactical") || Has("country") || Has("observe") || Has("sea") || _bench)
         {
             if(Has("at"))Prepare(Has("observe")?"":_pickedTag,Opt("at"));
             else StartGame(Has("observe")?"":_pickedTag);
@@ -99,7 +100,8 @@ public partial class IronFront : Control
     private void MakeTable()
     {
         if(_map!=null)return;
-        _map=new WarTable(_chartBuffer);
+        _map=new WarTable(this);
+        _field=new FieldStage(this,_map);
         _models=new Miniatures(_map);
         _map.SetQuality(_quality);
     }
@@ -192,7 +194,8 @@ public partial class IronFront : Control
         if(initial && Has("cmd"))
             foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
         _resume=true;
-        if(initial && Has("run")){_paused=false;_clockSpeed=4;}
+        if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
+        if(initial)BeginRecording();
         RequestRedraw();
     }
     private void Modal(string name)
@@ -351,7 +354,7 @@ public partial class IronFront : Control
         {
             OpenArticle(story.Id);Sound("wire");
         }
-        if(_autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save"))_desk.Run("save autosave");
+        if(_autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save") && !Recording)_desk.Run("save autosave");
         RequestRedraw();
     }
     private void Refresh()
@@ -363,10 +366,16 @@ public partial class IronFront : Control
             _regionRevision=S.Revision;_renderDay=S.Day;_lastRefresh=_now;
             _map.Recolor(Game);
         }
-        if(!_map.Dirty)return;
-        if(_map.NeedsRender())_models.Sync(Game);
-        _map.Refresh();
-        MapChanged();
+        bool dirty=_map.Dirty;
+        if(dirty)
+        {
+            if(_map.NeedsRender())_models.Sync(Game);
+            _map.Refresh();
+        }
+        int old=_field.Count;
+        if(_field.Refresh(Game,_now,(float)_ticks,_screen==Screen.Campaign && _showTroops && !_atlasOnly,
+            !_paused && _modal=="",dirty,Has("capture") || Recording) && (old==0 || _field.Count==0))dirty=true;
+        if(dirty)MapChanged();
     }
     private void Jump(int days)
     {
@@ -378,6 +387,12 @@ public partial class IronFront : Control
     public override void _Process(double delta)
     {
         if(_closing)return;
+        if(Recording)
+        {
+            FilmFrame();
+            if(_closing)return;
+            delta=_renderFrame<=0?0:1d/_fps;
+        }
         _now+=delta;
         if(_screen==Screen.Preparing)
         {
@@ -406,7 +421,7 @@ public partial class IronFront : Control
             if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
             if(!_paused && _screen==Screen.Campaign)
             {
-                _ticks+=Math.Min(delta,.28)*Rates[_clockSpeed];
+                _ticks+=Math.Min(delta,.28)*(Recording?_captureRate:Rates[_clockSpeed]);
                 if(_ticks>=1)
                 {
                     int n=Math.Min(24,(int)_ticks);_ticks-=n;Jump(n);
@@ -466,6 +481,7 @@ public partial class IronFront : Control
         {
             var err=GetViewport().GetTexture().GetImage().SavePng(Opt("capture"));
             GD.Print($"Frame {err}, {_hits.Count} controls");
+            if(HasMap)GD.Print($"Operations {_field.Formations} units, {_field.Sorties} planes, {_field.Ships} ships, {_field.Count} parts, {_field.Frames} frames");
             if(!_bench)Shutdown(err==Error.Ok?0:1);
         }
     }

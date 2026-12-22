@@ -44,6 +44,8 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 没有独立显卡时可在有桌面的 Linux 机器上使用 Mesa llvmpipe。远景使用正交镜头，靠近时转为透视投影。高程网格与立体模型由 Godot 3D 渲染，软件渲染时会复用静止地形。没有显示服务器时可直接启动 CLI。
 
+按 G 拉近部队，使用 Z / C 环视。车辆、步兵、战机和舰船用程序化网格组成。试用 `./play --country GER --focus 柏林 --tactical`，或按照[实机录制说明](Docs/Filming.md)导出一段行军镜头。
+
 ## 世界政区图
 
 ![IronFront 纯地图，1936 年中欧](Docs/Screenshots/political.png)
