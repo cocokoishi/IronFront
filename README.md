@@ -50,6 +50,10 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ![伏尔加河与高加索的油料转运线路](Docs/Screenshots/soviet.png)
 
+在「海区」图层选择水域，可以查看舰队、海峡和近期交战。海峡的控制方一旦参战，航线可能绕道或中断。例如在 CLI 中输入 `seas NS` 查询北海，`navy escort NS` 把舰队调往北海护航。
+
+![北海舰队与航线](Docs/Screenshots/naval.png)
+
 ## CLI 和 AI 接口
 
 命令行与游戏内控制台使用同一个 C# 指令处理器和存档格式。可以按天推进，也可以在重要新闻或内阁议题出现时停下。GUI 与 CLI 支持相互读档。

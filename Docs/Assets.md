@@ -52,3 +52,7 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 ## 桌面发行包
 
 随附 [Godot 4.8 stable](https://godotengine.org/download/archive/4.8-stable/) 引擎的 [MIT 许可](Licenses/Godot.txt)和[第三方声明](Licenses/GodotThirdParty.txt)，以及 .NET 10 运行时的[许可](Licenses/Dotnet.txt)和[第三方声明](Licenses/DotnetThirdParty.txt)。生成发行包时复制这些文本及全部字体许可。Godot 提供了[引擎许可说明](https://godotengine.org/license/)。
+
+## 海区与航路
+
+`Data/Waters.psv` 包含 53 个游戏海区的中心、97 条连接和海峡通行权节点。重新生成 `Assets/Map/Territory.bin` 后可用 `python3 Tools/waters.py` 构建 `Data/Shipping.json` 和 `Assets/Map/Oceans.bin`。前者按水域网格搜索通航路径，再简化折线。极窄的海峡和运河使用人工控制点。后者保存最近海区编号及边界距离，供地形着色器绘制。这些航路是游戏用的抽象网络。

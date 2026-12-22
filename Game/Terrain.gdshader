@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_opaque;
 
-uniform sampler2D sea_zones : filter_nearest, repeat_disable, hint_default_black;
+uniform sampler2D sea_zones : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D atlas : filter_nearest, repeat_disable;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform sampler2D ink : filter_nearest, repeat_disable;
@@ -47,13 +47,13 @@ void fragment(){
         float grid=1.-step(.68, min(chart.x*227.56,chart.y*320.)*magnification);
         result+=grid*.046+noise*.014;
         if(map_style==8) {
-            float zone=round(texture(sea_zones,UV).r*255.0);
+            ivec2 at=clamp(ivec2(UV*vec2(4096.,2304.)),ivec2(0),ivec2(4095,2303));
+            float zone=round(texelFetch(sea_zones,at,0).r*255.0);
             vec3 naval=lookup(1920.+zone).rgb;
             result=mix(result,naval,.67)+coast*.048;
-            vec2 step_uv=max(vec2(1.3)/map_size/magnification,vec2(.0009,.0016));
-            float h=round(texture(sea_zones,UV+vec2(step_uv.x,0.)).r*255.);
-            float v=round(texture(sea_zones,UV+vec2(0.,step_uv.y)).r*255.);
-            if(h!=zone || v!=zone)result=mix(result,vec3(.82,.85,.8),.36);
+            float edge=texture(sea_zones,UV).g*12.;
+            float border=1.-smoothstep(.16,1.97,edge*min(magnification,1.6));
+            result=mix(result,vec3(.82,.85,.8),border*.42);
         }
         if(max(max(l,r),max(t,b))>.5)result=vec3(.44,.58,.57);
     }else{

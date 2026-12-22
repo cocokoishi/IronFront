@@ -252,33 +252,9 @@ public sealed class WarTable
 
     private void ColorSea(Simulation sim,Image palette)
     {
-        // The nearest great-circle center is also the maximum dot product
-        // between two unit vectors on a sphere. Rasterize this index once.
         if(_waters==null)
         {
-            const int w=1024,h=576;
-            static Vector3 Globe(float lon,float lat)
-            {
-                float x=Mathf.DegToRad(lon),y=Mathf.DegToRad(lat);
-                return new(Mathf.Cos(x)*Mathf.Cos(y),Mathf.Sin(y),Mathf.Sin(x)*Mathf.Cos(y));
-            }
-            var nodes=Oceans.Waters.Select(z=>Globe((float)z.Longitude,(float)z.Latitude)).ToArray();
-            var cells=new byte[w*h];
-            for(int y=0;y<h;y++)
-            for(int x=0;x<w;x++)
-            {
-                var v=Globe((x+.5f)*360/w-180,84-(y+.5f)*144/h);
-                float closest=-2;byte zone=0;
-                for(byte i=0;i<nodes.Length;i++)
-                {
-                    float dot=v.Dot(nodes[i]);
-                    if(dot<=closest)continue;
-                    closest=dot;zone=i;
-                }
-                cells[x+y*w]=zone;
-            }
-            using var raw=Image.CreateFromData(w,h,false,Image.Format.R8,cells);
-            _waters=ImageTexture.CreateFromImage(raw);
+            _waters=DataTexture(4096,2304,Bytes("Oceans",4096*2304*2));
             _terrain.SetShaderParameter("sea_zones",_waters);
         }
         foreach(var zone in Oceans.Waters)

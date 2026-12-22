@@ -1,10 +1,11 @@
 using System.Globalization;
+using System.Text.Json;
 using static IronFront.Core.Catalog;
 
 namespace IronFront.Core;
 
 public sealed record Water(int Id,string Code,string Name,double Longitude,double Latitude);
-public readonly record struct Passage(int From,int To,int Lock,int Mask,double Km);
+public readonly record struct Passage(int From,int To,int Lock,int Mask,double Km,int[][] Track);
 
 // A compact sea graph shared by convoy, patrol and amphibious orders.
 // Great-circle distance wraps at the date line. Political access is checked
@@ -23,6 +24,7 @@ public static class Oceans
         Waters=rows.Select((p,i)=>new Water(i,p[0],p[1],double.Parse(p[2],CultureInfo.InvariantCulture),
             double.Parse(p[3],CultureInfo.InvariantCulture))).ToArray();
         _codes=Waters.ToDictionary(w=>w.Code);
+        var geometry=JsonSerializer.Deserialize<Dictionary<string,int[][]>>(Text("Shipping.json"))!;
         var paths=new List<Passage>();
         var gates=new List<int>();
         for(int i=0;i<rows.Length;i++)
@@ -40,8 +42,12 @@ public static class Oceans
                     bit=1<<gates.Count;
                     gates.Add(control);
                 }
-                double km=Km(left.Longitude,left.Latitude,right.Longitude,right.Latitude);
-                paths.Add(new(i,right.Id,control,bit,km));
+                var points=geometry[left.Code+"-"+right.Code];
+                double km=0;
+                for(int k=1;k<points.Length;k++)
+                    km+=Km(points[k-1][0]*360.0/Width-180,84-points[k-1][1]/32.0,
+                           points[k][0]*360.0/Width-180,84-points[k][1]/32.0);
+                paths.Add(new(i,right.Id,control,bit,km,points));
             }
         }
         Lanes=paths.ToArray();

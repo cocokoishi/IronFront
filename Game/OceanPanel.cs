@@ -35,17 +35,24 @@ public partial class IronFront
         }
         foreach(var link in Oceans.Lanes)
         {
-            var from=Spot(link.From);var to=Spot(link.To);
-            if((!VisibleMap.HasPoint(from) && !VisibleMap.HasPoint(to)) ||
-                Math.Abs(from.X-to.X)>Width*.5f*_map.Zoom)continue;
             bool cut=link.Lock>0 && Side.Hostile(Game.R(link.Lock).Control);
             bool chosen=_panel=="waters" && (link.From==_sea || link.To==_sea);
             var ink=cut?Red:chosen?Gold:Op(Blue,.65f);
-            _pen.DrawDashedLine(from,to,Op(Black,.4f),3.1f,8,true,true);
-            _pen.DrawDashedLine(from,to,ink,chosen?2.2f:1.25f,8,true,true);
+            for(int i=1;i<link.Track.Length;i++)
+            {
+                var a=link.Track[i-1];var b=link.Track[i];
+                if(Math.Abs(a[0]-b[0])>Width*.5f)continue;
+                var from=_map.Project(a[0],a[1],0);
+                var to=_map.Project(b[0],b[1],0);
+                if(!VisibleMap.HasPoint(from) && !VisibleMap.HasPoint(to))continue;
+                _pen.DrawLine(from,to,Op(Black,.38f),3.1f,true);
+                if(!chosen)_pen.DrawDashedLine(from,to,ink,1.3f,8,true,true);
+                else _pen.DrawLine(from,to,ink,2.1f,true);
+            }
             if(link.Lock>0)
             {
                 Vector2 p=_map.Project(link.Lock);
+                if(!VisibleMap.HasPoint(p))continue;
                 Diamond(p.X,p.Y,10,Black);Diamond(p.X,p.Y,7,cut?Red:Gold);
                 int id=link.Lock;
                 HitArea(Rect(p.X-11,p.Y-11,22,22),AtName(id),()=>Select(id),
