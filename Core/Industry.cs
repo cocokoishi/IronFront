@@ -155,10 +155,19 @@ public sealed partial class Simulation
         if(Capitals.TryGetValue(p.Tag,out var cap) && Distance(p.Id,cap)>2350)share*=.2;
         return share;
     }
+    public Result AssignGuards(Country c,string level)
+    {
+        if(level is not ("local" or "standard" or "guard"))return Result.No("驻防方式应为 local、standard 或 guard");
+        c.Occupation=level;
+        UpdateIndustry(c);
+        return Result.Yes($"守备任务占用野战兵力 {c.SecurityFraction:P1}");
+    }
+
     private void UpdateIndustry(Country c)
     {
         double civ=0,mill=0,damage=0,weight=0,occupation=0,own=0,refineries=0;
         Yield output=default;
+        double security=0,controlled=0;
         foreach(int i in Lands(c.Tag))
         {
             var p=Map[i]; var r=R(i);
@@ -168,13 +177,22 @@ public sealed partial class Simulation
             integration*=1-r.Resistance*.007;
             var old=Nations[p.Tag];
             double part=w/Math.Max(1,IndustryWeight[p.Tag]);
+            if(r.Owner!=c.Tag && p.Tag!=c.Tag)
+            {
+                // Estimate rear-area duties from population and local damage.
+                // Newly occupied districts rely first on the passing armies,
+                // then on permanent protection of railways and supply stores.
+                double population=part*old.Population*1e6;
+                double turnover=Limit((D-r.LastChange)/555.0,.06,1);
+                controlled+=population;
+                security+=turnover*(230+population*(.00053+.00017*r.Resistance+.002*r.Damage));
+            }
             civ+=integration*(r.Industry+part*old.Civil);
             mill+=integration*(r.Arsenal+part*old.Arms);
             if(home)own+=w;
             else
             {
                 occupation+=w;
-
             }
             damage+=r.Damage*w;
             weight+=w;
@@ -182,6 +200,10 @@ public sealed partial class Simulation
             output+=Accessible(i);
         }
         c.IndustryBase=civ; c.ArmsBase=mill;
+        c.OccupiedPopulation=controlled;
+        c.SecurityNeed=security;
+        double share=c.Occupation switch { "local"=>.55,"guard"=>1.35,_=>1.0 };
+        c.SecurityFraction=Limit(security*share/Math.Max(1,c.Fielded),0,.42);
         c.IndustryHealth=Limit(1-damage/Math.Max(1,weight)-Math.Min(.15,occupation/(own+50)*.036),.25,1);
         c.OilDelta=Math.Round(output.Oil-c.Def.Oil,6);
         c.SteelDelta=Math.Round(output.Steel-c.Def.Steel,6);

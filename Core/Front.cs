@@ -109,7 +109,7 @@ public sealed partial class Simulation
             groups++;
         }
         if(groups==0)operational=.46;
-        operational=Math.Min(operational,BeachCapacity(c,edges));
+        operational=Math.Min(operational*(1-c.SecurityFraction),BeachCapacity(c,edges));
         double uncommitted=c.Divisions>0?c.Reserves/(c.Divisions*14000):0;
         double kit=.74+.26*Limit(c.Guns/Math.Max(500,c.Divisions*125));
         double armor=Limit(c.Tanks/Math.Max(20,c.Divisions*86));

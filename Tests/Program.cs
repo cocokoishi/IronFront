@@ -141,3 +141,22 @@ foreach(int i in volga.Hubs.Take(2))
 }
 foreach(int i in volga.Hubs.Take(2))arteries.SetArea(arteries.C("SOV"),i,false);
 Check(Math.Abs(arteries.Accessible(baku).Oil-initial)<.00001,"Reopening junctions restores access to the source");
+
+var duties=new Simulation(172,"GER");
+duties.SetArea(duties.Player!,Find("里尔"),false);
+duties.S.GlobalAI=false;
+duties.Advance(60);
+double standing=duties.Player!.SecurityFraction;
+double fielded=duties.Player.Fielded;
+var strict=Simulation.Deserialize(duties.Serialize());
+duties.AssignGuards(duties.Player,"local");
+strict.AssignGuards(strict.Player!,"guard");
+Check(standing>0 && duties.Player.SecurityFraction<standing && strict.Player!.SecurityFraction>standing &&
+    Math.Abs(duties.Player.Fielded-fielded)<1,"Guard assignments tie down troops without creating or deleting personnel");
+duties.Advance(42);strict.Advance(42);
+Check(duties.R(Find("里尔")).Resistance>strict.R(Find("里尔")).Resistance,"Lighter security raises resistance");
+var counter=new Simulation(17,"GER");
+var comparison=Simulation.Deserialize(counter.Serialize());
+comparison.S.GlobalAI=false;
+comparison.Advance(90);
+Check(comparison.S.Orders.Count==0 && comparison.S.Wars.Count==1,"Disabled AI does not create a scripted crisis");

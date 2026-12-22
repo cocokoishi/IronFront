@@ -55,6 +55,14 @@ internal static class Campaign
         var g=sim.C("GER");
         if(!g.Active)return;
         var east=sim.Conflict("GER","SOV");
+        if(sim.Date.Month==1 && sim.Date.Day<29)
+            foreach(string tag in new[]{"GER","SOV","JAP","USA","ENG"})
+            {
+                var nation=sim.C(tag);
+                Console.Error.WriteLine($"@ {sim.Date.Year} {tag} pop{nation.Population/1e6:0} army{nation.Divisions} active{nation.Fielded/1000:0}k"+
+                    $" rear{nation.SecurityFraction:P0} held{nation.OccupiedPopulation/1e6:0}M reserve{nation.Reserves/1000:0}k"+
+                    $" loss{nation.Losses/1000:0}k air{nation.Aircraft:0} navy{nation.Ships:0} sea{nation.SeaAccess:P0} fuel{nation.Fuel:0}");
+            }
         string trade=string.Join(" ",sim.S.Agreements.Where(a=>a.A=="GER" && a.Kind=="trade" && a.Goods=="oil")
             .Select(a=>$"{a.B}:{a.Delivered:0.0}/{a.Amount:0.0}"));
         var line=sim.S.Battles.Where(b=>b.War==east?.Id).Select(b=>$"{b.Attacker}{sim.At(b.To)}{b.Attack/Math.Max(.1,b.Defense):0.0}");

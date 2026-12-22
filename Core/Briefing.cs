@@ -65,7 +65,7 @@ public sealed partial class Desk
 
     public static readonly Dictionary<string,string[]> Topics = new()
     {
-        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
+        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","occupation [local|standard|guard]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
         ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
@@ -81,7 +81,7 @@ public sealed partial class Desk
         c.Economy,c.Conscription,c.Factories,c.Mills,yards=I(c.Yards),c.Production,efficiency=Math.Round(c.Efficiency,3),
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),
             ships=I(c.Ships),convoys=I(c.Convoys),steel=I(c.Steel),rubber=I(c.Rubber)},
-        output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,c.SeaMission,c.SeaTarget,
+        output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,c.SeaMission,c.SeaTarget,c.Occupation,c.SecurityNeed,c.SecurityFraction,c.OccupiedPopulation,
         c.Focus,c.FocusProgress,c.ResearchSlots,c.Studies,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
         c.VictoryLoss,breakPoint=Game.BreakingPoint(c),c.Decisions };
     private Reply Summary(Country? c)
@@ -158,6 +158,15 @@ public sealed partial class Desk
                 var ranked=Game.Objectives(planner,opponent).Take(20).ToArray();
                 return Reply.Yes(ranked.Length==0?"没有可达的经济目标":string.Join("\n",ranked.Select(o=>
                     $"{o.Score:0.0} · #{o.At} {o.Name} · {o.Reason}")),ranked);
+            case "occupation":
+                if(Arg(1)!="")return Game.AssignGuards(Me,Key(1));
+                return Reply.Yes($"守备任务 {Me.Occupation} · 占用野战兵力 {Me.SecurityFraction:P1}",new
+                {
+                    Me.Occupation,Me.SecurityNeed,Me.SecurityFraction,Me.OccupiedPopulation,
+                    districts=Game.Lands(Me.Tag).Where(i=>Game.R(i).Owner!=Me.Tag).Select(i=>new {
+                        id=i,Map[i].Name,Game.R(i).Owner,Game.R(i).Damage,Game.R(i).Resistance
+                    }).OrderByDescending(x=>x.Resistance)
+                });
             case "operations":
                 var command=side??Me;
                 var plans=Game.Fighting.Where(w=>w.Involves(command.Tag)).Select(w=>w.For(command.Tag)).Where(x=>x.Active).ToArray();

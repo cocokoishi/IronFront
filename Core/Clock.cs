@@ -46,7 +46,9 @@ public sealed partial class Simulation
                 continue;
             }
             bool guarded=c.Armies.Any(a=>a.At==p.Id);
-            r.Resistance=Limit(r.Resistance+(guarded?-1:.23)-(c.Has("relief")?.1:0),0,88);
+            double gap=c.Occupation switch { "local"=>.21,"guard"=>-.14,_=>0.0 };
+            if(c.SecurityFraction>=.42)gap+=.12;
+            r.Resistance=Limit(r.Resistance+(guarded?-1:.23)+gap-(c.Has("relief")?.1:0),0,88);
             if(r.Resistance>25 && Roll()<.018)
             {
                 r.Damage=Limit(r.Damage+.14);

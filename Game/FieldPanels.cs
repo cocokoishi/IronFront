@@ -58,10 +58,47 @@ public partial class IronFront
         }
         Button(Left,798,Pane,46,"聚焦 "+p.Name,()=>CenterOn(i),glyph:"target");
     }
+    private void SecurityPane(Country c)
+    {
+        var sites=Game.Lands(c.Tag).Where(i=>Game.R(i).Owner!=c.Tag)
+            .OrderByDescending(i=>Game.R(i).Resistance).ThenByDescending(i=>Map[i].Value).ToArray();
+        Section(Left,242,Pane,"后方守备","GARRISONS");
+        KeyValue(288,"占领区估算人口",K(c.OccupiedPopulation));
+        KeyValue(323,"标准守备需求",K(c.SecurityNeed)+" 人");
+        KeyValue(358,"抽调野战兵力",$"{K(c.Fielded*c.SecurityFraction)} 人   /   {c.SecurityFraction:P1}",Gold);
+        string[] keys=["local","standard","guard"];
+        string[] labels=["地方协助","常规守备","加强警戒"];
+        for(int i=0;i<labels.Length;i++)
+        {
+            var code=keys[i];float x=Left+i*139;
+            Button(x,411,133,41,labels[i],()=>RunFor("occupation "+code),active:c.Occupation==code,size:16);
+        }
+        Para(Left,466,Pane,c.Occupation switch
+        {
+            "local"=>"按标准的 55% 抽调兵力，前线负担较小，抵抗增长更快。",
+            "guard"=>"按标准的 135% 抽调兵力，降低抵抗增长和交通设施受损的风险。",
+            _=>"守备需求随占领时间、人口和抵抗强度增长，最多占用现役兵力的 42%。"
+        },15,Muted,3);
+        Section(Left,541,Pane,"地区抵抗","RESISTANCE");
+        int first=LimitPage(sites.Length,4);
+        for(int i=0;i<4 && first+i<sites.Length;i++)
+        {
+            var id=sites[first+i];var r=Game.R(id);float y=587+i*48;
+            bool over=HitArea(Rect(Left,y,Pane,43),Map[id].Name,()=>{CenterOn(id);Select(id);},"定位到占领区");
+            Bevel(Left,y,Pane,43,over?Steel:Gun,Line);
+            Flag(r.Owner,Left+11,y+11,34,21);
+            LabelAt(Left+56,y+8,Map[id].Name,16,Paper,186);
+            Meter(Left+236,y+19,90,6,r.Resistance*.01,Rust);
+            Right(End-15,y+9,r.Resistance.ToString("0")+"%",15,Paper,_mono,76);
+        }
+        if(sites.Length==0)Small(Left,608,"当前没有需要守备的占领区。");
+        PageControls(sites.Length,4);
+    }
     private void ArmyPane()
     {
-        Tabs("部队","组建","训练队列","指令");
+        Tabs("部队","组建","训练","指令","守备");
         var c=Side;
+        if(_tab==4){SecurityPane(c);return;}
         if(_tab==1){RecruitPane();return;}
         if(_tab==2)
         {
