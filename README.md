@@ -1,9 +1,100 @@
 # IronFront · 铁锋
 
-以 1936 年为起点的原创二战大策略推演。经济、政治、运输与作战共享一张不断变化的世界地图。Godot 4.8 .NET 提供图形界面，纯 C# 模拟器为客户端、命令行和无人干预实验提供相同规则。
+**一张有纵深的世界地图，一套可以从终端直接游玩的二战大策略模拟。**
 
-本项目处于开发中。模型的行为是对历史约束的可检验假设，数值和推演结果不能代替史实。
+![IronFront 1936 年主菜单](Docs/Screenshots/menu.png)
+
+从 1936 年元旦接掌一个政权，或让各国内阁自行决策。在前线调动军队，在后方争取油料、训练人员、修复铁路。一条运河被切断，可能先改变进口账单，再影响一次蓄谋几个月的进攻。时钟可以随时暂停。
+
+当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
+
+![欧洲政区、兵力、首都、时间控制与战区小地图](Docs/Screenshots/base.png)
+
+## 运行
+
+源码构建使用 [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Godot 4.8 stable 的 .NET 版](https://godotengine.org/download/archive/4.8-stable/)。只玩命令行时仅需 SDK。首次构建会还原 NuGet 包，首次进入 3D 客户端会导入美术和声音。
+
+```sh
+git clone https://github.com/cocokoishi/IronFront.git
+cd IronFront
+./play
+```
+
+在 Linux 上，启动器依次检查 `GODOT` 环境变量、目录内的 `godot`、系统命令 `godot4` 和 `godot`。也可以在 Godot .NET 项目管理器中导入 `project.godot`，构建 C# 项目后按 F5。Windows 上可在 PowerShell 中用 `dotnet build IronFront.csproj` 构建。
+
+```sh
+./play --country CHI
+./play --observe --seed 1936 --at 1941-06-01
+LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
+```
+
+没有独立显卡时可在有桌面的 Linux 机器上使用 Mesa llvmpipe。客户端保留 3D 正交相机、高程网格和模型，软件渲染时复用已绘制的区域。没有显示服务器时可直接启动 CLI。
+
+## 第一次开局
+
+1. 在「新建战局」选国，保持暂停，查看顶部提示。安排科研、国家任务和工程建设。
+2. 在「生产」检查军工配比与原料库存。进口合同同时显示路线和到货量。石油、钢铁、橡胶会受地区控制权和运输线影响。
+3. 点击部队标记，右键下达移动或攻击命令。可以先画定集结方向，再执行进攻计划，也可以在「陆军 → 指令」委托参谋部。占领区需要守备兵力。
+4. 按空格启停时钟，数字 1 到 5 调速，句点推进一天。战报和内阁议题可从「电讯」及提示栏打开。
+
+| 操作 | 按键或鼠标 |
+| --- | --- |
+| 移动、缩放、俯仰 | 拖动或 WASD、滚轮、Q / E |
+| 回到首都、查找地区 | Home、F |
+| 轮换地图层 | Tab |
+| 指南、返回、系统菜单 | F1、Esc |
+| 内阁、生产、科研、建设 | F2、F3、F4、B |
+| 陆军、外交、电讯 | F6、F7、F8 |
+| 快存、快读 | F5、F9 |
+| 打开指挥控制台 | 反引号或 / |
+
+![伏尔加河与高加索的油料转运线路](Docs/Screenshots/soviet.png)
+
+## CLI 和 AI 接口
+
+命令行与游戏内控制台使用同一个 C# 指令处理器和存档格式。可以按天推进，也可以在重要新闻或内阁议题出现时停下。GUI 与 CLI 支持相互读档。
+
+```sh
+./ironfront --country CHI
+./ironfront --observe -c 'until 1942-03-01' -c 'wars' -c 'operations GER'
+./ironfront -c 'tag GER' -c 'suppliers oil' -c 'trade ROM oil 2' -c 'step 10' -c 'deals'
+./ironfront --json
+```
+
+用 `help` 查询命令，`observe` 交回控制权，`tag CHI` 接管中国，`annex TAG` 是会改变版图的沙盒命令。JSONL 模式从标准输入接收纯文本或请求对象，每条非空指令输出一个 JSON 对象。将 `./ironfront` 替换为 `dotnet run -c Release --project Cli --` 也可以运行。
+
+```jsonl
+{"id":1,"command":"tag CHI"}
+{"id":2,"command":"status"}
+{"id":3,"command":"tech"}
+{"id":4,"command":"step 7"}
+```
+
+[示例代理](Tools/agent.py)演示如何通过标准输入输出驱动战局。`IRONFRONT_SAVE_DIR` 可为 GUI 与 CLI 指定同一个存档目录。
+
+## 推演范围
+
+- 82 个初始政权，1,303 个陆地省区。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- 经济、贸易、外交、科研、人力动员、作战、运输和战争压力按日结算。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
+- 新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。
+- 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
+
+[战局实验与原始数据](Docs/Experiments/README.md) · [素材、字体、地理数据与制作流程](Docs/Assets.md)
+
+![前线电讯与战局档案](Docs/Screenshots/article.png)
+
+## 测试
+
+```sh
+dotnet run -c Release --project Tests
+dotnet run -c Release --project Tests -- replay
+dotnet run -c Release --project Tests -- campaign 1936 42 777
+./play --smoke --no-save
+```
+
+最后一项需要图形会话。它会模拟选国、生产、军队移动、镜头控制、存读档和返回主菜单等操作。可在 Linux 上配合 Xvfb 运行。
 
 ## 许可
 
-IronFront 采用 GNU GPL 第 3 版。随附第三方资源保留各自许可。参见 [LICENSE](LICENSE)。
+代码与项目采用 [GNU GPL 第 3 版](LICENSE)。随附的字体和第三方资料保留各自许可，详见[素材清单](Docs/Assets.md)。
+

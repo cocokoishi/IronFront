@@ -8,7 +8,7 @@ elif command -v godot4 >/dev/null; then engine=godot4
 else engine=godot
 fi
 "$sdk" build IronFront.csproj --nologo --verbosity quiet
-if [ ! -d .godot/imported ] || [ ! -f .godot/.ironfront-imported ] || [ -n "$(find Assets/Art Assets/Type -newer .godot/.ironfront-imported -print -quit)" ]; then
+if [ ! -d .godot/imported ] || [ ! -f .godot/.ironfront-imported ] || [ -n "$(find Assets/Art Assets/Type Assets/Audio -type f -newer .godot/.ironfront-imported -print -quit)" ]; then
     "$engine" --headless --import
     touch .godot/.ironfront-imported
 fi
