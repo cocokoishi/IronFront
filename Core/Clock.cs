@@ -12,6 +12,7 @@ public sealed partial class Simulation
         for(int i=0;i<days;i++)
         {
             S.Day++;
+            _networks.Clear();
             Trade();
             foreach(var c in S.Countries.Values)
             {

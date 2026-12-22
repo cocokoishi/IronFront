@@ -25,7 +25,7 @@ public sealed partial class Simulation
         bool border=Contact(a,b);
         bool access=border || Active.Any(x=>x.Overlord==a.Tag && Contact(x,b));
         int partners=Active.Count(c=>c!=a && c!=b && c.Guarantees.Contains(b.Tag) && c.Def.GreatPower);
-        int fronts=a.Rivals.Count(t=>Contact(a,C(t)));
+        int fronts=a.Rivals.Count(t=>Lands(a.Tag).Any(i=>Distance(i,a.OriginalCapital)<2250 && Map[i].Adjacent.Any(j=>R(j).Control==t)));
         double ours=Potential(a), theirs=Math.Max(.8,Potential(b));
         double ratio=ours/theirs;
         double strength=Limit(.35+Math.Log(Math.Max(.05,ratio)+1)*.58,.16,1.4);
@@ -57,7 +57,7 @@ public sealed partial class Simulation
         else if(kind=="oil" && (!a.Embargoed || !a.AtWar || a.Ships<22 || a.Convoys<18 || Extraction(a,"oil")>=Burn(a)*.93))
             why="海运畅通或进口缺口不足以冒险";
         else if(kind=="frontier" && (a.AtWar || ratio<1.4 || b.VictoryLoss<.4))why="漫长边境不适合开辟第二战场";
-        else if(kind=="buffer" && (S.WorldWarDay<0 || a.AtWar || ratio<2 || a.Hostile("GER") || a.VictoryLoss>.1))why="安全缓冲收益不足";
+        else if(kind=="buffer" && (a.Decisions.Contains("buffer/"+b.Tag) || S.WorldWarDay<0 || a.AtWar || ratio<2 || a.Hostile("GER") || a.VictoryLoss>.1))why="安全缓冲收益不足";
         else if(kind=="security" && (S.WorldWarDay<0 || a.AtWar || !C("POL").Defeated || ratio<4 || !a.Rivals.All(t=>t!="GER")))why="边境安全尚未改变";
         else if(kind=="revenge" && (!C("GER").Hostile(b.Tag) || (a.Tag=="FIN" && !a.Decisions.Contains("border_lost")) ||
                 a.Tag=="ROM" && !Allies(a,C("GER"))))why="没有可行的共同战线";
@@ -102,7 +102,7 @@ public sealed partial class Simulation
         c.Plan=best.Motive;
         c.PlanReason=choice!.Reason;
         double daily=(.37+.42*c.Readiness+.18*c.Stability/100+.16*choice.Confidence)*Range(.87,1.11);
-        if(c.AtWar && best.Kind is "oil" or "depth")daily*=.9;
+        if(c.AtWar && best.Kind is "oil" or "depth")daily*=.96;
         if(c.AtWar && D-c.LastFall<50 && best.Kind=="depth")daily*=.43;
         if(c.Power<15 || c.Supply<.6)daily*=.48;
         double invested=S.Pressures.GetValueOrDefault(key);
@@ -136,6 +136,23 @@ public sealed partial class Simulation
             double barrier=best.Kind switch {"union"=>1.1,"coerce"=>1.45,_=>2};
             if(AI(b) && advantage>barrier)
             {
+                // A government with intact defenses can concede disputed
+                // border districts before losing control of the whole state.
+                var disputed=Lands(b.Tag).Where(i=>Map[i].Flags.Contains('f') &&
+                    Map[i].Adjacent.Any(j=>R(j).Control==c.Tag)).ToArray();
+                if(best.Kind=="coerce" && disputed.Length>0 && b.Stability>35 && !b.Decisions.Contains("concession"))
+                {
+                    foreach(int at in disputed)Transfer(at,c.Tag,true);
+                    b.Decisions.Add("concession");
+                    b.Stability-=14;
+                    b.Support+=9;
+                    S.Tension=Limit(S.Tension+5,0,100);
+                    c.Cooldown[b.Tag]=D+35;
+                    S.Pressures[key]=best.Cost*.63;
+                    Report("diplomacy",c.Tag,b.Tag,disputed[0],
+                        $"为避免立即开战，{b.Name}让出了{string.Join("、",disputed.Select(At))}等边境设防区。失去工事后，剩余领土更难防守。",severity:3);
+                    return;
+                }
                 Annex(c,b,"union");
                 return;
             }
@@ -163,6 +180,7 @@ public sealed partial class Simulation
         if(best.Kind=="depth" && Allies(c,C("ROM")) && AI(C("ROM")) && MayFight(C("ROM"),b))
             C("ROM").Trust[b.Tag]=-75;
         OpenWar(c,b,best.Motive,true);
+        if(best.Kind=="buffer" && Conflict(c.Tag,b.Tag) is {} borderWar)borderWar.Type="limited";
     }
 
     private void Balance()
@@ -261,7 +279,7 @@ public sealed partial class Simulation
         var spain=C("SPR");
         if(spain.Active && !C("SPA").Exists && !spain.Decisions.Contains("civil") && !spain.AtWar)
         {
-            S.Polarization=Limit(S.Polarization+(47-spain.Stability)*.31,0,100);
+            S.Polarization=Limit(S.Polarization+(52-spain.Stability)*.214,0,100);
             if(S.Polarization>=99)SpanishSplit(spain);
         }
         if(!S.GlobalAI)return;

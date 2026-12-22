@@ -226,6 +226,7 @@ public sealed partial class Simulation
         p.LastChange=D;
         p.Entrenchment=0;
         p.Resistance=p.Owner==to?0:Math.Max(6,p.Resistance);
+        _networks.Clear();
         S.Revision++;
     }
 

@@ -80,9 +80,9 @@ public sealed partial class Simulation
         bool naval=!Contact(a,b);
         int initial=R(b.Capital).Control==b.Tag?b.Capital:Lands(b.Tag).FirstOrDefault();
         var war=new War { Id=S.NextWar++,A=a.Tag,B=b.Tag,Start=D,LastAdvance=D,LastBattle=D,
-            Reason=reason,Type=civil?"civil":naval?"sea":"land",Naval=naval,Eastern=eastern,
-            Trigger=initial,Surprise=Limit(.18+(a.Readiness-b.Readiness)*.48+(a.Has("radio")?.06:0)-
-                (b.Has("radar")?.04:0),.04,.42) };
+            Reason=reason,Type=civil?"civil":!call?"response":naval?"sea":"land",Naval=naval,Eastern=eastern,
+            Trigger=initial,Surprise=call && !civil?Limit(.18+(a.Readiness-b.Readiness)*.48+(a.Has("radio")?.06:0)-
+                (b.Has("radar")?.04:0),.04,.42):0 };
         S.Wars.Add(war);
         a.Rivals.Add(b.Tag); b.Rivals.Add(a.Tag);
         if(a.FirstWar<0)a.FirstWar=D;
@@ -182,7 +182,7 @@ public sealed partial class Simulation
             }
             if(surrender && !civil && Map[i].Tag==loser.Tag && IsOverseas(loser,i))
             {
-                var custodian=Active.Where(c=>c!=loser && Allies(c,loser) && c!=victor && c.Blockade<.9)
+                var custodian=Active.Where(c=>c!=loser && c!=victor && c.Blockade<.9 && (Allies(c,loser) || c.Guarantees.Contains(loser.Tag) && c.Hostile(victor.Tag)))
                     .MaxBy(c=>c.Ships);
                 if(custodian!=null){Transfer(i,custodian.Tag);continue;}
             }
@@ -245,7 +245,16 @@ public sealed partial class Simulation
         Report("release",a.Tag,b.Tag,b.Capital);
         return Result.Yes(b.Name+"恢复独立");
     }
-    public static bool IsOverseas(Country c,int i) => Distance(i,c.OriginalCapital)>2400 && c.Tag is "ENG" or "FRA" or "HOL" or "BEL" or "POR" or "USA" or "JAP" or "ITA" or "AST" or "DEN" or "SPR";
+    public static bool IsOverseas(Country c,int i) => c.Tag switch
+    {
+        "FRA"=>Map[i].Latitude<39 || Map[i].Longitude is >13 or < -10,
+        "ITA"=>Map[i].Latitude<35,
+        "ENG" or "BEL" or "HOL" or "POR" or "SPR"=>Distance(i,c.OriginalCapital)>1300,
+        "JAP"=>Distance(i,c.OriginalCapital)>1900,
+        "USA"=>Map[i].Latitude<24 || Map[i].Longitude< -130 || Map[i].Longitude>0,
+        "AST" or "DEN"=>Distance(i,c.OriginalCapital)>2400,
+        _=>false
+    };
     private bool Contact(Country a,Country b) => Lands(a.Tag).Any(i=>Map[i].Adjacent.Any(j=>R(j).Control==b.Tag));
 }
 

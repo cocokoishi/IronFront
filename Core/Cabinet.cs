@@ -19,7 +19,7 @@ public sealed partial class Simulation
         if(c.Power>=86 && D-c.LastDraft>120 && c.Reserves<Math.Max(c.Population*.003,20000) &&
             (c.AtWar || threatened || c.Def.Expansionist) && c.Conscription<(c.AtWar?4:2))
             ChangeLaw(c,true,c.Conscription+1);
-        if(c.Power>118 && c.Stability<46){c.Power-=52;c.Stability+=4;}
+        if(c.Power>118 && c.Stability<46 && (c.Tag!="SPR" || c.AtWar || c.Power>200)){c.Power-=52;c.Stability+=4;}
         if(c.PeaceDays>220 && c.Conscription>=3 && c.Power>100 && !c.Def.Expansionist)
             ChangeLaw(c,true,c.Conscription-1);
         if(c.AtWar)
@@ -35,7 +35,7 @@ public sealed partial class Simulation
         BuildPriorities(c);
         TrainArmy(c,threatened);
         if(c.AtWar && c.Supply<.52 && c.Posture!="hold") c.Posture="hold";
-        else if(c.AtWar && c.Supply>.71 && c.Posture=="hold" && c.Readiness>.78)
+        else if(c.AtWar && c.Supply>.71 && c.Posture=="hold" && c.Readiness>.78 && c.Doctrine!="筑垒")
             c.Posture=c.Def.Expansionist?"rapid":"balanced";
         if(!c.AtWar && c.Support>72 && c.Def.Expansionist)c.Posture="rapid";
         c.LastAction=c.Building.Count>0 ? $"建设{Buildings[c.Building[0].Kind].Name} · {At(c.Building[0].At)}" : "维持库存";

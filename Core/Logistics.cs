@@ -1,0 +1,114 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    public string Weather(int i)
+    {
+        var p=Map[i];double lat=Math.Abs(p.Latitude);
+        int month=p.Latitude>=0?Date.Month:(Date.Month+5)%12+1;
+        int sector=(p.X/135)*43+(p.Y/120)*19;
+        int wet=(int)(((long)(D/10+sector)*48271L+S.Seed*13L)%101+101)%101;
+        double inland=Limit((p.Longitude-5)/27);
+        if(p.Longitude>105)inland=.6;
+        if(p.Longitude<-65)inland=.7;
+        if(lat>48-inland*7 && month is 12 or 1 or 2 && (lat>54 || wet<44+inland*55))return "严寒";
+        if(lat>45 && (month is 3 or 4 or 10 or 11) && wet<25+inland*55)return "泥泞";
+        if(lat>13 && lat<33 && p.Longitude>65 && month is >=6 and <=9 && wet<72)return "季风";
+        if(p.Terrain=="沙漠" && month is >=5 and <=9)return "酷热";
+        return wet<17?"阴雨":"晴朗";
+    }
+    public double WeatherFactor(Country c,int i)
+    {
+        double penalty=Weather(i) switch {"严寒"=>.48,"泥泞"=>.4,"季风"=>.34,"酷热"=>.25,"阴雨"=>.09,_=>0};
+        if(Weather(i)=="严寒" && c.Has("winter"))penalty*=.5;
+        if(Map[i].Tag==c.Tag)penalty*=.48;
+        if(c.Doctrine=="游击")penalty*=.75;
+        return 1-penalty;
+    }
+
+    public double SupplyReach(Country c)
+    {
+        double motor=Limit(c.Trucks/(Math.Max(1,c.Divisions)*70));
+        return (565+340*motor+Math.Min(230,c.TotalFactories*1.6))*
+            (1+(c.Has("logistics")?.14:0)+(c.Has("motorpool")?.16:0)+(c.Has("rails")?.12:0)+(c.Has("operations")?.06:0));
+    }
+
+    private readonly Dictionary<string,double[]> _networks=[];
+    private double[] Network(Country c)
+    {
+        if(_networks.TryGetValue(c.Tag,out var known))return known;
+        var km=new double[Map.Length];
+        Array.Fill(km,double.PositiveInfinity);
+        var q=new PriorityQueue<int,double>();
+        void Consider(int id,double score)
+        {
+            if(score>=km[id])return;
+            km[id]=score;
+            q.Enqueue(id,score);
+        }
+        foreach(int id in Lands(c.Tag))
+        {
+            var p=Map[id];var r=R(id);
+            bool source=p.Tag==c.Tag && (p.Value>=4 || r.Rail>=5) && !IsOverseas(c,id);
+            if(id==c.Capital || source)Consider(id,r.Damage*135);
+            else if(p.Port && r.Port>0 && c.Convoys>3 && c.SeaAccess>.12)
+            {
+                double crossing=Distance(c.Capital,id);
+                double unloading=270+crossing*.07+215*(1-c.SeaAccess)+210*r.Damage;
+                if(r.Owner!=c.Tag)unloading+=Math.Max(0,250-(D-r.LastChange)*5);
+                Consider(id,unloading);
+            }
+        }
+        while(q.TryDequeue(out int id,out double price))
+        {
+            if(price>km[id])continue;
+            foreach(int j in Map[id].Adjacent)
+            {
+                var r=R(j);
+                if(r.Control!=c.Tag && !Allies(c,C(r.Control)))continue;
+                var surcharge=(r.Owner!=c.Tag && r.Control==c.Tag)?1+Math.Max(0,1-(D-r.LastChange)/180.0)*(c.Has("gauge")?.18:.37):1;
+                double occupied=r.Control!=c.Tag?1.17:1;
+                Consider(j,price+RoadCost(id,j)*surcharge*occupied);
+            }
+        }
+        _networks[c.Tag]=km;
+        return km;
+    }
+
+    public double SupplyAt(Country c,int i)
+    {
+        if(!Friendly(c,i))return 0;
+        double km=Network(c)[i];
+        if(!double.IsFinite(km))return .12;
+        var r=R(i);
+        double local=.8+r.Rail*.036-r.Damage*.28-r.Resistance*.001;
+        double route=1/(1+Math.Pow(km/SupplyReach(c),2.08)*.77);
+        double stock=c.Guns<Math.Max(40,c.Divisions*18)?.83:1;
+        double fuel=Limit(c.Fuel/Math.Max(1,c.Consumption*12),.08,1);
+        return Limit(local*route*stock*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
+    }
+    public double TransitKm(Country c,int i) => Friendly(c,i)?Network(c)[i]:double.PositiveInfinity;
+
+    private void SupplyArmies(Country c)
+    {
+        if(!c.AtWar && c.Armies.All(a=>a.Order=="auto"))
+        {
+            foreach(var a in c.Armies){a.Supply=1;a.Distance=0;}
+            return;
+        }
+        var network=Network(c);
+        foreach(var a in c.Armies)
+        {
+            a.Supply=SupplyAt(c,a.At);
+            a.Distance=Math.Min(40000,network[a.At]);
+            if(!c.AtWar || a.Supply>.5)continue;
+            double lack=.5-a.Supply;
+            double vehicles=(a.Type is "motor" or "armor"?2.2:1)*a.Divisions*lack*(c.Has("repair")?.65:1);
+            c.Trucks=Math.Max(0,c.Trucks-vehicles);
+            if(a.Supply<.29)a.Org=Limit(a.Org-.05,.05,1);
+        }
+    }
+}
+
