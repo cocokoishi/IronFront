@@ -6,6 +6,6 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../Data/*.json" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Data/*.json;../Data/*.psv" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
