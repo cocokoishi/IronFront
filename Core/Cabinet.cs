@@ -30,7 +30,14 @@ public sealed partial class Simulation
                 c.Doctrine=="制海"?[29,12,17,42]:
                 c.Doctrine=="机动"?[36,28,18,18]:
                 c.Doctrine=="纵深"?[45,20,18,17]:[49,14,20,17];
+            AdaptAirOutput(c,mix);
             if(!mix.SequenceEqual(c.Production))Allocate(c,mix);
+        }
+        else if(c.Aircraft>Math.Max(500,2*AirCapacity(c)) && c.Production[3]>9)
+        {
+            int[] mix=[..c.Production];
+            AdaptAirOutput(c,mix);
+            Allocate(c,mix);
         }
         BuildPriorities(c);
         TrainArmy(c,threatened);
@@ -44,6 +51,25 @@ public sealed partial class Simulation
         }
         if(!c.AtWar && c.Support>72 && c.Def.Expansionist)c.Posture="rapid";
         c.LastAction=c.Building.Count>0 ? $"建设{Buildings[c.Building[0].Kind].Name} · {At(c.Building[0].At)}" : "维持库存";
+    }
+
+    private void AdaptAirOutput(Country c,int[] mix)
+    {
+        double ready=Math.Max(180,ReadyPlanes(c));
+        if(c.Aircraft<ready*1.55)return;
+        int desired=c.Aircraft>ready*2.2?5:9;
+        int excess=Math.Max(0,mix[3]-desired);
+        mix[3]-=excess;
+        mix[2]+=excess/2;
+        mix[c.Has("armor")?1:0]+=excess-excess/2;
+        if(c.Aircraft<ready*1.8 || c.Support<38)return;
+        foreach(var partner in Active.Where(x=>x!=c && Allies(c,x) && !x.Hostile(c.Tag) && x.AtWar &&
+            x.Aircraft<Math.Min(AirCapacity(x),x.Crews)*.68).OrderByDescending(x=>x.VictoryLoss))
+        {
+            if(S.Agreements.Any(x=>x.Kind=="aid" && x.A==c.Tag && x.Goods=="planes"))break;
+            if(Transport(c,partner).Efficiency<.38)continue;
+            Lend(c,partner,"planes",Math.Clamp(Output(c)[3]*.2,1,11));break;
+        }
     }
 
     private void BuildPriorities(Country c)
@@ -61,6 +87,8 @@ public sealed partial class Simulation
                 (!c.AtWar && c.Factories<Math.Max(3,c.Mills*.82) && !c.Def.Expansionist) ||
                 (!c.AtWar && D<730 && RollingShare(c,.42))?"civil":"arms";
             if(c.Doctrine=="筑垒" && !c.AtWar && RollingShare(c,.27))kind="fort";
+            if(c.AtWar && kind=="arms" && c.Aircraft>AirCapacity(c)*1.5 && c.Crews>=AirCapacity(c)*.9 &&
+                RollingShare(c,.24))kind="airfield";
             var place=Lands(c.Tag).Where(i=>Map[i].Tag==c.Tag || R(i).Owner==c.Tag)
                 .Where(i=>Level(R(i),kind)+c.Building.Count(b=>b.At==i && b.Kind==kind)<Buildings[kind].Max)
                 .OrderByDescending(i=>Map[i].Value*(1-R(i).Damage)+R(i).Rail*.5-Level(R(i),kind)*1.1+

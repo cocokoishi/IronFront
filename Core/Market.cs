@@ -80,6 +80,9 @@ public sealed partial class Simulation
             var from=r.Kind=="aid"?a:b;
             var to=r.Kind=="aid"?b:a;
             if(r.Kind=="trade" && Refuses(from,to)){Cancel(r);continue;}
+            if(r.Kind=="aid" && r.Goods=="planes" && AI(from) &&
+                (from.Aircraft<ReadyPlanes(from)*1.18 || !to.AtWar || to.Aircraft>AirCapacity(to)*1.15))
+            {Cancel(r);continue;}
             double stock=from.Stock(r.Goods);
             double reserve=r.Kind=="aid"?0:Demand(from,r.Goods)*5;
             double amount=Math.Min(r.Amount,Math.Max(0,stock-reserve));

@@ -54,6 +54,7 @@ public sealed class Country
         VictoryLoss, Recovered, Blockade, Bank, Criticality, WeatherTraining, Pressure;
     public int BaseOil, BaseSteel, BaseRubber;
     public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;
+    public double Crews=-1, AirStations;
     public double SecurityNeed, SecurityFraction, OccupiedPopulation;
     public string Occupation="standard";
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",

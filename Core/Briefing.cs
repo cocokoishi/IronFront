@@ -81,7 +81,7 @@ public sealed partial class Desk
         c.Economy,c.Conscription,c.Factories,c.Mills,yards=I(c.Yards),c.Production,efficiency=Math.Round(c.Efficiency,3),
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),
             ships=I(c.Ships),convoys=I(c.Convoys),steel=I(c.Steel),rubber=I(c.Rubber)},
-        output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,c.SeaMission,c.SeaTarget,c.Occupation,c.SecurityNeed,c.SecurityFraction,c.OccupiedPopulation,
+        output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,readyPlanes=Simulation.ReadyPlanes(c),airCapacity=Simulation.AirCapacity(c),c.Crews,c.SeaMission,c.SeaTarget,c.Occupation,c.SecurityNeed,c.SecurityFraction,c.OccupiedPopulation,
         c.Focus,c.FocusProgress,c.ResearchSlots,c.Studies,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
         c.VictoryLoss,breakPoint=Game.BreakingPoint(c),c.Decisions };
     private Reply Summary(Country? c)

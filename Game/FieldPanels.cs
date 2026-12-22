@@ -243,9 +243,21 @@ public partial class IronFront
         string current=airForce?c.AirMission:c.SeaMission;
         string concept=airForce?"air":"navy";
         Picture(airForce?5:4,Rect(Left,241,Pane,157));
-        KeyValue(416,airForce?"现有飞机":"可用舰艇",airForce?K(c.Aircraft)+" 架":K(c.Ships)+" 艘");
-        KeyValue(453,airForce?"累计空中损失":"运输船",airForce?K(c.AirLosses)+" 架":K(c.Convoys)+" 艘");
-        KeyValue(490,airForce?"燃料库存":"海运可达率",airForce?K(c.Fuel):c.SeaAccess.ToString("P0"),Green);
+        if(airForce)
+        {
+            KeyValue(410,"可用 / 全部飞机",K(Simulation.ReadyPlanes(c))+" / "+K(c.Aircraft),Green);
+            KeyValue(442,"机组 / 场站容量",K(c.Crews)+" / "+K(Simulation.AirCapacity(c)));
+            KeyValue(474,"每日训练机组",$"+{Simulation.CrewIntake(c):0.0} 组");
+            KeyValue(506,"燃料库存",K(c.Fuel),c.FuelFulfilled<.8?Red:Green);
+            HitArea(Rect(Left,405,Pane,128),"空勤能力",null,
+                "飞机、合格机组和可用场站按最短缺的一项决定可用数量。\n扩建机场可以提高部署上限和训练规模。");
+        }
+        else
+        {
+            KeyValue(416,"可用舰艇",K(c.Ships)+" 艘");
+            KeyValue(453,"运输船",K(c.Convoys)+" 艘");
+            KeyValue(490,"海运可达率",c.SeaAccess.ToString("P0"),c.SeaAccess>.6?Green:Red);
+        }
         Section(Left,544,Pane,airForce?"空中任务":"远洋任务",current.ToUpperInvariant());
         for(int i=0;i<4;i++)
         {

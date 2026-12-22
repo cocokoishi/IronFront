@@ -56,21 +56,21 @@ public sealed partial class Simulation
     }
     private void Fly(Country a,Country b,Theatre t)
     {
-        if(a.Aircraft<30 || a.AirMission=="reserve" || FuelReadiness(a,3)<.2)return;
+        if(ReadyPlanes(a)<30 || a.AirMission=="reserve" || FuelReadiness(a,3)<.2)return;
         int target=a.AirTarget;
         if(target==0 || R(target).Control!=b.Tag)
         {
             var edges=t.Edges(a.Tag);
             if(edges.Count!=0)target=edges[Random(edges.Count)].To;
-            else if(a.AirMission=="bomb" || a.Aircraft>1000)target=b.Capital;
+            else if(a.AirMission=="bomb" || ReadyPlanes(a)>1000)target=b.Capital;
             else return;
         }
         if(target==0 || !Lands(a.Tag).Any(i=>R(i).Airfield>0 && Distance(i,target)<(a.Has("bomber")?1650:950)))return;
         double af=GroundAir(a,b,target),bf=GroundAir(b,a,target);
         double aa=R(target).Flak+R(target).Radar*(b.Has("radar")?1.8:1);
-        double lostA=Math.Min(a.Aircraft,(Math.Min(af,bf)*Range(.004,.017)+aa*.68)/Math.Sqrt(a.Rivals.Count));
-        double lostB=Math.Min(b.Aircraft,Math.Min(af,bf)*Range(.004,.016)/(1+aa*.05));
-        a.Aircraft-=lostA;b.Aircraft-=lostB;a.AirLosses+=lostA;b.AirLosses+=lostB;
+        double lostA=Math.Min(ReadyPlanes(a),(Math.Min(af,bf)*Range(.004,.017)+aa*.68)/Math.Sqrt(a.Rivals.Count));
+        double lostB=Math.Min(ReadyPlanes(b),Math.Min(af,bf)*Range(.004,.016)/(1+aa*.05));
+        AirLoss(a,lostA,false);AirLoss(b,lostB,true);
         if(a.AirMission=="bomb" && af>bf*.62)
         {
             double damage=Limit(af/15000,0,.16)*(a.Has("bomber")?1.4:1)*(b.Has("dispersion")?.6:1)/(1+.22*aa);
@@ -111,7 +111,7 @@ public sealed partial class Simulation
             if(manual==null && (side.VictoryLoss>.12 || side.Divisions<15 && enemy.Def.GreatPower))continue;
             bool serious=enemy.Def.GreatPower;
             double logistics=(.36+Math.Min(1.06,side.Convoys/290))*side.SeaAccess*(side.Has("landing")?1.3:.56);
-            double air=side.Aircraft/Math.Max(1,enemy.Aircraft+500);
+            double air=ReadyPlanes(side)/Math.Max(1,ReadyPlanes(enemy)+500);
             double build=Pulse*logistics*Limit(.66+air*.24,.5,1.15);
             if(side.Decisions.Contains("delegate") && side.Tag==S.Player) build*=1.15;
             if(side.SeaTarget>0 && R(side.SeaTarget).Control==enemy.Tag)build*=1.2;
@@ -121,7 +121,7 @@ public sealed partial class Simulation
             if(serious && manual==null)
             {
                 bool coalition=Active.Any(t=>t!=side && Allies(side,t) && t.Hostile(enemy.Tag) &&
-                    t.Ships>40 && t.Convoys>85 && t.Aircraft>1200);
+                    t.Ships>40 && t.Convoys>85 && ReadyPlanes(t)>1200);
                 if(!coalition && air<1.25 && enemy.VictoryLoss<.23) build*=.35;
                 if(side.Fatigue>40 || side.Convoys<90)build*=.5;
                 if(enemy.Ships<side.Ships*.15 && enemy.SeaAccess<.46)threshold*=.74;

@@ -142,7 +142,7 @@ public sealed partial class Simulation
     }
     private double GroundAir(Country c,Country enemy,int target)
     {
-        double planes=c.Aircraft/Math.Max(1,c.Rivals.Count*.46);
+        double planes=ReadyPlanes(c)/Math.Max(1,c.Rivals.Count*.46);
         if(c.AirTarget>0)planes*=Distance(c.AirTarget,target)<420?1.42:.7;
         double cover=1,nearest=double.MaxValue;
         foreach(int i in Lands(c.Tag))

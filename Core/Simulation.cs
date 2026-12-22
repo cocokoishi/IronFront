@@ -105,6 +105,7 @@ public sealed partial class Simulation
         S.Wars.Add(new War { Id=S.NextWar++,A="ITA",B="ETH",Start=0,Reason="意埃战争",Type="land",Surprise=.12 });
         foreach(var c in Active)
         {
+            c.AirStations=Stations(c);
             c.FactoryFlow=MillRate(c);c.Consumption=Burn(c);c.OilFlow=Extraction(c,"oil")-c.Consumption;
         }
         Switch(player);
@@ -128,7 +129,7 @@ public sealed partial class Simulation
             Fuel=n.Oil*110+n.Arms*155+n.Fleet*12+350, Guns=n.Divisions*(poor?230:585)+500,
             Tanks=n.Tag switch { "SOV"=>5400,"FRA"=>2150,"GER"=>1180,"ENG"=>710,"JAP"=>530, _=>n.Arms*22 },
             Trucks=n.Divisions*(poor?12:75)+n.Civil*11,
-            Aircraft=n.Air, Ships=n.Fleet, Convoys=15+n.Docks*10+n.Fleet*.45,
+            Aircraft=n.Air, Crews=n.Air*1.08, Ships=n.Fleet, Convoys=15+n.Docks*10+n.Fleet*.45,
             BaseOil=n.Oil, BaseSteel=n.Steel, BaseRubber=n.Rubber,
             Stability=n.Tag switch { "SPR"=>36,"GER"=>73,"CHI"=>42,"FRA"=>51,"USA"=>64, _=>Range(53,79) },
             Support=n.Tag switch { "USA"=>14,"FRA"=>30,"ENG"=>27,"CHI"=>58,"ETH"=>87,"SOV"=>45, _=>n.Expansionist?69:Range(27,45) },
@@ -251,6 +252,10 @@ public sealed partial class Simulation
             throw new InvalidDataException("存档版本或地图不匹配");
         ValidateReferences();
         Reindex();
+        foreach(var c in Active.Where(c=>c.Crews<0))
+        {
+            c.Crews=c.Def.Air;c.AirStations=Stations(c);
+        }
         Validate();
     }
 

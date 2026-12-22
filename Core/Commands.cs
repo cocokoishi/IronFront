@@ -114,6 +114,17 @@ public sealed partial class Desk
                 case "priority":Me.Priority=Key(1)=="off"?0:Loc(1);return Reply.Yes("主攻目标 · "+(Me.Priority==0?"无":Map[Me.Priority].Name));
                 case "posture":Me.Posture=One(1,"hold","rapid","balanced","cautious");return Reply.Yes("全军姿态 · "+Me.Posture);
                 case "air" or "navy":
+                    if(Arg(1)=="")
+                    {
+                        var service=Me;
+                        if(verb=="air")return Reply.Yes($"可用飞机 {Simulation.ReadyPlanes(service):N0}/{service.Aircraft:N0} · 机组 {service.Crews:N0} · 场站容量 {Simulation.AirCapacity(service):N0}",
+                            new {service.AirMission,service.AirTarget,service.Aircraft,service.Crews,service.AirLosses,
+                                intake=Simulation.CrewIntake(service),capacity=Simulation.AirCapacity(service),
+                                ready=Simulation.ReadyPlanes(service),service.FuelFulfilled});
+                        return Reply.Yes($"舰队 {service.Ships:0} · 运输船 {service.Convoys:0} · 海运可达率 {service.SeaAccess:P0}",
+                            new {service.SeaMission,service.SeaTarget,service.Ships,service.Convoys,service.NavalLosses,
+                                service.SeaAccess,range=Simulation.AmphibiousRange(service)});
+                    }
                     int dest=Arg(2)==""?0:Loc(2);
                     if(verb=="air"){Me.AirMission=One(1,"support","superiority","bomb","reserve");Me.AirTarget=dest;}
                     else {Me.SeaMission=One(1,"raid","escort","supremacy","reserve");Me.SeaTarget=dest;}

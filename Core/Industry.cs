@@ -199,6 +199,7 @@ public sealed partial class Simulation
             refineries+=r.Refinery*integration*(1-r.Damage);
             output+=Accessible(i);
         }
+        c.AirStations=Stations(c);
         c.IndustryBase=civ; c.ArmsBase=mill;
         c.OccupiedPopulation=controlled;
         c.SecurityNeed=security;
@@ -258,7 +259,7 @@ public sealed partial class Simulation
     public static double Burn(Country c)
     {
         double mechanized=c.Divisions*.06+Math.Min(c.Tanks,300*c.Divisions)*.00175+
-            Math.Min(c.Trucks,230*c.Divisions)*.00065+c.Aircraft*.0022+c.Ships*.085;
+            Math.Min(c.Trucks,230*c.Divisions)*.00065+ReadyPlanes(c)*.0022*(c.AirMission=="reserve"?.18:1)+c.Ships*.085;
         double sea=c.SeaMission switch { "reserve"=>.75,"supremacy"=>1.15,_=>1 };
         return (c.AtWar?1.03:.25)*mechanized*(c.Posture=="rapid"?1.12:1)*sea*(c.Has("conservation")?.85:1);
     }
@@ -294,6 +295,7 @@ public sealed partial class Simulation
         double readinessTarget=(c.AtWar?.98:c.Def.Expansionist?.92:.45+S.Tension*.0036)+(c.Has("staff")?.03:0);
         c.Readiness=Limit(c.Readiness+(readinessTarget-c.Readiness)*(c.AtWar?.005:.00136),.08,1);
         c.Planning=Limit(c.Planning+(c.Has("radio")?.0042:.003));
+        PrepareAir(c);
         c.Consumption=Burn(c);
         c.OilFlow=Extraction(c,"oil")-c.Consumption;
         c.FuelFulfilled=c.Consumption<=0?1:Limit((c.Fuel+Extraction(c,"oil"))/c.Consumption);

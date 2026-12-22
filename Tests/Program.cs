@@ -163,3 +163,16 @@ comparison.Advance(90);
 Check(comparison.S.Orders.Count==0 && comparison.S.Wars.Count==1,"Disabled AI does not create a scripted crisis");
 
 Replay.DamagedSaves();
+
+var airTest=new Simulation(987,"USA");
+var airForce=airTest.Player!;
+airForce.Aircraft=120000;airForce.Crews=1000;
+Check(Simulation.ReadyPlanes(airForce)==1000,"Airframes require trained crews");
+airForce.Crews=120000;
+Check(Simulation.ReadyPlanes(airForce)==Simulation.AirCapacity(airForce) &&
+    Simulation.ReadyPlanes(airForce)<airForce.Aircraft,"Airfields and decks constrain deployment");
+var demand=Simulation.Burn(airForce);
+airForce.Aircraft*=2;
+Check(Simulation.Burn(airForce)==demand,"Stored aircraft do not burn sortie fuel");
+airForce.AirMission="reserve";
+Check(Simulation.Burn(airForce)<demand,"Grounded aircraft save fuel");

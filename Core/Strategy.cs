@@ -14,7 +14,7 @@ public sealed partial class Simulation
     {
         if(!c.Active)return 0;
         double army=c.Fielded/14000*(.54+c.Readiness*.46)*(.61+c.Training*.56);
-        return army+c.Mills*.48+c.Aircraft/190+c.Ships*.04;
+        return army+c.Mills*.48+ReadyPlanes(c)/190+c.Ships*.04;
     }
 
     public Assessment Evaluate(Country a,Interest aim)
@@ -53,7 +53,7 @@ public sealed partial class Simulation
         else if(kind=="protector" && (a.AtWar || a.Ships<10 || S.Tension<16))why="海军或外交条件尚未成熟";
         else if(kind=="rival" && (S.WorldWarDay<0 || a.Bloc!="轴心" || ratio<1.25 || fronts>=2 || a.Captures<1))
             why="缺乏优势兵力或盟友支持";
-        else if(kind=="expansion" && (a.Ships<20 || a.Aircraft<450 || a.AtWar))why="海空掩护不足";
+        else if(kind=="expansion" && (a.Ships<20 || ReadyPlanes(a)<450 || a.AtWar))why="海空掩护不足";
         else if(kind=="oil" && (!a.Embargoed || !a.AtWar || a.Ships<22 || a.Convoys<18 || Extraction(a,"oil")>=Burn(a)*.93))
             why="海运畅通或进口缺口不足以冒险";
         else if(kind=="frontier" && (a.AtWar || ratio<1.4 || b.VictoryLoss<.4))why="漫长边境不适合开辟第二战场";
@@ -307,6 +307,7 @@ public sealed partial class Simulation
         rebel.Guns=c.Guns*.46; c.Guns*=.54;
         rebel.Ships=c.Ships*.38;c.Ships*=.62;
         rebel.Aircraft=c.Aircraft*.41;c.Aircraft*=.59;
+        rebel.Crews=c.Crews*.41;c.Crews*=.59;
         rebel.Tanks=c.Tanks*.42;c.Tanks*=.58;
         rebel.Trucks=c.Trucks*.42;c.Trucks*=.58;
         rebel.Yards=c.Yards*.48;c.Yards*=.52;
