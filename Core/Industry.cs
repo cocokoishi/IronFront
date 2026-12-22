@@ -30,7 +30,7 @@ public sealed partial class Simulation
     public Result Construct(Country c,string kind,int at,int count=1)
     {
         if(!Buildings.TryGetValue(kind,out var spec))return Result.No("工程类型错误");
-        if(at<=0 || at>=Map.Length || R(at).Control!=c.Tag) return Result.No("需要控制该省区");
+        if(at<=0 || at>=Map.Length || R(at).Control!=c.Tag) return Result.No("需要控制该地块");
         if(count<1 || count>10 || c.Building.Count+count>60)return Result.No("工程数量超出范围");
         if(kind=="port" && !Map[at].Port) return Result.No("这里没有港址");
         if(kind=="radar" && !c.Has("radar")) return Result.No("需要早期警戒雷达科技");
@@ -151,6 +151,7 @@ public sealed partial class Simulation
         t=>t,t=>Origins[t].Sum(i=>Weight(Map[i])));
     private static double Weight(Place p)
     {
+        if(!p.IsHub)return 0;
         double share=p.Value*(p.Flags.Contains('i')?2.0:1);
         if(Capitals.TryGetValue(p.Tag,out var cap) && Distance(p.Id,cap)>2350)share*=.2;
         return share;
@@ -185,7 +186,7 @@ public sealed partial class Simulation
                 double population=part*old.Population*1e6;
                 double turnover=Limit((D-r.LastChange)/555.0,.06,1);
                 controlled+=population;
-                security+=turnover*(230+population*(.00053+.00017*r.Resistance+.002*r.Damage));
+                security+=turnover*((p.IsHub?205:18)+population*(.00053+.00017*r.Resistance+.002*r.Damage));
             }
             civ+=integration*(r.Industry+part*old.Civil);
             mill+=integration*(r.Arsenal+part*old.Arms);

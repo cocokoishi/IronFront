@@ -56,7 +56,8 @@ public partial class IronFront
             Button(Left,731,202,46,"外交",()=>{_foreign=country.Tag;Panel("diplomacy");},active:true,glyph:"world");
             Button(Left+210,731,200,46,"接管 "+country.Tag,()=>Send("tag "+country.Tag),"切换为该政权，原政权将交回内阁",glyph:"flag");
         }
-        Button(Left,798,Pane,46,"聚焦 "+p.Name,()=>CenterOn(i),glyph:"target");
+        Button(Left,798,202,46,"放大地块",()=>_map.Focus(i,Math.Max(_map.Zoom,5.0f),new Vector2(876,430)),glyph:"target");
+        Button(Left+210,798,200,46,p.DistrictName+"总览",()=>Modal("district"),"区域控制、城镇与地块",glyph:"globe",size:16);
     }
     private void SecurityPane(Country c)
     {

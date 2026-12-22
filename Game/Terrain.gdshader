@@ -3,7 +3,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_
 
 uniform sampler2D sea_zones : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D atlas : filter_linear, repeat_disable;
-uniform sampler2D frontiers : filter_linear, repeat_disable;
+uniform sampler2D frontiers : filter_nearest, repeat_disable;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform sampler2D ink : filter_nearest, repeat_disable;
 uniform float magnification = 1.0;
@@ -12,9 +12,11 @@ uniform float season = 0.0;
 uniform int map_style = 0;
 uniform vec2 map_size = vec2(8192.0,4608.0);
 
-vec4 lookup(float area) {
-    return texelFetch(ink,ivec2(int(area),0),0);
+vec4 plane(float area,int page) {
+    int cell=int(area);
+    return texelFetch(ink,ivec2(cell%1024,cell/1024+page*32),0);
 }
+vec4 lookup(float area) { return plane(area,0); }
 float speckle(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a,a.yzx + 33.33);
@@ -24,15 +26,16 @@ float speckle(vec2 p) {
 void fragment(){
     vec2 pixel=UV*map_size;
     ivec2 at=clamp(ivec2(pixel),ivec2(0),ivec2(map_size)-1);
-    vec2 region=round(texelFetch(atlas,at,0).rg*255.);
-    float id=region.x+mod(region.y,8.)*256.;
+    vec4 region=round(texelFetch(atlas,at,0)*255.);
+    float id=region.x+region.y*256.;
     vec2 local=texture(surface_data,UV).rg;
     float noise=speckle(floor(pixel*1.65))-.5;
-    // The high five bits encode distances in quarter-texel units. Use the
-    // filtered values for antialiasing, unfiltered bytes for neighbor ids.
-    vec2 d=max(texture(frontiers,UV).ga*(255./32.)-.065,vec2(0.));
-    float signed_edge=(texture(atlas,UV).g*255.-130.)/32.;
-    d.x=mix(abs(signed_edge),d.x,smoothstep(.60,1.05,d.x));
+    // Two edges per pixel. Correct sign flips on the medial axis of a
+    // district using the unfiltered distance at its nearest cell center.
+    vec2 contour=texture(atlas,UV).ba*255.;
+    float center_d=abs(region.b-128.)/16.;
+    vec2 d=vec2(abs(contour.x-128.)/16.,contour.y/32.);
+    if(center_d>.72 && d.x<center_d-.71)d.x=center_d;
     float zoom=clamp(magnification,.38,3.45);
     float fine=smoothstep(.4,1.6,magnification);
     vec3 result;
@@ -48,7 +51,7 @@ void fragment(){
         if(map_style==8) {
             ivec2 cell=clamp(ivec2(UV*vec2(4096.,2304.)),ivec2(0),ivec2(4095,2303));
             float zone=round(texelFetch(sea_zones,cell,0).r*255.0);
-            result=mix(result,lookup(1920.+zone).rgb,.72)+shelf*.048;
+            result=mix(result,lookup(32640.+zone).rgb,.72)+shelf*.048;
             result=mix(result,vec3(.82,.85,.8),border*.46);
         }else{
             result*=1.-.33*border;
@@ -57,7 +60,7 @@ void fragment(){
         result=mix(result,vec3(.034,.045,.103),shore);
     }else{
         vec4 paint=lookup(id);
-        vec4 detail=texelFetch(ink,ivec2(int(id),1),0);
+        vec4 detail=plane(id,1);
         float shade=(local.r-.502)*1.27+(COLOR.r-.5)*.5;
         float aridity=local.g;
         float cold=smoothstep(43.,68.,abs(84.-pixel.y/32.))*.20+smoothstep(.3,.97,COLOR.g)*.38;
@@ -88,7 +91,7 @@ void fragment(){
         if(id==selected)result=mix(result,vec3(1.,.80,.36),.33);
         if(d.x<7.3){
             vec4 encoded=round(texelFetch(frontiers,at,0)*255.);
-            vec2 near_id=encoded.rb+mod(encoded.ga,8.)*256.;
+            vec2 near_id=encoded.rb+encoded.ga*256.;
             // At a junction the nearest border can be internal. Consider the
             // second candidate too, so the national casing runs continuously.
             bool first=lookup(near_id.x).a!=paint.a;
@@ -96,8 +99,17 @@ void fragment(){
             float national=first?d.x:(second?d.y:20.);
             float edge=first?near_id.x:near_id.y;
             bool ocean=edge<.5;
-            float province=(1.-smoothstep(.22,1.24,d.x*zoom))*.49*fine;
-            result=mix(result,vec3(.037,.043,.101),province);
+            // There are three independent scales of information: the
+            // political controller, the administrative area, and the local
+            // maneuver cell. Reveal the latter gradually during approach.
+            float amount=smoothstep(1.85,3.8,magnification);
+            if(map_style==3 || map_style==5)amount=max(amount,.67);
+            vec4 current=plane(id,2);
+            vec4 adjacent=plane(near_id.x,2);
+            float field=1.-smoothstep(.07,1.06,d.x*zoom);
+            float subregion=any(notEqual(current.ba,adjacent.ba))?.19:0.;
+            float weight=any(notEqual(current.rg,adjacent.rg))?.51*fine:max(amount*.39,subregion*fine);
+            result=mix(result,vec3(.026,.030,.089),field*weight);
             float thickness=clamp(1.35+zoom*1.72,1.6,6.1);
             if(map_style!=0)thickness*=.76;
             float line=national*zoom;

@@ -242,7 +242,7 @@ public sealed partial class Simulation
         {
             var chi=C("CHI");
             if(AI(chi) && chi.Bloc=="")chi.Bloc="统一战线";
-            foreach(string tag in new[]{"SHX","GXC","YUN","PRC","XSM"})
+            foreach(string tag in new[]{"SHX","GXC","YUN","PRC","XSM","NIN","YUE","SIC"})
             {
                 var c=C(tag);
                 if(!AI(c) || !c.Active || c.Bloc!="" || !chi.Active || c.Hostile("CHI") || chi.Bloc!="统一战线")continue;

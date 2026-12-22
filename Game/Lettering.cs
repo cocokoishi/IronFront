@@ -37,7 +37,7 @@ public partial class IronFront
     private void DrawPorts()
     {
         int threshold=_map.Zoom<1.55f?3:_map.Zoom<2.05f?2:1;
-        foreach(var p in Map)
+        foreach(var p in Ports)
         {
             if(p.Id==0 || Game.R(p.Id).Port<threshold || !p.Port ||
                 !VisibleMap.Grow(100).HasPoint(_map.Project(p.Id)))continue;

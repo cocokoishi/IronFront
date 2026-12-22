@@ -39,7 +39,7 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 
 使用 Python 3.12、NumPy 1.26、SciPy 1.11 与 Pillow 10.2，从仓库根目录执行 `python3 Tools/atlas.py`。脚本在 .cache 内下载并核对源数据，生成 Data/Atlas.json 与 Assets/Map 中两份 GZip 压缩的 8192 × 4608 双字节栅格。Territory 为小端序省区号，Surface 两字节分别表示地形明暗和环境色。渲染器在运行中根据控制权动态重绘。
 
-运行 `python3 Tools/boundaries.py` 可以从 Territory 重新构建 `Assets/Map/Boundaries.bin`。这里每个像素记录最近的另外两个省区编号及到边界的距离，每组用 11 位存编号、5 位存距离。各图层在同一张立体地表上渲染，着色器根据当前控制方选择国界、海岸或省界线宽。地表与边界数据均由本仓库的制图工具生成。
+运行 `python3 Tools/boundaries.py` 可以从 Territory 重新构建 `Assets/Map/Boundaries.bin`。每个像素记录最近的另外两个地块的 16 位编号，距离以四分之一图格为单位保存在 Insets.bin。各图层在同一张立体地表上渲染，着色器根据当前控制方选择国界、海岸或省界线宽。地表与边界数据均由本仓库的制图工具生成。
 
 ### 三维地形
 

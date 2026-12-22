@@ -25,7 +25,7 @@ public sealed partial class Simulation
         return result;
     }
     private static readonly Dictionary<string,string[]> Subjects=new(){
-        ["ENG"]=["RAJ","MAL"], ["JAP"]=["MAN"], ["USA"]=["PHI"], ["HOL"]=["INS"] };
+        ["ENG"]=["RAJ","MAL"], ["JAP"]=["MAN","EHB"], ["USA"]=["PHI"], ["HOL"]=["INS"] };
 
     private void Assign(Country c,List<Theatre> all)
     {
@@ -124,7 +124,7 @@ public sealed partial class Simulation
         if(inHome && w.Surprise>0 && c.Tag==w.B)
         {
             var population=c.Population/1e6;
-            double delay=55+Math.Sqrt(population)*16+Math.Min(68,Origins[c.Tag].Length*.4);
+            double delay=55+Math.Sqrt(population)*16+Math.Min(68,Origins[c.Tag].Count(id=>Map[id].IsHub)*.4);
             double spread=Limit(.17+Math.Sqrt(population)*.033,.2,.66);
             reorganization=1-spread*Limit(1-elapsed/delay);
         }

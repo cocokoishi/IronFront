@@ -11,7 +11,7 @@ public partial class IronFront
     {
         ["nation"]=("国家与内阁","policy"),["industry"]=("工业与贸易","factory"),["build"]=("工程建设","build"),
         ["research"]=("技术研究","science"),["military"]=("陆军司令部","army"),["diplomacy"]=("外交事务","world"),
-        ["fleet"]=("海空指挥部","navy"),["wire"]=("前线电讯","news"),["army"]=("野战指挥","army"),["area"]=("省区详情","target"),["waters"]=("海区情报","navy")
+        ["fleet"]=("海空指挥部","navy"),["wire"]=("前线电讯","news"),["army"]=("野战指挥","army"),["area"]=("地块详情","target"),["waters"]=("海区情报","navy")
     };
     partial void SidePanel()
     {

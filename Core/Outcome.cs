@@ -38,7 +38,7 @@ public sealed partial class Simulation
                 if(IsOverseas(c,i))continue;
                 var r=R(i);
                 if(c.Tag is "SPA" or "SPR" && r.Owner!=c.Tag)continue;
-                double weight=Map[i].Value+(i==c.OriginalCapital?Math.Max(10,Math.Sqrt(home.Length)*3):0);
+                double weight=Map[i].Value+(i==c.OriginalCapital?Math.Max(10,Math.Sqrt(home.Count(x=>Map[x].IsHub))*3):0);
                 total+=weight;
                 if(!c.Hostile(r.Control))continue;
                 lost+=weight;

@@ -52,7 +52,7 @@ public sealed partial class Desk
         string data=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         if(OperatingSystem.IsWindows())data=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
         else if(OperatingSystem.IsMacOS())data=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Library","Application Support");
-        return Path.Combine(data,OperatingSystem.IsLinux()?"godot":"Godot","app_userdata","IronFront","saves");
+        return Path.Combine(data,OperatingSystem.IsLinux()?"godot":"Godot","app_userdata","IronFront","saves","v2");
     }
     public string PathFor(string slot)
     {
@@ -66,11 +66,12 @@ public sealed partial class Desk
     public static readonly Dictionary<string,string[]> Topics = new()
     {
         ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","archive [关键词…]","clip ID","unclip ID","clips [关键词…]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","occupation [local|standard|guard]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
+        ["地图"]=["tile 地块","neighbors 地块","nearby 地块 [公里]","distance 起点 终点","districts [TAG]","district 省名或地块","tiles 省名或地块","catchment 城市","ports [TAG]","border TAG [TAG]"],
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
-        ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 省区 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [省区]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
+        ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 地块 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [地块]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
-        ["军事"]=["armies [TAG]","move 军号 省区","attack 军号 省区","front 军号 省区","plan 军号 省区","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 省区|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [省区]","navy escort|raid|supremacy|reserve [海区|省区]","seas [海区]","searoute 起点 终点 [TAG]","delegate [on|off]","ai [TAG]"],
-        ["沙盒"]=["annex TAG [目标接收国]","release TAG","setcontroller TAG 省区","add_equipment 数量 物资","manpower 数量","pp 数量","xp 数量","st 数量","ws 数量","fuel 数量","research all","instantconstruction","allowdiplo","whitepeace TAG","fow","godmode off"]
+        ["军事"]=["armies [TAG]","move 军号 地块","attack 军号 地块","front 军号 地块","plan 军号 地块","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 地块|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [地块]","navy escort|raid|supremacy|reserve [海区|地块]","seas [海区]","searoute 起点 终点 [TAG]","delegate [on|off]","ai [TAG]"],
+        ["沙盒"]=["annex TAG [目标接收国]","release TAG","setcontroller TAG 地块","add_equipment 数量 物资","manpower 数量","pp 数量","xp 数量","st 数量","ws 数量","fuel 数量","research all","instantconstruction","allowdiplo","whitepeace TAG","fow","godmode off"]
     };
     public object Facts(Country c) => new {
         c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
@@ -95,7 +96,7 @@ public sealed partial class Desk
     public object Area(int id)
     {
         var p=Map[id];var r=Game.R(id);var c=Game.Controller(id);
-        return new {id,p.Name,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
+        return new {id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
             p.Longitude,p.Latitude,r.Rail,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
@@ -106,7 +107,7 @@ public sealed partial class Desk
     private Reply Province(int i)
     {
         var r=Game.R(i);var p=Map[i];
-        return Reply.Yes($"#{i} {p.Name} · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
+        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
     private Reply ProgramsView(bool focus)
     {
@@ -145,9 +146,11 @@ public sealed partial class Desk
             case "map":
                 var list=(side==null && Arg(1)==""?Map.Skip(1).Select(p=>p.Id):Game.Lands((side??Me).Tag)).ToArray();
                 return Reply.Yes($"陆地区域 {list.Length}",list.Select(i=>new {id=i,Map[i].Name,core=Map[i].Tag,Game.R(i).Control,Game.R(i).Owner,Map[i].Value,Map[i].Terrain,Map[i].X,Map[i].Y,Map[i].Adjacent,Map[i].Port}));
-            case "province" or "region" or "show": return Province(Loc(1));
+            case "province" or "region" or "show" or "tile" or "cell": return Province(Loc(1));
+            case "district" or "districts" or "tiles" or "cells" or "catchment" or "neighbors" or "adjacent"
+                or "nearby" or "distance" or "border" or "ports": return Survey(verb);
             case "find":
-                var matches=Map.Skip(1).Where(p=>p.Name.Contains(Arg(1)) || p.Tag==Arg(1).ToUpperInvariant()).Take(150).ToArray();
+                var matches=Map.Skip(1).Where(p=>p.Name.Contains(Arg(1)) || p.Province==Arg(1) || p.Tag==Arg(1).ToUpperInvariant()).Take(150).ToArray();
                 return Reply.Yes(string.Join("  ",matches.Select(p=>$"#{p.Id} {p.Name}")),matches.Select(p=>new {p.Id,p.Name,p.Tag,Game.R(p.Id).Control,p.Port}));
             case "path":
                 var route=Game.Route(Me,Loc(1),Loc(2),true);

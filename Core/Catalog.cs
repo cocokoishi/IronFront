@@ -12,6 +12,12 @@ public static class Catalog
     public static readonly Dictionary<string, Nation> Nations = Rows("Nations")
         .Select(x => new Nation(x)).ToDictionary(x => x.Tag);
     public static readonly Place[] Map = LoadMap();
+    public static readonly Place[] Hubs = Array.FindAll(Map,p=>p.IsHub);
+    public static readonly Place[] Ports = Array.FindAll(Map,p=>p.Port);
+    public static readonly Dictionary<int,int[]> Catchments = Map.Skip(1).GroupBy(p=>p.Hub)
+        .ToDictionary(g=>g.Key,g=>g.Select(p=>p.Id).ToArray());
+    public static readonly Dictionary<int,int[]> Districts = Map.Skip(1).GroupBy(p=>p.District)
+        .ToDictionary(g=>g.Key,g=>g.Select(p=>p.Id).ToArray());
     public static readonly Dictionary<string, int> Capitals = Map.Where(p => p.Capital)
         .ToDictionary(p => p.Tag, p => p.Id);
     public static readonly Dictionary<string, int[]> Origins = Nations.Keys.ToDictionary(
@@ -37,12 +43,21 @@ public static class Catalog
     private static Place[] LoadMap()
     {
         var map = JsonSerializer.Deserialize<Place[]>(Text("Atlas.json"))!;
+        Dictionary<string,int> provinceIds=[];
         for (int id = 0; id < map.Length; id++)
         {
             var p = map[id];
             p.Id = id;
             if (id == 0) continue;
-            if (!Nations.ContainsKey(p.Tag) || !p.Adjacent.All(b => map[b].Adjacent.Contains(id)))
+            if(p.Province!="")
+            {
+                if(!provinceIds.TryGetValue(p.Province,out int group))
+                    provinceIds[p.Province]=group=32768+provinceIds.Count;
+                p.District=group;
+            }
+            else p.District=p.Hub;
+            if (!Nations.ContainsKey(p.Tag) || p.Hub<=0 || p.Hub>=map.Length ||
+                map[p.Hub].Hub!=p.Hub || !p.Adjacent.All(b => map[b].Adjacent.Contains(id)))
                 throw new InvalidDataException("无效的地形网络 " + p.Name);
         }
         return map;
@@ -58,6 +73,12 @@ public static class Catalog
             prefer = parts[0].ToUpperInvariant();
             text = parts[1];
         }
+        text=text switch {
+            "北京"=>"北平","汉口"=>"武汉","石门"=>"石家庄","沈阳"=>"奉天",
+            "关东州"=>"大连","新京"=>"长春","乌鲁木齐"=>"迪化","呼和浩特"=>"归绥",
+            "通州"=>"通县","宛平"=>"卢沟桥","张家口市"=>"张家口","首尔"=>"京城",
+            "伏尔加格勒"=>"斯大林格勒","圣彼得堡"=>"列宁格勒",_=>text
+        };
         if (prefer.Length > 0)
         {
             var p = Array.Find(Map, p => p.Tag == prefer && p.Name == text);
@@ -77,6 +98,12 @@ public static class Catalog
 public sealed class Place
 {
     public int Id;
+    public int Hub { get; set; }
+    public int District;
+    public string Province { get; set; } = "";
+    public bool IsHub=>Id!=0 && Id==Hub;
+    public string DistrictName=>Province!=""?Province:Catalog.Map[Hub].Name+"地区";
+    public bool Coastal=>Flags.Contains('b');
     public string Tag { get; set; } = "";
     public string Name { get; set; } = "";
     public int X { get; set; }

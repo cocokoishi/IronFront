@@ -104,7 +104,7 @@ public partial class IronFront
         if(p.Focus=="" && p.Policies.Count<Simulation.Focuses.Count)Tag("policy","制定国家任务","开始国家建设或国防计划",()=>{Panel("nation");_tab=1;});
         if(p.Studies.Count<p.ResearchSlots && p.Technologies.Count<Simulation.Techs.Count)
             Tag("science",$"{p.ResearchSlots-p.Studies.Count} 个空闲科研席","安排研究以免浪费时间",()=>Panel("research"));
-        if(p.Building.Count==0)Tag("build","空闲建设能力","在本国省区安排建设",()=>Panel("build"));
+        if(p.Building.Count==0)Tag("build","空闲建设能力","在本国地块安排建设",()=>Panel("build"));
         if(p.AtWar && !p.Decisions.Contains("delegate"))Tag("army","等待作战命令","陆军正自动防守 · 可手动指定目标或委托进攻",()=>Panel("military"),true);
         if(S.Choices.Any(q=>q.Tag==p.Tag))Tag("alert","内阁待议","处理有期限的内阁议题",()=>{_issue=S.Choices.First(q=>q.Tag==p.Tag).Id;Modal("decision");},true);
         if(p.Fuel<Math.Max(100,p.Consumption*10))Tag("fuel","燃料吃紧","安排石油进口",()=>{Panel("industry");_tab=1;},true);

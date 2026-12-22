@@ -20,7 +20,7 @@ internal static class ResourceMap
         var named=Rows("Sites").ToDictionary(row=>(row[0],row[1]));
         foreach(var n in Nations.Values)
         {
-            int[] ids=Origins[n.Tag];
+            int[] ids=Origins[n.Tag].Where(i=>Map[i].IsHub).ToArray();
             if(ids.Length==0)continue;
             Allocate("oil",n.Oil,'o');
             Allocate("steel",n.Steel,'s');

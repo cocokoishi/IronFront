@@ -169,6 +169,7 @@ public partial class IronFront : Control
         _map.Mode=Math.Clamp(int.Parse(Opt("mode","0")),0,WarTable.Modes.Length-1);
         _map.Tilt=float.Parse(Opt("tilt","65"));
         int target=Has("focus")?Find(Opt("focus")):Side.Capital;
+        if(target>0 && Has("focus"))_area=target;
         float z=Side.Tag is "SOV" or "CHI" or "USA" or "CAN" or "JAP"?1.05f:1.80f;
         _map.Focus(target==0?Side.Capital:target,float.Parse(Opt("zoom",z.ToString(CultureInfo.InvariantCulture))),new Vector2(745,430));
         _map.Recolor(Game);
@@ -200,7 +201,7 @@ public partial class IronFront : Control
         {
             _input!.Position=name=="console"?new Vector2(314,639):new Vector2(522,266);
             _input.Size=name=="console"?new Vector2(961,44):new Vector2(560,41);
-            _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令，例如 help、tag CHI、observe":"输入城市名、政权代号或省区编号";
+            _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令，例如 help、tag CHI、observe":"输入城市名、政权代号或地块编号";
             if(name=="archive")
             {
                 _input.Text=_archiveQuery;

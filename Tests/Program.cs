@@ -12,7 +12,27 @@ static void Check(bool ok, string reason)
 }
 var baseline = new Simulation();
 baseline.Validate();
-Check(Map.Length==1304 && baseline.Active.Count()==82, "1936 roster and atlas");
+Check(Map.Length>21000 && Hubs.Length>1500 && baseline.Active.Count()==86, "1936 roster and atlas");
+Check(Map.Skip(1).All(p=>Map[p.Hub].IsHub && Map[p.Hub].Tag==p.Tag &&
+    p.Adjacent.All(i=>Map[i].Adjacent.Contains(p.Id))),"Tactical cells have a regional hub and symmetric neighbors");
+Check(Map.Count(p=>p.Province!="")>3300 && Map[Find("成都")].Province=="四川" &&
+    Map[Find("海口")].Province=="广东","China theater uses province-aware terrain cells");
+Check(baseline.ControlOf("通县")=="EHB" && baseline.ControlOf("天津")=="CHI" &&
+    baseline.ControlOf("唐山")=="EHB" && baseline.ControlOf("北平")=="CHI" &&
+    baseline.ControlOf("大连")=="JAP" && baseline.ControlOf("承德")=="MAN","East Hebei and Liaodong political control");
+Check(baseline.C("PRC").Capital==Find("瓦窑堡") && baseline.ControlOf("延安")=="CHI" &&
+    baseline.ControlOf("广州")=="YUE" && baseline.ControlOf("南宁")=="GXC","Northern Shaanxi and southern provincial commands");
+var nearBerlin=Map[Find("柏林")].Adjacent.First(i=>!Map[i].IsHub);
+var sector=new Simulation(18,"GER");
+Check(sector.SetArea(sector.C("POL"),nearBerlin,false).Ok && sector.ControlOf("柏林")=="GER",
+    "Taking a single field does not transfer the rest of the region");
+Check(baseline.Route(baseline.C("CHI"),Find("上海"),Find("南京"),false,false).Count>=6,
+    "The Nanking–Shanghai line runs through multiple independent fields");
+var localMap=new Desk(baseline);
+Check(new[]{"district 河北","tiles 江苏","neighbors 卢沟桥","border CHI EHB","distance 南京 上海","tile 通县"}
+    .All(c=>localMap.Run(c).Ok),"Political and tactical queries share the map");
+Check(Map.Skip(1).Where(p=>p.Tag=="CHI" && !p.Coastal).All(p=>p.Adjacent.Any(j=>Map[j].Tag=="CHI")),
+    "No isolated inland national-government fields between other commands");
 Check(!Origins["GER"].Any(i=>Map[i].Adjacent.Any(j=>Map[j].Tag=="SOV")), "No Soviet–German land border in 1936");
 Check(Map.Skip(1).All(p=>p.Adjacent.Length>0 || p.Port), "Islands have a transport endpoint");
 Check(baseline.C("ITA").Hostile("ETH"), "Italy and Ethiopia start at war");

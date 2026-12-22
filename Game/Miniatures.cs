@@ -229,7 +229,7 @@ public sealed class Miniatures
         else if(Enabled && _table.Zoom>.82f && !Atlas)
         {
             float scale=Mathf.Clamp(1/Mathf.Sqrt(_table.Zoom),.48f,.95f);
-            foreach(var p in Map)
+            foreach(var p in Hubs)
             {
                 if(_table.Mode==0 && _table.Zoom<2.36f && p.Value<9)continue;
                 if(p.Id==0 || p.Value<(_table.Zoom>3?2:_table.Zoom>1.7f?4:7) || !InView(p.Id))continue;

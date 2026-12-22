@@ -33,7 +33,7 @@ public sealed partial class Simulation
                 queue.Enqueue(next,cost);
             }
             if(!embark || !Map[i].Port || c.Convoys<4 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
-            foreach(var p in Map)
+            foreach(var p in Ports)
             {
                 if(!p.Port || p.Id==i || !Friendly(c,p.Id))continue;
                 double cost=price+SailingKm(c,i,p.Id)*.21+380;
@@ -76,7 +76,7 @@ public sealed partial class Simulation
             a.Executing=!a.Executing;
             return Result.Yes(a.Executing?"执行战役计划":"战役计划已暂停");
         }
-        if(at<=0 || at>=Map.Length)return Result.No("目标省区不存在");
+        if(at<=0 || at>=Map.Length)return Result.No("目标地块不存在");
         bool friendly=Friendly(c,at),hostile=c.Hostile(R(at).Control);
         if(instruction=="move" && !friendly)instruction="attack";
         if(instruction=="attack" && !hostile)return Result.No("需要先与目标控制国交战");

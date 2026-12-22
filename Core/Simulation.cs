@@ -91,7 +91,7 @@ public sealed partial class Simulation
         C("ENG").Guarantees.AddRange(["BEL","EGY"]);
         C("FRA").Guarantees.Add("BEL");
         C("USA").Guarantees.Add("PHI");
-        C("JAP").Guarantees.Add("MAN");
+        C("JAP").Guarantees.AddRange(["MAN","EHB"]);
         C("SOV").Guarantees.Add("MON");
         C("HOL").Guarantees.Add("INS");
         C("GER").Trust["SOV"]=-72;
@@ -119,12 +119,12 @@ public sealed partial class Simulation
     private Country Create(Nation n)
     {
         int cap=Capitals.GetValueOrDefault(n.Tag);
-        bool poor=n.Tag is "PRC" or "ETH" or "CHI" or "MAN" or "SHX" or "GXC" or "XSM" or "SIK" or "YUN" or "TIB";
+        bool poor=n.Tag is "PRC" or "ETH" or "CHI" or "MAN" or "SHX" or "GXC" or "XSM" or "SIK" or "YUN" or "TIB" or "NIN" or "YUE" or "EHB" or "SIC";
         bool open=n.Government is "议会" or "共和";
         var c=new Country {
             Tag=n.Tag, Capital=cap, OriginalCapital=cap, Exists=cap>0,
             Government=n.Government, Bloc=n.Bloc, Doctrine=n.Doctrine,
-            Overlord=n.Tag switch { "MAN"=>"JAP", "RAJ" or "MAL"=>"ENG","INS"=>"HOL","PHI"=>"USA",_=>"" },
+            Overlord=n.Tag switch { "MAN" or "EHB"=>"JAP", "RAJ" or "MAL"=>"ENG","INS"=>"HOL","PHI"=>"USA",_=>"" },
             Population=n.Population*1e6, IndustryBase=n.Civil, ArmsBase=n.Arms, Yards=n.Docks,
             Steel=n.Steel*32+240, Rubber=n.Rubber*25+n.Arms*15+70,
             Fuel=n.Oil*110+n.Arms*155+n.Fleet*12+350, Guns=n.Divisions*(poor?230:585)+500,
@@ -168,7 +168,13 @@ public sealed partial class Simulation
             "SOV"=>"莫斯科 明斯克 基辅 列宁格勒 海参崴 哈尔科夫 斯摩棱斯克 敖德萨 罗斯托夫 维捷布斯克 图拉 巴库 伯力 斯大林格勒",
             "FRA"=>"巴黎 梅斯 斯特拉斯堡 里尔 马赛 阿尔及尔 色当 南锡 河内",
             "ENG"=>"伦敦 多佛 朴次茅斯 香港 海法 马耳他",
-            "CHI"=>"南京 北平 上海 武汉 天津 济南 广州 重庆 杭州 郑州 西安 徐州 长沙",
+            "CHI"=>"南京 北平 上海 武汉 天津 济南 南口 杭州 郑州 西安 徐州 保定 长沙",
+            "EHB"=>"通县 唐山 秦皇岛",
+            "SHX"=>"太原 大同 归绥 集宁",
+            "MAN"=>"奉天 长春 哈尔滨 承德 锦州",
+            "SIC"=>"成都 重庆 宜宾 广元 万县",
+            "YUE"=>"广州 韶关 汕头 海口",
+            "PRC"=>"瓦窑堡 吴起 保安",
             "JAP"=>"东京 大连 京城 釜山 札幌 广岛",
             "USA"=>"华盛顿 纽约 旧金山 珍珠港 圣迭戈",
             "POL"=>"华沙 波兹南 卡托维兹 但泽 利沃夫 布列斯特",
@@ -249,7 +255,7 @@ public sealed partial class Simulation
     private Simulation(GameState s)
     {
         S=s;
-        if(s.Schema!=1 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
+        if(s.Schema!=2 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
         ValidateReferences();
         Reindex();

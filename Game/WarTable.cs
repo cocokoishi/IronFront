@@ -78,18 +78,23 @@ public sealed class WarTable
         return ImageTexture.CreateFromImage(raw);
     }
 
-    // The upper five bits are unused in the point-picking atlas. Store the
-    // signed distance there too, so two bilinear samples can recover a fine
-    // antialiased contour even when a map texel spans eight screen pixels.
-    private static void EmbedContours(byte[] ids,byte[] edges)
+    private const int PaletteWidth=1024,PaletteRows=32,SeaStart=32640;
+    // Pack both distance fields with the 16-bit picking index. Opposite
+    // signs across a boundary allow subpixel contour reconstruction.
+    private static ImageTexture AtlasTexture(byte[] ids,byte[] edges)
     {
+        byte[] distance=Bytes("Insets",Width*Height*2);
+        byte[] texels=new byte[Width*Height*4];
         for(int i=0;i<ids.Length;i+=2)
         {
-            int other=edges[i*2]+((edges[i*2+1]&7)<<8);
+            int other=edges[i*2]+(edges[i*2+1]<<8);
             int self=ids[i]+(ids[i+1]<<8);
-            int distance=Math.Min(15,edges[i*2+1]>>3);
-            ids[i+1]|=(byte)((16+(self>other?distance:-distance))<<3);
+            texels[2*i]=ids[i];texels[2*i+1]=ids[i+1];
+            texels[2*i+2]=(byte)(128+(self>other?4:-4)*distance[i]);
+            texels[2*i+3]=(byte)(8*distance[i+1]);
         }
+        using var image=Image.CreateFromData(Width,Height,false,Image.Format.Rgba8,texels);
+        return ImageTexture.CreateFromImage(image);
     }
 
     public WarTable(Node parent)
@@ -125,14 +130,13 @@ public sealed class WarTable
         Board.AddChild(sun);
         _height=Bytes("Height",HeightW*2305);
         _ids=Bytes("Territory",Width*Height*2);
-        _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(2048,2,false,Image.Format.Rgba8));
+        _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(PaletteWidth,PaletteRows*3,false,Image.Format.Rgba8));
         _terrain=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/Terrain.gdshader")};
         var boundaries=Bytes("Boundaries",Width*Height*4);
-        EmbedContours(_ids,boundaries);
-        _terrain.SetShaderParameter("atlas",DataTexture(Width,Height,_ids));
+        _terrain.SetShaderParameter("atlas",AtlasTexture(_ids,boundaries));
         _terrain.SetShaderParameter("surface_data",DataTexture(Width,Height,Bytes("Surface",Width*Height*2)));
-        // Each boundary texel holds two (11-bit neighbor, 5-bit distance)
-        // pairs. The palette resolves occupation and national borders live.
+        // Two 16-bit neighbors per texel. No territory geometry is baked
+        // into the political colors.
         using var edges=Image.CreateFromData(Width,Height,false,Image.Format.Rgba8,boundaries);
         _terrain.SetShaderParameter("frontiers",ImageTexture.CreateFromImage(edges));
         _waters=DataTexture(4096,2304,Bytes("Oceans",4096*2304*2));
@@ -149,7 +153,7 @@ public sealed class WarTable
     }
     public void Orient()
     {
-        Zoom=Math.Clamp(Zoom,.197f,8f);
+        Zoom=Math.Clamp(Zoom,.197f,16f);
         Tilt=Math.Clamp(Tilt,30,89);
         _sin=Mathf.Sin(Mathf.DegToRad(Tilt));
         _cos=Mathf.Cos(Mathf.DegToRad(Tilt));
@@ -209,7 +213,7 @@ public sealed class WarTable
     {
         if(x<0 || x>=Width || y<0 || y>=Height)return 0;
         int i=(y*Width+x)*2;
-        return _ids[i]+(_ids[i+1]&7)*256;
+        return _ids[i]+_ids[i+1]*256;
     }
     public float Elevation(float x,float z)
     {
@@ -286,20 +290,33 @@ public sealed class WarTable
                 float influence=Math.Min(.72f,.29f+(float)sim.LocalPower(leader,zone.Id)*.029f);
                 shade=shade.Lerp(hue,influence);
             }
-            palette.SetPixel(1920+zone.Id,0,shade);
+            palette.SetPixel((SeaStart+zone.Id)%PaletteWidth,PaletteRows-1,shade);
         }
     }
 
+    private readonly byte[] _colors=new byte[PaletteWidth*PaletteRows*12];
     public void Recolor(Simulation sim)
     {
-        using var image=Image.CreateEmpty(2048,2,false,Image.Format.Rgba8);
+        // Write one contiguous palette instead of 66,000 managed-to-native
+        // calls whenever a front moves. Each plane has 32,768 entries.
+        const int plane=PaletteWidth*PaletteRows*4;
+        var pixels=_colors;
         for(int i=1;i<Map.Length;i++)
         {
             var r=sim.R(i);
             var t=TintFor(sim,i);
-            image.SetPixel(i,0,new Color(t,_nationIds[r.Control]/255f));
-            image.SetPixel(i,1,new Color(Tint(r.Owner),r.Owner!=r.Control && Mode is 0 or 5?1:0));
+            int k=i*4;
+            pixels[k]=(byte)t.R8;pixels[k+1]=(byte)t.G8;pixels[k+2]=(byte)t.B8;pixels[k+3]=_nationIds[r.Control];
+            var previous=Tint(r.Owner);
+            k+=plane;
+            pixels[k]=(byte)previous.R8;pixels[k+1]=(byte)previous.G8;pixels[k+2]=(byte)previous.B8;
+            pixels[k+3]=(byte)(r.Owner!=r.Control && Mode is 0 or 5?255:0);
+            k+=plane;
+            var p=Map[i];
+            pixels[k]=(byte)p.District;pixels[k+1]=(byte)(p.District>>8);
+            pixels[k+2]=(byte)p.Hub;pixels[k+3]=(byte)(p.Hub>>8);
         }
+        using var image=Image.CreateFromData(PaletteWidth,PaletteRows*3,false,Image.Format.Rgba8,pixels);
         if(Mode==NavalMode)ColorSea(sim,image);
         _palette.Update(image);
         _terrain.SetShaderParameter("season",sim.Date.Month switch { 1=>1.0f,12 or 2=>.85f,3 or 11=>.35f,_=>0f });

@@ -225,7 +225,7 @@ public sealed partial class Simulation
     {
         if(!c.Active || id<=0 || id>=Map.Length)return Result.No("控制权目标无效");
         var old=Controller(id);
-        if(old!=c && Lands(old.Tag).Count<=1)return Result.No("最后一个省区请使用 annex 命令处置");
+        if(old!=c && Lands(old.Tag).Count<=1)return Result.No("最后一个地块请使用 annex 命令处置");
         Transfer(id,c.Tag,owner);
         if(old.Capital==id && old!=c)old.Capital=Lands(old.Tag).MaxBy(i=>Map[i].Value);
         UpdateIndustry(c);UpdateIndustry(old);

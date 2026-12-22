@@ -254,7 +254,7 @@ public partial class IronFront
         else if(HasMap && _modal=="" && _lastPicked>0 && _overMap)
         {
             var p=Map[_lastPicked];var r=Game.R(p.Id);
-            text=$"{p.Name}   /   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
+            text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
             if(r.Entrenchment>.05)text+=$"\n野战工事 {r.Entrenchment:P0}";
             if(_map.Mode==7)
             {

@@ -67,7 +67,7 @@ public partial class IronFront
             if(_map.Zoom>1.26f)
             {
                 int threshold=_map.Zoom switch { <2.1f=>7,<2.8f=>5,<3.3f=>4,<4.3f=>3,_=>1 };
-                foreach(var p in Map)
+                foreach(var p in Hubs)
                     if(p.Id>0 && p.Value>=threshold && !p.Capital && p.Id!=Game.Controller(p.Id).Capital &&
                        (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
             }

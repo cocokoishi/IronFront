@@ -51,7 +51,7 @@ public sealed partial class Simulation
         foreach(var r in S.Regions)
             Need(r.Rail is >=0 and <=10 && r.Fort is >=0 and <=10 && r.Industry>=0 && r.Arsenal>=0 &&
                 r.Airfield>=0 && r.Port>=0 && Fraction(r.Damage) && Fraction(r.Entrenchment) &&
-                r.Resistance is >=0 and <=100,"省区设施");
+                r.Resistance is >=0 and <=100,"地块设施");
         var wars=new HashSet<int>();
         foreach(var w in S.Wars)
         {

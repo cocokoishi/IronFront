@@ -19,7 +19,7 @@ try
         switch(args[i])
         {
             case "--version" or "-V":
-                Console.WriteLine("IronFront v"+typeof(Simulation).Assembly.GetName().Version!.ToString(3));
+                Console.WriteLine("IronFront v"+System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Simulation).Assembly)!.InformationalVersion.Split('+')[0]);
                 return 0;
             case "--seed": seed=int.Parse(Value());break;
             case "--country" or "--tag": tag=Value();break;
