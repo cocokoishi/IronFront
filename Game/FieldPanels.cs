@@ -37,7 +37,8 @@ public partial class IronFront
         }
         else
         {
-            Section(Left,502,Pane,"本地与邻接区域","REGION");
+            var depot=Game.Junction(country,i);
+            Section(Left,502,Pane,depot==null?"本地与邻接区域":"前线铁路转运站",depot?.Status??"REGION");
             var troops=country.Armies.Where(a=>a.At==i).ToArray();
             bool visible=!S.Fog || Player==null || Game.Allies(Side,country) || p.Adjacent.Any(j=>Game.R(j).Control==S.Player);
             KeyValue(544,"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":"情报不足");

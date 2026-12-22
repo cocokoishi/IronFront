@@ -129,6 +129,7 @@
 研判|fronts [TAG]|列出活跃陆地前线、接触长度和损失|fronts ITA|
 研判|battle 地块|查询一场地面战斗的交战双方、进度、天气和伤亡|battle 华沙|
 研判|losses [TAG]|按战区统计陆海空消耗|losses ITA|casualties
+研判|depots [TAG]|查找占领区铁路转运站和改轨工期|depots GER|railheads
 研判|supply 地块 [TAG]|估算从该国补给网到达目标的能力|supply 上海 CHI|logistics
 研判|weather 地块|读取地形、天气和行动系数|weather 列宁格勒|climate
 研判|stockpile [TAG]|查询各类物资与储备|stockpile CHI|stocks

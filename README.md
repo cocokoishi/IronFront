@@ -8,23 +8,23 @@
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
-![开发版的作战地图、资源、战区、时钟与将领](Docs/Screenshots/command.png)
+![v0.0.2 的作战地图、资源、战区、时钟与将领](Docs/Screenshots/command.png)
 
-**主分支开发版已更换地图。** 86 个初始政权，21,952 个独立地块，1,577 个命名据点。中国战场重绘了主要省区、地方军与冀东控制线。可以在地块详情打开区域总览，也可在终端执行 `district 河北`、`neighbors 卢沟桥`、`tiles 江苏`。详见[制图范围与校验](Docs/Map.md)。下方已发布的 v0.0.1 保留首版地图。开发版的默认存档单独存入 saves/v2，避免覆盖发行版存档。
+**v0.0.2 已更换地图。** 86 个初始政权，21,952 个独立地块，1,577 个命名据点。中国战场重绘了主要省区、地方军与冀东控制线。可以在地块详情打开区域总览，也可在终端执行 `district 河北`、`neighbors 卢沟桥`、`tiles 江苏`。详见[制图范围与校验](Docs/Map.md)。v0.0.2 使用独立的 `saves/v2` 目录，无法载入 v0.0.1 的旧地图存档。旧战局请使用 [v0.0.1](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.1) 继续游玩。
 
 指挥栏下方显示当前将领。左键头像选择麾下所有军，右键查看军官档案。按 Shift 框选或加选部队，右键行军，按 X 拖动一条防线，按 J 任命将领、下达限时指令。可以用 Ctrl + 数字记住一组部队，用 Alt + 数字调回。军官均为虚构角色。
 
 ![华北防区与中国军官名册](Docs/Screenshots/command-china.png)
 
-## [下载 IronFront v0.0.1](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.1)
+## [下载 IronFront v0.0.2](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.2)
 
 | 平台 | 发行包 | 解压后运行 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.1/IronFront-win-x64.zip) | `IronFront.exe` |
-| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.1/IronFront-linux-x64.zip) | `./IronFront` |
-| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.1/IronFront-linux-arm64.zip) | `./IronFront` |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.2/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.2/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.2/IronFront-linux-arm64.zip) | `./IronFront` |
 
-请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。首版为早期公开测试版，Windows 程序未经代码签名。
+请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。
 
 ## 从源码运行
 
@@ -111,7 +111,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## 推演范围
 
-- v0.0.1 有 82 个初始政权，1,303 个陆地省区。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- v0.0.2 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
 - 经济、贸易、外交、科研、人力动员、作战、运输和战争压力按日结算。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
 - 首版有 322 个基础新闻模板和 48 幅新闻插图。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。

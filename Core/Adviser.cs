@@ -155,13 +155,21 @@ public sealed partial class Desk
                 var at=S.Battles.Where(b=>b.To==tile || b.From==tile).ToArray();
                 return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(b=>
                     $"{Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   {b.Progress:P0}")),at);
+            case "depots":
+                var railOwner=Arg(1)==""?Me:NationAt(1);
+                var stops=Game.Lands(railOwner.Tag).Select(p=>Game.Junction(railOwner,p))
+                    .OfType<Simulation.Railhead>().OrderBy(s=>s.Cost.HasValue).ThenBy(s=>s.Wait).ThenBy(s=>s.At).ToArray();
+                return Reply.Yes(stops.Length==0?"尚无占领区铁路枢纽":string.Join("\n",stops.Take(36).Select(s=>
+                    $"#{s.At} {s.Location} · 铁路 {s.Rail} · {s.Status}")),stops);
             case "supply" or "weather":
                 int place=Loc(1);var owner=NationAt(2,Game.Controller(place));
                 double km=Game.TransitKm(owner,place),ratio=Game.SupplyAt(owner,place);
                 var sky=Game.Weather(place);double factor=Game.WeatherFactor(owner,place);
+                var depot=Game.Junction(owner,place);
                 return Reply.Yes($"{Map[place].Name} · {Map[place].Terrain} · {sky} · 行动 {factor:P0}\n"+
-                    $"{owner.Name} 补给 {ratio:P0} · "+(double.IsFinite(km)?$"折算距离 {km:0} 公里":"补给网不通"),
-                    new{place,Map[place].Terrain,weather=sky,factor,owner.Tag,connected=double.IsFinite(km),
+                    $"{owner.Name} 补给 {ratio:P0} · "+(double.IsFinite(km)?$"折算距离 {km:0} 公里":"补给网不通")+
+                    (depot==null?"":" · "+depot.Status),
+                    new{place,Map[place].Terrain,weather=sky,factor,owner.Tag,depot,connected=double.IsFinite(km),
                         distance=double.IsFinite(km)?(double?)km:null,supply=ratio,reach=Game.SupplyReach(owner)});
             case "rank":
                 string metric=Arg(1)==""?"divisions":One(1,"divisions","industry","fuel","ships","aircraft","losses");

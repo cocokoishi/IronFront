@@ -42,7 +42,7 @@ public sealed partial class Simulation
             int other=HomeFronts(actor);
             if(other==0 || actor.Pressure>.65)
             {
-                double commitment=Limit(actor.Pressure+.13,.32,.91)*(other>0?.42:1);
+                double commitment=Limit(actor.Pressure+.13,.32,.91)*(other>0?.25:1);
                 StageReserves(actor,target,border,commitment);
             }
             if(actor.Pressure<.68 || !AI(target) || target.AtWar && target.VictoryLoss>.06)continue;
@@ -58,7 +58,11 @@ public sealed partial class Simulation
 
     private void StageReserves(Country side,Country enemy,List<Edge> edges,double share)
     {
-        int amount=Math.Max(1,(int)Math.Ceiling(side.Armies.Count*share));
+        // Scale a new commitment to the opposing mobilization. A minor
+        // border dispute should never empty the principal theatre.
+        double group=side.Divisions/(double)Math.Max(1,side.Armies.Count);
+        int opposition=1+(int)Math.Ceiling(enemy.Divisions*1.45/Math.Max(2,group));
+        int amount=Math.Clamp((int)Math.Ceiling(side.Armies.Count*share),1,opposition);
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
         var reserves=side.Armies.Where(a=>a.Order=="auto" && a.RestUntil<=D &&

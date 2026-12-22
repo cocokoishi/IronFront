@@ -46,7 +46,12 @@ public sealed partial class Simulation
         {
             var deployed=c.Armies.Where(a=>a.Theatre!="").ToList();
             double conditions=deployed.Count>0?deployed.Average(a=>WeatherFactor(c,a.At)):1;
-            if(c.Supply>.73 || c.Supply>.57 && conditions>.86)
+            bool advantage=c.Rivals.Any(tag=>Conflict(c.Tag,tag) is {} w &&
+                (w.A==c.Tag?w.EffortA:w.EffortB)>2*(w.A==c.Tag?w.EffortB:w.EffortA));
+            // Limited attacks can resume on stocked sectors without waiting
+            // for the least accessible formations to recover.
+            if(c.Supply>.73 || c.Supply>.57 && conditions>.86 ||
+                advantage && c.Supply>.53 && deployed.Any(a=>a.Supply>.65 && a.Org>.57))
                 c.Posture=c.Def.Expansionist?"rapid":"balanced";
         }
         if(!c.AtWar && c.Support>72 && c.Def.Expansionist)c.Posture="rapid";

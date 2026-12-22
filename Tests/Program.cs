@@ -219,6 +219,22 @@ foreach(var border in Map[outpost].Adjacent)
 Check(double.IsPositiveInfinity(rally.TransitKm(ramp,outpost)) && rally.SupplyAt(ramp,outpost)<.2,
     "An encircled inland hub cannot replenish itself");
 Check(rally.SupplyAt(ramp,center)>.8,"The connected capital remains provisioned");
+var railGame=new Simulation(44,"GER");
+railGame.S.GlobalAI=false;
+var railArmy=railGame.Player!;
+int relay=Find("华沙");
+int approach=Origins["POL"].Where(i=>Map[i].Adjacent.Any(n=>Map[n].Tag=="GER" &&
+    railGame.Route(railArmy,railArmy.Capital,n,false,false).Count>0)).MinBy(i=>Distance(i,relay));
+var corridor=railGame.Route(railGame.C("POL"),approach,relay,false,false).Prepend(approach).ToArray();
+Check(corridor.Length>2 && railGame.Reassign(railArmy,corridor,false).Ok && railGame.Junction(railArmy,relay) is
+    { Linked:true, Cost:null, Wait:>0 },"Captured junctions need time for repair even on a contiguous railway");
+railGame.Advance(60);
+Check(railGame.Junction(railArmy,relay) is { Cost:>0, Wait:0 } &&
+    new Desk(railGame).Run("depots").Message.Contains("华沙"),"Restored railheads appear on the logistics desk");
+int[] cut=Map[relay].Adjacent.Where(i=>railGame.Controller(i)==railArmy).ToArray();
+Check(railGame.Reassign(railGame.C("POL"),cut,false).Ok &&
+    railGame.Junction(railArmy,relay) is { Linked:false, Cost:null } && railGame.SupplyAt(railArmy,relay)<.2,
+    "Cutting the line disables even a fully repaired forward railhead");
 var field=new Simulation(2,"ETH");
 field.S.GlobalAI=false;
 field.Player!.Posture="hold";
