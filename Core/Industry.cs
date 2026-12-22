@@ -157,8 +157,8 @@ public sealed partial class Simulation
     }
     private void UpdateIndustry(Country c)
     {
-        double civ=0,mill=0,damage=0,weight=0,occupation=0,own=0,bonusOil=0;
-        int refineries=0;
+        double civ=0,mill=0,damage=0,weight=0,occupation=0,own=0,refineries=0;
+        Yield output=default;
         foreach(int i in Lands(c.Tag))
         {
             var p=Map[i]; var r=R(i);
@@ -174,15 +174,19 @@ public sealed partial class Simulation
             else
             {
                 occupation+=w;
-                if(p.Flags.Contains('o'))bonusOil+=4*integration;
+
             }
             damage+=r.Damage*w;
             weight+=w;
-            refineries+=r.Refinery;
+            refineries+=r.Refinery*integration*(1-r.Damage);
+            output+=Accessible(i);
         }
         c.IndustryBase=civ; c.ArmsBase=mill;
         c.IndustryHealth=Limit(1-damage/Math.Max(1,weight)-Math.Min(.15,occupation/(own+50)*.036),.25,1);
-        c.StoredOil=bonusOil+refineries*(c.Has("synthetic")?6:3);
+        c.OilDelta=Math.Round(output.Oil-c.Def.Oil,6);
+        c.SteelDelta=Math.Round(output.Steel-c.Def.Steel,6);
+        c.RubberDelta=Math.Round(output.Rubber-c.Def.Rubber,6);
+        c.StoredOil=refineries*(c.Has("synthetic")?6:3);
         c.RailStock=refineries;
     }
     private void Supplies(Country c)
@@ -225,9 +229,9 @@ public sealed partial class Simulation
         "rubber"=>Math.Max(.12,MillRate(c)*(c.Production[2]+c.Production[3]+c.Production[1]*.42)*.003),
         _=>0 };
     public static double Extraction(Country c,string item) => item switch {
-        "oil"=>(c.BaseOil+c.StoredOil)*(c.Has("refining")?1.2:1),
-        "steel"=>c.BaseSteel*(c.Has("metallurgy")?1.25:1),
-        "rubber"=>c.BaseRubber+(c.Has("synthetic")?c.RailStock:0),
+        "oil"=>Math.Max(0,c.BaseOil+c.OilDelta+c.StoredOil)*(c.Has("refining")?1.2:1),
+        "steel"=>Math.Max(0,c.BaseSteel+c.SteelDelta)*(c.Has("metallurgy")?1.25:1),
+        "rubber"=>Math.Max(0,c.BaseRubber+c.RubberDelta)+(c.Has("synthetic")?c.RailStock:0),
         _=>0 };
     public static double Burn(Country c)
     {

@@ -229,6 +229,7 @@ public partial class IronFront
         {
             var p=Map[_lastPicked];var r=Game.R(p.Id);
             text=$"{p.Name}   /   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
+            if(_map.Mode==7)text+="\n日产   "+Game.Accessible(p.Id).Summary;
             if(r.Owner!=r.Control)text+="\n法理归属 "+Name(r.Owner);
             if(_order!="")text+="\n左键确认指令";
         }

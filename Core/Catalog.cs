@@ -17,6 +17,8 @@ public static class Catalog
     public static readonly Dictionary<string, int[]> Origins = Nations.Keys.ToDictionary(
         tag => tag, tag => Map.Where(p => p.Tag == tag).Select(p => p.Id).ToArray());
 
+    public static readonly Yield[] Deposits = ResourceMap.Load();
+
     public static string Text(string file)
     {
         using var input = typeof(Catalog).Assembly.GetManifestResourceStream(file)

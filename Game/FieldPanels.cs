@@ -42,7 +42,8 @@ public partial class IronFront
             bool visible=!S.Fog || Player==null || Game.Allies(Side,country) || p.Adjacent.Any(j=>Game.R(j).Control==S.Player);
             KeyValue(544,"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":"情报不足");
             KeyValue(578,"新建民工 / 军工 / 炼油",$"{r.Industry} / {r.Arsenal} / {r.Refinery}");
-            Para(Left,621,Pane,string.Join("  ·  ",p.Adjacent.Select(AtName)),15,Muted,3,6);
+            KeyValue(612,"日产原料",Game.Accessible(i).Summary);
+            Para(Left,656,Pane,string.Join("  ·  ",p.Adjacent.Select(AtName)),15,Muted,3,6);
         }
         if(owner)
         {

@@ -66,3 +66,27 @@ Check(Math.Abs(men-german.Fielded)<.001,"Split/merge conserves soldiers");
 Check(geo.Pact(german,geo.C("POL"),true).Ok && !geo.Declare(german,geo.C("POL"),true).Ok,"Pact blocks war");
 Check(geo.Annex(german,geo.C("AUS")).Ok && geo.Lands("AUS").Count==0 && geo.Release(german,geo.C("AUS")).Ok,"Annex and release");
 geo.Validate();
+
+var raw=new Simulation();
+foreach(string item in Simulation.Raw)
+{
+    Check(raw.Active.All(c=>Math.Abs(Origins[c.Tag].Sum(i=>Deposits[i].Get(item))-Simulation.Extraction(c,item))<.0001),
+        "Deposits reconcile to starting output for "+item);
+}
+int baku=Find("巴库");
+var soviet=raw.C("SOV");
+var opponent=raw.C("GER");
+double nationalOil=Simulation.Extraction(soviet,"oil");
+double foreignOil=Simulation.Extraction(opponent,"oil");
+Check(raw.SetArea(opponent,baku,false).Ok && Simulation.Extraction(soviet,"oil")<nationalOil*.5,
+    "Capturing a major oilfield disrupts the former operator");
+double captured=Simulation.Extraction(opponent,"oil");
+Check(captured>foreignOil && captured+Simulation.Extraction(soviet,"oil")<nationalOil+foreignOil,
+    "Occupied wells work at reduced capacity");
+var exploited=raw.Accessible(baku);
+raw.R(baku).Damage=.72;
+Check(raw.Accessible(baku).Oil<exploited.Oil*.5, "Bombing hurts local extraction");
+raw.R(baku).Damage=0;
+Check(raw.SetArea(soviet,baku,false).Ok && Math.Abs(Simulation.Extraction(soviet,"oil")-nationalOil)<.001,
+    "Recovered source returns to original supplier");
+raw.Validate();

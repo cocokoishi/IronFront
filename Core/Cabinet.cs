@@ -52,7 +52,7 @@ public sealed partial class Simulation
         while(c.Building.Count<parallel)
         {
             string kind=total>=cap?"rail": c.Supply<.62 && c.AtWar?"rail":
-                (c.BaseOil+c.StoredOil<c.Consumption*.65 && c.Fuel<1200)?"refinery":
+                (Extraction(c,"oil")<c.Consumption*.65 && c.Fuel<1200)?"refinery":
                 (!c.AtWar && c.Factories<Math.Max(3,c.Mills*.82) && !c.Def.Expansionist) ||
                 (!c.AtWar && D<730 && RollingShare(c,.42))?"civil":"arms";
             if(c.Doctrine=="筑垒" && !c.AtWar && RollingShare(c,.27))kind="fort";

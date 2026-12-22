@@ -264,7 +264,7 @@ public sealed partial class Simulation
     public Result Embargo(Country source,Country target)
     {
         if(source.Hostile(target.Tag) || source==target || target.Embargoed)return Result.No("目标无效或已受制裁");
-        if(source.BaseOil<30 || source.Power<35)return Result.No("执行禁运需要石油供应能力 30 和政治点 35");
+        if(Extraction(source,"oil")<30 || source.Power<35)return Result.No("执行禁运需要石油供应能力 30 和政治点 35");
         source.Power-=35;target.Embargoed=true;
         if(!source.Decisions.Contains("embargo"))source.Decisions.Add("embargo");
         target.Trust[source.Tag]=-80;

@@ -53,6 +53,7 @@ public sealed class Country
         NavalLosses, AirLosses, Displaced, Consumption, Supply, Imports, Exports, TradeSlots,
         VictoryLoss, Recovered, Blockade, Bank, Criticality, WeatherTraining, Pressure;
     public int BaseOil, BaseSteel, BaseRubber;
+    public double OilDelta, SteelDelta, RubberDelta;
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",
         AirMission = "support", SeaMission = "escort", Posture = "balanced",
         Focus = "", Aim = "", AidTarget = "";

@@ -223,8 +223,12 @@ public sealed class WarTable
                     sim.Player==c?new Color("618e75"):sim.Player.Hostile(c.Tag)?new Color("b75245"):
                     sim.Allies(sim.Player,c)?new Color("628aa1"):new Color("848a7d");break;
             case 6:tint=tint.Darkened(.32f).Lerp(new Color("66bcce"),r.Airfield/6f);break;
-            case 7:tint=p.Flags.Contains('o')?new Color("443742"):p.Flags.Contains('s')?new Color("7997aa"):
-                p.Flags.Contains('r')?new Color("49916a"):new Color("9a906d");break;
+            case 7:
+                var raw=sim.Accessible(i);
+                var site=new Color("8e8567");
+                double level=Math.Max(raw.Rubber*2,Math.Max(raw.Steel*.5,raw.Oil));
+                var shade=level==raw.Oil?new Color("241d37"):level==raw.Rubber*2?new Color("1a8b58"):new Color("629cc7");
+                tint=site.Lerp(shade,(float)Math.Clamp(Math.Log(1+level)/3.0,0,1));break;
         }
         return tint;
     }

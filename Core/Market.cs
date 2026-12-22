@@ -51,8 +51,8 @@ public sealed partial class Simulation
     }
     private void Trade()
     {
-        if(S.Agreements.Count==0)return;
         foreach(var c in Active)c.Imports=c.Exports=c.AidGuns=c.AidFuel=0;
+        if(S.Agreements.Count==0)return;
         for(int n=S.Agreements.Count-1;n>=0;n--)
         {
             var r=S.Agreements[n];

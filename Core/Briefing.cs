@@ -97,7 +97,7 @@ public sealed partial class Desk
         var p=Map[id];var r=Game.R(id);var c=Game.Controller(id);
         return new {id,p.Name,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
             p.Longitude,p.Latitude,r.Rail,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
-            r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,
+            r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,resources=Deposits[id],extracted=Game.Accessible(id),
             weather=Game.Weather(id),supply=Math.Round(Game.SupplyAt(c,id),3),
             orders=c.Armies.Where(a=>a.At==id).Select(a=>new{a.Id,a.Divisions,a.Type,a.Order}),
             battles=S.Battles.Where(b=>b.To==id)};
@@ -105,7 +105,7 @@ public sealed partial class Desk
     private Reply Province(int i)
     {
         var r=Game.R(i);var p=Map[i];
-        return Reply.Yes($"#{i} {p.Name} · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，要塞 {r.Fort} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
+        return Reply.Yes($"#{i} {p.Name} · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
     private Reply ProgramsView(bool focus)
     {
