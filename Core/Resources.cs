@@ -73,7 +73,7 @@ public sealed partial class Simulation
     {
         var p=Map[id];
         var r=R(id);
-        bool home=r.Control==p.Tag || r.Control=="SPA" && p.Tag=="SPR";
+        bool home=IsCore(r.Control,id);
         double access=1;
         if(!home)
         {

@@ -1,0 +1,240 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed record Candidate(string Command,string Topic,string Reason);
+public sealed record TripLeg(int From,int To,string Name,double Km,int Days,string Travel,double Supply,bool Enemy);
+public sealed partial class Desk
+{
+    private static readonly string[] Stores=["guns","tanks","trucks","planes","ships","convoys","fuel","steel","rubber"];
+    private Reply Forecast(Army unit,int goal)
+    {
+        var c=Me;
+        int start=unit.At;
+        var route=Game.Route(c,start,goal,true);
+        if(goal!=start && route.Count==0)return Reply.No("现有通行权和运输条件下没有连续路线");
+        var result=new List<TripLeg>();
+        int total=0;
+        foreach(int next in route)
+        {
+            bool enemy=!Game.Friendly(c,next),sea=!Map[start].Adjacent.Contains(next);
+            double km=sea?Game.SailingKm(c,start,next):Distance(start,next);
+            if(!double.IsFinite(km))return Reply.No("无法通过目标航道");
+            int days=enemy?0:Game.LegDays(c,unit,start,next);
+            total+=days;
+            result.Add(new(start,next,Map[next].Name,Math.Round(km,1),days,enemy?"接敌":sea?"海运":"行军",
+                enemy?0:Math.Round(Game.SupplyAt(c,next),3),enemy));
+            start=next;
+        }
+        string date=Format(Game.D+total+(total>0?1:0));
+        double risk=result.Where(r=>!r.Enemy).Select(r=>r.Supply).DefaultIfEmpty(1).Min();
+        bool hostile=result.Any(r=>r.Enemy);
+        double distance=result.Sum(s=>s.Km);
+        return Reply.Yes($"{unit.Name} · {route.Count} 段 · {distance:N0} 公里 · 最低补给 {risk:P0}\n"+
+            (hostile?"预计接敌 ":"预计抵达 ")+date+"，按当前补给与速度估算，战斗另计\n"+
+            string.Join(" → ",result.Select(s=>s.Name+(s.Enemy?" 接敌":" "+s.Days+"天"))),
+            new{unit.Id,unit.At,goal,date,days=total,km=distance,hostile,weakestSupply=risk,legs=result});
+    }
+
+    private Reply Trial()
+    {
+        if(_args.Length<2)return Reply.No("请附上试算的命令");
+        string command=string.Join(' ',_args.Skip(1));
+        var name=Canonical(Tokens(command).FirstOrDefault()??"");
+        if(name is "preview" or "load" or "save" or "new" or "state" or "saves")
+            return Reply.No("试算只接受单条战局命令，不包含存档或嵌套试算");
+        var copy=new Desk(Simulation.Deserialize(Game.Serialize()));
+        var result=copy.Run(command);
+        if(!result.Ok)return result;
+        var now=copy.Game.Player;
+        var details=now==null?null:copy.Facts(now);
+        return Reply.Yes("试算 · "+result.Message+"\n现有战局保持原状",
+            new{command,before=Game.Today,after=copy.Game.Today,player=copy.S.Player,
+                details,result=result.Data,orders=now?.Armies.Where(a=>a.Order!="auto").ToArray()});
+    }
+    private Reply ToCondition()
+    {
+        string reason=One(1,"decision","battle","war","peace","tech","focus","event","end");
+        int max=Number(2,1,36525,365);
+        var player=Game.Player;
+        bool local=player!=null;
+        if(!local && reason is "decision" or "focus" or "tech")return Reply.No("这个条件需要先接管政权");
+        bool Involved(War w)=>player==null || w.Involves(player.Tag);
+        int first=S.NextNotice,tech=player?.Technologies.Count??0,focus=player?.Policies.Count??0;
+        int ended=S.Wars.Count(w=>!w.Active && Involved(w)),wars=S.NextWar;
+        bool Trigger(Simulation game)=>reason switch
+        {
+            "decision"=>S.Choices.Any(q=>q.Tag==S.Player),
+            "battle"=>S.Battles.Any(b=>!local || b.Attacker==S.Player || b.Defender==S.Player),
+            "war"=>S.Wars.Any(w=>w.Id>=wars && Involved(w)),
+            "peace"=>S.Wars.Count(w=>!w.Active && Involved(w))>ended,
+            "tech"=>player!.Technologies.Count>tech,
+            "focus"=>player!.Policies.Count>focus,
+            "event"=>S.News.Any(n=>n.Id>=first && n.Severity>=3 && (!local || n.Actor==S.Player || n.Other==S.Player || n.Severity==4)),
+            _=>S.EndDay>=0
+        };
+        bool Stop(Simulation game)=>Trigger(game) || player?.Defeated==true || S.EndDay>=0 ||
+            local && S.Choices.Any(q=>q.Tag==S.Player);
+        int elapsed=Stop(Game)?0:Game.Advance(max,Stop);
+        string status=Trigger(Game)?reason:player?.Defeated==true?"defeat":S.EndDay>=0?"end":elapsed>=max?"limit":"decision";
+        return Reply.Yes($"推进 {elapsed} 天 · {Game.Today} · 停止条件 {status}",
+            new{requested=reason,stopped=status,elapsed,agenda=S.Choices.Where(q=>q.Tag==S.Player).ToArray(),
+                recent=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(10).ToArray()});
+    }
+
+    private IEnumerable<Candidate> Proposals()
+    {
+        if(Game.Player is not {Active:true} c)
+        {
+            foreach(var nation in Game.Active.Where(n=>n.Def.GreatPower))yield return new("tag "+nation.Tag,"入门","接管"+nation.Name);
+            yield return new("step 30","时间","继续观察各国内阁的选择");yield break;
+        }
+        foreach(var choice in S.Choices.Where(q=>q.Tag==c.Tag))
+        {
+            var d=Simulation.Dilemmas[choice.Key];
+            yield return new($"decide {choice.Id} a","内政",d.First);
+            yield return new($"decide {choice.Id} b","内政",d.Second);
+        }
+        if(c.Focus=="" && c.Power>=10)
+            foreach(var f in Simulation.Focuses.Values.Where(t=>t.Available(c)))
+                yield return new("focus "+f.Id,"内政",f.Name+" · "+f.Effect);
+        if(c.Studies.Count<c.ResearchSlots)
+            foreach(var t in Simulation.Techs.Values.Where(t=>t.Available(c) && !c.Studies.Any(p=>p.Id==t.Id)))
+                yield return new("research "+t.Id,"内政",t.Name+" · "+t.Effect);
+        if(c.Building.Count<6)
+        {
+            var locations=Game.Lands(c.Tag).Where(id=>Map[id].IsHub).OrderByDescending(i=>Map[i].Value).Take(6).ToArray();
+            foreach(var kind in new[]{"arms","civil","rail","fort","refinery","airfield"})
+            {
+                int at=locations.FirstOrDefault(i=>Simulation.Level(Game.R(i),kind)+c.Building.Count(b=>b.At==i && b.Kind==kind)<Simulation.Buildings[kind].Max);
+                if(at>0)yield return new($"build {kind} {at}","内政",Map[at].Name+" · "+Simulation.Buildings[kind].Hint);
+            }
+        }
+        if(c.Recruits.Count<20 && Game.R(c.Capital).Control==c.Tag)
+            foreach(var (kind,model) in Simulation.Divisions)
+                if((model.Requires=="" || c.Has(model.Requires)) && c.Reserves>=Army.Size(kind) &&
+                    c.Guns>=model.Guns && c.Tanks>=model.Tanks && c.Trucks>=model.Trucks)
+                    yield return new("train "+kind+" 1","军事",$"训练一个{Simulation.UnitName(kind)}师，{model.Days} 天");
+        foreach(var army in c.Armies)
+        {
+            if(army.Order!="auto")yield return new("auto "+army.Id,"指挥",army.Name+" 恢复参谋部调度");
+            if(army.Order is "plan" or "front" && !army.Executing)
+                yield return new("execute "+army.Id,"军事",army.Name+" 开始执行计划");
+            if(c.AtWar && army.To==0)
+                foreach(int tile in Map[army.At].Adjacent.Where(i=>c.Hostile(Game.R(i).Control)).Take(3))
+                    yield return new($"attack {army.Id} {tile}","军事",army.Name+" 可进攻 "+Map[tile].Name);
+        }
+        if(c.AtWar && !c.Decisions.Contains("delegate"))yield return new("delegate on","军事","委托自动进攻，同时保留手动命令");
+        foreach(var o in c.Officers.Where(o=>o.Cooldown<=S.Day && Simulation.Assigned(c,o.Id)>0))
+        {
+            if(o.Rank<5 && o.Merit>=o.Required && c.CommandPower>=20)yield return new($"promote {o.Id}","指挥",o.Name+" 达到晋升条件");
+            foreach(var (action,d) in Simulation.Directives)
+                if(c.CommandPower>=d.Cost && (c.AtWar || action=="march" && c.Armies.Any(a=>a.Leader==o.Id && a.Route.Count>0)))
+                    yield return new($"ability {o.Id} {action}","指挥",o.Name+" · "+d.Name+" · "+d.Effect);
+        }
+        foreach(var motion in S.Orders.Where(m=>m.Side==c.Tag && m.Due<=Game.D && m.Kind=="justify"))
+            if(Game.MayFight(c,Game.C(motion.Target)))yield return new("declare "+motion.Target,"外交","对"+Name(motion.Target)+"的战争理由已准备完成");
+        yield return new("rununtil decision 30","时间","推进至待选议题或 30 天后");
+    }
+
+    private Reply AnalysisDesk(string verb)
+    {
+        switch(verb)
+        {
+            case "date":return Reply.Yes($"{Game.Today}  第 {Game.D} 天 · 种子 {S.Seed}",new{date=Game.Today,S.Day,S.Seed});
+            case "preview":return Trial();
+            case "rununtil":return ToCondition();
+            case "actions":
+                var entries=Proposals().Where(i=>Arg(1)=="" || i.Topic==Arg(1)).ToArray();
+                return Reply.Yes(entries.Length==0?"当前没有符合条件的建议":string.Join("\n",entries.Select(i=>i.Command+"   "+i.Reason)),entries);
+            case "forecast":
+                int id=Number(1,1);
+                return Me.Armies.Find(u=>u.Id==id) is {} army?Forecast(army,Loc(2)):Reply.No("军号不属于当前政权");
+            case "battle":
+                int tile=Loc(1);
+                var at=S.Battles.Where(b=>b.To==tile || b.From==tile).ToArray();
+                return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(b=>
+                    $"{Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   {b.Progress:P0}")),at);
+            case "supply" or "weather":
+                int place=Loc(1);var owner=NationAt(2,Game.Controller(place));
+                double km=Game.TransitKm(owner,place),ratio=Game.SupplyAt(owner,place);
+                var sky=Game.Weather(place);double factor=Game.WeatherFactor(owner,place);
+                return Reply.Yes($"{Map[place].Name} · {Map[place].Terrain} · {sky} · 行动 {factor:P0}\n"+
+                    $"{owner.Name} 补给 {ratio:P0} · "+(double.IsFinite(km)?$"折算距离 {km:0} 公里":"补给网不通"),
+                    new{place,Map[place].Terrain,weather=sky,factor,owner.Tag,connected=double.IsFinite(km),
+                        distance=double.IsFinite(km)?(double?)km:null,supply=ratio,reach=Game.SupplyReach(owner)});
+            case "rank":
+                string metric=Arg(1)==""?"divisions":One(1,"divisions","industry","fuel","ships","aircraft","losses");
+                var ranking=Game.Active.Select(s=>new{s.Tag,s.Name,value=metric switch
+                    {"industry"=>s.TotalFactories,"fuel"=>s.Fuel,"ships"=>s.Ships,"aircraft"=>s.Aircraft,"losses"=>s.Losses,_=>s.Divisions}})
+                    .OrderByDescending(e=>e.value).ToArray();
+                return Reply.Yes(string.Join("\n",ranking.Take(20).Select((r,i)=>$"{i+1}. {r.Name} {r.Tag}   {r.value:N0}")),ranking);
+            case "templates":
+                var models=Simulation.Divisions.Select(pair=>new{type=pair.Key,name=Simulation.UnitName(pair.Key),
+                    men=Army.Size(pair.Key),equipment=pair.Value}).ToArray();
+                return Reply.Yes(string.Join("\n",models.Select(m=>$"{m.type} {m.name}  {m.men:N0} 人 · {m.equipment.Days} 天")),models);
+            case "buildings":
+                int where=_args.Length>1?Loc(1):0;
+                var buildings=Simulation.Buildings.Values.Select(b=>new{b.Id,b.Name,b.Cost,b.Max,b.Hint,
+                    level=where>0?Simulation.Level(Game.R(where),b.Id):0}).ToArray();
+                return Reply.Yes(string.Join("\n",buildings.Select(b=>$"{b.Id} {b.Name}   {b.level}/{b.Max}   造价 {b.Cost}")),buildings);
+            case "factions":
+                var groups=Game.Active.Where(y=>y.Bloc!="").GroupBy(y=>y.Bloc)
+                    .Select(g=>new{name=g.Key,divisions=g.Sum(y=>y.Divisions),industry=g.Sum(y=>y.TotalFactories),tags=g.Select(y=>y.Tag).ToArray()}).ToArray();
+                return Reply.Yes(string.Join("\n",groups.Select(g=>$"{g.name}  {g.divisions} 师  {string.Join(' ',g.tags)}")),groups);
+        }
+        return Readiness(NationAt(1,Game.Player),verb);
+    }
+    private Reply Readiness(Country c,string verb)
+    {
+        switch(verb)
+        {
+            case "stockpile":
+                var stores=Stores.Select(key=>new{id=key,name=Simulation.Goods(key),quantity=c.Stock(key)}).ToArray();
+                return Reply.Yes(string.Join("\n",stores.Select(r=>$"{r.id} · {r.name}   {r.quantity:N0}")),stores);
+            case "resources":
+                var resources=Simulation.Raw.Select(key=>new{id=key,supply=Simulation.Extraction(c,key),need=Simulation.Demand(c,key),stock=c.Stock(key)}).ToArray();
+                return Reply.Yes(string.Join("\n",resources.Select(r=>$"{r.id}   日产 {r.supply:0.0}   日需 {r.need:0.0}   现存 {r.stock:N0}")),resources);
+            case "construction":
+                var jobs=c.Building.Select((b,n)=>new{index=n+1,b.Kind,b.At,b.Done,cost=Simulation.BuildCost(b)}).ToArray();
+                return Reply.Yes($"{c.Name} · 工程 {jobs.Length}\n"+string.Join("\n",jobs.Select(b=>
+                    $"{b.index}  {Simulation.Buildings[b.Kind].Name} · {Map[b.At].Name} · {b.Done:0}/{b.cost:0}")),jobs);
+            case "training":
+                var recruits=c.Recruits.Select((r,n)=>new{index=n+1,r.Kind,r.Count,r.At,r.Days,finish=Format(Game.D+r.Days)}).ToArray();
+                return Reply.Yes($"{c.Name} · 训练 {recruits.Length}\n"+string.Join("\n",recruits.Select(r=>
+                    $"{r.index}  {Simulation.UnitName(r.Kind)} ×{r.Count} · {Map[r.At].Name} · {r.finish}")),recruits);
+            case "laws":
+                return Reply.Yes($"征兵法 {c.Conscription} · {Simulation.DraftNames[c.Conscription]}\n经济法 {c.Economy} · {Simulation.EconomyNames[c.Economy]}",
+                    new{c.Economy,c.Conscription,Simulation.DraftNames,Simulation.DraftRates,Simulation.EconomyNames});
+            case "peaceoffers":
+                var options=c.Rivals.Select(tag=>Game.C(tag)).Select(x=>new{x.Tag,x.Name,x.Fatigue,x.VictoryLoss,
+                    accepts=S.FreeDiplomacy || x.Fatigue+x.VictoryLoss*65>=35}).ToArray();
+                return Reply.Yes(options.Length==0?"未处于战争状态":string.Join("\n",options.Select(o=>
+                    $"{o.Name} · {(o.accepts?"可以议和":"仍有战意")}   疲劳 {o.Fatigue:0.0}  失地 {o.VictoryLoss:P0}")),options);
+            case "losses":
+                return Reply.Yes($"{c.Name}   陆军损失 {c.Losses:N0} 人  船只 {c.NavalLosses:0.0}  飞机 {c.AirLosses:N0}",
+                    new{c.Losses,c.NavalLosses,c.AirLosses,c.Displaced,c.Fatigue,wars=S.Wars.Where(w=>w.Involves(c.Tag)).Select(w=>
+                        new{w.Id,enemy=w.Other(c.Tag),w.Active,lost=c.Tag==w.A?w.LossA:w.LossB})});
+            case "fronts":
+                var lines=c.Rivals.Select(enemy=>
+                {
+                    var sites=Game.Lands(c.Tag).Where(i=>Map[i].Adjacent.Any(j=>Game.R(j).Control==enemy)).ToArray();
+                    var war=Game.Conflict(c.Tag,enemy)!;
+                    return new{enemy,sites,losses=war.A==c.Tag?war.LossA:war.LossB,
+                        divisions=c.Armies.Where(a=>a.Theatre==enemy).Sum(a=>a.Divisions),
+                        battles=S.Battles.Count(b=>b.War==war.Id)};
+                }).ToArray();
+                return Reply.Yes(lines.Length==0?"暂无战线":string.Join("\n",lines.Select(g=>
+                    $"{g.enemy} · 接壤 {g.sites.Length} 块   分配 {g.divisions} 师   交战 {g.battles} 处")),lines);
+            case "brief":
+                var neighbors=Game.Neighbors(c.Tag).ToArray();
+                var risks=c.Armies.Where(a=>a.Supply<.5 || a.Org<.36 || a.Strength<.7).Select(a=>new{a.Id,a.At,a.Supply,a.Org,a.Strength}).ToArray();
+                var demands=Simulation.Raw.Where(x=>Simulation.Extraction(c,x)<Simulation.Demand(c,x)).ToArray();
+                var pending=S.Choices.Where(q=>q.Tag==c.Tag).ToArray();
+                return Reply.Yes($"{c.Name} · {Game.Today} · {c.Divisions} 师 · {c.Rivals.Count} 个敌国\n"+
+                    $"需要整补 {risks.Length} 支 · 原料缺口 {string.Join(' ',demands)} · 待决 {pending.Length} 项\n{c.Plan}   {c.PlanReason}",
+                    new{country=Facts(c),pending,risks,demands,neighbors,threats=S.Orders.Where(o=>o.Target==c.Tag),gameOver=S.Ending});
+        }
+        return Reply.No("未知研判请求");
+    }
+}

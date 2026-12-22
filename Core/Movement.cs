@@ -171,6 +171,12 @@ public sealed partial class Simulation
             if(next>0) Rebase(c,army,next,true);
         }
     }
+    public int LegDays(Country c,Army unit,int from,int next)
+    {
+        bool water=!Map[from].Adjacent.Contains(next);
+        int days=water?(int)(SailingKm(c,from,next)/370)+3:(int)Math.Ceiling(RoadCost(from,next)/Pace(c,unit,next));
+        return Math.Clamp(days,1,95);
+    }
     private void Travel(Country c)
     {
         foreach(var a in c.Armies)
@@ -194,9 +200,7 @@ public sealed partial class Simulation
             {
                 ResetOrder(a);continue;
             }
-            double speed=Pace(c,a,next);
-            int days=water?(int)(SailingKm(c,a.At,next)/370)+3:(int)Math.Ceiling(RoadCost(a.At,next)/speed);
-            a.To=next;a.From=a.At;a.Depart=D;a.Arrive=D+Math.Clamp(days,1,95);
+            a.To=next;a.From=a.At;a.Depart=D;a.Arrive=D+LegDays(c,a,a.At,next);
         }
     }
 }

@@ -196,14 +196,14 @@ public partial class IronFront
         string choice=options[Math.Clamp(_offset,0,2)];
         Selector(ytop,options,s=>{_offset=Array.IndexOf(options,s);_page=0;},choice,3);
         ytop+=47;
-        var content=lib.Values.Where(t=>_offset==0?t.Available(c) && c.Focus!=t.Id && !c.Studies.Any(s=>s.Id==t.Id):_offset==1 || c.Has(t.Id))
+        var content=lib.Values.Where(t=>_offset==0?Game.AvailableProgram(c,t,focus) && c.Focus!=t.Id && !c.Studies.Any(s=>s.Id==t.Id):_offset==1 || c.Has(t.Id))
             .OrderBy(t=>t.Group).ThenBy(t=>t.Days).ToArray();
         int count=Math.Clamp((int)((818-ytop)/91),3,6);
         int first=LimitPage(content.Length,count);
         for(int k=0;k<count && first+k<content.Length;k++)
         {
             var t=content[first+k];float y=ytop+k*91;
-            bool complete=c.Has(t.Id),available=t.Available(c),inQueue=c.Focus==t.Id || c.Studies.Any(s=>s.Id==t.Id);
+            bool complete=c.Has(t.Id),available=Game.AvailableProgram(c,t,focus),inQueue=c.Focus==t.Id || c.Studies.Any(s=>s.Id==t.Id);
             bool ready=available && !inQueue && (focus?c.Focus=="":c.Studies.Count<c.ResearchSlots);
             string needs=string.Join("、",t.Needs.Where(n=>!c.Has(n)).Select(n=>lib[n].Name));
             string tip=t.Name+"  /  "+t.Days+" 天\n"+t.Effect+(needs==""?"":"\n先决条件  "+needs);

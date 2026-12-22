@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="commands"){Environment.ExitCode=Vocabulary.Run(args);return;}
 if(args.FirstOrDefault()=="replay"){ Replay.DamagedSaves();Replay.CampaignReplay(args.Length>1?int.Parse(args[1]):1936);return; }
 if(args.FirstOrDefault()=="watch"){ Environment.ExitCode=Watch.Run(args); return; }
 if(args.FirstOrDefault()=="campaign"){ Environment.ExitCode=Campaign.Run(args); return; }
@@ -68,6 +69,26 @@ Check(resumedStaff.Player!.Officers[0].Until==resumedStaff.D && !resumedStaff.Pl
 hq.Officers[2].Merit=hq.Officers[2].Required;
 Check(staff.Run("promote 3").Ok && hq.Officers[2].Rank==3 && hq.CommandPower==7 && !staff.Run("promote 3").Ok,
     "Promotions consume both campaign merit and command points");
+var safety=new Desk(new Simulation(1936,"GER"));
+var clean=safety.Game.Serialize();
+Check(new[]{"doctrine 纵深","embargo JAP","set_state_controller CHI 河北","set_state_owner CHI 河北"}.All(s=>!safety.Run(s).Ok)
+    && safety.Game.Serialize()==clean,"Invalid laws, embargoes and whole-district deletions are atomic");
+Check(safety.Run("preview step 2").Ok && safety.Run("preview move 1 汉堡").Ok &&
+    !safety.Run("preview preview tag CHI").Ok && !safety.Run("preview savegame test").Ok &&
+    safety.Game.Serialize()==clean,"Command previews cannot write saves or change the live world");
+Check(safety.Complete("tag CH").ToHashSet().SetEquals(["tag CHI","tag CHL"]) &&
+    safety.Run("help tp").Message.Contains("teleport") && safety.Run("search 补给").Message.Contains("supply"),
+    "Name aliases, Chinese purpose search and argument suggestions");
+Check(safety.Run("rununtil decision 100").Ok && safety.Game.S.Choices.Count>0 &&
+    safety.Game.D<100,"Agent waits stop at an unresolved choice");
+Check(safety.Run("puppet GER AUS").Ok && !safety.Run("puppet AUS GER").Ok && safety.Run("free AUS").Ok &&
+    safety.Game.C("AUS").Overlord=="","Subject status cannot form a control cycle");
+Check(safety.Run("add_popularity democratic 100").Ok && safety.Run("add_popularity f 23").Ok &&
+    Math.Abs(safety.Game.Player!.Popularity.Sum()-100)<.0001,"Political support remains normalized through a zero-share minority");
+Check(safety.Run("focus.nochecks on").Ok && safety.Run("fa on").Ok && safety.Run("focus heavy").Ok &&
+    safety.Game.Player!.Policies.Contains("heavy") && safety.Run("roic on").Ok && safety.Run("research tooling").Ok &&
+    safety.Game.Player.Technologies.Contains("tooling") && safety.Run("godmode off").Ok && !safety.Game.S.FreeFocus,
+    "Immediate research and focus modes execute the real effects and can be reset");
 var localMap=new Desk(baseline);
 Check(new[]{"district 河北","tiles 江苏","neighbors 卢沟桥","border CHI EHB","distance 南京 上海","tile 通县"}
     .All(c=>localMap.Run(c).Ok),"Political and tactical queries share the map");

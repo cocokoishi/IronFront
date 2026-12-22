@@ -24,6 +24,7 @@ public sealed partial class Simulation
                 (!op.Active || op.Staging>0) && Useful(op.FuelCost),"战役计划");
         }
         Need(S.Countries.All(k=>k.Key==k.Value.Tag && Tag(k.Key)),"国家名录");
+        Need(S.CoreOverrides.All(p=>Land(p.Key) && p.Value.All(Tag) && p.Value.Distinct().Count()==p.Value.Count),"核心主张");
         Need(S.History.Count>0 && S.History.All(m=>m.Day>=0 && m.Day<=D && m.Powers.All(
             k=>Tag(k.Key) && k.Value!=null)),"月报");
         foreach(var c in S.Countries.Values)
@@ -43,6 +44,8 @@ public sealed partial class Simulation
                 Fraction(c.SecurityFraction) && Fraction(c.FuelFulfilled),"指挥设置");
             Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
                 Useful(c.Rubber) && Useful(c.Steel),"物资数量");
+            Need(c.Popularity.Length==4 && c.Popularity.All(v=>v>=0 && v<=100.0001) &&
+                Math.Abs(c.Popularity.Sum()-100)<.001 && c.Autonomy is >=0 and <=100,"国内政治");
             Need(c.Officers.Count==12 && c.CommandPower is >=0 and <=100 &&
                 c.Officers.Select((o,i)=>o.Id==i+1 && o.Portrait is >=0 and <48 && o.Rank is >=1 and <=5 &&
                     Specialties.ContainsKey(o.Trait) && (o.Ability=="" || Directives.ContainsKey(o.Ability)) &&

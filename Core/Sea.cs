@@ -98,7 +98,7 @@ public sealed partial class Simulation
         {
             var enemy=side==a?b:a;
             var manual=side.Armies.Find(u=>u.Order=="land" && u.Theatre==enemy.Tag && u.ReadyDay<=D);
-            bool allowed=AI(side) || side.Decisions.Contains("delegate");
+            bool allowed=S.InvasionAI && (AI(side) || side.Decisions.Contains("delegate"));
             if(manual==null && (!allowed || side.SeaMission=="reserve" || side.Ships<9 || side.Convoys<12 || side.Fuel<50)) continue;
             double ours=FleetScreen(side,enemy);
             double theirs=FleetScreen(enemy,side);

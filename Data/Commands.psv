@@ -1,0 +1,207 @@
+# group|usage|summary|example|space separated aliases
+入门|help [命令或分类]|按命令名或别名查语法、作用、示例|help formation|? commands
+入门|catalog [分类]|列出可用命令，JSON 包含每个参数格式和示例|catalog 军事|commandlist
+入门|search [关键词]|搜索用途、参数、命令名和别名|search 补给|findcmd
+入门|complete [部分命令]|获取当前战局可用的参数补全|complete tag CH|
+入门|status [TAG]|查看本国、其他政权或观察局摘要|status CHI|info
+入门|nations [all]|列出当前活跃政权，all 包含已战败及潜在政权|nations all|countries
+入门|observe|切换至观察模式并交还原国决策权|observe|observer
+入门|tag TAG|接管一个仍在活动的政权|tag CHI|play
+入门|why [TAG]|查看政府当前目标、理由和外交压力|why JAP|explain
+入门|state|输出完整战局快照，适合程序处理|state|
+入门|check|检查档案和战局状态一致性|check|validate
+时间|step [天数]|按天推进，默认一天|step 30|advance tick run wait
+时间|until YYYY-MM-DD|推演至指定日期|until 1939-09-01|
+时间|next [重要度] [上限天数]|遇到达到重要度的新电讯时暂停|next 3 90|
+时间|new [种子] [TAG]|开始全新战局，替换当前进度|new 1936 GER|
+时间|saves|列出可读的存档槽|saves|list_saves
+时间|save [名称]|保存至本地，省略名称时使用 quick|save east|savegame
+时间|load [名称]|读取存档，替换当前战局|load east|loadgame
+时间|history [月数]|查看各国近期月报，最多 360 期|history 24|ledger
+地图|map [TAG]|列出控制的全部地块，JSON 还返回邻接表|map PRC|
+地图|find 关键词|按地名、省名或代号查地块编号|find 北平|locate
+地图|tile 地块|查看地块控制权、驻军、产出和天气|tile 卢沟桥|cell province region show
+地图|neighbors 地块|查看所有相邻的可行军地块|neighbors 北平|adjacent neighbours
+地图|nearby 地块 [公里]|列出一定距离内的据点|nearby 南京 170|
+地图|distance 起点 终点|估算两个地块间的地表距离|distance 上海 南京|
+地图|districts [TAG]|列出政权的上级行政区|districts CHI|
+地图|district 省名或地块|查看行政区范围、控制分布和据点|district 河北|
+地图|tiles 省名或地块|列出行政区内每一块可操作地块|tiles 江苏|cells
+地图|catchment 城市|列出城市和周边地块|catchment 延安|
+地图|ports [TAG]|列出港口与所在海区|ports ENG|
+地图|border TAG [TAG]|查两国接壤点和陆上通道|border CHI EHB|frontier
+地图|path 起点 终点|按通行权、道路、港口计算路线|path 上海 南京|route
+内政|agenda|列出内阁待决事项和期限|agenda|decisions
+内政|decide 编号 a/b|选择处理内阁议题的方案|decide 1 a|decision
+内政|focus [编号或 cancel]|查看、立项或取消国家任务|focus works|national_focus
+内政|tech|列出研究状态和科技编号|tech|technologies
+内政|research [编号或 all]|安排研究项目，all 直接解锁全部科技|research logistics|
+内政|law draft/economy 等级|调整征兵法或经济动员|law economy 2|
+内政|doctrine 学说|花费陆军经验更换军事学说|doctrine 纵深|
+内政|industry|查看工业、训练、资源、模板、建设和生产数据|industry|queue
+内政|production [枪 坦克 卡车 飞机]|按百分比分配军工产能并重算效率|production 40 25 15 20|produce
+内政|build 类型 地块 [数目]|在本国控制的地块安排工程|build rail 天津 2|construct
+内政|cancel 类别 编号|取消 train、build、research、deal 或 justify|cancel build 1|
+内政|prioritize 序号|将施工队列中的项目移到队首|prioritize 2|
+内政|train 编制 [师数] [地块]|扣留人力和装备，开训新部队|train infantry 1 南京|recruit
+内政|occupation [local/standard/guard]|查询或调整后方占领政策|occupation guard|
+贸易|suppliers 原料|按交付能力列出原料供应国|suppliers oil|
+贸易|corridors [TAG或 all]|查看原料通道、转运量和损失|corridors GER|
+贸易|trade TAG 原料 数量|使用民用产能换取每日进口|trade ROM oil 3|buy
+贸易|aid TAG 物资 数量|安排持续的装备或燃料援助|aid CHI guns 50|lendlease
+贸易|deals|查询条约和物资交付记录|deals|agreements
+外交|relations [TAG]|列出外交关系和约定|relations ENG|diplomacy
+外交|improve TAG|消耗政治点改善双边关系|improve USA|
+外交|ally TAG|邀请对方结盟|ally ITA|
+外交|access TAG|寻求陆上双向军事通行权|access HUN|military_access
+外交|guarantee TAG|保障一国独立|guarantee POL|
+外交|pact TAG|缔结互不侵犯条约|pact SOV|non_aggression
+外交|justify TAG|准备战争理由，完成后手动宣战|justify POL|
+外交|declare TAG|使用已经准备好的理由开战|declare POL|war declare_war
+外交|peace TAG|发起和平谈判|peace ITA|
+外交|embargo TAG|停止和对方的贸易往来|embargo JAP|
+外交|leave|在和平时期退出阵营|leave|leave_faction
+军事|wars|列出活跃战争、交战方和损失|wars|
+军事|battles|查看进行中的地面战斗|battles|combats
+军事|armies [TAG]|列出现役军号、兵力、部署和命令|armies CHI|army units
+军事|unit 军号|查看单支部队的指挥官、路线和状态|unit 1|
+军事|move 军号 地块|沿逐块路线移动，对敌占地自动转为进攻|move 1 马格德堡|march
+军事|attack 军号 地块|向可达的敌军地块发起进攻|attack 1 但泽|
+军事|front 军号 地块|进驻指定防线或向敌方最近边境集结|front 1 汉堡|
+军事|plan 军号 地块|准备攻势，待执行命令|plan 1 华沙|
+军事|execute 军号|执行或暂停已编制的前线计划|execute 1|
+军事|land 军号 敌港|从己方港口开始登陆准备|land 4 多佛|
+军事|hold 军号|停止行军和进攻，留守现地|hold 1|stop
+军事|auto 军号|交回参谋部调度，清除手动命令|auto 1|
+军事|split 军号|拆分一个停止移动的军|split 1|
+军事|merge 军号 军号|合并同地同类的军|merge 1 2|
+军事|priority 地块或 off|指定或清除全军主攻方向|priority 华沙|
+军事|posture rapid/balanced/hold/cautious|改为快速、均衡、坚守或谨慎|posture cautious|
+军事|objectives 敌方代号 [我方代号]|查看战场目标和决策依据|objectives SOV GER|
+军事|operations [TAG]|检查战役计划、阶段与准备情况|operations GER|
+军事|delegate [on/off]|自动进攻，保留手动下达的命令|delegate on|
+军事|ai [TAG] [on/off]|切换全局或单一政权的自动决策|ai JAP off|
+指挥|leaders [TAG]|列出 12 位军官及其下辖部队|leaders CHI|generals
+指挥|leader 军官号 [TAG]|查询一名军官的专长、战功与能力|leader 1 GER|general
+指挥|assign 军号列表 军官号|将一个或多个军编入同一指挥组|assign 1,2 1|
+指挥|unassign 军号列表|解除隶属关系|unassign 2|
+指挥|promote 军官号|消耗战功和指挥点晋升|promote 1|
+指挥|abilities|列出限时指令、花费、持续时间与代价|abilities|
+指挥|ability 军官号 能力|下令强行军、固守、突击或轮换|ability 1 march|
+指挥|group 军官号 指令 [地块]|向一位指挥官指挥的所有军下令|group 1 move 马格德堡|formation
+指挥|order 军号列表 指令 [地块]|批量下令，全部单位可执行时才生效|order 1,2 hold|
+指挥|line 军号列表 起点 终点|沿连续的陆地部署防线|line 1,2 柏林 马格德堡|frontline
+指挥|stance 军号列表 rapid/balanced/cautious|调整指定部队的进攻姿态|stance 1,2 rapid|
+指挥|rename 军号 名称|重命名一支部队|rename 1 机动预备军|
+海空|air [任务] [地块]|查看航空兵或下达支援、制空、轰炸、待机任务|air superiority 上海|
+海空|navy [任务] [海区或地块]|查询舰队，安排护航、袭击、制海或待机|navy escort BAL|
+海空|seas [海区]|查看海区、航路、海峡和舰队估算|seas BAL|sea
+海空|searoute 起点 终点 [TAG]|查询受海峡和封锁影响的实际航路|searoute BAL NS ENG|
+新闻|news [条数] [TAG]|读取最近的战地及民生电讯|news 10 CHI|
+新闻|archive [关键词...]|交叉搜索标题、日期、政权或 @地点|archive 1936 谈判|
+新闻|article 编号|读取单篇报道正文|article 1|
+新闻|clip 编号|保留一份剪报|clip 1|bookmark
+新闻|unclip 编号|移除剪报|unclip 1|
+新闻|clips [关键词...]|查阅收藏的电讯|clips|
+沙盒|annex TAG或 all [接收国]|兼并指定政权或全部其他政权|annex LUX GER|
+沙盒|release TAG|从本国控制范围内恢复被兼并国家|release LUX|
+沙盒|setcontroller TAG 地块|只改变实际控制权|setcontroller CHI 通县|
+沙盒|setowner TAG 地块|改变单一地块的归属和控制权|setowner CHI 通县|
+沙盒|whitepeace TAG [TAG]|强制签署停战，可指定两个交战方|whitepeace ITA ETH|wp
+沙盒|allowdiplo [on/off]|放宽外交请求和战争理由限制|allowdiplo on|ad nocb yesman
+沙盒|instantconstruction [on/off]|加速本国建设、训练、科研与国家任务|instantconstruction on|ic
+沙盒|fow [on/off]|切换军事情报限制|fow off|fog
+沙盒|godmode [on/off]|切换玩家陆上交战伤亡豁免，off 同时清除快速模式|godmode off|god
+物资|add_equipment 数量 物资|增加指定库存，支持枪、坦克、卡车、飞机、舰艇等|ae 500 infantry_equipment_1|ae
+物资|add_latest_equipment [数量]|同时增加四类主力装备|ale 500|ale
+物资|manpower [数量]|调整后备人力|manpower 50000|mp
+物资|pp [数量]|调整政治点，范围 0 到 600|pp 50|political_power
+物资|xp [数量]|调整陆军经验|xp 20|army_experience
+物资|cp [数量]|调整指挥点，范围 0 到 100|cp 30|command_power
+物资|st [数量]|调整稳定度|st 5|stability
+物资|ws [数量]|调整战争支持度|ws 10|war_support
+物资|fuel [数量]|调整燃料储备|fuel 900|
+研判|brief [TAG]|综合兵力、军备瓶颈、待办、接壤方与威胁|brief CHI|briefing
+研判|actions [分类]|依据当前局势给出可执行指令、用途与理由|actions|suggest recommendations
+研判|preview 命令 参数...|在隔离的同一战局副本上试算一条命令|preview move 1 马格德堡|dryrun
+研判|rununtil 条件 [天数]|推演至内阁决策、战斗、开战、停战、科研或国家任务完成|rununtil decision 90|autoplay
+研判|forecast 军号 地块|预览通行路线、里程、抵达和补给风险|forecast 1 马格德堡|eta
+研判|fronts [TAG]|列出活跃陆地前线、接触长度和损失|fronts ITA|
+研判|battle 地块|查询一场地面战斗的交战双方、进度、天气和伤亡|battle 华沙|
+研判|losses [TAG]|按战区统计陆海空消耗|losses ITA|casualties
+研判|supply 地块 [TAG]|估算从该国补给网到达目标的能力|supply 上海 CHI|logistics
+研判|weather 地块|读取地形、天气和行动系数|weather 列宁格勒|climate
+研判|stockpile [TAG]|查询各类物资与储备|stockpile CHI|stocks
+研判|resources [TAG]|查看原料的产出、需求和库存|resources JAP|
+研判|construction [TAG]|查询施工次序和剩余工作量|construction GER|buildqueue
+研判|training [TAG]|查询训练队列、剩余天数和部署点|training CHI|
+研判|templates|列出可训练编制和装备、人力、技术要求|templates|divisions
+研判|buildings [地块]|列出建设项目、造价与指定地块等级|buildings 南京|
+研判|laws [TAG]|列出现行法案和可供选择的等级|laws ENG|
+研判|factions|列出各阵营成员、现役兵力和工业规模|factions|blocs
+研判|peaceoffers [TAG]|列出交战方是否会同意停战及原因|peaceoffers ETH|
+研判|rank [指标]|按师数、工业、燃料、海空力量或损失排序|rank industry|ranking
+研判|date|显示战局日期、已过天数和种子|date|time
+编辑|set_state_owner TAG 省名或地块|批量改变对应行政区的控制权与归属|set_state_owner CHI 辽宁|setstateowner
+编辑|set_state_controller TAG 省名或地块|仅改变行政区控制权|set_state_controller CHI 辽宁|setstatecontroller
+编辑|setcapital 地块 [TAG]|将首都和本土补给中心迁至本国控制地块|setcapital 武汉 CHI|capital_move
+编辑|add_core 地块 [TAG]|在地块增加一个政权的核心主张|add_core 通县 CHI|addcore
+编辑|remove_core 地块 [TAG]|移除一项地块核心主张|remove_core 通县 EHB|removecore
+编辑|cores 地块|查询该地块的所有核心主张|cores 唐山|
+编辑|damage 地块 百分比|设置设施损坏并重算工业和补给|damage 柏林 40|
+编辑|repair 地块|直接修复指定地块设施|repair 北平|
+编辑|setbuilding 类型 地块 等级|设置工厂、铁路、港口、要塞或防空等设施|setbuilding rail 北平 8|
+编辑|resistance 地块 百分比|调整当地抵抗强度|resistance 唐山 20|
+编辑|spawn 编制 地块 [师数] [TAG]|在本国控制地块直接生成一支部队|spawn infantry 北平 3 CHI|
+编辑|teleport 军号 地块|立即迁移指定部队到友方地块|tp 1 汉堡|tp
+编辑|deleteallunits TAG|移除指定政权现役陆军，不返还装备|delall LUX|delall
+编辑|deleteunit 军号|直接移除一支本国部队|deleteunit 1|
+编辑|disband 军号|解散已脱离战斗的部队并回收一部分装备|disband 1|
+编辑|setstrength 军号 百分比|调整部队现有兵力比例|setstrength 1 90|
+编辑|org 军号 百分比|调整部队组织度|org 1 100|organization
+编辑|gain_xp 军官号 数量|增加将领战功|gain_xp 1 75|leader_xp
+编辑|set_trait 军官号 专长|替换军官专长|set_trait 2 engineer|add_trait
+编辑|traits|查看专长名称和适用条件|traits|
+政局|puppet 宗主国 附属国|建立宗主关系，检查现有盟约、交战和循环|puppet GER AUS|subject
+政局|free TAG|解除政权的附庸关系|free MAN|independence
+政局|add_autonomy TAG 数量|调整附庸自治度，到 100 时恢复独立|add_autonomy MAN 20|autonomy
+政局|add_opinion TAG [数值] [对象]|调整指定政权对目标的看法|add_opinion ITA 50 GER|opinion
+政局|create_faction 名称|创建并加入一个未使用的阵营|create_faction 太平洋协约|
+政局|add_to_faction TAG [阵营成员]|使一个政权加入目标阵营|add_to_faction ITA GER|faction_join
+政局|remove_from_faction TAG|使一个政权退出阵营|remove_from_faction ITA|faction_kick
+政局|allowaccess TAG [TAG]|立即授予两国双向通行权|allowaccess GER ITA|
+政局|revokeaccess TAG [TAG]|撤销两国通行权，撤回驻军|revokeaccess GER ITA|
+政局|revoke_guarantee TAG [保证国]|撤销一项安全保证|revoke_guarantee BEL ENG|
+政局|diplomatic_status TAG TAG|查看两国外交、阵营、敌对状态及条约|diplomatic_status ENG FRA|
+政局|parties [TAG]|查看国内政治派别支持度、执政派和自治度|parties CHI|
+政局|add_party_popularity 派别 数值 [TAG]|增减一派支持率，其他派别按比例变化|add_party_popularity democratic 10 CHI|add_popularity
+政局|set_ruling_party 派别 [TAG]|更换执政派并按民意结算交接代价|set_ruling_party democratic GER|ruling_party
+政局|threat 数值|增减世界紧张度|threat 15|tension set_threat
+政局|declarewar 进攻国 防守国|跳过战争理由准备并按盟约处理参战|declarewar GER POL|forcewar
+政局|peaceall [TAG]|让一个政权与所有交战方停战|peaceall ITA|
+政局|giveguarantee 保证国 受保障国|直接建立有效的独立保证|giveguarantee ENG POL|
+沙盒|instanttraining [on/off]|加速玩家的训练队列|instanttraining on|it
+沙盒|research_on_icon_click [on/off]|在窗口点选或命令选择科技时立即掌握|research_on_icon_click on|roic
+沙盒|focus.autocomplete [on/off]|立即完成所选国家任务|focus.autocomplete on|fa focusautocomplete
+沙盒|focus.nochecks [on/off]|忽略国家任务前置条件|focus.nochecks on|fnc focus.ignoreprerequisites
+沙盒|complete_focus [编号]|完成当前任务或指定一项未完成的任务|complete_focus works|finish_focus
+沙盒|unlock 科技编号|直接解锁指定科技并终止其研究队列|unlock synthetic|unlock_tech
+沙盒|ai_invasion [on/off]|切换 AI 主动登陆|ai_invasion off|
+沙盒|forced_ai TAG [on/off]|单独设置指定国家的决策权|forced_ai GER on|country_ai
+沙盒|tdebug [on/off]|开关地块与战区调试详情，窗口悬停可见|tdebug on|debug debug_mode
+沙盒|cheats|列出当前启用的快速规则|cheats|rules
+物资|stock 物资 数量 [TAG]|指定政权增减物资，支持负数和上下限|stock guns 500 CHI|give
+物资|add_oil 数量|增加或减少每日基础石油供给|add_oil 10|
+物资|add_steel 数量|增加或减少每日基础钢铁供给|add_steel 12|
+物资|add_rubber 数量|增加或减少每日基础橡胶供给|add_rubber 5|
+物资|add_aircraft 数量|增减飞机库存，仍需机组与场站|add_aircraft 500|planes
+物资|add_ships 数量|增减舰艇并重算海区部署|add_ships 10|ships
+物资|add_convoys 数量|增减运输船|add_convoys 25|convoys
+物资|add_crew 数量|增减训练合格的飞行机组|add_crew 200|aircrew
+物资|add_civ 数量|调整国内民用工业基础|add_civ 4|
+物资|add_mil 数量|调整国内军工基础|add_mil 3|
+物资|add_dockyard 数量|增减船坞|add_dockyard 2|
+物资|war_exhaustion 数值|调整战争疲劳|war_exhaustion -5|fatigue
+物资|set_political_power 数量|直接指定政治点余额|set_political_power 300|set_pp
+政局|campaign 派别|花费 22 政治点开展政治活动，每月一次|campaign democratic|
+政局|reform 派别|独立政权获得 51% 支持后花费 75 政治点和平改组|reform democratic|

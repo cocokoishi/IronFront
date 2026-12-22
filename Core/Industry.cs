@@ -173,12 +173,12 @@ public sealed partial class Simulation
         {
             var p=Map[i]; var r=R(i);
             double w=Weight(p);
-            bool home=p.Tag==c.Tag || c.Tag=="SPA" && p.Tag=="SPR";
+            bool home=IsCore(c.Tag,i);
             double integration=home?1:r.Owner==c.Tag?.51:.31;
             integration*=1-r.Resistance*.007;
             var old=Nations[p.Tag];
             double part=w/Math.Max(1,IndustryWeight[p.Tag]);
-            if(r.Owner!=c.Tag && p.Tag!=c.Tag)
+            if(r.Owner!=c.Tag && !home)
             {
                 // Estimate rear-area duties from population and local damage.
                 // Newly occupied districts rely first on the passing armies,
@@ -327,7 +327,7 @@ public sealed partial class Simulation
         for(int j=c.Recruits.Count-1;j>=0;j--)
         {
             var r=c.Recruits[j];
-            if(--r.Days>0 && !(S.InstantBuild && S.Player==c.Tag))continue;
+            if(--r.Days>0 && !((S.FastTraining || S.InstantBuild) && S.Player==c.Tag))continue;
             if(R(r.At).Control!=c.Tag) r.At=c.Capital;
             if(R(r.At).Control!=c.Tag)continue;
             var target=c.Armies.Where(a=>a.Type==r.Kind && a.Order=="auto" && a.Divisions+r.Count<=10 &&

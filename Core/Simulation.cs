@@ -155,7 +155,7 @@ public sealed partial class Simulation
         if(n.Tag is "GER" or "ENG") c.Technologies.Add("radio");
         if(n.Tag is "SOV" or "FRA" or "GER") c.Technologies.Add("armor");
         if(n.Tag is "USA" or "ENG" or "JAP") c.Technologies.Add("carrier");
-        Staff(c);return c;
+        Staff(c);Politics(c);return c;
     }
 
     private void InitialForces(Country c)
@@ -229,7 +229,7 @@ public sealed partial class Simulation
     private void Transfer(int id,string to,bool annex=false)
     {
         var p=R(id);
-        if(annex) p.Owner=to;
+        if(annex && p.Owner!=to){p.Owner=to;S.Revision++;if(p.Control==to)p.Resistance=0;}
         if(p.Control==to) return;
         _areas[p.Control].Remove(id);
         var land=_areas[to];
@@ -263,6 +263,7 @@ public sealed partial class Simulation
             Staff(c);
             foreach(var army in c.Armies)PlaceUnderCommand(c,army);
         }
+        foreach(var c in s.Countries.Values.Where(c=>c.Popularity.Length==0))Politics(c);
         ValidateReferences();
         Reindex();
         if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();

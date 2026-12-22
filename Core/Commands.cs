@@ -33,8 +33,14 @@ public sealed partial class Desk
         try
         {
             _args=Tokens(input);
-            var verb=Key(0);
+            var verb=Canonical(Key(0));
             if(verb.Length==0)return Reply.No("请输入命令");
+            var topic=Lookup(verb)?.Topic;
+            if(topic=="研判")return AnalysisDesk(verb);
+            if(topic=="编辑")return EditDesk(verb);
+            if(topic=="政局")return PoliticalDesk(verb);
+            if(topic=="物资" && verb is not ("add_equipment" or "add_latest_equipment" or "manpower" or "pp" or "xp" or "st" or "ws" or "fuel" or "cp"))
+                return StockDesk(verb);
             switch(verb)
             {
                 case "new":
@@ -104,6 +110,13 @@ public sealed partial class Desk
                 case "whitepeace" or "wp":return _args.Length==3?Game.Peace(NationAt(1),NationAt(2),true):Game.Peace(Me,NationAt(1),true);
                 case "annex":
                     var winner=_args.Length>2?NationAt(2):Me;
+                    if(Key(1)=="all")
+                    {
+                        if(!winner.Active)return Reply.No("接收国必须处于活动状态");
+                        var others=Game.Active.Where(q=>q!=winner).ToArray();
+                        int merged=others.Count(country=>Game.Annex(winner,country).Ok);
+                        return Reply.Yes($"{winner.Name}合并 {merged} 个政权");
+                    }
                     return Game.Annex(winner,NationAt(1));
                 case "release":return Game.Release(Me,NationAt(1));
                 case "setcontroller" or "setowner":return Game.SetArea(NationAt(1),Loc(2),verb=="setowner");
@@ -152,12 +165,28 @@ public sealed partial class Desk
                     S.InstantBuild=Toggle(1,S.InstantBuild);return Reply.Yes("本国快速建设与研究 "+S.InstantBuild);
                 case "fow":S.Fog=Toggle(1,S.Fog);return Reply.Yes("地图情报限制 "+S.Fog);
                 case "godmode":
-                    One(1,"off");S.FreeDiplomacy=S.InstantBuild=false;return Reply.Yes("已关闭自由外交与快速建设");
+                    S.ProtectGround=Toggle(1,S.ProtectGround);
+                    if(!S.ProtectGround)S.FreeDiplomacy=S.InstantBuild=S.FastFocus=S.FastTraining=S.FreeFocus=S.InstantResearch=false;
+                    return Reply.Yes("本国陆上交战伤亡豁免 "+S.ProtectGround);
+                case "instanttraining":S.FastTraining=Toggle(1,S.FastTraining);return Reply.Yes("本国快速训练 "+S.FastTraining);
+                case "research_on_icon_click":S.InstantResearch=Toggle(1,S.InstantResearch);return Reply.Yes("点选即研究 "+S.InstantResearch);
+                case "focus.autocomplete":S.FastFocus=Toggle(1,S.FastFocus);return Reply.Yes("快速国家任务 "+S.FastFocus);
+                case "focus.nochecks":S.FreeFocus=Toggle(1,S.FreeFocus);return Reply.Yes("跳过前置任务 "+S.FreeFocus);
+                case "complete_focus":return Game.GrantFocus(Me,Arg(1)==""?Me.Focus:Key(1));
+                case "unlock":return Game.Unlock(Me,Key(1));
+                case "ai_invasion":S.InvasionAI=Toggle(1,S.InvasionAI);return Reply.Yes("自动登陆 "+S.InvasionAI);
+                case "forced_ai":
+                    var countryAI=NationAt(1);countryAI.Auto=Toggle(2,countryAI.Auto);
+                    return Reply.Yes($"{countryAI.Name} AI {countryAI.Auto}");
+                case "tdebug":S.DebugMap=Toggle(1,S.DebugMap);return Reply.Yes("地图调试 "+S.DebugMap);
+                case "cheats":
+                    var switches=new Dictionary<string,bool> { ["allowdiplo"]=S.FreeDiplomacy,["instantconstruction"]=S.InstantBuild,
+                        ["instanttraining"]=S.FastTraining,["research_on_icon_click"]=S.InstantResearch,["focus.autocomplete"]=S.FastFocus,
+                        ["focus.nochecks"]=S.FreeFocus,["godmode"]=S.ProtectGround,["tdebug"]=S.DebugMap,
+                        ["ai_invasion"]=S.InvasionAI,["ai"]=S.GlobalAI,["fow"]=S.Fog };
+                    return Reply.Yes(string.Join("\n",switches.Select(p=>p.Key+"   "+(p.Value?"on":"off"))),switches);
                 case "add_equipment" or "ae":
-                    var equipment=Key(2) switch {"infantry_equipment_1" or "infantry_equipment"=>"guns",
-                        "light_tank" or "medium_tank"=>"tanks","motorized_equipment_1"=>"trucks",
-                        "fighter_equipment_1"=>"planes",_=>Key(2)};
-                    Me.AddStock(equipment,Number(1));return Reply.Yes("已增加"+Simulation.Goods(equipment));
+                    return Game.AdjustStock(Me,EquipmentCode(Key(2)),Number(1,-100000000,100000000));
                 case "ale" or "add_latest_equipment":
                     int n=Number(1,1,1000000,1000);foreach(var good in new[]{"guns","tanks","trucks","planes"})Me.AddStock(good,n);
                     return Reply.Yes("已增加 "+n+" 套装备");
@@ -226,13 +255,7 @@ public sealed partial class Simulation
 {
     public Result SetArea(Country c,int id,bool owner)
     {
-        if(!c.Active || id<=0 || id>=Map.Length)return Result.No("控制权目标无效");
-        var old=Controller(id);
-        if(old!=c && Lands(old.Tag).Count<=1)return Result.No("最后一个地块请使用 annex 命令处置");
-        Transfer(id,c.Tag,owner);
-        if(old.Capital==id && old!=c)old.Capital=Lands(old.Tag).MaxBy(i=>Map[i].Value);
-        UpdateIndustry(c);UpdateIndustry(old);
-        return Result.Yes(At(id)+" → "+c.Name);
+        return Reassign(c,[id],owner);
     }
 }
 

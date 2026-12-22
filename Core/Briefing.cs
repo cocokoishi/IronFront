@@ -63,19 +63,8 @@ public sealed partial class Desk
     public string[] Saves()=>!Directory.Exists(DirectoryPath)?[]:Directory.GetFiles(DirectoryPath,"*.save.json")
         .OrderByDescending(File.GetLastWriteTimeUtc).Select(p=>Path.GetFileName(p)[..^10]).ToArray();
 
-    public static readonly Dictionary<string,string[]> Topics = new()
-    {
-        ["世界"]=["status [TAG]","nations [all]","state","wars","battles","news [N] [TAG]","archive [关键词…]","clip ID","unclip ID","clips [关键词…]","article ID","history [N]","why [TAG]","objectives 敌方代号 [我方代号]","operations [TAG]","occupation [local|standard|guard]","relations [TAG]","map [TAG]","find 名称","province ID","path 起点 终点"],
-        ["地图"]=["tile 地块","neighbors 地块","nearby 地块 [公里]","distance 起点 终点","districts [TAG]","district 省名或地块","tiles 省名或地块","catchment 城市","ports [TAG]","border TAG [TAG]"],
-        ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
-        ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 地块 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [地块]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
-        ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
-        ["指挥"]=["leaders [TAG]","leader 军官号 [TAG]","assign 军号列表 军官号","unassign 军号列表","promote 军官号","ability 军官号 march|stand|assault|rally","abilities","group 军官号 指令 [地块]","order 军号列表 指令 [地块]","line 军号列表 起点 终点","stance 军号列表 rapid|balanced|cautious","rename 军号 新名","unit 军号","cp 数量"],
-        ["军事"]= ["armies [TAG]","move 军号 地块","attack 军号 地块","front 军号 地块","plan 军号 地块","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 地块|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [地块]","navy escort|raid|supremacy|reserve [海区|地块]","seas [海区]","searoute 起点 终点 [TAG]","delegate [on|off]","ai [TAG]"],
-        ["沙盒"]=["annex TAG [目标接收国]","release TAG","setcontroller TAG 地块","add_equipment 数量 物资","manpower 数量","pp 数量","xp 数量","st 数量","ws 数量","fuel 数量","research all","instantconstruction","allowdiplo","whitepeace TAG","fow","godmode off"]
-    };
     public object Facts(Country c) => new {
-        c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
+        c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Popularity,c.Autonomy,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
         capitalName=Map[c.Capital].Name,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Policies,c.Technologies,
         territories=Game.Lands(c.Tag).Count,stability=I(c.Stability),support=I(c.Support),pp=I(c.Power),
         cp=I(c.CommandPower),xp=I(c.Experience),manpower=I(c.Reserves),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
@@ -115,7 +104,7 @@ public sealed partial class Desk
         var c=Me;
         var lib=focus?Simulation.Focuses:Simulation.Techs;
         var entries=lib.Values.Select(p=>new {p.Id,p.Name,p.Group,p.Days,p.Needs,p.Effect,
-            unlocked=c.Has(p.Id),available=p.Available(c),
+            unlocked=c.Has(p.Id),available=Game.AvailableProgram(c,p,focus),
             progress=focus?(c.Focus==p.Id?c.FocusProgress:0):c.Studies.Find(t=>t.Id==p.Id)?.Progress??0}).ToArray();
         return Reply.Yes(string.Join("  ",entries.Where(t=>t.available).Select(t=>t.Id+" "+t.Name)),entries);
     }
@@ -136,9 +125,7 @@ public sealed partial class Desk
         Country? side=_args.Length>1 && verb is "status" or "why" or "explain" or "operations" or "relations" or "armies" or "map" ? NationAt(1) : Game.Player;
         switch(verb)
         {
-            case "help" or "?" or "commands":
-                if(_args.Length>1 && Topics.TryGetValue(Arg(1),out var topic))return Reply.Yes(string.Join("\n",topic),topic);
-                return Reply.Yes(string.Join("\n",Topics.Select(p=>p.Key+"   "+string.Join("  ·  ",p.Value))),Topics);
+            case "help" or "catalog" or "search" or "complete":return Manual(verb);
             case "status" or "info":return Summary(side);
             case "state":return Reply.Yes("完整推演状态",S);
             case "nations" or "countries":
@@ -146,7 +133,7 @@ public sealed partial class Desk
                 return Reply.Yes(string.Join("  ",roster.Select(c=>c.Tag+" "+c.Name)),roster.Select(c=>new{c.Tag,c.Name,c.Bloc,c.Government,c.Active,c.Capital,c.Rivals,c.Divisions,c.Mills}));
             case "map":
                 var list=(side==null && Arg(1)==""?Map.Skip(1).Select(p=>p.Id):Game.Lands((side??Me).Tag)).ToArray();
-                return Reply.Yes($"陆地区域 {list.Length}",list.Select(i=>new {id=i,Map[i].Name,core=Map[i].Tag,Game.R(i).Control,Game.R(i).Owner,Map[i].Value,Map[i].Terrain,Map[i].X,Map[i].Y,Map[i].Adjacent,Map[i].Port}));
+                return Reply.Yes($"陆地区域 {list.Length}",list.Select(i=>new {id=i,Map[i].Name,core=Map[i].Tag,cores=Game.Cores(i),Game.R(i).Control,Game.R(i).Owner,Map[i].Value,Map[i].Terrain,Map[i].X,Map[i].Y,Map[i].Adjacent,Map[i].Port}));
             case "province" or "region" or "show" or "tile" or "cell": return Province(Loc(1));
             case "district" or "districts" or "tiles" or "cells" or "catchment" or "neighbors" or "adjacent"
                 or "nearby" or "distance" or "border" or "ports": return Survey(verb);
@@ -244,7 +231,9 @@ public sealed partial class Desk
             case "history":return Reply.Yes($"共 {S.History.Count} 个月度快照",S.History.TakeLast(Number(1,1,360,12)));
             case "industry" or "queue":return Industry();
             case "saves":return Reply.Yes(string.Join("  ",Saves()),Saves());
-            default: return Reply.No("未知命令，请使用 help");
+            default:
+                var hints=Search(verb).Take(4).Select(i=>i.Name);
+                return Reply.No($"未知命令 {verb}，用 help 查看目录。  "+string.Join("  ",hints));
         }
     }
 }

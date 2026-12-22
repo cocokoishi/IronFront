@@ -1,0 +1,83 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+using System.Text.Json;
+
+internal static class Vocabulary
+{
+    public static int Run(string[] args)
+    {
+        string folder=Directory.CreateTempSubdirectory("IronFront-commands-").FullName;
+        int passed=0,aliases=0,failed=0;
+        try
+        {
+            foreach(var entry in Desk.Book)
+            {
+                if(args.Length>1 && !args.Contains(entry.Topic) && !args.Contains(entry.Name))continue;
+                var sim=new Simulation(1936,"GER");
+                var desk=new Desk(sim,folder);
+                try
+                {
+                    foreach(string alias in entry.Aliases)
+                    {
+                        if(Desk.Canonical(alias.ToUpperInvariant())!=entry.Name ||
+                            !desk.Run("help "+alias).Message.Contains(entry.Example))throw new Exception("Alias "+alias);
+                        aliases++;
+                    }
+                    var command=entry.Example;
+                    if(Desk.Canonical(command.Split(' ')[0])!=entry.Name)throw new Exception("Example belongs to another command");
+                    void Need(string line)
+                    {
+                        var answer=desk.Run(line);
+                        if(!answer.Ok)throw new Exception("Setup "+line+" → "+answer.Message);
+                    }
+                    switch(entry.Name)
+                    {
+                        case "save":case "load":case "saves":Need("save east");break;
+                        case "build":case "train":case "path":case "air":Need("tag CHI");break;
+                        case "doctrine":Need("xp 20");break;
+                        case "law":case "embargo":Need("tag USA");break;
+                        case "cancel":case "prioritize":Need("build arms 柏林 2");break;
+                        case "decide":
+                            Need("rununtil decision 60");
+                            command="decide "+sim.S.Choices.First().Id+" a";break;
+                        case "merge":
+                            Need("split 1");
+                            command="merge 1 "+sim.Player!.Armies.Last().Id;break;
+                        case "ally":case "access":case "pact":case "declare":Need("allowdiplo on");break;
+                        case "peace":Need("tag ETH");Need("allowdiplo on");break;
+                        case "attack":Need("declarewar GER POL");break;
+                        case "land":Need("declarewar GER ENG");Need("tp 4 汉堡");break;
+                        case "execute":Need("front 1 汉堡");break;
+                        case "release":Need("annex LUX");break;
+                        case "unclip":Need("clip 1");break;
+                        case "promote":Need("gain_xp 1 100");break;
+                        case "reform":Need("add_popularity d 62");break;
+                        case "revokeaccess":Need("allowaccess GER ITA");break;
+                        case "remove_from_faction":Need("add_to_faction ITA GER");break;
+                        case "create_faction":Need("leave");break;
+                        case "repair":Need("damage 北平 70");break;
+                    }
+                    var response=desk.Run(command);
+                    if(!response.Ok)throw new Exception(command+" → "+response.Message);
+                    _=JsonSerializer.Serialize(response.Data,Simulation.Json);
+                    desk.Game.Validate();
+                    if(entry.Name is "preview" or "setcontroller" or "spawn" or "free" or "teleport" or "set_ruling_party" or "group" or "add_core" or "ability")
+                    {
+                        var save=desk.Game.Serialize();
+                        if(Simulation.Deserialize(save).Serialize()!=save)throw new Exception("Save changed in "+entry.Name);
+                    }
+                    passed++;
+                }
+                catch(Exception e)
+                {
+                    failed++;
+                    Console.WriteLine("FAIL "+entry.Name+"   "+e.Message);
+                }
+                if((passed+failed)%30==0)Console.WriteLine($"Checked {passed+failed} · failures {failed}");
+            }
+            Console.WriteLine($"Commands {passed} passed, {failed} failed · {aliases} aliases");
+            return failed==0?0:1;
+        }
+        finally{Directory.Delete(folder,true);}
+    }
+}

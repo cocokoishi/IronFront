@@ -178,6 +178,7 @@ public sealed partial class Simulation
     }
     private double Suffer(War w,Country c,double raw,int at)
     {
+        if(S.ProtectGround && c.Tag==S.Player)return 0;
         double medical=(c.Has("medic")?.86:1)*(c.Has("antibiotics")?.88:1)*(c.Has("health")?.93:1);
         double losses=raw*medical;
         double total=0;

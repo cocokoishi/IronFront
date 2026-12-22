@@ -27,7 +27,7 @@ public sealed partial class Simulation
             ForeignAffairs();
             Operations();
             Gazette();
-            if(Date.Day==1)MonthlyRecord();
+            if(Date.Day==1){foreach(var c in Active)OpinionMonth(c);MonthlyRecord();}
             if(stopAfter!=null && stopAfter(this))break;
         }
         return D-origin;

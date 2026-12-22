@@ -9,7 +9,9 @@ public sealed class GameState
     public int Schema = 2, Seed, Day, NextArmy = 1, NextNotice = 1, NextWar = 1;
     public ulong RandomState;
     public string Player = "";
-    public bool GlobalAI = true, InstantBuild, FreeDiplomacy, IndustrialRush, Fog = true;
+    public bool GlobalAI=true,InstantBuild,FreeDiplomacy,IndustrialRush,Fog=true;
+    public bool FastTraining,FreeFocus,FastFocus,InstantResearch,ProtectGround,InvasionAI=true,DebugMap;
+    public Dictionary<int,List<string>> CoreOverrides=[];
     public double Tension = 7, Polarization = 18;
     public int WorldWarDay = -1, EndDay = -1, LastMajor = -1;
     public string Ending = "";
@@ -72,7 +74,8 @@ public sealed class Country
     public List<Recruit> Recruits = [];
     public List<Army> Armies = [];
     public List<Officer> Officers=[];
-    public double CommandPower=42;
+    public double CommandPower=42,Autonomy=100;
+    public double[] Popularity=[];
     public List<string> Guarantees = [];
     public List<string> Notes = [];
     public Dictionary<string,double> Trust = [];

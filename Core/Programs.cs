@@ -24,6 +24,7 @@ public sealed partial class Simulation
     public Result Research(Country c,string id)
     {
         if(!Techs.TryGetValue(id,out var t)) return Result.No("未知研究课题");
+        if(S.InstantResearch && c.Tag==S.Player)return Unlock(c,id);
         if(c.Studies.Any(s=>s.Id==id) || c.Has(id))return Result.No("该技术已在研究或已经掌握");
         if(c.Studies.Count>=c.ResearchSlots) return Result.No("研究席位已满");
         if(!t.Available(c))return Result.No("需要先研究 "+string.Join("、",t.Needs.Where(n=>!c.Has(n)).Select(n=>Techs[n].Name)));
@@ -32,11 +33,28 @@ public sealed partial class Simulation
     }
     public Result StartFocus(Country c,string id)
     {
-        if(!Focuses.TryGetValue(id,out var p) || !p.Available(c))return Result.No("该国家任务不可用，请核对前置任务");
+        if(!Focuses.TryGetValue(id,out var p) || !AvailableProgram(c,p,true))return Result.No("该国家任务不可用，请核对前置任务");
         if(c.Focus!="")return Result.No("已有国家任务，取消后才能变更");
         if(c.Power<10)return Result.No("需要 10 政治点");
         c.Focus=id; c.FocusProgress=0; c.Power-=10;
+        if(S.FastFocus && c.Tag==S.Player)return GrantFocus(c,id);
         return Result.Yes("内阁批准 · "+p.Name);
+    }
+    public bool AvailableProgram(Country c,ProgramSpec spec,bool focus)=>
+        spec.Available(c) || c.Tag==S.Player && (focus?S.FreeFocus:S.InstantResearch) && !c.Has(spec.Id);
+    public Result Unlock(Country c,string id)
+    {
+        if(!Techs.TryGetValue(id,out var tech) || c.Has(id))return Result.No("找不到科技或已掌握");
+        c.Studies.RemoveAll(t=>t.Id==id);c.Technologies.Add(id);c.LastTech=D;
+        Report("research",c.Tag,note:tech.Effect+"。",amount:tech.Name);
+        return Result.Yes("已掌握 "+tech.Name);
+    }
+    public Result GrantFocus(Country c,string id)
+    {
+        if(!Focuses.TryGetValue(id,out var f) || c.Has(id))return Result.No("国家任务不存在或已完成");
+        if(c.Focus!="" && c.Focus!=id)return Result.No("已有其他国家任务，请先取消或完成");
+        c.Focus=id;CompleteFocus(c);UpdateIndustry(c);S.Revision++;
+        return Result.Yes("国家任务完成 · "+f.Name);
     }
     private void CompleteFocus(Country c)
     {
@@ -83,6 +101,7 @@ public sealed partial class Simulation
         }
         if(c.Tag==S.Player || c.Def.GreatPower && Mark("plan/"+f.Id,400))
             Report("focus",c.Tag,note:f.Effect+"。",amount:f.Name);
+        c.Stability=Limit(c.Stability,0,100);c.Support=Limit(c.Support,0,100);c.Power=Limit(c.Power,0,600);
         c.Focus=""; c.FocusProgress=0;
     }
     public IEnumerable<string> Neighbors(string tag) => Lands(tag).SelectMany(i=>Map[i].Adjacent)
