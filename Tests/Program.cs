@@ -17,3 +17,22 @@ Check(baseline.C("SOV").Divisions==124, "Starting order of battle");
 var restored=Simulation.Deserialize(baseline.Serialize());
 Check(restored.Serialize()==baseline.Serialize(),"Stable save / load");
 Check(baseline.Roll()==restored.Roll(), "Random stream restored");
+foreach(var library in new[]{Simulation.Focuses,Simulation.Techs})
+{
+    Check(library.Values.All(x=>x.Needs.All(library.ContainsKey)), "Valid prerequisites "+library.Count);
+    HashSet<string> unlocked=[];
+    while(true)
+    {
+        int before=unlocked.Count;
+        foreach(var p in library.Values.Where(p=>p.Needs.All(unlocked.Contains)))unlocked.Add(p.Id);
+        if(before==unlocked.Count)break;
+    }
+    Check(unlocked.Count==library.Count,"Acyclic program tree");
+}
+Check(Simulation.Wire.Count+Simulation.Press.Length>=110,"Newsroom catalog");
+var german=baseline.C("GER");
+Check(!baseline.Research(german,"jets").Ok && baseline.Research(german,"fighter").Ok,"Prerequisites and research slot");
+var story=baseline.Report("fuel","GER");
+var text=story.Text;
+german.Fuel=1;
+Check(text==story.Text && !story.Text.Contains('{'),"News is a publication-day snapshot");

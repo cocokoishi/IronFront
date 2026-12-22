@@ -1,0 +1,40 @@
+# id|名称|类别|研究日|前置|效果摘要|方向
+machine|精密机床|工业|132||军工产出 +9%|生产
+assembly|流水线生产|工业|196|machine|军工产出 +12%，切换损失下降|生产
+tooling|标准化零件|工业|254|assembly|军工产出 +12%，补充损耗下降|生产
+dispersion|分散式工厂|工业|180|machine|空袭损失降低 40%|防御
+construction|预制建筑构件|工业|136||建造速度 +16%|建设
+cranes|重型施工机械|工业|210|construction|建造速度 +18%|建设
+synthetic|煤制油工艺|工业|192|machine|每座炼油厂每日额外产油 3，合成橡胶 1|能源
+refining|催化裂化|工业|244|synthetic|现有原油供应增加 20%|能源
+metallurgy|合金冶炼|工业|176|machine|钢铁产出增加 25%|钢铁
+radio|野战电台|电子|135||进攻协同 +7%，计划准备加快|作战
+radar|早期警戒雷达|电子|200|radio|防空拦截与舰队侦察改善|防空
+computing|机电计算装置|电子|220|radio|科研速度 +14%|研究
+operations|运筹学小组|电子|285|computing|补给周转与舰队效率提升|补给
+medic|前线救护站|陆军|146||人员损失降低 14%|防御
+antibiotics|抗生素量产|陆军|240|medic|人员损失再降 12%|防御
+infantry|新式步兵装备|陆军|150||步兵火力 +10%|作战
+artillery|师属野战炮|陆军|172|infantry|陆军火力 +11%|作战
+antitank|反坦克炮|陆军|190|artillery|对机动作战防御 +18%|防御
+automatic|半自动步枪|陆军|224|infantry|步兵火力 +11%|作战
+engineer|架桥工兵|陆军|155|infantry|减少河流和工事阻力|补给
+armor|装甲车辆|装甲|190|machine|可训练装甲师，装甲生产 +15%|装甲
+medium|中型坦克|装甲|256|armor|装甲突击效能提高 16%|装甲
+combined|合成兵种协同|装甲|245|medium,radio|机动作战强度提高 14%|装甲
+repair|装甲抢修车|装甲|184|armor|车队损耗降低 35%|补给
+logistics|铁路运输处|后勤|152||补给距离 +14%|补给
+motorpool|汽车运输营|后勤|210|logistics|补给距离 +16%，行军提速|补给
+gauge|轨道改造队|后勤|220|motorpool|占领区铁路恢复加快|补给
+winter|严寒装备|后勤|176|logistics|抵消一半严寒行军惩罚|防御
+fighter|全金属战斗机|空军|170|machine|制空效能 +20%|空军
+interceptor|高空截击机|空军|224|fighter|制空效能 +22%|空军
+closeair|近距空中支援|空军|212|fighter,radio|地面支援增益扩大|空军
+bomber|远程轰炸机|空军|236|fighter|提高对工业与运输目标的打击能力|空军
+jets|喷气推进|空军|340|interceptor,computing|制空效能 +35%|空军
+sonar|声呐探测|海军|160|radio|提升护航和反潜效率|海军
+submarine|远洋潜艇|海军|186|machine|破交收益提高 30%|海军
+carrier|航母航空兵|海军|223|machine|海战与登陆掩护能力提高|海军
+landing|专用登陆艇|海军|205|logistics|提高两栖作战效率，解锁海军陆战师|海军
+shipyard|分段造船|海军|226|assembly|船坞生产 +28%|海军
+escorts|协同护航|海军|213|sonar,radar|海运损失下降，护航效率提高|海军
