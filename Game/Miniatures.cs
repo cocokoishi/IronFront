@@ -199,7 +199,7 @@ public sealed class Miniatures
         obj.Mesh=mesh;obj.Visible=true;
         obj.Transform=new Transform3D(new Basis(Vector3.Up,angle).Scaled(Vector3.One*size),position);
     }
-    private bool InView(int id) => new Rect2(-250,-160,2100,1220).HasPoint(_table.Project(id));
+    private bool InView(int id) => new Rect2(-446,-262,2492,1424).HasPoint(_table.Project(id));
     private Vector3 Point(int id,float ox=0,float oz=0,float offset=0)
     {
         float x=Map[id].X+ox,z=Map[id].Y+oz;
@@ -215,7 +215,7 @@ public sealed class Miniatures
                 var lead=sim.AtSea(zone.Id).FirstOrDefault();
                 if(lead==null)continue;
                 float x=(float)(zone.Longitude+180)*Width/360,z=(84-(float)zone.Latitude)*32;
-                if(!new Rect2(-260,-160,2120,1220).HasPoint(_table.Project(x,z,0)))continue;
+                if(!new Rect2(-446,-262,2492,1424).HasPoint(_table.Project(x,z,0)))continue;
                 int number=Math.Clamp((int)(sim.LocalPower(lead,zone.Id)/12)+1,1,4);
                 float scale=Math.Clamp(1/_table.Zoom,.7f,2f);
                 for(int i=0;i<number;i++)

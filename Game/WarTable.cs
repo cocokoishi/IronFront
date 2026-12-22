@@ -25,9 +25,11 @@ public sealed class WarTable
     private readonly HashSet<(int,int,int)> _visible=[];
     private float _sin,_cos;
     private Vector2 _capturedCenter;
+    public Vector2 CapturedCenter=>_capturedCenter;
     private float _capturedZoom, _capturedTilt;
     private int _capturedSelection;
     private bool _repaint;
+    private Vector2 _panDirection;
     private const float Apron=1.28f;
     // Parallel camera motion is an exact translation for an orthographic lens.
     // Keep extra terrain around the viewport and only re-render when it runs out.
@@ -154,9 +156,7 @@ public sealed class WarTable
         float hx=ScreenW/(2*Zoom),hy=ScreenH/(2*Zoom*_sin);
         float limx=Math.Min(hx,Width/2f),limy=Math.Min(hy,Height/2f);
         Center=new Vector2(Mathf.Clamp(Center.X,limx,Width-limx),Mathf.Clamp(Center.Y,limy,Height-limy));
-        Camera.RotationDegrees=new Vector3(-Tilt,0,0);
-        Camera.Position=new Vector3(Center.X,15000*_sin,Center.Y+15000*_cos);
-        Camera.Size=ScreenH*Apron/Zoom;
+        _panDirection=Vector2.Zero;
         Dirty=true;
     }
 
@@ -174,6 +174,7 @@ public sealed class WarTable
     {
         Center-=new Vector2(screenDelta.X/Zoom,screenDelta.Y/(Zoom*_sin));
         Orient();
+        _panDirection=-screenDelta;
     }
     public void ScaleAt(Vector2 cursor,float multiplier)
     {
@@ -347,15 +348,27 @@ public sealed class WarTable
     {
         if(!Dirty)return;
         if(!NeedsRender()){Dirty=false;return;}
-        _capturedCenter=Center;_capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
+        _capturedCenter=Center;
+        if(Software && !_repaint && _panDirection!=Vector2.Zero && _capturedZoom==Zoom)
+        {
+            // During a pan spend most of the off-screen pixels ahead of the
+            // camera. Source still addresses the exact requested world center.
+            Vector2 line=_panDirection.Normalized();
+            float travel=(Apron-1)*.42f/Zoom;
+            _capturedCenter+=new Vector2(line.X*ScreenW,line.Y*ScreenH/_sin)*travel;
+        }
+        Camera.RotationDegrees=new Vector3(-Tilt,0,0);
+        Camera.Position=new Vector3(_capturedCenter.X,15000*_sin,_capturedCenter.Y+15000*_cos);
+        Camera.Size=ScreenH*Apron/Zoom;
+        _capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
         _terrain.SetShaderParameter("magnification",Zoom);
         _terrain.SetShaderParameter("selected",(float)Selected);
         int stride=Zoom switch { <.29f=>64,<.58f=>32,<1.15f=>16,<2.35f=>8,<4.6f=>4,_=>2 };
         if(Quality==0)stride*=2;
-        int tx0=Math.Max(0,(int)Math.Floor((Center.X-805*Apron/Zoom)/Cell));
-        int tx1=Math.Min(15,(int)Math.Floor((Center.X+805*Apron/Zoom)/Cell));
-        int ty0=Math.Max(0,(int)Math.Floor((Center.Y-452*Apron/(Zoom*_sin)-40)/Cell));
-        int ty1=Math.Min(8,(int)Math.Floor((Center.Y+452*Apron/(Zoom*_sin)+64)/Cell));
+        int tx0=Math.Max(0,(int)Math.Floor((_capturedCenter.X-805*Apron/Zoom)/Cell));
+        int tx1=Math.Min(15,(int)Math.Floor((_capturedCenter.X+805*Apron/Zoom)/Cell));
+        int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y-452*Apron/(Zoom*_sin)-40)/Cell));
+        int ty1=Math.Min(8,(int)Math.Floor((_capturedCenter.Y+452*Apron/(Zoom*_sin)+64)/Cell));
         foreach(var key in _visible)
         {
             var (x,y,d)=key;

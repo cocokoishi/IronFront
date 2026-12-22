@@ -18,7 +18,8 @@ public partial class IronFront
         foreach(var b in _labels)if(b.Intersects(area))return false;
         _labels.Add(area);return true;
     }
-    private Rect2 VisibleMap=>UseChart?new(-280,-166,2160,1232):_atlasOnly?new(-35,-35,1670,970):new(-30,50,1660,827);
+    private Rect2 VisibleMap=>UseChart?new(_startOffset-new Vector2(280,166),new Vector2(2160,1232)):
+        _atlasOnly?new(-35,-35,1670,970):new(-30,50,1660,827);
     private Vector2 Geo(float lon,float lat)
     {
         float x=(lon+180)*Width/360,y=(84-lat)*32;

@@ -131,6 +131,32 @@ public partial class IronFront
         Step("reopen article",()=>{Check(_modal=="article");Tap("已阅");});
         Step("map",()=>Press(Key.Escape));
         Vector2 originalBerlin=default;
+        Vector2 longPan=new(340,-81);
+        int panRender=0;
+        void VerifyLens()
+        {
+            int id=Find("柏林");
+            var place=Map[id];
+            var position=new Vector3(place.X,_map.Elevation(place.X,place.Y),place.Y);
+            var source=_map.Source;
+            var screen=(_map.Camera.UnprojectPosition(position)-source.Position)/source.Size*Full.Size;
+            Check(screen.DistanceTo(_map.Project(id))<1,"Visible terrain moved away from the projected capital");
+            var unit=Side.Armies.First(a=>a.At==id);
+            var marker=_hits.First(h=>h.Label==unit.Name && h.Rect.Position.Y<700);
+            Check(Math.Abs(marker.Rect.GetCenter().X-screen.X)<1.3,"Pan cache moved a selectable counter");
+        }
+        Step("move beyond cached terrain",()=>_map.Pan(longPan));
+        Step("3D camera alignment",()=>
+        {
+            VerifyLens();panRender=_map.DrawCount;
+            _map.Pan(new Vector2(55,0));
+        });
+        Step("continued camera alignment",()=>
+        {
+            VerifyLens();
+            if(_map.Software)Check(panRender==_map.DrawCount,"Unnecessary 3D refresh");
+            _map.Pan(-longPan-new Vector2(55,0));
+        });
         var movement=new Vector2(83,48);
         Step("drag 3D camera",()=>
         {

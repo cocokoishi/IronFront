@@ -22,7 +22,7 @@ public partial class IronFront
     private SubViewport _chartBuffer=null!;
     private Node2D _chart=null!;
     private Vector2 _chartCenter;
-    private Vector2 _chartOffset;
+    private Vector2 _chartOffset,_startOffset;
     private int _chartRevision=-1;
     private float _chartZoom;
     private readonly List<Hit> _chartHits=[];
@@ -98,7 +98,14 @@ public partial class IronFront
            Math.Abs(_chartOffset.X)<222 && Math.Abs(_chartOffset.Y)<124)return;
         _chartZoom=_map.Zoom;
         _chartRevision=_map.DrawCount;
-        _chartCenter=_map.Center;_chartOffset=Vector2.Zero;
+        _chartCenter=_map.CapturedCenter;
+        _chartOffset=_map.Project(_chartCenter.X,_chartCenter.Y,0)-WarTable.ScreenMid;
+        if(Math.Abs(_chartOffset.X)>=222 || Math.Abs(_chartOffset.Y)>=124)
+        {
+            _chartCenter=_map.Center;_chartOffset=Vector2.Zero;
+        }
+        _startOffset=_chartOffset;
+        _chart.Position=ChartMargin-_startOffset;
         _chartBuffer.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
         _chart.QueueRedraw();
     }
@@ -108,9 +115,11 @@ public partial class IronFront
         _targets=_chartHits;_chartHits.Clear();
         _pen=_chart;
         var original=_map.Source;
-        Vector2 extra=original.Size/Full.Size*ChartMargin;
-        _chart.DrawTextureRectRegion(_map.Texture,new(-ChartMargin,new(ChartWidth,ChartHeight)),
-            new(original.Position-extra,original.Size+2*extra));
+        Vector2 start=_startOffset-ChartMargin;
+        var size=new Vector2(ChartWidth,ChartHeight);
+        var ratio=original.Size/Full.Size;
+        _chart.DrawTextureRectRegion(_map.Texture,new(start,size),
+            new(original.Position+ratio*start,size*ratio));
         DrawCartography();
         _pen=this;
         TranslateHits();
@@ -120,7 +129,7 @@ public partial class IronFront
     {
         _mapHits.Clear();
         foreach(var hit in _chartHits)
-            _mapHits.Add(hit with {Rect=new Rect2(hit.Rect.Position+_chartOffset,hit.Rect.Size)});
+            _mapHits.Add(hit with {Rect=new Rect2(hit.Rect.Position+(_chartOffset-_startOffset),hit.Rect.Size)});
     }
     private void MapChanged()
     {
