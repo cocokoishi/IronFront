@@ -221,9 +221,14 @@ public sealed partial class Simulation
             weighted+=a.Supply*a.Divisions;
             divs+=a.Divisions;
             bool quiet=D-a.LastMoved>8;
+            var commander=Commander(c,a);
             double recovery=(.008+.01*c.Training)*a.Supply*(quiet?1:.44);
+            if(commander?.Trait=="reserve")recovery*=1.22;
+            if(commander?.Using("rally",D)==true)recovery*=1.7;
+            if(a.To>0 && commander?.Using("march",D)==true)recovery-=.012;
             a.Org=Limit(a.Org+recovery-(a.Supply<.33?.012:0),.04,1);
-            a.Dig=Limit(a.Dig+(quiet?.022:-.04));
+            double dig=.022*(commander?.Trait=="fort"?1.4:1)*(commander?.Using("stand",D)==true?2:1);
+            a.Dig=Limit(a.Dig+(quiet && a.To==0?dig:-.04));
             if(a.Strength>=.998 || c.Reserves<=0 || c.Guns<1)continue;
             double complement=a.Divisions*Army.Size(a.Type);
             double room=(1-a.Strength)*complement;

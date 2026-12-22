@@ -70,14 +70,15 @@ public sealed partial class Desk
         ["时间"]=["observe","tag TAG","step [天数]","until YYYY-MM-DD","next [重要度] [最多天数]","new [seed] [TAG]","saves","save [名称]","load [名称]","check"],
         ["内政"]=["agenda","decide ID a|b","focus [ID|cancel]","tech","research ID","cancel research ID","law economy|draft 等级","doctrine 机动|筑垒|纵深|制海|步兵|游击","production [步兵% 装甲% 运输% 战机%]","industry","build 类型 地块 [数目]","cancel build 序号","prioritize 序号","train 编制 [师数] [地块]","cancel train 序号","suppliers oil|steel|rubber","corridors [TAG|all]","trade TAG oil|steel|rubber 数量","aid TAG 物资 数量","deals","cancel deal 序号"],
         ["外交"]=["improve TAG","guarantee TAG","ally TAG","access TAG","pact TAG","justify TAG","declare TAG","peace TAG","embargo TAG","cancel justify TAG","leave"],
-        ["军事"]=["armies [TAG]","move 军号 地块","attack 军号 地块","front 军号 地块","plan 军号 地块","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 地块|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [地块]","navy escort|raid|supremacy|reserve [海区|地块]","seas [海区]","searoute 起点 终点 [TAG]","delegate [on|off]","ai [TAG]"],
+        ["指挥"]=["leaders [TAG]","leader 军官号 [TAG]","assign 军号列表 军官号","unassign 军号列表","promote 军官号","ability 军官号 march|stand|assault|rally","abilities","group 军官号 指令 [地块]","order 军号列表 指令 [地块]","line 军号列表 起点 终点","stance 军号列表 rapid|balanced|cautious","rename 军号 新名","unit 军号","cp 数量"],
+        ["军事"]= ["armies [TAG]","move 军号 地块","attack 军号 地块","front 军号 地块","plan 军号 地块","execute 军号","land 军号 敌港","hold 军号","auto 军号","split 军号","merge 军号 军号","priority 地块|off","posture rapid|balanced|hold|cautious","air support|superiority|bomb|reserve [地块]","navy escort|raid|supremacy|reserve [海区|地块]","seas [海区]","searoute 起点 终点 [TAG]","delegate [on|off]","ai [TAG]"],
         ["沙盒"]=["annex TAG [目标接收国]","release TAG","setcontroller TAG 地块","add_equipment 数量 物资","manpower 数量","pp 数量","xp 数量","st 数量","ws 数量","fuel 数量","research all","instantconstruction","allowdiplo","whitepeace TAG","fow","godmode off"]
     };
     public object Facts(Country c) => new {
         c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
         capitalName=Map[c.Capital].Name,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Policies,c.Technologies,
         territories=Game.Lands(c.Tag).Count,stability=I(c.Stability),support=I(c.Support),pp=I(c.Power),
-        xp=I(c.Experience),manpower=I(c.Reserves),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
+        cp=I(c.CommandPower),xp=I(c.Experience),manpower=I(c.Reserves),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
         readiness=Math.Round(c.Readiness,3),supply=Math.Round(c.Supply,3),casualtyFatigue=Math.Round(c.Fatigue,2),
         c.Economy,c.Conscription,c.Factories,c.Mills,yards=I(c.Yards),c.Production,efficiency=Math.Round(c.Efficiency,3),
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),

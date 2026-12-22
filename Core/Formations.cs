@@ -1,0 +1,150 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    public Result CommandMany(Country c,int[] ids,string command,int target=0,int end=0)
+    {
+        var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
+        if(group.Length==0 || group.Length!=ids.Distinct().Count())return Result.No("请选择本国部队");
+        bool deploy=command=="line";
+        var positions=deploy?DefensiveLine(c,target,end):[];
+        if(deploy && positions.Count<2)return Result.No("防线需要两个不同、由己方或盟友连通的地块");
+        var pending=new List<(Army original,Army order)>();
+        if(deploy)
+        {
+            group=group.OrderBy(a=>Distance(a.At,target)-Distance(a.At,end)).ThenBy(a=>a.Id).ToArray();
+            command="front";
+        }
+        if(command=="execute" && group.Select(a=>a.Executing).Distinct().Count()>1)
+            return Result.No("编组中的计划执行状态不同，请分开下令");
+        // Validate on private drafts. A failed route or missing transport
+        // must never leave half of a selected force executing a new order.
+        foreach(var unit in group)
+        {
+            int goal=target;
+            if(deploy)
+            {
+                int slot=group.Length==1?positions.Count/2:
+                    (int)Math.Round(pending.Count*(positions.Count-1.0)/(group.Length-1));
+                goal=positions[slot];
+            }
+            var draft=unit.Draft();
+            if(command=="move" && goal==unit.At)
+            {
+                ResetOrder(draft);draft.Order="hold";
+            }
+            else
+            {
+                var result=DirectArmy(c,draft,command,goal);
+                if(!result.Ok)return Result.No($"#{unit.Id} {unit.Name} · {result.Message}，未更改编组命令");
+            }
+            pending.Add((unit,draft));
+        }
+        foreach(var (a,b) in pending)a.Accept(b);
+        return Result.Yes($"{pending.Count} 支部队已接令"+(deploy?$" · {At(target)} 至 {At(end)} 防线":target>0?$" → {At(target)}":""));
+    }
+
+    // Trace a land line, preferring border cells when the two endpoints are
+    // both on a frontier. Transport by sea is excluded even between ports.
+    public List<int> DefensiveLine(Country c,int start,int end)
+    {
+        if(start<=0 || end<=0 || start>=Map.Length || end>=Map.Length ||
+            !Friendly(c,start) || !Friendly(c,end))return [];
+        bool Edge(int id)=>Map[id].Adjacent.Any(n=>!Friendly(c,n));
+        bool border=Edge(start) && Edge(end);
+        Dictionary<int,(int parent,double cost)> paths=new() { [start]=(0,0) };
+        var queue=new PriorityQueue<int,(double,int)>();
+        queue.Enqueue(start,(0,start));
+        while(queue.TryDequeue(out int here,out var dist))
+        {
+            if(here==end)
+            {
+                var path=new List<int>();
+                for(int i=end;i!=0;i=paths[i].parent)path.Add(i);
+                path.Reverse();return path;
+            }
+            if(paths[here].cost<dist.Item1)continue;
+            foreach(int next in Map[here].Adjacent)
+            {
+                if(!Friendly(c,next))continue;
+                double cost=dist.Item1+Distance(here,next)*(border && !Edge(next)?2.6:1);
+                if(paths.TryGetValue(next,out var route) && route.cost<=cost)continue;
+                paths[next]=(here,cost);queue.Enqueue(next,(cost,next));
+            }
+        }
+        return [];
+    }
+}
+
+public sealed partial class Desk
+{
+    private int[] ListOfUnits(int arg)
+    {
+        if(Key(arg)=="all")return Me.Armies.Select(a=>a.Id).ToArray();
+        var parts=Arg(arg).Replace('，',',').Split(',');
+        int[] ids=new int[parts.Length];
+        for(int i=0;i<ids.Length;i++)
+            if(!int.TryParse(parts[i].TrimStart('#'),out ids[i]) || ids[i]<=0)
+                throw new ArgumentException("军号列表使用逗号分隔，例如 1,2,3");
+        return ids.Distinct().ToArray();
+    }
+    private Reply StaffDesk(string verb)
+    {
+        if(verb=="abilities")return Reply.Yes(string.Join("\n",Simulation.Directives.Select(pair=>
+            $"{pair.Key}  {pair.Value.Name} · {pair.Value.Cost} 指挥点 · {pair.Value.Days} 天 · {pair.Value.Effect}")),Simulation.Directives);
+        if(verb is "leader" or "leaders" or "general" or "generals")
+        {
+            bool single=verb is "leader" or "general";
+            int index=single?Number(1,1,12):0;
+            int n=single?2:1;
+            var side=Arg(n)!=""?NationAt(n):Me;
+            var list=side.Officers.Where(o=>index==0 || o.Id==index).Select(o=>new{
+                o.Id,o.Name,o.Rank,o.Merit,o.Required,o.Trait,o.Portrait,o.Capacity,o.Engagements,
+                ability=o.Until>Game.D?o.Ability:"",o.Until,o.Cooldown,traitName=Simulation.Specialties[o.Trait].Name,
+                effect=Simulation.Specialties[o.Trait].Text,divisions=Simulation.Assigned(side,o.Id),
+                units=side.Armies.Where(a=>a.Leader==o.Id).Select(a=>a.Id).ToArray()}).ToArray();
+            return Reply.Yes($"{side.Name}  指挥点 {side.CommandPower:0.0}\n"+string.Join("\n",list.Select(o=>
+                $"#{o.Id} {o.Name} · {o.Rank} 级 {o.traitName} · {o.divisions}/{o.Capacity} 师 · 战功 {o.Merit:0}"+
+                (single?$"\n{o.effect}\n下辖军号 {string.Join(',',o.units)}":""))),new {side.Tag,side.CommandPower,officers=list});
+        }
+        var c=Me;
+        switch(verb)
+        {
+            case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
+            case "promote":return Game.Promote(c,Number(1,1,12));
+            case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
+            case "line":return Game.CommandMany(c,ListOfUnits(1),"line",Loc(2),Loc(3));
+            case "order" or "group":
+                int captain=verb=="group"?Number(1,1,12):0;
+                var ids=captain>0?c.Armies.Where(a=>a.Leader==captain).Select(a=>a.Id).ToArray():ListOfUnits(1);
+                var kind=One(2,"move","attack","land","front","plan","hold","stop","auto","execute","line");
+                return Game.CommandMany(c,ids,kind,kind is "auto" or "hold" or "stop" or "execute"?0:Loc(3),kind=="line"?Loc(4):0);
+            case "stance":
+                var units=ListOfUnits(1);
+                string stance=One(2,"rapid","balanced","cautious");
+                var forces=c.Armies.Where(a=>units.Contains(a.Id)).ToArray();
+                if(forces.Length!=units.Length || forces.Length==0)return Reply.No("请选择本国部队");
+                foreach(var army in forces)army.Stance=stance;
+                return Reply.Yes($"已调整 {units.Length} 支部队的进攻姿态");
+            case "unit" or "rename":
+                int id=Number(1,1);
+                var a=c.Armies.Find(a=>a.Id==id);
+                if(a==null)return Reply.No("军号不属于当前政权");
+                if(verb=="rename")
+                {
+                    string name=string.Join(' ',_args.Skip(2)).Trim();
+                    if(name.Length is <1 or >32 || name.Any(char.IsControl))return Reply.No("请输入 1 至 32 字的编制名称");
+                    a.Name=name;
+                }
+                return Reply.Yes($"#{a.Id} {a.Name} · {Map[a.At].Name} · {a.Order} · {a.Divisions} 师\n"+
+                    $"兵力 {a.Strength:P0} 组织度 {a.Org:P0} 补给 {a.Supply:P0} 指挥官 {Simulation.Commander(c,a)?.Name??"未任命"}\n"+
+                    string.Join(" → ",a.Route.Select(i=>Map[i].Name)),a);
+            case "cp" or "command_power":
+                c.CommandPower=Limit(c.CommandPower+Number(1,-100,100,100),0,100);
+                return Reply.Yes($"指挥点 {c.CommandPower:0.0}");
+        }
+        return Reply.No("未知部队指令");
+    }
+}

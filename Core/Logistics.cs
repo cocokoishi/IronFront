@@ -142,6 +142,7 @@ public sealed partial class Simulation
         foreach(var a in c.Armies)
         {
             a.Supply=SupplyAt(c,a.At);
+            if(double.IsFinite(network[a.At]) && Commander(c,a)?.Trait=="supply")a.Supply+=(1-a.Supply)*.20;
             a.Distance=Math.Min(40000,network[a.At]);
             if(!c.AtWar || a.Supply>.5)continue;
             double lack=.5-a.Supply;

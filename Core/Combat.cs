@@ -53,7 +53,7 @@ public sealed partial class Simulation
         int flanks=p.Adjacent.Count(j=>R(j).Control==a.Tag);
         double link=1+Math.Clamp(flanks-1,0,3)*.056;
         double nearby=a.Armies.Where(u=>u.At==from || u.At==to).Sum(UnitWeight);
-        double garrison=b.Armies.Where(u=>u.At==to).Sum(u=>UnitWeight(u)*(.7+u.Dig*.5));
+        double garrison=b.Armies.Where(u=>u.At==to).Sum(u=>UnitWeight(u)*(.7+u.Dig*.5)*DefenseCommand(b,u));
         double defense=Obstacle(a,b,to)*DefendFactor(b,to);
         double assault=AttackFactor(a,b)*WeatherFactor(a,to);
         if(!e.Landing)
@@ -92,6 +92,18 @@ public sealed partial class Simulation
         if(lead.Stance=="rapid")concentration*=1.08;
         if(lead.Stance=="cautious")concentration*=.95;
         e.Weather=Weather(to);e.Supply=attackSupply;e.Terrain=defense;
+        var officer=Commander(a,lead);
+        assault*=AttackCommand(a,lead,e,p);
+        if(officer!=null)
+        {
+            officer.Merit+=1.4;if(e.Begin==D)officer.Engagements++;
+        }
+        foreach(var g in b.Armies)
+        {
+            if(g.At!=to || Commander(b,g) is not {} local)continue;
+            local.Merit+=1.1;
+            if(e.Begin==D)local.Engagements++;
+        }
         e.Attack=left*support*link*concentration*assault*(.33+.67*attackSupply);
         e.Defense=Math.Max(.25,right*defense*reserves*(.46+.54*defenseSupply));
         // Long occupied corridors tie down troops and consume motor transport.
@@ -128,6 +140,8 @@ public sealed partial class Simulation
         double lossB=violence*Limit(Math.Sqrt(ratio)*.93,.36,2.2);
         if(e.Landing)lossA*=1.34;
         if(lead.Stance=="cautious")lossA*=.85;
+        if(officer?.Trait=="scout")lossA*=.95;
+        if(officer?.Using("assault",D)==true){lossA*=1.25;lead.Org=Math.Max(.04,lead.Org-.025);}
         e.LossA+=Suffer(w,a,lossA,from);
         e.LossB+=Suffer(w,b,lossB,to);
         lead.Org=Limit(lead.Org-(.027+.018/Math.Max(.6,ratio)),.03,1);

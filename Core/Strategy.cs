@@ -324,7 +324,7 @@ public sealed partial class Simulation
         {
             c.Armies.Remove(a);
             a.At=rebel.Capital;
-            ResetOrder(a); rebel.Armies.Add(a);
+            ResetOrder(a);PlaceUnderCommand(rebel,a);rebel.Armies.Add(a);
         }
         foreach(var a in c.Armies)if(R(a.At).Control!=c.Tag)a.At=c.Capital;
         UpdateIndustry(c);UpdateIndustry(rebel);

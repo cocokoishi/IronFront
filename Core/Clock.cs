@@ -19,6 +19,7 @@ public sealed partial class Simulation
                 if(!c.Active)continue;
                 EconomyDay(c);
                 Cabinet(c);
+                CommandDay(c);
                 if(AI(c) && Every(c,52))Shopping(c);
             }
             if(D%7==0)Maintenance();

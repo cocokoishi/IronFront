@@ -204,7 +204,7 @@ public sealed partial class Simulation
             {
                 ResetOrder(unit);unit.Org=.4;
                 unit.Name=loser.Name+" · "+unit.Name;
-                victor.Armies.Add(unit);
+                PlaceUnderCommand(victor,unit);victor.Armies.Add(unit);
             }
             victor.Population+=loser.Population;
         }

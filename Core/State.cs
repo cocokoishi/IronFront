@@ -71,6 +71,8 @@ public sealed class Country
     public List<Build> Building = [];
     public List<Recruit> Recruits = [];
     public List<Army> Armies = [];
+    public List<Officer> Officers=[];
+    public double CommandPower=42;
     public List<string> Guarantees = [];
     public List<string> Notes = [];
     public Dictionary<string,double> Trust = [];
@@ -112,11 +114,21 @@ public sealed class Country
 
 public sealed class Army
 {
-    public int Id, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
+    public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
     public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
     public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
     public bool SelectedByAI, Executing;
     public List<int> Route = [];
+    internal Army Draft()
+    {
+        var draft=(Army)MemberwiseClone();draft.Route=[..Route];return draft;
+    }
+    internal void Accept(Army order)
+    {
+        Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
+        Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;
+        To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;
+    }
     [JsonIgnore] public double Men => Divisions * Strength * Size(Type);
     public static int Size(string type) => type switch { "armor"=>12000,"motor"=>13000, "militia"=>8000, "marines"=>10000, _=>14000 };
 }

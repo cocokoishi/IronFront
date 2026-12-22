@@ -155,7 +155,7 @@ public sealed partial class Simulation
         if(n.Tag is "GER" or "ENG") c.Technologies.Add("radio");
         if(n.Tag is "SOV" or "FRA" or "GER") c.Technologies.Add("armor");
         if(n.Tag is "USA" or "ENG" or "JAP") c.Technologies.Add("carrier");
-        return c;
+        Staff(c);return c;
     }
 
     private void InitialForces(Country c)
@@ -203,6 +203,7 @@ public sealed partial class Simulation
         int id=S.NextArmy++;
         var army=new Army { Id=id,Type=kind,Divisions=count,At=at,Name=$"第 {c.Armies.Count+1} {UnitName(kind)}军",
             Org=.55,Strength=1,Experience=c.Training*.28 };
+        PlaceUnderCommand(c,army);
         c.Armies.Add(army);
         return army;
     }
@@ -257,6 +258,11 @@ public sealed partial class Simulation
         S=s;
         if(s.Schema!=2 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
+        foreach(var c in s.Countries.Values.Where(c=>c.Officers.Count==0))
+        {
+            Staff(c);
+            foreach(var army in c.Armies)PlaceUnderCommand(c,army);
+        }
         ValidateReferences();
         Reindex();
         if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();

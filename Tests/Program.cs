@@ -41,6 +41,32 @@ int destination=traveller.To;
 columnCopy.Advance(traveller.Arrive-columnCopy.D);
 Check(traveller.At==destination && traveller.Depart==columnCopy.D && traveller.To!=destination,
     "The first leg and the next departure remain in sync across a mid-march save");
+var staffGame=new Simulation(1936,"GER");
+var staff=new Desk(staffGame);
+var hq=staffGame.Player!;
+Check(staffGame.Active.All(c=>c.Officers.Count==12 && c.Officers.Select(o=>o.Name).Distinct().Count()==12 &&
+    c.Armies.All(a=>Simulation.Commander(c,a)!=null)),"Every deployed army has a named staff officer");
+Check(staff.Run("assign 1,2 1").Ok && !staff.Run("assign 3,4,5 1").Ok && Simulation.Assigned(hq,1)==12,
+    "Officer capacity applies before changing assignments");
+Check(staff.Run("leaders").Ok && staff.Run("group 1 move 马格德堡").Ok &&
+    hq.Armies.Where(a=>a.Leader==1).All(a=>a.Objective==Find("马格德堡")),"Group movement covers the whole command");
+var beforeRejected=staffGame.Serialize();
+Check(!staff.Run("order 1,2 move 巴黎").Ok && !staff.Run("assign 2,99999 3").Ok &&
+    !staff.Run("order 1,99999 hold").Ok && staffGame.Serialize()==beforeRejected,
+    "Failed formations leave all assignments and movement orders untouched");
+double basePace=staffGame.Pace(hq,hq.Armies[0],Find("马格德堡"));
+Check(staff.Run("ability 1 march").Ok && Math.Abs(hq.CommandPower-27)<.001 &&
+    staffGame.Pace(hq,hq.Armies[0],Find("马格德堡"))>basePace*1.4 &&
+    !staff.Run("ability 1 stand").Ok && !staff.Run("unassign 2").Ok,"Command costs, march speed and cooldown");
+Check(staff.Run("line 3,4 布雷斯劳 德累斯顿").Ok && hq.Armies[2].Front!=hq.Armies[3].Front &&
+    staff.Run("stance 3,4 cautious").Ok,"Frontline orders distribute units across connected territory");
+var resumedStaff=Simulation.Deserialize(staffGame.Serialize());
+resumedStaff.Advance(12);
+Check(resumedStaff.Player!.Officers[0].Until==resumedStaff.D && !resumedStaff.Player.Officers[0].Using("march",resumedStaff.D)
+    && !resumedStaff.Invoke(resumedStaff.Player,1,"march").Ok,"Temporary orders expire at the same boundary after reload");
+hq.Officers[2].Merit=hq.Officers[2].Required;
+Check(staff.Run("promote 3").Ok && hq.Officers[2].Rank==3 && hq.CommandPower==7 && !staff.Run("promote 3").Ok,
+    "Promotions consume both campaign merit and command points");
 var localMap=new Desk(baseline);
 Check(new[]{"district 河北","tiles 江苏","neighbors 卢沟桥","border CHI EHB","distance 南京 上海","tile 通县"}
     .All(c=>localMap.Run(c).Ok),"Political and tactical queries share the map");

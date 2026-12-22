@@ -107,6 +107,9 @@ public sealed partial class Desk
                     return Game.Annex(winner,NationAt(1));
                 case "release":return Game.Release(Me,NationAt(1));
                 case "setcontroller" or "setowner":return Game.SetArea(NationAt(1),Loc(2),verb=="setowner");
+                case "leaders" or "generals" or "leader" or "general" or "assign" or "unassign" or "promote"
+                    or "ability" or "abilities" or "group" or "order" or "line" or "stance" or "rename"
+                    or "unit" or "cp" or "command_power":return StaffDesk(verb);
                 case "move" or "attack" or "front" or "plan" or "land":return Game.Direct(Me,Number(1,1),verb,Loc(2));
                 case "execute" or "auto" or "stop" or "hold":return Game.Direct(Me,Number(1,1),verb);
                 case "split":return Game.Split(Me,Number(1,1));

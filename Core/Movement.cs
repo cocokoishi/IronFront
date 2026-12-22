@@ -65,6 +65,10 @@ public sealed partial class Simulation
     {
         var a=c.Armies.Find(x=>x.Id==armyId);
         if(a==null)return Result.No("部队不存在或不归当前国家指挥");
+        return DirectArmy(c,a,instruction,at);
+    }
+    private Result DirectArmy(Country c,Army a,string instruction,int at)
+    {
         if(instruction is "hold" or "auto" or "stop")
         {
             ResetOrder(a);a.Order=instruction=="auto"?"auto":"hold";
@@ -106,7 +110,7 @@ public sealed partial class Simulation
         var route=Route(c,a.At,at,hostile);
         if(route.Count==0)
         {
-            if(hostile && Map[at].Port && Map[a.At].Port)return Direct(c,a.Id,"land",at);
+            if(hostile && Map[at].Port && Map[a.At].Port)return DirectArmy(c,a,"land",at);
             return Result.No("没有连续的友方路线，不能穿越中立国或跳过敌军防线");
         }
         ResetOrder(a);
@@ -125,7 +129,7 @@ public sealed partial class Simulation
         if(a==null || a.Divisions<2 || a.To!=0)return Result.No("至少两个师，且须停止移动");
         var b=Raise(c,a.Type,a.Divisions/2,a.At);
         a.Divisions-=b.Divisions;
-        b.Org=a.Org;b.Strength=a.Strength;b.Experience=a.Experience;b.Supply=a.Supply;b.Order="hold";
+        b.Leader=a.Leader;b.Org=a.Org;b.Strength=a.Strength;b.Experience=a.Experience;b.Supply=a.Supply;b.Order="hold";
         return Result.Yes($"组建新部队 #{b.Id}");
     }
     public Result Merge(Country c,int first,int second)
@@ -133,6 +137,8 @@ public sealed partial class Simulation
         var a=c.Armies.Find(a=>a.Id==first);var b=c.Armies.Find(a=>a.Id==second);
         if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0)
             return Result.No("部队须同地、同类、停止移动且合计不超过 24 师");
+        if(a.Leader!=b.Leader && Commander(c,a) is {} officer && Assigned(c,a.Leader)+b.Divisions>officer.Capacity)
+            return Result.No("合并会超出指挥官的带兵上限");
         double prop=b.Divisions/(double)(b.Divisions+a.Divisions);
         a.Experience+=(b.Experience-a.Experience)*prop;a.Org+=(b.Org-a.Org)*prop;
         a.Strength+=(b.Strength-a.Strength)*prop;a.Divisions+=b.Divisions;
@@ -188,7 +194,7 @@ public sealed partial class Simulation
             {
                 ResetOrder(a);continue;
             }
-            double speed=(a.Type is "armor" or "motor"?47:31)*(c.Has("motorpool")?1.15:1)*Limit(a.Supply,.45);
+            double speed=Pace(c,a,next);
             int days=water?(int)(SailingKm(c,a.At,next)/370)+3:(int)Math.Ceiling(RoadCost(a.At,next)/speed);
             a.To=next;a.From=a.At;a.Depart=D;a.Arrive=D+Math.Clamp(days,1,95);
         }
