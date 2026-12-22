@@ -44,3 +44,7 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 [NOAA ETOPO1 Ice Surface](https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO1/tiled/) 采用格网点配准的 1 弧分双字节公开高程数据。[NOAA 对公有领域数据的说明](https://www.ngdc.noaa.gov/mgg/global/dem_faq.html)适用于本数据集。原始资料请参见 Amante & Eakins (2009), ETOPO1 1 Arc-Minute Global Relief Model, [doi:10.7289/V5C8276M](https://doi.org/10.7289/V5C8276M)。
 
 运行 `python3 Tools/elevation.py` 可单独重建 Assets/Map/Height.bin。对每个顶点周围 5 × 5 个高程样本取平均并用 25 米为单位量化。地形纵向夸张便于用户在战略尺度分辨山脉。亚海平面地表按海平面处理，沿海的极小地块受战略地图分辨率限制。
+
+## 音乐和音效
+
+配乐《站台夜班》（Night Platform）和来电、按钮、时钟音效使用 Tools/score.py 中的原创旋律和合成器生成，不依赖任何采样库。安装 NumPy、SciPy 和含 libvorbis 的 FFmpeg 后执行 `python3 Tools/score.py` 可重建 Assets/Audio 目录内的声音。
