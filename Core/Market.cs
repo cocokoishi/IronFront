@@ -13,6 +13,7 @@ public sealed partial class Simulation
         exporter.Hostile(buyer.Tag) || exporter.Opinion(buyer.Tag)<-77 ||
         (buyer.Embargoed && (exporter.Bloc=="同盟" || exporter.Tag is "USA" or "INS" or "HOL")) ||
         (exporter.AtWar && exporter.Rivals.Any(t=>C(t).Bloc!="" && C(t).Bloc==buyer.Bloc));
+    public double Offers(Country seller,string item) => Math.Max(0,Offered(seller,item));
     private double Offered(Country seller,string item) =>
         Extraction(seller,item)-Demand(seller,item)-S.Agreements.Where(r=>r.Kind=="trade" && r.B==seller.Tag && r.Goods==item).Sum(r=>r.Amount);
     public static double SlotCost(string item,double amount) => Math.Ceiling(amount/(item=="rubber"?4:8));

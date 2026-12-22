@@ -90,7 +90,7 @@ public partial class IronFront
     }
     private void Advisories(Country p)
     {
-        float x=223;
+        float x=_panel==""?223:475;
         void Tag(string icon,string title,string hint,Action click,bool urgent=false)
         {
             float w=36+Measure(_zh,15,title)+13;

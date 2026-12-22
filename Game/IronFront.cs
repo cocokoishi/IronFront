@@ -11,14 +11,14 @@ public partial class IronFront : Control
     private enum Screen { Title, Setup, Campaign, Preparing }
     private Screen _screen=Screen.Title;
     private string _modal="",_panel="",_foreign="POL",_pickedTag="GER",_order="",_category="",_build="arms",_recruit="infantry";
-    private string _goods="oil",_source="ROM",_slot="",_search="",_notice="",_consoleOutput="",_returnTo="";
+    private string _goods="oil",_source="ROM",_slot="",_notice="",_consoleOutput="",_returnTo="";
     private int _frame,_seed=1936,_era,_area,_army,_article,_issue,_tab,_page,_offset,_countryPage,_modalPage,_clockSpeed=2;
     private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
     private int[] _mix=[40,20,20,20];
-    private bool _paused=true,_moving,_moved,_overMap,_bench,_guide=true,_showNames=true,_showTroops=true;
+    private bool _paused=true,_moving,_moved,_overMap,_bench,_showNames=true,_showTroops=true;
     private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_toastShown,_resume;
     private double _ticks,_now,_notifyEnd,_hoverSince,_lastRefresh;
-    private Vector2 _dragAt,_initialPointer;
+    private Vector2 _dragAt;
     private string[] _args=[];
     private readonly Stopwatch _timer=new();
     private Task<Simulation>? _creating;
@@ -158,7 +158,12 @@ public partial class IronFront : Control
         _map.Focus(target==0?Side.Capital:target,float.Parse(Opt("zoom",z.ToString(CultureInfo.InvariantCulture))),new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
-        if(Has("panel"))Panel(Opt("panel"));
+        if(Has("panel"))
+        {
+            Panel(Opt("panel"));
+            if(_panel=="army" && Side.Armies.Count>0)_army=Side.Armies[0].Id;
+            _tab=int.Parse(Opt("tab","0"));
+        }
         if(Has("overlay"))Modal(Opt("overlay"));
         if(Has("article"))OpenArticle(S.News.Last().Id);
         if(Has("cmd"))

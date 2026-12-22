@@ -103,6 +103,10 @@ public sealed partial class Simulation
         C("ETH").Rivals.Add("ITA");
         C("ITA").FirstWar=C("ETH").FirstWar=0;
         S.Wars.Add(new War { Id=S.NextWar++,A="ITA",B="ETH",Start=0,Reason="意埃战争",Type="land",Surprise=.12 });
+        foreach(var c in Active)
+        {
+            c.FactoryFlow=MillRate(c);c.Consumption=Burn(c);c.OilFlow=Extraction(c,"oil")-c.Consumption;
+        }
         Switch(player);
         MonthlyRecord();
         S.News.Add(new Notice { Id=S.NextNotice++,Day=0,Category="国际",Topic="opening",Severity=2,Photo=0,

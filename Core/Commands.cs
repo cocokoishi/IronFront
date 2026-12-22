@@ -79,6 +79,9 @@ public sealed partial class Desk
                     if(Me.Experience<20)return Reply.No("更换学说需要 20 陆军经验");
                     Me.Experience-=20;Me.Doctrine=doctrine;return Reply.Yes("采用学说 · "+doctrine);
                 case "cancel":return CancelOrder();
+                case "prioritize":
+                    var jobs=Me.Building; int position=Number(1,1,jobs.Count)-1; var job=jobs[position];
+                    jobs.RemoveAt(position); jobs.Insert(0,job);return Reply.Yes("工程已调至队首");
                 case "trade":return Game.Buy(Me,NationAt(1),Key(2),Number(3,1,200));
                 case "aid" or "lendlease":return Game.Lend(Me,NationAt(1),Key(2),Number(3,1,5000));
                 case "embargo":return Game.Embargo(Me,NationAt(1));
