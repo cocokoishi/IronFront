@@ -137,7 +137,7 @@ public partial class IronFront
         {
             int id=Find("柏林");
             var place=Map[id];
-            var position=new Vector3(place.X,_map.Elevation(place.X,place.Y),place.Y);
+            var position=new Vector3(place.X,_map.Ground(place.X,place.Y),place.Y);
             var source=_map.Source;
             var screen=(_map.Camera.UnprojectPosition(position)-source.Position)/source.Size*Full.Size;
             Check(screen.DistanceTo(_map.Project(id))<1,"Visible terrain moved away from the projected capital");
@@ -156,6 +156,45 @@ public partial class IronFront
             VerifyLens();
             if(_map.Software)Check(panRender==_map.DrawCount,"Unnecessary 3D refresh");
             _map.Pan(-longPan-new Vector2(55,0));
+        });
+        Vector2 oldCenter=default;
+        Step("switch to perspective",()=>
+        {
+            oldCenter=_map.Center;
+            _map.Tilt=34;_map.Yaw=-27;_map.Focus(Find("柏林"),8.6f);
+        });
+        Step("perspective picking and depth",()=>
+        {
+            VerifyLens();
+            Check(_map.Camera.Projection==Camera3D.ProjectionType.Perspective,"No perspective");
+            var axis=Vector2.Down.Rotated(-Mathf.DegToRad(_map.Yaw));
+            var cross=axis.Orthogonal()*7;
+            float Span(Vector2 mid)=>_map.Project(mid.X-cross.X,mid.Y-cross.Y,0)
+                .DistanceTo(_map.Project(mid.X+cross.X,mid.Y+cross.Y,0));
+            Check(Span(_map.Center+axis*44)>1.35f*Span(_map.Center-axis*44),"Perspective has no foreshortening");
+            int valid=0;
+            foreach(var p in Map.Skip(1))
+            {
+                var s=_map.Project(p.Id);
+                if(!Full.HasPoint(s))continue;
+                var v=new Vector3(p.X,_map.Ground(p.X,p.Y),p.Y);
+                var src=_map.Source;
+                var gpu=(_map.Camera.UnprojectPosition(v)-src.Position)/src.Size*Full.Size;
+                Check(gpu.DistanceTo(s)<1,$"3D marker detached at {p.Name}");
+                if(_map.Pick(s)==p.Id)valid++;
+            }
+            Check(valid>40,"Too few successful map picks");
+            Vector2 grab=new(722,517),drop=new(844,378);
+            var point=_map.Unproject(grab);_map.Drag(grab,drop);
+            Check(_map.Unproject(drop).DistanceTo(point)<.08f,"Drag moved off anchor");
+            Orbit(78,9);
+        });
+        Step("camera after orbit",()=>
+        {
+            Check(_map.Yaw==51 && _map.Tilt==43);
+            int id=Find("柏林");
+            Check(_map.Pick(_map.Project(id))==id);
+            ResetSurvey();_map.Center=oldCenter;_map.Orient();
         });
         var movement=new Vector2(83,48);
         Step("drag 3D camera",()=>

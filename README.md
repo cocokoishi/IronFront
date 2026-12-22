@@ -42,7 +42,7 @@ cd IronFront
 LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 ```
 
-没有独立显卡时可在有桌面的 Linux 机器上使用 Mesa llvmpipe。客户端保留 3D 正交相机、高程网格和模型，软件渲染时复用已绘制的区域。没有显示服务器时可直接启动 CLI。
+没有独立显卡时可在有桌面的 Linux 机器上使用 Mesa llvmpipe。远景使用正交镜头，靠近时转为透视投影。高程网格与立体模型由 Godot 3D 渲染，软件渲染时会复用静止地形。没有显示服务器时可直接启动 CLI。
 
 ## 世界政区图
 
@@ -60,6 +60,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 | 操作 | 按键或鼠标 |
 | --- | --- |
 | 移动、缩放、俯仰 | 拖动或 WASD、滚轮、Q / E |
+| 切换近景、环视、复位 | G、Z / C 或 Shift 加中键拖动、R |
 | 回到首都、查找地区 | Home、F |
 | 轮换地图层 | Tab |
 | 切换中英文国名、纯地图视图 | L、F10 |

@@ -176,7 +176,7 @@ public partial class IronFront
         {
             var middle=header.Center;
             var center=_map.Project(middle.X,middle.Y,_map.Elevation(middle.X,middle.Y));
-            Vector2 Flatten(Vector2 v)=>new(v.X,v.Y*pitch);
+            Vector2 Flatten(Vector2 v){v=v.Rotated(Mathf.DegToRad(_map.Yaw));return new(v.X,v.Y*pitch);}
             Vector2 axis=Flatten(Vector2.Right.Rotated(header.Angle));
             float span=header.Span*_map.Zoom*axis.Length();
             if(span<45 || !VisibleMap.Grow(span*.45f).HasPoint(center))continue;
@@ -196,6 +196,7 @@ public partial class IronFront
             if(width>span*1.1f)continue;
             float gap=Math.Clamp((span-width)/Math.Max(1,title.Length-1),0,fs*(_englishMap?.51f:1.45f));
             float run=width+(title.Length-1)*gap;
+            if(axis.X<0)axis=-axis;
             float rotation=axis.Angle();
             float alpha=themed?.98f:.61f;
             if(header.Detached)alpha*=.83f;

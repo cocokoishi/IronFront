@@ -6,7 +6,7 @@ namespace IronFront.Game;
 public partial class IronFront
 {
     private static readonly string[] Screens=["nation","industry","build","research","military","diplomacy","fleet","wire"];
-    private void CenterOn(int id)=>_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(_panel!=""?889:706,454));
+    private void CenterOn(int id){_flight=null;_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(_panel!=""?889:706,454));}
     private void SetMode(int mode)
     {
         _map.Mode=Math.Clamp(mode,0,WarTable.Modes.Length-1);
@@ -131,9 +131,10 @@ public partial class IronFront
             }
             switch(key.Keycode)
             {
-                case Key.Q:case Key.E:_map.Tilt+=key.Keycode==Key.Q?-5:5;_map.Orient();break;
-                case Key.Home:_map.Focus(Side.Capital);break;
-                case Key.R:_map.Tilt=65;_map.Focus(Side.Capital,1.8f);break;
+                case Key.Q:case Key.E:Orbit(0,key.Keycode==Key.Q?-5:5);break;
+                case Key.G:ToggleGround();break;
+                case Key.Home:CenterOn(Side.Capital);break;
+                case Key.R:ResetSurvey();break;
                 case Key.F:Modal("search");break;
             }
             if(_screen==Screen.Setup)
@@ -174,7 +175,11 @@ public partial class IronFront
             if(_moving && HasMap && _modal=="")
             {
                 if(move.Position.DistanceTo(_dragAt)>4)_moved=true;
-                if(_moved)_map.Pan(move.Relative);
+                if(_moved)
+                {
+                    if(_orbit)Orbit(-move.Relative.X*.25f,move.Relative.Y*.21f);
+                    else _map.Drag(move.Position-move.Relative,move.Position);
+                }
                 return;
             }
             if(_order!="" && Unit!=null)MapChanged();
@@ -228,7 +233,7 @@ public partial class IronFront
             {
                 _countryPage=Math.Max(0,_countryPage+(up?-1:1));RequestRedraw();
             }
-            else if(HasMap)_map.ScaleAt(_pointer,up?1.195f:1/1.195f);
+            else if(HasMap)Dolly(_pointer,up?1.195f:1/1.195f);
             return;
         }
         if(index>=0)
@@ -243,7 +248,8 @@ public partial class IronFront
         if(m.ButtonIndex==MouseButton.Right){Alternate(_map.Pick(m.Position));return;}
         if(m.ButtonIndex is MouseButton.Left or MouseButton.Middle)
         {
-            _moving=true;_moved=false;_dragAt=m.Position;
+            _moving=true;_moved=false;_dragAt=m.Position;_flight=null;
+            _orbit=m.ShiftPressed && m.ButtonIndex==MouseButton.Middle;
         }
     }
     private int _lastPicked;

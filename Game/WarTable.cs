@@ -5,7 +5,7 @@ using static IronFront.Core.Catalog;
 
 namespace IronFront.Game;
 
-// The map is an actual orthographic 3D scene in a separately cached viewport.
+// A survey lens for large areas and an orbiting perspective lens at ground level.
 // The 2D overlay can redraw independently, even on a software-only machine.
 public sealed class WarTable
 {
@@ -23,7 +23,14 @@ public sealed class WarTable
     private readonly Dictionary<string,Color> _tints=[];
     private readonly Dictionary<string,byte> _nationIds=[];
     private readonly HashSet<(int,int,int)> _visible=[];
-    private float _sin,_cos;
+    private float _sin,_cos,_sway,_heading=1,_inverseDistance,_capturedYaw;
+    private bool _capturedPerspective;
+    public float Yaw;
+    public bool Flat;
+    public bool Perspective=>_inverseDistance>0;
+    public float EyeDistance=>Perspective?1/_inverseDistance:15000;
+    private Vector2 Eye(Vector2 v)=>new(v.X*_heading-v.Y*_sway,v.Y*_heading+v.X*_sway);
+    private Vector2 World(Vector2 v)=>new(v.X*_heading+v.Y*_sway,v.Y*_heading-v.X*_sway);
     private Vector2 _capturedCenter;
     public Vector2 CapturedCenter=>_capturedCenter;
     private float _capturedZoom, _capturedTilt;
@@ -38,7 +45,7 @@ public sealed class WarTable
         get
         {
             float scale=View.Size.X/(ScreenW*Apron);
-            var offset=(Center-_capturedCenter)*(_capturedZoom*scale);
+            var offset=Eye(Center-_capturedCenter)*(_capturedZoom*scale);
             offset.Y*=_sin;
             var size=new Vector2(ScreenW,ScreenH)*(scale*_capturedZoom/Zoom);
             return new Rect2((Vector2)View.Size*.5f+offset-size*.5f,size);
@@ -47,6 +54,8 @@ public sealed class WarTable
     public bool NeedsRender()
     {
         if(!Software || _repaint || _capturedZoom<=0 || _capturedTilt!=Tilt || Selected!=_capturedSelection)return true;
+        if(_capturedYaw!=Yaw || _capturedPerspective!=Perspective)return true;
+        if(Perspective && (_capturedCenter!=Center || _capturedZoom!=Zoom))return true;
         var rect=Source;
         return rect.Position.X<0 || rect.Position.Y<0 || rect.End.X>View.Size.X || rect.End.Y>View.Size.Y ||
             Zoom/_capturedZoom>1.22f || Zoom/_capturedZoom<.83f;
@@ -149,58 +158,130 @@ public sealed class WarTable
     {
         Quality=Math.Clamp(level,0,2);
         View.Size=Quality switch {0=>new Vector2I(1184,666),1=>new Vector2I(1600,900),_=>new Vector2I(2048,1152)};
-        Invalidate();
+        Orient();Invalidate();
     }
+    private Vector2 Relative(Vector2 screen,float height)
+    {
+        // Invert the same view matrix used by both Godot cameras, on a plane
+        // at the supplied height. The parallel case has inverse distance 0.
+        var v=(screen-ScreenMid)/Zoom;
+        float q=v.Y*_inverseDistance;
+        float z=(v.Y+height*(_cos-q*_sin))/Math.Max(.025f,_sin+q*_cos);
+        return World(new(v.X*(1-(z*_cos+height*_sin)*_inverseDistance),z));
+    }
+
     public void Orient()
     {
         Zoom=Math.Clamp(Zoom,.197f,16f);
         Tilt=Math.Clamp(Tilt,30,89);
+        Yaw=Mathf.Wrap(Yaw,-180,180);
         _sin=Mathf.Sin(Mathf.DegToRad(Tilt));
         _cos=Mathf.Cos(Mathf.DegToRad(Tilt));
-        float hx=ScreenW/(2*Zoom),hy=ScreenH/(2*Zoom*_sin);
-        float limx=Math.Min(hx,Width/2f),limy=Math.Min(hy,Height/2f);
-        Center=new Vector2(Mathf.Clamp(Center.X,limx,Width-limx),Mathf.Clamp(Center.Y,limy,Height-limy));
+        _sway=Mathf.Sin(Mathf.DegToRad(Yaw));
+        _heading=Mathf.Cos(Mathf.DegToRad(Yaw));
+        float f=Flat?0:.312f*Mathf.SmoothStep(2.4f,5.8f,Zoom);
+        _inverseDistance=f<.008f?0:f*Zoom/450;
+        Stride=(Zoom switch { <.29f=>64,<.58f=>32,<1.15f=>16,<2.35f=>8,<4.6f=>4,_=>2 })*(Quality==0?2:1);
+        var bounds=Coverage(1);
+        Vector2 lower=-bounds.Position,upper=new Vector2(Width,Height)-bounds.End;
+        Center=new(lower.X<upper.X?Math.Clamp(Center.X,lower.X,upper.X):Width*.5f,
+                   lower.Y<upper.Y?Math.Clamp(Center.Y,lower.Y,upper.Y):Height*.5f);
         _panDirection=Vector2.Zero;
         Dirty=true;
+    }
+
+    private Rect2 Coverage(float apron)
+    {
+        var delta=ScreenMid*apron;
+        return new Rect2(Vector2.Zero,Vector2.Zero).Expand(Relative(ScreenMid-delta,0))
+            .Expand(Relative(ScreenMid+delta,0))
+            .Expand(Relative(ScreenMid+new Vector2(delta.X,-delta.Y),0))
+            .Expand(Relative(ScreenMid+new Vector2(-delta.X,delta.Y),0));
+    }
+
+    public void SetLens(Camera3D lens,Vector2 center,float apron=1)
+    {
+        var delta=World(Vector2.Down*(_cos*EyeDistance));
+        lens.Projection=Perspective?Camera3D.ProjectionType.Perspective:Camera3D.ProjectionType.Orthogonal;
+        lens.RotationDegrees=new Vector3(-Tilt,Yaw,0);
+        lens.Position=new Vector3(center.X+delta.X,EyeDistance*_sin,center.Y+delta.Y);
+        lens.Size=ScreenH*apron/Zoom;
+        if(Perspective)lens.Fov=2*Mathf.RadToDeg(Mathf.Atan(450*apron*_inverseDistance/Zoom));
     }
 
     public void Focus(int id,float zoom=1.7f,Vector2? position=null)
     {
         if(id<=0 || id>=Map.Length)return;
-        Zoom=zoom;
         var p=Map[id];
-        var delta=(position??ScreenMid)-ScreenMid;
-        Center=new Vector2(p.X-delta.X/zoom,p.Y-(delta.Y/zoom+Elevation(p.X,p.Y)*_cos)/_sin);
+        FramePoint(new(p.X,p.Y),position??ScreenMid,zoom,Tilt,Yaw);
+    }
+
+    public void FramePoint(Vector2 focus,Vector2 cursor,float zoom,float tilt,float yaw)
+    {
+        Zoom=zoom;Tilt=tilt;Yaw=yaw;Orient();
+        Center=focus-Relative(cursor,Ground(focus.X,focus.Y));
         Orient();
     }
 
     public void Pan(Vector2 screenDelta)
     {
-        Center-=new Vector2(screenDelta.X/Zoom,screenDelta.Y/(Zoom*_sin));
+        Center-=World(new(screenDelta.X/Zoom,screenDelta.Y/(Zoom*_sin)));
         Orient();
         _panDirection=-screenDelta;
     }
-    public void ScaleAt(Vector2 cursor,float multiplier)
+
+    public void Drag(Vector2 start,Vector2 end)
     {
-        var start=Unproject(cursor);
-        Zoom*=multiplier;Orient();
-        Center+=start-Unproject(cursor);Orient();
+        if(!Perspective){Pan(end-start);return;}
+        var anchor=Unproject(start);
+        Center=anchor-Relative(end,Ground(anchor.X,anchor.Y));
+        Orient();
     }
 
-    public Vector2 Project(float x,float y,float height) =>
-        new(ScreenMid.X+(x-Center.X)*Zoom,ScreenMid.Y+((y-Center.Y)*_sin-height*_cos)*Zoom);
+    public void ScaleAt(Vector2 cursor,float multiplier)
+        =>FramePoint(Unproject(cursor),cursor,Zoom*multiplier,Tilt,Yaw);
+
+    public Vector2 Project(float x,float y,float height)
+    {
+        Vector2 eye=Eye(new(x-Center.X,y-Center.Y));
+        float denom=1-(eye.Y*_cos+height*_sin)*_inverseDistance;
+        if(denom<.01f)return new(-100000,-100000);
+        return ScreenMid+new Vector2(eye.X,eye.Y*_sin-height*_cos)*(Zoom/denom);
+    }
+
     public Vector2 Project(int id)
     {
-        var p=Map[id];return Project(p.X,p.Y,Elevation(p.X,p.Y));
+        var p=Map[id];return Project(p.X,p.Y,Ground(p.X,p.Y));
     }
 
     public Vector2 Unproject(Vector2 screen)
     {
-        // Solve the orthographic pick ray against the sampled height field.
-        var v=(screen-ScreenMid)/Zoom;
-        float x=Center.X+v.X, z=Center.Y+v.Y/_sin, y=z;
-        for(int k=0;k<5;k++)y=Mathf.Lerp(y,z+Elevation(x,y)*_cos/_sin,.72f);
-        return new Vector2(x,y);
+        // Follow the ray down to the first triangle under the cursor. Stable
+        // fixed-point iteration is fast on plains. In steep country bracket
+        // from the eye towards sea level to avoid targeting a hidden valley.
+        var origin=Center+Relative(screen,0);
+        var slope=Relative(screen,1)-Relative(screen,0);
+        var p=origin;
+        for(int i=0;i<7;i++)
+        {
+            var next=origin+slope*Ground(p.X,p.Y);
+            if(next.DistanceSquaredTo(p)<.000009f)return next;
+            p=p.Lerp(next,.81f);
+        }
+        float high=35f;
+        for(float low=34;low>=0;low-=1)
+        {
+            p=origin+slope*low;
+            if(Ground(p.X,p.Y)<low){high=low;continue;}
+            for(int n=0;n<10;n++)
+            {
+                float m=(high+low)*.5f;
+                p=origin+slope*m;
+                if(Ground(p.X,p.Y)<m)high=m;else low=m;
+            }
+            return p;
+        }
+        return origin;
     }
 
     public int Pick(Vector2 screen)
@@ -223,6 +304,17 @@ public sealed class WarTable
         float a=Mathf.Lerp(_height[start],_height[start+1],x-ix);
         float b=Mathf.Lerp(_height[start+HeightW],_height[start+HeightW+1],x-ix);
         return Mathf.Lerp(a,b,z-iy)*.135f;
+    }
+    private int Stride=8;
+    // The diagonals match Tile(). Barycentric interpolation puts a soldier's
+    // boots and a city's pick point on the triangles actually drawn at this LOD.
+    public float Ground(float x,float z)
+    {
+        int s=Stride;
+        float a=MathF.Floor(x/s)*s, b=MathF.Floor(z/s)*s;
+        float u=(x-a)/s,v=(z-b)/s;
+        if(u+v<=1)return Elevation(a,b)*(1-u-v)+Elevation(a+s,b)*u+Elevation(a,b+s)*v;
+        return Elevation(a+s,b+s)*(u+v-1)+Elevation(a+s,b)*(1-v)+Elevation(a,b+s)*(1-u);
     }
     public int Altitude(int id)=>(int)(Elevation(Map[id].X,Map[id].Y)*25/.135f);
 
@@ -366,26 +458,25 @@ public sealed class WarTable
         if(!Dirty)return;
         if(!NeedsRender()){Dirty=false;return;}
         _capturedCenter=Center;
-        if(Software && !_repaint && _panDirection!=Vector2.Zero && _capturedZoom==Zoom)
+        if(Software && !Perspective && !_repaint && _panDirection!=Vector2.Zero && _capturedZoom==Zoom)
         {
             // During a pan spend most of the off-screen pixels ahead of the
             // camera. Source still addresses the exact requested world center.
             Vector2 line=_panDirection.Normalized();
             float travel=(Apron-1)*.42f/Zoom;
-            _capturedCenter+=new Vector2(line.X*ScreenW,line.Y*ScreenH/_sin)*travel;
+            _capturedCenter+=World(new(line.X*ScreenW,line.Y*ScreenH/_sin))*travel;
         }
-        Camera.RotationDegrees=new Vector3(-Tilt,0,0);
-        Camera.Position=new Vector3(_capturedCenter.X,15000*_sin,_capturedCenter.Y+15000*_cos);
-        Camera.Size=ScreenH*Apron/Zoom;
+        SetLens(Camera,_capturedCenter,Apron);
+        _capturedYaw=Yaw;_capturedPerspective=Perspective;
         _capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
         _terrain.SetShaderParameter("magnification",Zoom);
         _terrain.SetShaderParameter("selected",(float)Selected);
-        int stride=Zoom switch { <.29f=>64,<.58f=>32,<1.15f=>16,<2.35f=>8,<4.6f=>4,_=>2 };
-        if(Quality==0)stride*=2;
-        int tx0=Math.Max(0,(int)Math.Floor((_capturedCenter.X-805*Apron/Zoom)/Cell));
-        int tx1=Math.Min(15,(int)Math.Floor((_capturedCenter.X+805*Apron/Zoom)/Cell));
-        int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y-452*Apron/(Zoom*_sin)-40)/Cell));
-        int ty1=Math.Min(8,(int)Math.Floor((_capturedCenter.Y+452*Apron/(Zoom*_sin)+64)/Cell));
+        int stride=Stride;
+        var footprint=Coverage(Apron).Grow(66);
+        int tx0=Math.Max(0,(int)Math.Floor((_capturedCenter.X+footprint.Position.X)/Cell));
+        int tx1=Math.Min(15,(int)Math.Floor((_capturedCenter.X+footprint.End.X)/Cell));
+        int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y+footprint.Position.Y)/Cell));
+        int ty1=Math.Min(8,(int)Math.Floor((_capturedCenter.Y+footprint.End.Y)/Cell));
         foreach(var key in _visible)
         {
             var (x,y,d)=key;

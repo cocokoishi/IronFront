@@ -154,18 +154,21 @@ public partial class IronFront
     {
         const int mx=1300,my=700,mw=268,mh=151;
         Right(1564,662,$"×{_map.Zoom:0.0}",16,Gold,_mono,62);
-        var a=_map.Unproject(Vector2.Zero);var b=_map.Unproject(new(1600,900));
-        float x0=mx+Mathf.Clamp(a.X/Width,0,1)*mw,y0=my+Mathf.Clamp(a.Y/Height,0,1)*mh;
-        float x1=mx+Mathf.Clamp(b.X/Width,0,1)*mw,y1=my+Mathf.Clamp(b.Y/Height,0,1)*mh;
-        Frame(x0,y0,x1-x0,y1-y0,Black,3);Frame(x0,y0,x1-x0,y1-y0,White,1.4f);
+        var path=new Vector2[]{Vector2.Zero,new(1600,0),new(1600,900),new(0,900),Vector2.Zero};
+        for(int i=0;i<path.Length;i++)
+        {
+            var p=_map.Unproject(path[i]);
+            path[i]=new(mx+Math.Clamp(p.X/Width,0,1)*mw,my+Math.Clamp(p.Y/Height,0,1)*mh);
+        }
+        _pen.DrawPolyline(path,Black,3.5f,true);_pen.DrawPolyline(path,White,1.45f,true);
     }
     private void MapTools()
     {
         const int mx=1300,my=700,mw=268,mh=151;
         Plate(1284,645,300,225);HitArea(Rect(1284,645,300,225),"");
-        Button(1298,656,38,34,"",()=>_map.ScaleAt(WarTable.ScreenMid,1/1.21f),"缩小",glyph:"minus");
-        Button(1342,656,38,34,"",()=>_map.ScaleAt(WarTable.ScreenMid,1.21f),"放大",glyph:"plus");
-        Button(1386,656,61,34,"俯仰",()=>{_map.Tilt=_map.Tilt<46?60:_map.Tilt<70?84:36;_map.Orient();},"改变相机俯仰角   Q / E",size:15);
+        Button(1298,656,38,34,"",()=>Dolly(WarTable.ScreenMid,1/1.21f),"缩小",glyph:"minus");
+        Button(1342,656,38,34,"",()=>Dolly(WarTable.ScreenMid,1.21f),"放大",glyph:"plus");
+        Button(1386,656,61,34,"3D",ToggleGround,"切换近景   G\n俯仰 Q / E · 环视 Z / C · Shift + 中键拖动\n回到首都并重设朝向   R",_map.Perspective,size:16);
         Button(1453,656,43,34,"",()=>_map.Focus(Side.Capital),"定位首都   Home",glyph:"target");
         if(_miniOwner!=S || _mini==null || _miniChange!=S.Revision)
         {
@@ -188,7 +191,7 @@ public partial class IronFront
         _pen.DrawTextureRect(_mini,Rect(mx,my,mw,mh),false);
         Frame(mx,my,mw,mh,Op(Brass,.84f));
         HitArea(Rect(mx,my,mw,mh),"小地图",()=>{
-            _map.Center=new Vector2((_pointer.X-mx)*Width/mw,(_pointer.Y-my)*Height/mh);
+            _flight=null;_map.Center=new Vector2((_pointer.X-mx)*Width/mw,(_pointer.Y-my)*Height/mh);
             _map.Orient();
         },"点击跳转至世界任意地点");
         float left=555;

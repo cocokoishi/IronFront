@@ -112,7 +112,7 @@ public partial class IronFront : Control
         _paused=true;
         _desk=new Desk(new Simulation(_seed));
         _pickedTag=Game.C(_pickedTag).Active?_pickedTag:"GER";
-        _map.Mode=0;_map.Selected=-1;_map.Tilt=61;
+        _flight=null;_map.Mode=0;_map.Selected=-1;_map.Tilt=61;_map.Yaw=0;
         _map.Recolor(Game);Pick(_pickedTag);
         _countryPage=0;
     }
@@ -167,11 +167,13 @@ public partial class IronFront : Control
         _atlasOnly=initial && Has("atlas");
         _models.Atlas=_atlasOnly;
         _map.Mode=Math.Clamp(int.Parse(Opt("mode","0")),0,WarTable.Modes.Length-1);
-        _map.Tilt=float.Parse(Opt("tilt","65"));
+        _flight=null;_map.Yaw=float.Parse(Opt("yaw","0"));_map.Flat=Has("flat");
         int target=Has("focus")?Find(Opt("focus")):Side.Capital;
         if(target>0 && Has("focus"))_area=target;
         float z=Side.Tag is "SOV" or "CHI" or "USA" or "CAN" or "JAP"?1.05f:1.80f;
-        _map.Focus(target==0?Side.Capital:target,float.Parse(Opt("zoom",z.ToString(CultureInfo.InvariantCulture))),new Vector2(745,430));
+        z=float.Parse(Opt("zoom",Has("tactical")?"9.4":z.ToString(CultureInfo.InvariantCulture)));
+        _map.Tilt=float.Parse(Opt("tilt",(_map.Flat?65:SurveyPitch(z)).ToString(CultureInfo.InvariantCulture)));
+        _map.Focus(target==0?Side.Capital:target,z,new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
         if(initial && Has("panel"))
@@ -398,9 +400,10 @@ public partial class IronFront : Control
         _frame++;
         if(HasMap && _modal=="" && !_input.HasFocus())
         {
+            MoveLens((float)Math.Min(.087,delta));
             Vector2 axis=new((Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0)-(Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0),
                 (Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)-(Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0));
-            if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl))_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));
+            if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
             if(!_paused && _screen==Screen.Campaign)
             {
                 _ticks+=Math.Min(delta,.28)*Rates[_clockSpeed];
