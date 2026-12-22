@@ -16,10 +16,34 @@ public partial class IronFront
     private readonly List<Hit> _mapHits=[],_hudHits=[];
     private bool Buffered=>HasMap && _map.Software && !Has("direct-ui");
 
+    // Text and unit markers share the orthographic projection. Retain them
+    // with the terrain during pans, translating their mouse rectangles by the
+    // same amount. Nothing here changes the simulation or camera transform.
+    private SubViewport _chartBuffer=null!;
+    private Node2D _chart=null!;
+    private Vector2 _chartCenter;
+    private Vector2 _chartOffset;
+    private int _chartRevision=-1;
+    private float _chartZoom;
+    private readonly List<Hit> _chartHits=[];
+    private const int ChartWidth=2048,ChartHeight=1152;
+    private static readonly Vector2 ChartMargin=new(224,126);
+    private bool UseChart=>Buffered && _paused && !Has("direct-chart");
+
     private void CreateCanvas()
     {
         _pen=this;
         _targets=_hits;
+        _chartBuffer=new SubViewport
+        {
+            Name="SurveyBuffer",Disable3D=true,TransparentBg=false,HandleInputLocally=false,
+            Size2DOverride=new(ChartWidth,ChartHeight),Size2DOverrideStretch=true,
+            RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled
+        };
+        AddChild(_chartBuffer);
+        _chart=new Node2D {Name="Cartography",Position=ChartMargin};
+        _chartBuffer.AddChild(_chart);
+        _chart.Draw+=DrawChart;
         _hudBuffer=new SubViewport
         {
             Name="InstrumentBuffer",Disable3D=true,TransparentBg=true,
@@ -33,7 +57,7 @@ public partial class IronFront
         _composite=new TextureRect
         {
             Name="InstrumentDisplay",Size=Full.Size,ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
-            Texture=_hudBuffer.GetTexture(),MouseFilter=MouseFilterEnum.Ignore,Visible=false,
+            TextureFilter=TextureFilterEnum.Nearest,Texture=_hudBuffer.GetTexture(),MouseFilter=MouseFilterEnum.Ignore,Visible=false,
             Material=new CanvasItemMaterial {BlendMode=CanvasItemMaterial.BlendModeEnum.PremultAlpha}
         };
         AddChild(_composite);
@@ -46,19 +70,57 @@ public partial class IronFront
     private void CanvasResized()
     {
         float scale=Math.Clamp(GetViewport().GetFinalTransform().Scale.X,.6f,1.6f);
+        _chartBuffer.Size=new Vector2I(Mathf.RoundToInt(ChartWidth*scale),Mathf.RoundToInt(ChartHeight*scale));
         _hudBuffer.Size=new Vector2I(Mathf.RoundToInt(1600*scale),Mathf.RoundToInt(900*scale));
         RequestRedraw();
     }
     private void RequestRedraw()
     {
+        _chartRevision=-1;
+        RequestInterface();
+    }
+    private void RequestInterface()
+    {
         QueueRedraw();
         if(_hudBuffer==null)return;
         bool use=Buffered;
+        TextureFilter=UseChart?TextureFilterEnum.Nearest:TextureFilterEnum.Linear;
         _composite.Visible=use;_annotations.Visible=use;
         if(!use)return;
         _hudBuffer.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
         _controls.QueueRedraw();
         _annotations.QueueRedraw();
+    }
+    private void CacheChart()
+    {
+        _chartOffset=_map.Project(_chartCenter.X,_chartCenter.Y,0)-WarTable.ScreenMid;
+        if(_chartRevision==_map.DrawCount && _chartZoom==_map.Zoom &&
+           Math.Abs(_chartOffset.X)<222 && Math.Abs(_chartOffset.Y)<124)return;
+        _chartZoom=_map.Zoom;
+        _chartRevision=_map.DrawCount;
+        _chartCenter=_map.Center;_chartOffset=Vector2.Zero;
+        _chartBuffer.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+        _chart.QueueRedraw();
+    }
+    private void DrawChart()
+    {
+        if(!UseChart)return;
+        _targets=_chartHits;_chartHits.Clear();
+        _pen=_chart;
+        var original=_map.Source;
+        Vector2 extra=original.Size/Full.Size*ChartMargin;
+        _chart.DrawTextureRectRegion(_map.Texture,new(-ChartMargin,new(ChartWidth,ChartHeight)),
+            new(original.Position-extra,original.Size+2*extra));
+        DrawCartography();
+        _pen=this;
+        TranslateHits();
+        UpdateTargets();
+    }
+    private void TranslateHits()
+    {
+        _mapHits.Clear();
+        foreach(var hit in _chartHits)
+            _mapHits.Add(hit with {Rect=new Rect2(hit.Rect.Position+_chartOffset,hit.Rect.Size)});
     }
     private void MapChanged()
     {
@@ -79,7 +141,15 @@ public partial class IronFront
         bool buffered=Buffered;
         _targets=buffered?_mapHits:_hits;
         _targets.Clear();
-        if(HasMap)
+        if(UseChart)
+        {
+            CacheChart();
+            var scale=(Vector2)_chartBuffer.Size/new Vector2(ChartWidth,ChartHeight);
+            DrawTextureRectRegion(_chartBuffer.GetTexture(),Full,
+                new((ChartMargin-_chartOffset)*scale,Full.Size*scale));
+            TranslateHits();
+        }
+        else if(HasMap)
         {
             DrawTextureRectRegion(_map.Texture,Full,_map.Source);
             DrawCartography();
@@ -114,7 +184,13 @@ public partial class IronFront
     private void DrawAnnotations()
     {
         _pen=Buffered?_annotations:this;
-        if(_screen==Screen.Campaign && _modal=="")MiniLocator();
+        if(_screen==Screen.Campaign && _modal=="")
+        {
+            MiniLocator();
+            if(UseChart && _hoverIndex>=0 && _hoverIndex<_mapHits.Count)
+                _pen.DrawRect(_mapHits[_hoverIndex].Rect,Gold,false,1.5f);
+            if(UseChart && Unit!=null && _order!="")Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+        }
         if(_toastShown && _now<_notifyEnd)
         {
             float width=Math.Clamp(Measure(_zh,17,_notice)+75,245,850);

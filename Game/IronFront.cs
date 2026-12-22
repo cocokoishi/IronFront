@@ -59,6 +59,8 @@ public partial class IronFront : Control
         GetTree().AutoAcceptQuit=false;
         _args=OS.GetCmdlineUserArgs();
         _bench=Has("bench");
+        OS.LowProcessorUsageMode=!_bench && !Has("capture");
+        OS.LowProcessorUsageModeSleepUsec=8000;
         _seed=int.Parse(Opt("seed","1936"));
         _quality=Math.Clamp(int.Parse(Opt("quality","1")),0,2);
         LoadArt();
@@ -96,7 +98,7 @@ public partial class IronFront : Control
     private void MakeTable()
     {
         if(_map!=null)return;
-        _map=new WarTable(this);
+        _map=new WarTable(_chartBuffer);
         _models=new Miniatures(_map);
         _map.SetQuality(_quality);
     }
@@ -381,7 +383,7 @@ public partial class IronFront : Control
                 }
             }
         }
-        if(_toastShown && _now>=_notifyEnd){_toastShown=false;RequestRedraw();}
+        if(_toastShown && _now>=_notifyEnd){_toastShown=false;MapChanged();}
         if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;MapChanged();}
         Refresh();
         DiagnosticsFrame();

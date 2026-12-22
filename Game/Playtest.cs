@@ -104,6 +104,31 @@ public partial class IronFront
         Step("read",()=>Tap(S.News[0].Title));
         Step("archive back",()=>{Check(_modal=="article");Tap("已阅");});
         Step("map",()=>Press(Key.Escape));
+        Vector2 originalBerlin=default;
+        var movement=new Vector2(83,48);
+        Step("drag 3D camera",()=>
+        {
+            originalBerlin=_map.Project(Find("柏林"));
+            _Input(new InputEventMouseButton {Position=originalBerlin,ButtonIndex=MouseButton.Middle,Pressed=true});
+            _Input(new InputEventMouseMotion {Position=originalBerlin+movement,Relative=movement});
+            _Input(new InputEventMouseButton {Position=originalBerlin+movement,ButtonIndex=MouseButton.Middle,Pressed=false});
+        });
+        Step("pan marker alignment",()=>
+        {
+            var berlin=_map.Project(Find("柏林"));
+            Check(berlin.DistanceTo(originalBerlin+movement)<.2,"Camera did not pan");
+            var u=Side.Armies.First(a=>a.At==Find("柏林"));
+            var marker=_hits.First(h=>h.Label==u.Name && h.Rect.Position.Y<700);
+            Check(Math.Abs(marker.Rect.GetCenter().X-berlin.X)<1.2,"Counter and capital misaligned");
+            Click(berlin,MouseButton.WheelUp);
+        });
+        Step("zoom anchor",()=>
+        {
+            var berlin=_map.Project(Find("柏林"));
+            Check(_map.Pick(berlin)==Find("柏林") && berlin.DistanceTo(originalBerlin+movement)<1,
+                "Zoom moved anchor");
+            Click(berlin,MouseButton.WheelDown);
+        });
         Step("city pick",()=>Click(_map.Project(Find("柏林"))));
         Step("local troops",()=>{Check(_area==Find("柏林"));Tap("驻军");});
         Step("move",()=>{Check(Unit!=null);Tap("移动");});
@@ -123,7 +148,14 @@ public partial class IronFront
         Step("industrial graph",()=>Tap("工业曲线"));
         Step("back",()=>{Check(_yearIndex==3);Back();});
         Step("return",()=>Tap("返回战局"));
-        Step("final state",()=>{Check(_screen==Screen.Campaign && _modal=="");Game.Validate();});
+        GameState? world=null;
+        Step("leave campaign",()=>{Check(_screen==Screen.Campaign && _modal=="");world=S;Press(Key.Escape);});
+        Step("title",()=>Tap("返回主菜单"));
+        Step("keep progress",()=>Tap("直接返回"));
+        Step("try setup",()=>Tap("新建战局"));
+        Step("cancel setup",()=>{Check(_screen==Screen.Setup && S!=world);Press(Key.Escape);});
+        Step("resume",()=>{Check(S==world);Tap("返回当前战局    "+Game.Today);});
+        Step("final state",()=>{Check(_screen==Screen.Campaign && _modal=="" && S==world);Game.Validate();});
     }
 }
 

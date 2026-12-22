@@ -39,7 +39,7 @@ public partial class IronFront
         foreach(var b in _labels)if(b.Intersects(area))return false;
         _labels.Add(area);return true;
     }
-    private static readonly Rect2 VisibleMap=new(-30,50,1660,827);
+    private Rect2 VisibleMap=>UseChart?new(-280,-166,2160,1232):new(-30,50,1660,827);
     private Vector2 Geo(float lon,float lat)
     {
         float x=(lon+180)*Width/360,y=(84-lat)*32;
@@ -72,10 +72,10 @@ public partial class IronFront
                 int size=(int)Mathf.Clamp(fs*Mathf.Sqrt(_map.Zoom/1.6f),13,51);
                 float width=Measure(_bold,size,title)+8;
                 if(!Reserve(Rect(point.X-width*.48f,point.Y-size*.55f,width*.96f,size*1.13f)))continue;
-                DrawSetTransform(point,Mathf.DegToRad(angle));
+                _pen.DrawSetTransform(point,Mathf.DegToRad(angle));
                 CenterText(-width/2,-size*.69f+1.7f,width,title,size,Op(Paper,.46f),_bold);
                 CenterText(-width/2,-size*.69f,width,title,size,Op(Black,.82f),_bold);
-                DrawSetTransform(Vector2.Zero);
+                _pen.DrawSetTransform(Vector2.Zero);
             }
         }
         if(_area>0 && _screen==Screen.Campaign && _panel is "army" or "area" or "build")
@@ -109,7 +109,7 @@ public partial class IronFront
                 float x=here.X,y=here.Y;
                 Dot(x,y,17,Black);Dot(x,y,15,b.Attack>b.Defense?Olive:Rust);
                 Ring(x,y,16,Brass,1.4f);
-                DrawArc(here,13,-Mathf.Pi/2,(float)b.Progress*Mathf.Tau-Mathf.Pi/2,28,Paper,2.8f,true);
+                _pen.DrawArc(here,13,-Mathf.Pi/2,(float)b.Progress*Mathf.Tau-Mathf.Pi/2,28,Paper,2.8f,true);
                 CenterText(x-15,y-9,30,$"{Math.Round(b.Progress*100)}",13,White,_mono);
                 HitArea(Rect(x-17,y-17,34,34),"战斗",()=>Select(b.To),
                     $"{b.Type} · {Map[b.To].Name}\n{b.Attacker} {b.Attack:0.0}  /  {b.Defender} {b.Defense:0.0}\n{b.Weather}  补给 {b.Supply:P0}  进度 {b.Progress:P0}");
@@ -159,7 +159,7 @@ public partial class IronFront
                 Rect2 rect=Rect(x,y,w,h);
                 if(!ours && !Reserve(rect))continue;
                 bool chosen=stack.Any(a=>a.Id==_army);
-                bool hover=rect.HasPoint(_pointer);
+                bool hover=!UseChart && rect.HasPoint(_pointer);
                 var shade=ours?new Color("40534a"):c.Hostile(S.Player)?new Color("673c38"):new Color("354449");
                 Box(x+2,y+3,w,h,Op(Black,.52f));
                 Bevel(x,y,w,h,hover?Steel:shade,chosen||hover?Gold:Black);
@@ -200,8 +200,8 @@ public partial class IronFront
                 if(p.Id>=j || Game.R(p.Id).Rail<3 || Game.R(j).Rail<3)continue;
                 Vector2 a=_map.Project(p.Id),b=_map.Project(j);
                 if(a.DistanceTo(b)>560)continue;
-                DrawLine(a,b,Op(Black,.42f),3,true);
-                DrawDashedLine(a,b,Op(Paper,.64f),1.1f,5,true,true);
+                _pen.DrawLine(a,b,Op(Black,.42f),3,true);
+                _pen.DrawDashedLine(a,b,Op(Paper,.64f),1.1f,5,true,true);
             }
         }
     }
@@ -218,12 +218,12 @@ public partial class IronFront
             float t=i/14f;
             curve[i]=a*(1-t)*(1-t)+mid*2*t*(1-t)+b*t*t;
         }
-        DrawPolyline(curve,Op(Black,.67f),dashed?3:6,true);
+        _pen.DrawPolyline(curve,Op(Black,.67f),dashed?3:6,true);
         if(dashed)
         {
-            for(int i=0;i<14;i+=2)DrawLine(curve[i],curve[i+1],col,2,true);
+            for(int i=0;i<14;i+=2)_pen.DrawLine(curve[i],curve[i+1],col,2,true);
         }
-        else DrawPolyline(curve,col,3.6f,true);
+        else _pen.DrawPolyline(curve,col,3.6f,true);
         var end=(b-curve[12]).Normalized();
         var tip=new Vector2(-end.Y,end.X);
         Tri(b+end*5,b-end*11+tip*7,b-end*11-tip*7,col);
@@ -241,7 +241,7 @@ public partial class IronFront
             if(a.Objective>0 && a.Objective!=a.To)
                 Arrow(_map.Project(a.At),_map.Project(a.Objective),a.Executing?Green:Gold,true);
         }
-        if(Unit!=null && _order!="")Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+        if(!UseChart && Unit!=null && _order!="")Arrow(_map.Project(Unit.At),_pointer,Paper,true);
     }
 }
 

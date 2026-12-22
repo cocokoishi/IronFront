@@ -162,7 +162,7 @@ public partial class IronFront
             if(_lastPicked!=picked || changed || _overMap!=map)
             {
                 _lastPicked=picked;_overMap=map;_hoverSince=_now;
-                if(Buffered && !overUi && _modal=="")MapChanged();else RequestRedraw();
+                if(Buffered && !overUi && _modal=="")MapChanged();else RequestInterface();
                 Input.SetDefaultCursorShape(hovered>=0 && _hits[hovered].Left!=null?
                     Input.CursorShape.PointingHand:_order!="" && map?Input.CursorShape.Cross:Input.CursorShape.Arrow);
             }
@@ -178,6 +178,10 @@ public partial class IronFront
                 if(!_moved && m.ButtonIndex==MouseButton.Left && HasMap && _modal=="")
                 {
                     Select(_map.Pick(_pointer)); Sound("tick");
+                }
+                else if(_moved)
+                {
+                    _lastPicked=_map.Pick(_pointer);_hoverSince=_now;MapChanged();
                 }
             }
             return;
