@@ -15,7 +15,7 @@ import json
 import math
 import numpy as np
 from PIL import Image, ImageDraw
-from scipy.ndimage import distance_transform_edt, map_coordinates
+from scipy.ndimage import distance_transform_edt, map_coordinates, label
 from scipy.spatial import cKDTree
 
 W, H = 8192, 4608
@@ -155,6 +155,10 @@ country[~coast]=0
 ghost=(country==ids['GER']) & ~np.isin(original,[ids[k] for k in ('GER','POL','SOV')])
 country[ghost]=original[ghost]
 country[(original==ids['SOV']) & (country==ids['SOV']) & (np.arange(W)[None,:]<project(22.9,0)[0]) & (np.arange(H)[:,None]>project(0,55.45)[1]) & (np.arange(H)[:,None]<project(0,53.8)[1])]=ids['GER']
+# The lower-detail historical coastline leaves a modern Polish strip on
+# Pomerania and the Oder estuary. Preserve the interwar Polish corridor.
+pomerania=country[project(0,54.93)[1]:project(0,53.44)[1],project(13.78,0)[0]:project(17.61,0)[0]]
+pomerania[pomerania==ids['POL']]=ids['GER']
 # The interwar Ruthenian border was split between Poland, Romania and Czechoslovakia.
 corner=country[1090:1168,4590:4677]
 corner[(corner==ids['SOV'])&(np.arange(len(corner))[:,None]<59)]=ids['POL']
@@ -224,9 +228,24 @@ del country,noisex,noisey
 assert len(nodes)<4096
 print('Provinces',len(nodes)-1)
 np.save(opt.cache/'index.npy',index)
+# Exclude inland lakes from the automatic assignment of seagoing ports.
+# Large straits may be only one cell across in the raster, so seed seas
+# with ocean access explicitly and use diagonal water connectivity.
+basin,_=label(index==0,structure=np.ones((3,3),np.uint8))
+navigable=set()
+for lon,lat in [(-35,35),(-160,13),(160,27),(18,37),(18,56),(35,43),(35,27),(90,5),(52,26)]:
+    x,y=project(lon,lat)
+    if basin[y,x]: navigable.add(basin[y,x])
+ocean=np.isin(basin,list(navigable))
+del basin
 connected=defaultdict(set)
+coast_count=defaultdict(int)
 contacts=defaultdict(int)
-for a,b in ((index[1:],index[:-1]),(index[:,1:],index[:,:-1])):
+for a,b,water_a,water_b in ((index[1:],index[:-1],ocean[1:],ocean[:-1]),
+                            (index[:,1:],index[:,:-1],ocean[:,1:],ocean[:,:-1])):
+    for land,water in ((a,water_b),(b,water_a)):
+        for node,size in enumerate(np.bincount(land[water & (land!=0)])):
+            if size:coast_count[node]+=int(size)
     change=a!=b
     left,right=a[change].astype('int32'),b[change].astype('int32')
     pairs,counts=np.unique(np.minimum(left,right)*4096+np.maximum(left,right),return_counts=True)
@@ -234,7 +253,7 @@ for a,b in ((index[1:],index[:-1]),(index[:,1:],index[:,:-1])):
         contacts[divmod(int(key),4096)]+=count
 for (a,b),count in contacts.items():
     if a==0:
-        if 'p' not in nodes[b]['Flags'] and count>15 and nodes[b]['Value']>=2:
+        if 'p' not in nodes[b]['Flags'] and coast_count[b]>15 and nodes[b]['Value']>=2:
             nodes[b]['Flags']+='p'
         continue
     p,q=nodes[a],nodes[b]
@@ -254,6 +273,7 @@ for i,node in enumerate(nodes):
     node['Adjacent']=sorted(connected[i])
     node['Area']=0
     if i and not connected[i] and 'p' not in node['Flags']:node['Flags']+='p'
+del ocean,water_a,water_b,water
 for i,val in enumerate(np.bincount(index.ravel())):
     nodes[i]['Area']=int(val)
 for i,p in enumerate(nodes[1:],1):
