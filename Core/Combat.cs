@@ -82,6 +82,20 @@ public sealed partial class Simulation
         e.Weather=Weather(to);e.Supply=attackSupply;e.Terrain=defense;
         e.Attack=left*support*link*concentration*assault*(.33+.67*attackSupply);
         e.Defense=Math.Max(.25,right*defense*reserves*(.46+.54*defenseSupply));
+        // Long occupied corridors tie down troops and consume motor transport.
+        // Industrial centers can absorb reserves from the defending hinterland.
+        if(p.Tag==b.Tag && !e.Landing)
+        {
+            double extension=Limit((TransitKm(a,from)-400)/1350);
+            double congestion=Limit((a.Divisions-40)/190.0);
+            double unrest=Limit((w.Occupied-10)/68.0);
+            e.Attack*=1-extension*congestion*.21;
+            if(w.A==a.Tag && b.Doctrine=="纵深")
+            {
+                e.Defense*=1+unrest*.15+Limit((D-w.Start)/560.0)*.25;
+                if(p.Value>=8)e.Defense*=1+Limit(b.Reserves/1200000)*.24;
+            }
+        }
         double ratio=Limit(e.Attack/e.Defense,.09,7);
         int duration=D-e.Begin+Pulse;
         double draw=Range(.92,1.08);
@@ -91,7 +105,7 @@ public sealed partial class Simulation
         if(a.Has("motorpool"))speed*=1.12;
         if(a.Posture=="rapid")speed*=1.18;
         if(a.Fuel<a.Consumption*2)speed*=.65;
-        double span=e.Landing?140:Limit(e.Km,92,540);
+        double span=e.Landing?140:Limit(e.Km,98,540);
         double pace=Limit((ratio*draw-.79)*1.35,-.7,1.58);
         e.Progress=Limit(e.Progress+Pulse*pace*speed*(.51+.49*attackSupply)/span);
         e.Last=D;

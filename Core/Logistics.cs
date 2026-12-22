@@ -57,7 +57,11 @@ public sealed partial class Simulation
             {
                 double crossing=Distance(c.Capital,id);
                 double unloading=270+crossing*.07+215*(1-c.SeaAccess)+210*r.Damage;
-                if(r.Owner!=c.Tag)unloading+=Math.Max(0,250-(D-r.LastChange)*5);
+                if(r.Owner!=c.Tag)
+                {
+                    unloading+=Math.Max(0,340-(D-r.LastChange)*3.5);
+                    if(c.Doctrine!="制海")unloading+=crossing*.4;
+                }
                 Consider(id,unloading);
             }
         }
@@ -69,12 +73,19 @@ public sealed partial class Simulation
                 var r=R(j);
                 if(r.Control!=c.Tag && !Allies(c,C(r.Control)))continue;
                 var surcharge=(r.Owner!=c.Tag && r.Control==c.Tag)?1+Math.Max(0,1-(D-r.LastChange)/180.0)*(c.Has("gauge")?.18:.37):1;
+                if(r.Owner!=c.Tag && r.Control==c.Tag && NeedsConversion(j,c))surcharge*=c.Has("gauge")?1.18:1.36;
                 double occupied=r.Control!=c.Tag?1.17:1;
                 Consider(j,price+RoadCost(id,j)*surcharge*occupied);
             }
         }
         _networks[c.Tag]=km;
         return km;
+    }
+
+    private static bool NeedsConversion(int id,Country c)
+    {
+        static bool Broad(string tag) => tag is "SOV" or "FIN" or "EST" or "LIT" or "LAT" or "SPR" or "POR";
+        return Broad(Map[id].Tag)!=Broad(c.Tag);
     }
 
     public double SupplyAt(Country c,int i)

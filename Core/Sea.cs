@@ -103,10 +103,20 @@ public sealed partial class Simulation
             bool serious=enemy.Def.GreatPower;
             double logistics=(.36+Math.Min(1.06,side.Convoys/290))*side.SeaAccess*(side.Has("landing")?1.3:.56);
             double air=side.Aircraft/Math.Max(1,enemy.Aircraft+500);
-            double build=Pulse*logistics*Limit(.66+air*.24,.5,1.45);
+            double build=Pulse*logistics*Limit(.66+air*.24,.5,1.15);
             if(side.Decisions.Contains("delegate") && side.Tag==S.Player) build*=1.15;
             if(side.SeaTarget>0 && R(side.SeaTarget).Control==enemy.Tag)build*=1.2;
-            double threshold=serious?650:78;
+            double threshold=serious?1820:118;
+            // Against a developed coast, independent landings require a clear
+            // advantage in air cover or partners ready to cover the beaches.
+            if(serious && manual==null)
+            {
+                bool coalition=Active.Any(t=>t!=side && Allies(side,t) && t.Hostile(enemy.Tag) &&
+                    t.Ships>40 && t.Convoys>85 && t.Aircraft>1200);
+                if(!coalition && air<1.25 && enemy.VictoryLoss<.23) build*=.35;
+                if(side.Fatigue>40 || side.Convoys<90)build*=.5;
+                if(enemy.Ships<side.Ships*.15 && enemy.SeaAccess<.46)threshold*=.74;
+            }
             if(!serious && side.Doctrine=="制海")threshold*=.65;
             if(serious && enemy.Rivals.Count<=1)threshold*=1.3;
             if(manual==null)

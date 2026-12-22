@@ -48,7 +48,7 @@ public sealed partial class Simulation
             if(c.AirTarget>0 && R(c.AirTarget).Control==enemy.Tag)exposure*=1.22;
             if(w.A==c.Tag && theatre.Land && w.Start+100>D)exposure*=1.45;
             if(!theatre.Land && all.Any(t=>t.Land && t.War.Involves(c.Tag)))exposure*=.17;
-            weights[enemy.Tag]=Math.Max(.001,exposure*Math.Sqrt(2+Math.Min(400,enemy.Divisions))*(home?1.06:1));
+            weights[enemy.Tag]=Math.Max(.001,exposure*Math.Pow(2+Math.Min(400,enemy.Divisions),.74)*(home?1.06:1));
             assigned[enemy.Tag]=0;
         }
         foreach(var a in c.Armies)
@@ -119,7 +119,7 @@ public sealed partial class Simulation
         if(inHome && w.Surprise>0 && c.Tag==w.B)
         {
             var population=c.Population/1e6;
-            double delay=55+Math.Sqrt(population)*24+Math.Min(120,Origins[c.Tag].Length*.55);
+            double delay=55+Math.Sqrt(population)*16+Math.Min(68,Origins[c.Tag].Length*.4);
             double spread=Limit(.17+Math.Sqrt(population)*.033,.2,.66);
             reorganization=1-spread*Limit(1-elapsed/delay);
         }
@@ -130,7 +130,7 @@ public sealed partial class Simulation
             reorganization*=.56;
         if(inHome && c.Doctrine=="筑垒" && c.VictoryLoss>.12)reorganization*=.76;
         bool isolated=c.CapitalLostDay>=0;
-        if(isolated)reorganization*=.81;
+        if(isolated)reorganization*=c.Doctrine=="纵深"?.93:.81;
         if(c.Doctrine=="纵深" && inHome)reorganization*=1+Limit(elapsed/500.0)*Limit(uncommitted)*.18;
         double attackPlan=c.Tag==w.A?1+w.Surprise*Limit(1-elapsed/135.0):1;
         return Math.Max(.32,operational*tech*kit*skill*motor*warWear*attackPlan*reorganization);
@@ -175,7 +175,7 @@ public sealed partial class Simulation
         double urban=place.Value>=9?1.42:place.Value>=6?1.12:1;
         if(place.Capital && b.Capital==target)urban*=1.13;
         if(b.Doctrine=="纵深" && place.Tag==b.Tag && place.Value>=8)
-            urban*=1+Math.Min(.36,.55*b.VictoryLoss);
+            urban*=1+Math.Min(.74,1.12*b.VictoryLoss)+Math.Min(.34,b.Population/340000000);
         return Math.Pow(place.Difficulty,.7)*river*fort*urban;
     }
 
