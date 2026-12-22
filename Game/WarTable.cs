@@ -18,7 +18,7 @@ public sealed class WarTable
     private readonly ShaderMaterial _terrain;
     private readonly byte[] _ids,_height;
     private readonly ImageTexture _palette;
-    private ImageTexture? _waters;
+    private readonly ImageTexture _waters;
     private readonly Dictionary<(int,int,int),MeshInstance3D> _tiles=[];
     private readonly Dictionary<string,Color> _tints=[];
     private readonly Dictionary<string,byte> _nationIds=[];
@@ -76,6 +76,20 @@ public sealed class WarTable
         return ImageTexture.CreateFromImage(raw);
     }
 
+    // The upper five bits are unused in the point-picking atlas. Store the
+    // signed distance there too, so two bilinear samples can recover a fine
+    // antialiased contour even when a map texel spans eight screen pixels.
+    private static void EmbedContours(byte[] ids,byte[] edges)
+    {
+        for(int i=0;i<ids.Length;i+=2)
+        {
+            int other=edges[i*2]+((edges[i*2+1]&7)<<8);
+            int self=ids[i]+(ids[i+1]<<8);
+            int distance=Math.Min(15,edges[i*2+1]>>3);
+            ids[i+1]|=(byte)((16+(self>other?distance:-distance))<<3);
+        }
+    }
+
     public WarTable(Node parent)
     {
         string adapter=RenderingServer.GetVideoAdapterName().ToLowerInvariant();
@@ -101,7 +115,7 @@ public sealed class WarTable
         View.AddChild(Camera);
         Camera.MakeCurrent();
         Camera.Environment=new Godot.Environment {
-            BackgroundMode=Godot.Environment.BGMode.Color, BackgroundColor=new Color("142b37"),
+            BackgroundMode=Godot.Environment.BGMode.Color, BackgroundColor=new Color("0c2245"),
             AmbientLightSource=Godot.Environment.AmbientSource.Color, AmbientLightColor=new Color("ebe8da"),
             AmbientLightEnergy=.6f };
         var sun=new DirectionalLight3D{LightColor=new Color("ffe1b4"),LightEnergy=1.1f,ShadowEnabled=false,
@@ -111,8 +125,16 @@ public sealed class WarTable
         _ids=Bytes("Territory",Width*Height*2);
         _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(2048,2,false,Image.Format.Rgba8));
         _terrain=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/Terrain.gdshader")};
+        var boundaries=Bytes("Boundaries",Width*Height*4);
+        EmbedContours(_ids,boundaries);
         _terrain.SetShaderParameter("atlas",DataTexture(Width,Height,_ids));
         _terrain.SetShaderParameter("surface_data",DataTexture(Width,Height,Bytes("Surface",Width*Height*2)));
+        // Each boundary texel holds two (11-bit neighbor, 5-bit distance)
+        // pairs. The palette resolves occupation and national borders live.
+        using var edges=Image.CreateFromData(Width,Height,false,Image.Format.Rgba8,boundaries);
+        _terrain.SetShaderParameter("frontiers",ImageTexture.CreateFromImage(edges));
+        _waters=DataTexture(4096,2304,Bytes("Oceans",4096*2304*2));
+        _terrain.SetShaderParameter("sea_zones",_waters);
         _terrain.SetShaderParameter("ink",_palette);
         Orient();
     }
@@ -186,7 +208,7 @@ public sealed class WarTable
     {
         if(x<0 || x>=Width || y<0 || y>=Height)return 0;
         int i=(y*Width+x)*2;
-        return _ids[i]+_ids[i+1]*256;
+        return _ids[i]+(_ids[i+1]&7)*256;
     }
     public float Elevation(float x,float z)
     {
@@ -252,11 +274,6 @@ public sealed class WarTable
 
     private void ColorSea(Simulation sim,Image palette)
     {
-        if(_waters==null)
-        {
-            _waters=DataTexture(4096,2304,Bytes("Oceans",4096*2304*2));
-            _terrain.SetShaderParameter("sea_zones",_waters);
-        }
         foreach(var zone in Oceans.Waters)
         {
             var leader=sim.AtSea(zone.Id).FirstOrDefault();
