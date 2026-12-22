@@ -241,6 +241,11 @@ public sealed partial class Simulation
         return (c.AtWar?1.03:.25)*mechanized*(c.Posture=="rapid"?1.12:1)*sea*(c.Has("conservation")?.85:1);
     }
 
+    // Today's deliveries can still power vehicles when storage is empty.
+    // Sustained operations additionally require a reserve for shortfalls.
+    public static double FuelReadiness(Country c,double days=16) =>
+        Limit(.57*c.FuelFulfilled+.43*Limit(c.Fuel/Math.Max(1,c.Consumption*days)),.06,1);
+
     private void EconomyDay(Country c)
     {
         if(Every(c,10) || D==1)UpdateIndustry(c);
@@ -269,6 +274,7 @@ public sealed partial class Simulation
         c.Planning=Limit(c.Planning+(c.Has("radio")?.0042:.003));
         c.Consumption=Burn(c);
         c.OilFlow=Extraction(c,"oil")-c.Consumption;
+        c.FuelFulfilled=c.Consumption<=0?1:Limit((c.Fuel+Extraction(c,"oil"))/c.Consumption);
         c.Fuel=Limit(c.Fuel+c.OilFlow,0,3600+c.TotalFactories*105+c.BaseOil*160);
         c.Steel+=Extraction(c,"steel");
         c.Rubber+=Extraction(c,"rubber");

@@ -68,25 +68,28 @@ public partial class IronFront
         if(!raw.Contains(_goods))_goods=raw[0];
         var names=raw.Select(Simulation.Goods).ToArray();
         Selector(246,names,t=>{_goods=raw[Array.IndexOf(names,t)];_page=0;},Simulation.Goods(_goods),5);
+        bool eligible=true;
         if(!aid)
         {
             KeyValue(302,"国内每日产出",Simulation.Extraction(c,_goods).ToString("0.0"));
             KeyValue(336,"日均需求",Simulation.Demand(c,_goods).ToString("0.0"));
             Section(Left,386,Pane,"选择供应方","SUPPLIERS");
-            var sources=Game.Active.Where(n=>n!=c && !c.Hostile(n.Tag) && Simulation.Extraction(n,_goods)>.5)
-                .OrderByDescending(n=>Simulation.Extraction(n,_goods)-Simulation.Demand(n,_goods)).ToArray();
+            var sources=Game.Suppliers(c,_goods).ToArray();
             int first=LimitPage(sources.Length,4);
             if(sources.Length>0 && sources.All(n=>n.Tag!=_source))_source=sources.First().Tag;
+            eligible=sources.Any(n=>n.Tag==_source && !n.Existing && n.Offered+.01>=_quantity);
+            if(sources.Length==0)Small(Left,444,"没有可达且愿意出口的供应方。");
             for(int i=0;i<4 && first+i<sources.Length;i++)
             {
                 var seller=sources[first+i];
                 int y=430+i*48;
-                bool hover=HitArea(Rect(Left,y,Pane,43),seller.Name,()=>_source=seller.Tag,"列出可出口余量，实际交付还取决于海上交通");
+                bool hover=HitArea(Rect(Left,y,Pane,43),seller.Name,()=>_source=seller.Tag,
+                    $"{seller.Route}  ·  预计到货率 {seller.Efficiency:P0}\n按当前运力每日最多收货 {seller.Offered*seller.Efficiency:0.0}");
                 Bevel(Left,y,Pane,43,seller.Tag==_source?Olive:hover?Steel:Gun,seller.Tag==_source?Gold:Line);
                 Flag(seller.Tag,Left+12,y+9,38,24);
-                LabelAt(Left+64,y+7,seller.Name,17,Paper,185,_bold);
-                double offer=Game.Offers(seller,_goods);
-                Right(End-14,y+9,$"可供 {offer:0.0}",15,offer>0?White:Red,_zh,142);
+                LabelAt(Left+64,y+7,seller.Name,17,Paper,127,_bold);
+                LabelAt(Left+196,y+10,$"{seller.Route} {seller.Efficiency:P0}",14,seller.Efficiency>.8?Green:Gold,102);
+                Right(End-14,y+9,seller.Existing?"合同中":$"可供 {seller.Offered:0.0}",15,seller.Existing?Brass:White,_zh,108);
             }
             Pager(Left,635,Pane,_page,sources.Length,4,v=>_page=v);
         }
@@ -102,8 +105,8 @@ public partial class IronFront
         CenterText(Left+48,731,85,_quantity.ToString(),19,Paper,_mono);
         Button(Left+137,726,44,36,"",()=>_quantity=Math.Min(200,_quantity+1),"增加 1，右键增加 10",glyph:"plus",secondary:()=>_quantity=Math.Min(200,_quantity+10));
         Right(End,732,aid?"持续发运":"占用 "+Simulation.SlotCost(_goods,_quantity)+" 座民用厂",15,Muted);
-        Button(Left,795,Pane,53,aid?"确认援助 "+Selected.Name:"从"+Name(_source)+"进口"+Simulation.Goods(_goods),
-            ()=>RunFor(aid?$"aid {_foreign} {_goods} {_quantity}":$"trade {_source} {_goods} {_quantity}"),active:true,glyph:"trade");
+        Button(Left,795,Pane,53,aid?"确认援助 "+Selected.Name:!eligible?"请选择可足额供应的新合同":"从"+Name(_source)+"进口"+Simulation.Goods(_goods),
+            eligible?()=>RunFor(aid?$"aid {_foreign} {_goods} {_quantity}":$"trade {_source} {_goods} {_quantity}"):null,active:eligible,glyph:"trade");
     }
     private void Deals()
     {
@@ -120,7 +123,7 @@ public partial class IronFront
             Bevel(Left,y,Pane,76,Gun,Line);
             LabelAt(Left+10,y+8,label+"    "+Name(r.A==c.Tag?r.B:r.A),17,Paper,292,_bold);
             string direction=r.Kind=="trade"?r.A==c.Tag?"进口":"出口":r.A==c.Tag?"援出":"接收";
-            Small(Left+10,y+40,rate?$"{direction}{Simulation.Goods(r.Goods)}  {r.Delivered:0.#} / {r.Amount:0.#}":"生效于 "+Format(r.Start),Muted,280);
+            Small(Left+10,y+40,rate?$"{direction}{Simulation.Goods(r.Goods)} · {r.Route}   {r.Delivered:0.#} / {r.Amount:0.#}":"生效于 "+Format(r.Start),Muted,280);
             if(rate || r.Kind=="access")Button(End-93,y+19,81,35,"终止",()=>RunFor($"cancel deal {n+1}"),size:15);
         }
         if(list.Length==0)Small(Left,325,"尚无有效协定。");

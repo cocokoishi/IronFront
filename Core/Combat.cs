@@ -104,7 +104,7 @@ public sealed partial class Simulation
         if(a.Doctrine=="机动" && b.Doctrine=="筑垒" && R(to).Fort<3 && p.Tag==b.Tag) speed*=1.16;
         if(a.Has("motorpool"))speed*=1.12;
         if(a.Posture=="rapid")speed*=1.18;
-        if(a.Fuel<a.Consumption*2)speed*=.65;
+        speed*=.65+.35*FuelReadiness(a,2);
         double span=e.Landing?140:Limit(e.Km,98,540);
         double pace=Limit((ratio*draw-.79)*1.35,-.7,1.58);
         e.Progress=Limit(e.Progress+Pulse*pace*speed*(.51+.49*attackSupply)/span);

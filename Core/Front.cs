@@ -108,7 +108,7 @@ public sealed partial class Simulation
         double uncommitted=c.Divisions>0?c.Reserves/(c.Divisions*14000):0;
         double kit=.74+.26*Limit(c.Guns/Math.Max(500,c.Divisions*125));
         double armor=Limit(c.Tanks/Math.Max(20,c.Divisions*86));
-        double fuel=Limit(c.Fuel/Math.Max(1,c.Consumption*20),.06);
+        double fuel=FuelReadiness(c,20);
         double tech=1+(c.Has("infantry")?.1:0)+(c.Has("artillery")?.11:0)+(c.Has("automatic")?.11:0);
         double skill=(.35+.84*c.Training)*(.55+.55*c.Readiness)*(.79+.0027*c.Support);
         double warWear=1-c.Fatigue*.0045;
@@ -148,12 +148,12 @@ public sealed partial class Simulation
         if(nearest>780)cover=.28;
         else if(nearest>430)cover=.68;
         return planes*cover*(c.Has("fighter")?1.2:1)*(c.Has("interceptor")?1.22:1)*(c.Has("jets")?1.35:1)
-            *(c.Has("aviation")?1.12:1)*(c.AirMission=="reserve"?.11:1)*(c.Fuel<30?.31:1);
+            *(c.Has("aviation")?1.12:1)*(c.AirMission=="reserve"?.11:1)*(.31+.69*FuelReadiness(c,6));
     }
 
     private double AttackFactor(Country a,Country b)
     {
-        double fuel=Limit(a.Fuel/Math.Max(1,a.Consumption*12),.1,1);
+        double fuel=FuelReadiness(a,12);
         double mobility=a.Doctrine switch {"机动"=>1.12+.18*fuel, "筑垒"=>.8, "纵深"=>.96, "游击"=>.87,_=>1.0};
         double stance=a.Posture switch { "rapid"=>1.13, "hold"=>.67, "cautious"=>.92,_=>1 };
         return mobility*stance*(.82+.18*fuel)*(.91+.19*a.Planning)*

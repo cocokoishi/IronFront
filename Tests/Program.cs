@@ -3,6 +3,7 @@ using static IronFront.Core.Catalog;
 using static System.Console;
 
 if(args.FirstOrDefault()=="watch"){ Environment.ExitCode=Watch.Run(args); return; }
+if(args.FirstOrDefault()=="campaign"){ Environment.ExitCode=Campaign.Run(args); return; }
 static void Check(bool ok, string reason)
 {
     if(!ok) throw new Exception(reason);
@@ -90,3 +91,21 @@ raw.R(baku).Damage=0;
 Check(raw.SetArea(soviet,baku,false).Ok && Math.Abs(Simulation.Extraction(soviet,"oil")-nationalOil)<.001,
     "Recovered source returns to original supplier");
 raw.Validate();
+
+var lanes=new Simulation(19,"GER");
+var buyer=lanes.Player!;
+var overland=lanes.C("ROM");
+var overseas=lanes.C("USA");
+Check(lanes.Transport(overland,buyer).Route=="陆运" && lanes.Transport(overseas,buyer).Route=="海运",
+    "Freight distinguishes connected territory from overseas sources");
+buyer.SeaAccess=.2;
+Check(lanes.Buy(buyer,overland,"oil",2).Ok && lanes.Buy(buyer,overseas,"oil",2).Ok,"Concurrent import contracts");
+lanes.Advance(1);
+var shipments=lanes.S.Agreements.Where(r=>r.Kind=="trade" && r.A==buyer.Tag).ToList();
+Check(shipments.Single(r=>r.B=="ROM").Delivered>1.9 && shipments.Single(r=>r.B=="USA").Delivered<.5,
+    "Blockade reduces sea receipts, preserving rail deliveries");
+Check(shipments.All(r=>r.Average==r.Delivered && r.Shipped>=r.Delivered),"Track actual cargo separately from requested rate");
+buyer.Consumption=100;buyer.Fuel=0;buyer.FuelFulfilled=.8;
+double onDeliveries=Simulation.FuelReadiness(buyer);
+buyer.FuelFulfilled=.05;
+Check(onDeliveries>Simulation.FuelReadiness(buyer) && onDeliveries<1,"Fuel use accounts for current deliveries and reserve");

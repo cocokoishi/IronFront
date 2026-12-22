@@ -3,7 +3,7 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    public double FleetPower(Country c) => c.Ships*(c.Fuel<50?.48:1)*(c.Has("carrier")?1.19:1)
+    public double FleetPower(Country c) => c.Ships*(.48+.52*FuelReadiness(c,8))*(c.Has("carrier")?1.19:1)
         *(c.Has("operations")?1.1:1)*(c.Has("radar")?1.08:1)*(c.Has("sonar")?1.08:1)
         *(c.SeaMission switch {"supremacy"=>1.22,"reserve"=>.19,"raid"=>.78,_=>1});
     private double FleetScreen(Country c,Country enemy)
@@ -56,7 +56,7 @@ public sealed partial class Simulation
     }
     private void Fly(Country a,Country b,Theatre t)
     {
-        if(a.Aircraft<30 || a.AirMission=="reserve" || a.Fuel<5)return;
+        if(a.Aircraft<30 || a.AirMission=="reserve" || FuelReadiness(a,3)<.2)return;
         int target=a.AirTarget;
         if(target==0 || R(target).Control!=b.Tag)
         {

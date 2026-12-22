@@ -53,7 +53,7 @@ public sealed class Country
         NavalLosses, AirLosses, Displaced, Consumption, Supply, Imports, Exports, TradeSlots,
         VictoryLoss, Recovered, Blockade, Bank, Criticality, WeatherTraining, Pressure;
     public int BaseOil, BaseSteel, BaseRubber;
-    public double OilDelta, SteelDelta, RubberDelta;
+    public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",
         AirMission = "support", SeaMission = "escort", Posture = "balanced",
         Focus = "", Aim = "", AidTarget = "";
@@ -143,7 +143,8 @@ public sealed class Relation
 {
     public string Kind = "", A = "", B = "", Goods = "";
     public int Start, Until = -1;
-    public double Amount, Delivered;
+    public double Amount, Delivered, Shipped, Average;
+    public string Route="";
     public bool Matches(string a,string b) => (A==a && B==b) || (A==b && B==a);
 }
 public sealed class Order { public string Side = "", Target = "", Kind = "", Reason = ""; public int Start, Due; }
