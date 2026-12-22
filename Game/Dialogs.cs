@@ -69,7 +69,7 @@ public partial class IronFront
                 Window(554,290,492,273,"离开 IronFront","EXIT");
                 Para(588,389,418,_resume?"要退出游戏吗？尚未保存的进度将会丢失。":"要退出游戏吗？",18,Paper,2);
                 Button(585,478,195,49,"继续游戏",Back,active:true);
-                Button(812,478,201,49,"退出",()=>GetTree().Quit());
+                Button(812,478,201,49,"退出",()=>Shutdown());
                 break;
             case "title":
                 Window(548,287,504,292,"返回主菜单","COMMAND");

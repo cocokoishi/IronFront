@@ -178,6 +178,7 @@ public partial class IronFront
                 Box(x+4,y+h-4,(w-7)*(float)stack.Average(u=>u.Org),2,unit.Supply>.45?Green:Red);
                 HitArea(rect,unit.Name,()=>
                 {
+                    if(_order!=""){Select(i);return;}
                     if(ours)
                     {
                         int index=stack.ToList().FindIndex(u=>u.Id==_army);

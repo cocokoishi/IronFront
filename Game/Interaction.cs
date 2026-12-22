@@ -80,7 +80,7 @@ public partial class IronFront
 
     public override void _Input(InputEvent ev)
     {
-        if(_screen==Screen.Preparing)return;
+        if(_closing || _screen==Screen.Preparing)return;
         if(ev is InputEventKey {Pressed:true} key)
         {
             if(key.Keycode==Key.Escape && !key.Echo){Back();GetViewport().SetInputAsHandled();return;}
@@ -152,6 +152,7 @@ public partial class IronFront
                 if(_moved)_map.Pan(move.Relative);
                 return;
             }
+            if(_order!="" && Unit!=null)RequestRedraw();
             int hovered=HitAt(_pointer);
             bool changed=_hoverIndex!=hovered;
             _hoverIndex=hovered;

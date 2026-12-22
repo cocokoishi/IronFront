@@ -28,6 +28,9 @@ public partial class IronFront : Control
     private WarTable _map=null!;
     private Miniatures _models=null!;
     private Desk _desk=null!;
+    private Desk? _suspended;
+    private string _priorTag="";
+    private bool _closing,_appliedArgs;
     private LineEdit _input=null!;
     private readonly List<string> _history=[];
     private int _past;
@@ -53,6 +56,7 @@ public partial class IronFront : Control
     {
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Engine.MaxFps=60;
+        GetTree().AutoAcceptQuit=false;
         _args=OS.GetCmdlineUserArgs();
         _bench=Has("bench");
         _seed=int.Parse(Opt("seed","1936"));
@@ -75,7 +79,7 @@ public partial class IronFront : Control
         if(Has("load"))
         {
             _desk=new Desk(Simulation.Load(Opt("load")));
-            StartGame(S.Player);
+            StartGame(S.Player,true);
         }
         else if(Has("setup"))Setup();
         else if(Has("map") || Has("country") || Has("observe") || _bench)
@@ -99,6 +103,7 @@ public partial class IronFront : Control
     {
         MakeTable();Close();
         _previous=_screen;
+        if(_resume){_suspended=_desk;_priorTag=_pickedTag;}
         _screen=Screen.Setup;
         _paused=true;
         _desk=new Desk(new Simulation(_seed));
@@ -144,6 +149,10 @@ public partial class IronFront : Control
         MakeTable();
         Close();_panel="";
         _screen=Screen.Campaign;
+        _suspended=null;
+        _issue=0;_pausedDay=-1;_renderDay=-1;_lastPicked=0;_hoverSince=0;_overMap=false;
+        _ticks=0;_moving=false;_moved=false;
+        bool initial=!_appliedArgs;_appliedArgs=true;
         _paused=true;_ticks=0;
         if(tag!="" && Game.C(tag).Active)_pickedTag=tag;
         if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
@@ -158,18 +167,18 @@ public partial class IronFront : Control
         _map.Focus(target==0?Side.Capital:target,float.Parse(Opt("zoom",z.ToString(CultureInfo.InvariantCulture))),new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
-        if(Has("panel"))
+        if(initial && Has("panel"))
         {
             Panel(Opt("panel"));
             if(_panel=="army" && Side.Armies.Count>0)_army=Side.Armies[0].Id;
             _tab=int.Parse(Opt("tab","0"));
         }
-        if(Has("overlay"))Modal(Opt("overlay"));
-        if(Has("article"))OpenArticle(S.News.Last().Id);
-        if(Has("cmd"))
+        if(initial && Has("overlay"))Modal(Opt("overlay"));
+        if(initial && Has("article"))OpenArticle(S.News.Last().Id);
+        if(initial && Has("cmd"))
             foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
         _resume=true;
-        if(Has("run")){_paused=false;_clockSpeed=4;}
+        if(initial && Has("run")){_paused=false;_clockSpeed=4;}
         RequestRedraw();
     }
     private void Modal(string name)
@@ -202,7 +211,16 @@ public partial class IronFront : Control
         else if(_order!=""){_order="";Notify("已取消地图指令");}
         else if(_panel!="")Panel("");
         else if(_screen==Screen.Campaign)Modal("pause");
-        else if(_screen==Screen.Setup){_screen=Screen.Title;RequestRedraw();}
+        else if(_screen==Screen.Setup)
+        {
+            if(_suspended!=null)
+            {
+                _desk=_suspended;_suspended=null;_pickedTag=_priorTag;
+                _map.Recolor(Game);_regionRevision=-1;
+                _map.Focus(Side.Capital);
+            }
+            _screen=Screen.Title;RequestRedraw();
+        }
         else if(_screen==Screen.Title)Modal("exit");
     }
     private void Panel(string name)
@@ -328,6 +346,7 @@ public partial class IronFront : Control
     }
     public override void _Process(double delta)
     {
+        if(_closing)return;
         _now+=delta;
         if(_screen==Screen.Preparing)
         {
@@ -366,6 +385,28 @@ public partial class IronFront : Control
         if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;RequestRedraw();}
         Refresh();
         DiagnosticsFrame();
+        DriveGui();
+    }
+
+    public override void _Notification(int what)
+    {
+        if(what==NotificationWMCloseRequest)
+        {
+            if(_resume && _modal!="exit")Modal("exit");
+            else Shutdown();
+        }
+    }
+
+    private void Shutdown(int code=0)
+    {
+        if(_closing)return;
+        _closing=true;
+        // Give the audio mixer time to retire active Vorbis playback before
+        // the scene tree and its audio resources are destroyed.
+        foreach(var player in _sounds.Values){player.Stop();player.Stream=null;}
+        if(_orchestra==null){GetTree().Quit(code);return;}
+        _orchestra.Stop();_orchestra.Stream=null;
+        GetTree().CreateTimer(.23,true,false,true).Timeout+=()=>GetTree().Quit(code);
     }
 
     private void DiagnosticsFrame()
@@ -386,14 +427,14 @@ public partial class IronFront : Control
             if(_frame==130)
             {
                 GD.Print($"Bench stationary {40000/_timer.Elapsed.TotalMilliseconds:0.0} fps");
-                GetTree().Quit();
+                Shutdown();
             }
         }
         if(_frame==10 && Has("capture"))
         {
             var err=GetViewport().GetTexture().GetImage().SavePng(Opt("capture"));
             GD.Print($"Frame {err}, {_hits.Count} controls");
-            if(!_bench)GetTree().Quit(err==Error.Ok?0:1);
+            if(!_bench)Shutdown(err==Error.Ok?0:1);
         }
     }
 }

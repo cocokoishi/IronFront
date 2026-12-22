@@ -1,0 +1,129 @@
+using Godot;
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Game;
+
+// Run via ./play --smoke --no-save in a graphical session. Drive the same
+// hit-testing and controls as the player and keep all saves in a private slot.
+public partial class IronFront
+{
+    private Queue<(string Name,Action Step)>? _testSteps;
+    private string _testSave="";
+    private int _testWait;
+    private void DriveGui()
+    {
+        if(!Has("smoke"))return;
+        if(_testSteps==null)PlanPlaytest();
+        if(_testWait-->0)return;
+        if(_testSteps!.Count==0)
+        {
+            if(File.Exists(_testSave))File.Delete(_testSave);
+            GD.Print("UI_CHECK_OK");Shutdown();return;
+        }
+        var (name,step)=_testSteps.Dequeue();
+        try
+        {
+            step();
+            GD.Print("UI_PASS "+name);
+            RequestRedraw();_testWait=2;
+        }
+        catch(Exception e)
+        {
+            if(File.Exists(_testSave))File.Delete(_testSave);
+            GD.PrintErr($"UI_FAIL {name}: {e.Message}   screen={_screen} panel={_panel} modal={_modal}\n"+
+                string.Join(" | ",_hits.Select(h=>h.Label).Where(s=>s!="")));
+            Shutdown(2);
+        }
+    }
+    private void PlanPlaytest()
+    {
+        _testSteps=new();_testWait=3;
+        string slot="smoke_"+Guid.NewGuid().ToString("N");
+        _testSave=_desk.PathFor(slot);
+        void Step(string label,Action act)=>_testSteps.Enqueue((label,act));
+        void Check(bool good,string fail="Assertion failed"){if(!good)throw new InvalidOperationException(fail);}
+        void Press(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
+        void Click(Vector2 position,MouseButton button=MouseButton.Left)
+        {
+            _Input(new InputEventMouseButton{Position=position,ButtonIndex=button,Pressed=true});
+            _Input(new InputEventMouseButton{Position=position,ButtonIndex=button,Pressed=false});
+        }
+        void Tap(string name,int nth=0)
+        {
+            var hit=_hits.Where(h=>h.Left!=null && h.Label==name).Skip(nth).LastOrDefault()??
+                throw new Exception("No active button "+name);
+            Click(hit.Rect.GetCenter());
+        }
+        void TapHint(string keyword)
+        {
+            var hit=_hits.FirstOrDefault(h=>h.Left!=null && h.Hint.Contains(keyword))??
+                throw new Exception("No button with hint "+keyword);
+            Click(hit.Rect.GetCenter());
+        }
+        void ConsoleLine(string text)
+        {
+            Check(_modal=="console","Console missing");
+            _input.EmitSignal(LineEdit.SignalName.TextSubmitted,text);
+        }
+        Step("open lobby",()=>Tap("新建战局"));
+        Step("choose China",()=>Tap("中国"));
+        Step("choose Germany",()=>{Check(_pickedTag=="CHI");Tap("德国");});
+        Step("start",()=>Tap("开始战役"));
+        Step("view",()=>
+        {
+            Check(S.Player=="GER" && _paused);
+            Check(_map.Camera.IsCurrent() && _map.VisibleTiles>0 && _models.Count>0,"3D assets missing");
+            foreach(string place in new[]{"巴黎","柏林","阿姆斯特丹","华沙"})
+            {
+                int id=Find(place);
+                Check(_map.Pick(_map.Project(id))==id,"Wrong ray hit "+place);
+            }
+            Tap("科研");
+        });
+        Step("research",()=>Tap("铁路运输处"));
+        Step("cabinet",()=>{Check(Side.Studies.Any(t=>t.Id=="logistics"));Tap("内阁");});
+        Step("projects",()=>Tap("国家任务"));
+        Step("choose program",()=>Tap("重整军备"));
+        Step("industry",()=>{Check(Side.Focus=="arsenal");Tap("生产");});
+        Step("redistribute",()=>TapHint("增加 5 个百分点"));
+        Step("apply",()=>Tap("确认生产配比"));
+        Step("construction",()=>{Check(Side.Production[0]==38);Tap("建设");});
+        Step("add line",()=>Tap("在柏林开工"));
+        Step("queue",()=>{Check(Side.Building.Count==1);Tap("查看施工队列");});
+        Step("land command",()=>Tap("陆军"));
+        Step("enlist",()=>Tap("组建"));
+        Step("schedule",()=>Tap("开始训练"));
+        Step("select service",()=>{Check(Side.Recruits.Count==1);Tap("海空");});
+        Step("air mission",()=>Tap("争夺制空"));
+        Step("fleet orders",()=>{Check(Side.AirMission=="superiority");Tap("舰队任务");});
+        Step("naval mission",()=>Tap("护航"));
+        Step("diplomacy",()=>{Check(Side.SeaMission=="escort");Tap("外交");});
+        Step("relations",()=>Tap("改善关系"));
+        Step("news",()=>{Check(Selected.Opinion("GER")>0);Tap("电讯");});
+        Step("read",()=>Tap(S.News[0].Title));
+        Step("archive back",()=>{Check(_modal=="article");Tap("已阅");});
+        Step("map",()=>Press(Key.Escape));
+        Step("city pick",()=>Click(_map.Project(Find("柏林"))));
+        Step("local troops",()=>{Check(_area==Find("柏林"));Tap("驻军");});
+        Step("move",()=>{Check(Unit!=null);Tap("移动");});
+        Step("movement order",()=>Click(_map.Project(Find("马格德堡"))));
+        Step("route",()=>{Check(Unit?.Objective==Find("马格德堡"),"Route not assigned");Press(Key.Escape);});
+        Step("accelerate",()=>Press(Key.Key3));
+        Step("pause",()=>Press(Key.Space));
+        Step("single day",()=>{Check(_paused);Press(Key.Period);});
+        Step("map layers",()=>{Check(S.Day>=1);Tap("补给");});
+        Step("3D controls",()=>{Check(_map.Mode==3);float old=_map.Tilt;Press(Key.Q);Check(_map.Tilt<old);});
+        Step("console",()=>Press(Key.Quoteleft));
+        Step("save",()=>ConsoleLine("save "+slot));
+        Step("observer",()=>{Check(File.Exists(_testSave));ConsoleLine("observe");});
+        Step("restore",()=>{Check(S.Player=="");Check(Send("load "+slot).Ok);});
+        Step("validate",()=>{Check(S.Player=="GER");Game.Validate();Press(Key.Escape);});
+        Step("menu",()=>{Check(_modal=="pause");Tap("世界局势");});
+        Step("industrial graph",()=>Tap("工业曲线"));
+        Step("back",()=>{Check(_yearIndex==3);Back();});
+        Step("return",()=>Tap("返回战局"));
+        Step("final state",()=>{Check(_screen==Screen.Campaign && _modal=="");Game.Validate();});
+    }
+}
+
