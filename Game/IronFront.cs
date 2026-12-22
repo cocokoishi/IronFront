@@ -67,6 +67,7 @@ public partial class IronFront : Control
         _input.AddThemeColorOverride("font_color",White);
         _input.AddThemeColorOverride("caret_color",Gold);
         _input.TextSubmitted+=Submitted;
+        _input.TextChanged+=_=>RequestRedraw();
         AddChild(_input);
         _slot=_desk.Saves().FirstOrDefault()??"";
         _pickedTag=Opt("country","GER").ToUpperInvariant();
