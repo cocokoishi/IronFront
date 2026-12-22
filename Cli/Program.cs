@@ -18,6 +18,9 @@ try
         string Value()=>++i<args.Length?args[i]:throw new ArgumentException("缺少参数");
         switch(args[i])
         {
+            case "--version" or "-V":
+                Console.WriteLine("IronFront v"+typeof(Simulation).Assembly.GetName().Version!.ToString(3));
+                return 0;
             case "--seed": seed=int.Parse(Value());break;
             case "--country" or "--tag": tag=Value();break;
             case "--observe": tag="";break;
@@ -35,7 +38,7 @@ try
                 ./ironfront [--seed 1936] [--tag GER|--observe] [--start 1941-06-01]
                             [--load file] [--save file] [--saves folder]
                             [-c "status"] [-c "step 30"] [--days 365] [--script file]
-                            [--json | --jsonl] [--verbose]
+                            [--json | --jsonl] [--verbose] [--version]
                 无 -c / --script 时读取标准输入，输入 help 查看命令，quit 退出。
                 JSONL 模式每条请求返回一行 JSON。可发送纯文本命令，或 {"id":1,"command":"status"}。
                 """);return 0;

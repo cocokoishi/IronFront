@@ -55,7 +55,8 @@ public partial class IronFront
         Button(96,697,136,44,"玩法指南",()=>Modal("help"),"快捷键 F1",glyph:"search",size:16);
         Button(242,697,136,44,"设置",()=>Modal("options"),glyph:"gear",size:16);
         Button(388,697,116,44,"退出",()=>Modal("exit"),size:16);
-        Cap(98,830,"IRONFRONT    /    v0.1.0    •    GPL-3.0",Op(Paper,.78f),14);
+        var version=ProjectSettings.GetSetting("application/config/version").AsString();
+        Cap(98,830,$"IRONFRONT    /    v{version}    •    GPL-3.0",Op(Paper,.78f),14);
         if(_resume)Button(1175,806,310,52,"返回当前战局    "+Game.Today,()=>{_screen=Screen.Campaign;RequestRedraw();},active:true);
     }
     private void MenuEntry(float y,string label,string caption,string icon,Action? onClick,bool primary=false)

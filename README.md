@@ -10,7 +10,17 @@
 
 ![欧洲政区、兵力、首都、时间控制与战区小地图](Docs/Screenshots/base.png)
 
-## 运行
+## [下载 IronFront v0.0.1](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.1)
+
+| 平台 | 发行包 | 解压后运行 |
+| --- | --- | --- |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.1/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.1/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.1/IronFront-linux-arm64.zip) | `./IronFront` |
+
+请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。首版为早期公开测试版，Windows 程序未经代码签名。
+
+## 从源码运行
 
 源码构建使用 [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) 和 [Godot 4.8 stable 的 .NET 版](https://godotengine.org/download/archive/4.8-stable/)。只玩命令行时仅需 SDK。首次构建会还原 NuGet 包，首次进入 3D 客户端会导入美术和声音。
 
@@ -90,7 +100,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 - 82 个初始政权，1,303 个陆地省区。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
 - 经济、贸易、外交、科研、人力动员、作战、运输和战争压力按日结算。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
-- 新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
+- 首版有 322 个基础新闻模板和 48 幅新闻插图。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
 
 [战局实验与原始数据](Docs/Experiments/README.md) · [素材、字体、地理数据与制作流程](Docs/Assets.md)
