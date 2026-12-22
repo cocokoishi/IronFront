@@ -21,8 +21,9 @@ public sealed partial class Simulation
     }
     public double WeatherFactor(Country c,int i)
     {
-        double penalty=Weather(i) switch {"严寒"=>.48,"泥泞"=>.4,"季风"=>.34,"酷热"=>.25,"阴雨"=>.09,_=>0};
-        if(Weather(i)=="严寒" && c.Has("winter"))penalty*=.5;
+        var weather=Weather(i);
+        double penalty=weather switch {"严寒"=>.48,"泥泞"=>.4,"季风"=>.34,"酷热"=>.25,"阴雨"=>.09,_=>0};
+        if(weather=="严寒" && c.Has("winter"))penalty*=.5;
         if(Map[i].Tag==c.Tag)penalty*=.48;
         if(c.Doctrine=="游击")penalty*=.75;
         return 1-penalty;
@@ -36,26 +37,41 @@ public sealed partial class Simulation
     }
 
     private readonly Dictionary<string,double[]> _networks=[];
+    private readonly double[][] _distanceTables=new double[Nations.Count][];
+    private readonly PriorityQueue<int,double> _railQueue=new();
+    private readonly bool[] _access=new bool[Nations.Count];
+    private struct Factors
+    {
+        public int Stamp;
+        public double Damage,Track,River,Transition,Occupation;
+    }
+    private readonly Factors[] _factors=new Factors[Map.Length];
+    private int _networkSerial;
+
     private double[] Network(Country c)
     {
         if(_networks.TryGetValue(c.Tag,out var known))return known;
-        var km=new double[Map.Length];
+        var km=_distanceTables[c.Index]??=new double[Map.Length];
         Array.Fill(km,double.PositiveInfinity);
-        var q=new PriorityQueue<int,double>();
+        var q=_railQueue;q.Clear();
+        int serial=++_networkSerial;
+        bool gauge=c.Has("gauge");
+        bool repairsKnown=c.Has("repair");
+        foreach(var ally in S.Countries.Values)_access[ally.Index]=Allies(c,ally);
         void Consider(int id,double score)
         {
             if(score>=km[id])return;
             km[id]=score;
             q.Enqueue(id,score);
         }
-        foreach(int id in Lands(c.Tag))
+        foreach(int id in _areas[c.Tag])
         {
             var p=Map[id];var r=R(id);
             bool source=p.Tag==c.Tag && (p.Value>=4 || r.Rail>=5) && !IsOverseas(c,id)
-                && Freight.Connected(c.Capital,id);
+                && Connected(c.Capital,id);
             if(id==c.Capital || source)
             {
-                double repairs=id==c.Capital?0:Math.Max(0,88-(D-r.LastChange))*(c.Has("repair")?7:12);
+                double repairs=id==c.Capital?0:Math.Max(0,88-(D-r.LastChange))*(repairsKnown?7:12);
                 Consider(id,r.Damage*180+repairs);
             }
             else if(p.Port && r.Port>0 && c.Convoys>3 && c.SeaAccess>.12)
@@ -73,20 +89,37 @@ public sealed partial class Simulation
         while(q.TryDequeue(out int id,out double price))
         {
             if(price>km[id])continue;
-            foreach(int j in Map[id].Adjacent)
+            foreach(var link in Roads[id])
             {
-                var r=R(j);
-                if(r.Control!=c.Tag && !Allies(c,C(r.Control)))continue;
-                var surcharge=(r.Owner!=c.Tag && r.Control==c.Tag)?1+Math.Max(0,1-(D-r.LastChange)/180.0)*(c.Has("gauge")?.18:.37):1;
-                if(r.Owner!=c.Tag && r.Control==c.Tag && NeedsConversion(j,c))
+                int j=link.To;
+                if(km[j]<=price || !_access[_holder[j].Index])continue;
+                // All incoming arcs share the same rail, damage and gauge
+                // adjustment. Build it once on first visit in this search.
+                ref var f=ref _factors[j];
+                if(f.Stamp!=serial)
                 {
-                    double convert=Limit(1-(D-r.LastChange)/(c.Has("gauge")?175.0:360.0));
-                    surcharge*=1+.07+convert*(c.Has("gauge")?.11:.29);
+                    var r=R(j);
+                    double surcharge=1;
+                    bool domestic=_holder[j]==c;
+                    int age=D-r.LastChange;
+                    if(domestic && r.Owner!=c.Tag)
+                    {
+                        surcharge+=Math.Max(0,1-age/180.0)*(gauge?.18:.37);
+                        if(NeedsConversion(j,c))
+                        {
+                            double convert=Limit(1-age/(gauge?175.0:360.0));
+                            surcharge*=1+.07+convert*(gauge?.11:.29);
+                        }
+                    }
+                    if(domestic && r.Owner==c.Tag && age<60)
+                        surcharge*=1+(.23+r.Damage)*Limit(1-age/60.0);
+                    f.Damage=1+r.Damage*.72+r.Resistance*.003;
+                    f.Track=1.24-.067*r.Rail;f.River=Map[j].River?1.07:1;
+                    f.Transition=surcharge;f.Occupation=domestic?1:1.17;f.Stamp=serial;
                 }
-                if(r.Control==c.Tag && r.Owner==c.Tag && D-r.LastChange<60)
-                    surcharge*=1+(.23+r.Damage)*Limit(1-(D-r.LastChange)/60.0);
-                double occupied=r.Control!=c.Tag?1.17:1;
-                Consider(j,price+RoadCost(id,j)*surcharge*occupied);
+                double total=price+link.Base*f.Damage*f.Track*f.River*f.Transition*f.Occupation;
+                if(total>=km[j])continue;
+                km[j]=total;q.Enqueue(j,total);
             }
         }
         _networks[c.Tag]=km;
@@ -103,13 +136,13 @@ public sealed partial class Simulation
     // command area. Only connected ports can supply newly arrived formations.
     private double BeachCapacity(Country c,List<Edge> edges)
     {
-        if(edges.Count==0 || edges.Any(e=>Freight.Connected(c.Capital,e.From) ||
+        if(edges.Count==0 || edges.Any(e=>Connected(c.Capital,e.From) ||
             R(e.From).Control!=c.Tag || Map[e.From].Tag==c.Tag))return double.PositiveInfinity;
         double ports=0;
-        foreach(int i in Lands(c.Tag))
+        foreach(int i in Harbors(c))
         {
             var r=R(i);
-            if(r.Port<=0 || !edges.Any(e=>Freight.Connected(e.From,i)))continue;
+            if(r.Port<=0 || !edges.Any(e=>Connected(e.From,i)))continue;
             var repair=Limit((D-r.LastChange+8)/120.0);
             ports+=r.Port*(.86+4.6*repair)*(1-.72*r.Damage);
         }

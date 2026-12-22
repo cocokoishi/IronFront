@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault() is "trace" or "time"){DailyTrace.Run(args);return;}
 if(args.FirstOrDefault()=="commands"){Environment.ExitCode=Vocabulary.Run(args);return;}
 if(args.FirstOrDefault()=="replay"){ Replay.DamagedSaves();Replay.CampaignReplay(args.Length>1?int.Parse(args[1]):1936);return; }
 if(args.FirstOrDefault()=="watch"){ Environment.ExitCode=Watch.Run(args); return; }

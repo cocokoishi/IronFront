@@ -6,27 +6,37 @@ public sealed partial class Simulation
     public bool Friendly(Country c,int at) => at>0 && (R(at).Control==c.Tag || Allies(c,Controller(at)) ||
         Agreement(c.Tag,R(at).Control,"access"));
 
+    private readonly record struct Link(int To,double Base);
+    private static readonly Link[][] Roads=Map.Select(p=>p.Adjacent.Select(to=>
+        new Link(to,Math.Max(28,p.Distance(Map[to]))*Map[to].Difficulty)).ToArray()).ToArray();
+    private readonly PriorityQueue<int,double> _marchQueue=new();
+    private readonly double[] _roadDistance=new double[Map.Length];
+    private readonly int[] _trail=new int[Map.Length];
+    private readonly HashSet<int> _departures=[];
+
     // Dijkstra costs are in equivalent road kilometres and include transshipment
     // at a friendly port. Enemy territory may only be the last step of an order.
     public List<int> Route(Country c,int from,int to,bool attack=false,bool embark=true)
     {
         if(from<=0 || to<=0 || from>=Map.Length || to>=Map.Length || from==to)return [];
         if(!Friendly(c,to) && !(attack && c.Hostile(R(to).Control)))return [];
-        var costs=new double[Map.Length];
-        var prev=new int[Map.Length];
+        var costs=_roadDistance;
+        var prev=_trail;
+        prev[to]=0;
         Array.Fill(costs,double.PositiveInfinity);
-        var queue=new PriorityQueue<int,double>();
+        var queue=_marchQueue;queue.Clear();
         queue.Enqueue(from,0);
         costs[from]=0;
-        HashSet<int> departures=[];
+        var departures=_departures;departures.Clear();
         while(queue.TryDequeue(out int i,out double price))
         {
             if(price>costs[i])continue;
             if(i==to)break;
-            foreach(int next in Map[i].Adjacent)
+            foreach(var road in Roads[i])
             {
-                if(next!=to && !Friendly(c,next))continue;
-                double cost=price+RoadCost(i,next);
+                int next=road.To;
+                if(costs[next]<=price || next!=to && !Friendly(c,next))continue;
+                double cost=price+RoadCost(road);
                 if(cost>=costs[next])continue;
                 costs[next]=cost;
                 prev[next]=i;
@@ -48,6 +58,11 @@ public sealed partial class Simulation
         return result;
     }
 
+    private double RoadCost(Link road)
+    {
+        var r=R(road.To);
+        return road.Base*(1+r.Damage*.72+r.Resistance*.003)*(1.24-.067*r.Rail)*(Map[road.To].River?1.07:1);
+    }
     public double RoadCost(int from,int to)
     {
         var r=R(to);var p=Map[to];

@@ -33,7 +33,7 @@ public sealed partial class Simulation
         a.Overlord==b.Tag || b.Overlord==a.Tag || (a.Overlord!="" && a.Overlord==b.Overlord);
     public War? Conflict(string a,string b) => S.Wars.FindLast(w => w.Active && w.Involves(a) && w.Involves(b));
     public bool Agreement(string a,string b,string kind) => S.Agreements.Any(r => r.Kind==kind && r.Matches(a,b));
-    public Country Controller(int i) => C(R(i).Control);
+    public Country Controller(int i) => _holder[i];
     public string At(int id) => Map[id].Name;
     public string ControlOf(string location) => R(Find(location)).Control;
     public bool Ready(string key,int interval) => !S.Timers.TryGetValue(key,out var t) || D-t>=interval;
@@ -224,6 +224,7 @@ public sealed partial class Simulation
         _areas.Clear();
         foreach(var tag in S.Countries.Keys) _areas[tag]=[];
         for(int i=1;i<S.Regions.Length;i++) _areas[R(i).Control].Add(i);
+        ResetTerritory();
     }
 
     private void Transfer(int id,string to,bool annex=false)
@@ -235,7 +236,7 @@ public sealed partial class Simulation
         var land=_areas[to];
         int k=land.BinarySearch(id);
         if(k<0) land.Insert(~k,id);
-        p.Control=to;
+        ChangeHolder(id,C(to));p.Control=to;
         p.LastChange=D;
         p.Entrenchment=0;
         p.Resistance=p.Owner==to?0:Math.Max(6,p.Resistance);

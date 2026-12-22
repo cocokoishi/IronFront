@@ -25,7 +25,7 @@ public sealed partial class Simulation
         bool border=Contact(a,b);
         bool access=border || Active.Any(x=>x.Overlord==a.Tag && Contact(x,b));
         int partners=Active.Count(c=>c!=a && c!=b && c.Guarantees.Contains(b.Tag) && c.Def.GreatPower);
-        int fronts=a.Rivals.Count(t=>Lands(a.Tag).Any(i=>Distance(i,a.OriginalCapital)<2250 && Map[i].Adjacent.Any(j=>R(j).Control==t)));
+        int fronts=HomeFronts(a);
         double ours=Potential(a), theirs=Math.Max(.8,Potential(b));
         double ratio=ours/theirs;
         double strength=Limit(.35+Math.Log(Math.Max(.05,ratio)+1)*.58,.16,1.4);
@@ -68,7 +68,7 @@ public sealed partial class Simulation
         double claim=aim.Priority+18*(strength-1)-cost-a.Fatigue*.26;
         if(kind=="depth")claim+=a.Consumption>Extraction(a,"oil")?13:0;
         if(kind=="oil")claim+=Math.Max(0,24-a.Fuel/1000);
-        if(kind=="coerce")claim+=Neighbors(b.Tag).Count(x=>x==a.Tag)*4;
+        if(kind=="coerce")claim+=border?4:0;
         double conf=Limit(strength*.7+a.Readiness*.19-cost*.004,.05,.98);
         string info=why!="" ? why : $"{aim.Motive} · 实力估计 {ratio:0.00} 倍 · {fronts} 条接触线 · {partners} 个担保国";
         return new Assessment(b.Tag,why==""?claim:0,conf,S.Pressures.GetValueOrDefault(a.Tag+"/"+b.Tag)/aim.Cost,info);

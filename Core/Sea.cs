@@ -138,10 +138,10 @@ public sealed partial class Simulation
             int port=manual?.At??0;int target=manual?.Objective??0;
             if(manual==null)
             {
-                var ports=Lands(side.Tag).Where(i=>Map[i].Port && R(i).Port>0).ToArray();
+                var ports=Harbors(side).Where(i=>R(i).Port>0).ToArray();
                 if(ports.Length==0)continue;
                 double best=double.NegativeInfinity;
-                foreach(int dest in Lands(enemy.Tag))
+                foreach(int dest in Harbors(enemy))
                 {
                     var p=Map[dest];
                     if(!p.Port || !Ready("rest/"+side.Tag+"/"+dest,150))continue;

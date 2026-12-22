@@ -16,49 +16,37 @@ internal sealed class FreightGraph
         public bool Port;
         public long Visited;
     }
-    private readonly District[] _at=new District[Map.Length];
+    private readonly Simulation _sim;
+    private readonly Dictionary<int,District> _at=[];
     private readonly Queue<District> _queue=new();
     private long _visit;
 
     public FreightGraph(Simulation sim)
     {
-        Revision=sim.S.Revision;
-        var pending=new Stack<int>();
-        for(int i=1;i<Map.Length;i++)
+        Revision=sim.ControlChanges;_sim=sim;
+        foreach(var port in Ports)Locate(port.Id).Port=true;
+        foreach(var (a,b) in sim.Frontiers())
         {
-            if(_at[i]!=null)continue;
-            District d=new(sim.Controller(i));
-            _at[i]=d;
-            pending.Push(i);
-            while(pending.TryPop(out int id))
-            {
-                if(Map[id].Port)d.Port=true;
-                foreach(int next in Map[id].Adjacent)
-                {
-                    if(_at[next]==null && sim.Controller(next)==d.Side)
-                    {
-                        _at[next]=d;
-                        pending.Push(next);
-                    }
-                    else if(_at[next] is {} other && other!=d && !other.Next.Contains(d))
-                    {
-                        d.Next.Add(other);
-                        other.Next.Add(d);
-                    }
-                }
-            }
+            var start=Locate(a);
+            var end=Locate(b);
+            if(start.Next.Contains(end))continue;
+            start.Next.Add(end);end.Next.Add(start);
         }
     }
-
-    public bool Connected(int a,int b)=>a>0 && b>0 && _at[a]==_at[b];
+    private District Locate(int location)
+    {
+        int key=_sim.Landmass(location);
+        if(!_at.TryGetValue(key,out var district))_at[key]=district=new(_sim.Controller(location));
+        return district;
+    }
 
     public Delivery Assess(Country from,Country to)
     {
         if(from==to)return new Delivery("境内",1);
         if(from.Hostile(to.Tag) || !from.Active || !to.Active || from.Capital<=0 || to.Capital<=0)
             return new Delivery("中断",0);
-        var start=_at[from.Capital];
-        var end=_at[to.Capital];
+        var start=Locate(from.Capital);
+        var end=Locate(to.Capital);
         double distance=Distance(from.Capital,to.Capital);
         bool canShip=start.Port && end.Port;
         if(distance<3800 || !canShip)
@@ -94,7 +82,7 @@ public sealed partial class Simulation
     {
         get
         {
-            if(_freight==null || _freight.Revision!=S.Revision)_freight=new(this);
+            if(_freight==null || _freight.Revision!=ControlChanges)_freight=new(this);
             return _freight;
         }
     }
@@ -102,7 +90,7 @@ public sealed partial class Simulation
     {
         int capital=c.Capital;
         if(capital>0 && Oceans.Harbor[capital]>=0)return capital;
-        return Lands(c.Tag).Where(i=>Oceans.Harbor[i]>=0 && Freight.Connected(capital,i))
+        return Harbors(c).Where(i=>Connected(capital,i))
             .MinByOrDefault(i=>Distance(capital,i)-5*R(i).Port);
     }
 

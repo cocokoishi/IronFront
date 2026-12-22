@@ -44,6 +44,7 @@ public sealed class Region
 
 public sealed class Country
 {
+    internal int Index;
     public string Tag = "", Bloc = "", Government = "", Doctrine = "", Overlord = "";
     public int Capital, OriginalCapital, DefeatedDay = -1, WarDays, PeaceDays, Mobilization,
         Conscription = 1, Economy = 1, NextPlan, LastPolicy = -100, NextInitiative, LastTraining,

@@ -12,16 +12,12 @@ public sealed partial class Simulation
 
     private List<Edge> ContactLine(Country a,Country b)
     {
-        var result=new List<Edge>();
-        void Search(string tag)
-        {
-            foreach(int i in Lands(tag))
-                foreach(int j in Map[i].Adjacent)
-                    if(R(j).Control==b.Tag)result.Add(new Edge(i,j));
-        }
-        Search(a.Tag);
+        var result=new List<Edge>(Border(a,b));
         foreach(var t in Subjects.GetValueOrDefault(a.Tag,[]))
-            if(C(t).Overlord==a.Tag && C(t).Active)Search(t);
+            if(C(t).Overlord==a.Tag && C(t).Active)result.AddRange(Border(C(t),b));
+        foreach(var side in S.Countries.Values)
+            if(side.Overlord==a.Tag && side.Active && !(Subjects.GetValueOrDefault(a.Tag)?.Contains(side.Tag)??false))
+                result.AddRange(Border(side,b));
         return result;
     }
     private static readonly Dictionary<string,string[]> Subjects=new(){

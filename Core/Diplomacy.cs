@@ -255,6 +255,5 @@ public sealed partial class Simulation
         "AST" or "DEN"=>Distance(i,c.OriginalCapital)>2400,
         _=>false
     };
-    private bool Contact(Country a,Country b) => Lands(a.Tag).Any(i=>Map[i].Adjacent.Any(j=>R(j).Control==b.Tag));
 }
 

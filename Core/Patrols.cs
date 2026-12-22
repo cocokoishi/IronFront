@@ -24,7 +24,7 @@ public sealed partial class Simulation
             if(c.FleetShare.Length!=n)c.FleetShare=new double[n];
             else Array.Clear(c.FleetShare);
             if(c.Ships<.2)continue;
-            foreach(int id in Lands(c.Tag))
+            foreach(int id in Harbors(c))
             {
                 int sector=Harbor[id];
                 if(sector<0 || R(id).Port<=0)continue;
