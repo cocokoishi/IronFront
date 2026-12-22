@@ -133,7 +133,7 @@ public partial class IronFront
             {
                 case Key.Q:case Key.E:_map.Tilt+=key.Keycode==Key.Q?-5:5;_map.Orient();break;
                 case Key.Home:_map.Focus(Side.Capital);break;
-                case Key.R:_map.Tilt=59;_map.Focus(Side.Capital,1.55f);break;
+                case Key.R:_map.Tilt=65;_map.Focus(Side.Capital,1.8f);break;
                 case Key.F:Modal("search");break;
             }
             if(_screen==Screen.Setup)
@@ -159,6 +159,8 @@ public partial class IronFront
                 case Key.F7:TogglePanel("diplomacy");break;
                 case Key.F8:TogglePanel("wire");break;
                 case Key.F9:LoadSlot("quick");break;
+                case Key.F10:ToggleAtlas();break;
+                case Key.L:_englishMap=!_englishMap;SettingsChanged();break;
                 case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
                 case Key.H:if(Unit!=null)RunFor("hold "+Unit.Id);break;
                 case Key.B:TogglePanel("build");break;

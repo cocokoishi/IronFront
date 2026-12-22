@@ -183,7 +183,7 @@ public sealed class Miniatures
     private readonly ArrayMesh _ship=ModelBuilder.Warship(),_plane=ModelBuilder.Aircraft();
     private readonly List<MeshInstance3D> _pool=[];
     private int _shown;
-    public bool Enabled=true;
+    public bool Enabled=true,Atlas;
     public int Count=>_shown;
     public Miniatures(WarTable table){_table=table;}
 
@@ -226,16 +226,17 @@ public sealed class Miniatures
                 }
             }
         }
-        else if(Enabled && _table.Zoom>.82f)
+        else if(Enabled && _table.Zoom>.82f && !Atlas)
         {
             float scale=Mathf.Clamp(1/Mathf.Sqrt(_table.Zoom),.48f,.95f);
             foreach(var p in Map)
             {
+                if(_table.Mode==0 && _table.Zoom<2.36f && p.Value<9)continue;
                 if(p.Id==0 || p.Value<(_table.Zoom>3?2:_table.Zoom>1.7f?4:7) || !InView(p.Id))continue;
                 Show(_towns[p.Value>=8?2:p.Value>=5?1:0],Point(p.Id),scale*3.2f,.13f*(p.Id%6));
             }
             var used=new HashSet<int>();
-            if(_table.Zoom>1.24f)
+            if(_table.Zoom>(_table.Mode==0?2.21f:1.24f))
             foreach(var c in sim.Active.OrderByDescending(c=>c.Tag==sim.S.Player))
             foreach(var a in c.Armies.OrderByDescending(a=>a.Divisions))
             {
@@ -250,6 +251,7 @@ public sealed class Miniatures
                     _units[(color,heavy)]=mesh=heavy?ModelBuilder.Tank(color):ModelBuilder.Infantry(color);
                 Show(mesh,Point(a.At,4*scale,12*scale,.55f),scale*(heavy?6.5f:6.2f),a.Id%2==0?-.46f:.38f);
             }
+            if(_table.Mode!=0 || _table.Zoom>=2.3f)
             foreach(var c in sim.Active.Where(c=>c.Def.GreatPower && c.Ships>22))
             {
                 int port=sim.Lands(c.Tag).Where(i=>Map[i].Port && InView(i)).OrderByDescending(i=>Map[i].Value).FirstOrDefault();

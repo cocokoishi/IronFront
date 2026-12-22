@@ -173,7 +173,7 @@ public partial class IronFront
     private void DrawControls()
     {
         if(_screen==Screen.Setup)DrawSetup();
-        if(_screen==Screen.Campaign){Hud();SidePanel();}
+        if(_screen==Screen.Campaign && !_atlasOnly){Hud();SidePanel();}
         if(_modal!="")
         {
             _targets.Clear();HitArea(Full,"");
@@ -184,7 +184,7 @@ public partial class IronFront
     private void DrawAnnotations()
     {
         _pen=Buffered?_annotations:this;
-        if(_screen==Screen.Campaign && _modal=="")
+        if(_screen==Screen.Campaign && _modal=="" && !_atlasOnly)
         {
             MiniLocator();
             if(UseChart && _hoverIndex>=0 && _hoverIndex<_mapHits.Count)
@@ -198,7 +198,7 @@ public partial class IronFront
             Bevel(x,785,width,44,Ink,_noticeColor==1?Rust:Brass);
             CenterText(x+8,793,width-16,_notice,17,_noticeColor==1?Red:Paper);
         }
-        if(!_moving && _hoverSince<0)Tooltip();
+        if(!_moving && _hoverSince<0 && !_atlasOnly)Tooltip();
         _pen=this;
     }
 }

@@ -70,6 +70,25 @@ public partial class IronFront
         Step("choose China",()=>Tap("中国"));
         Step("choose Germany",()=>{Check(_pickedTag=="CHI");Tap("德国");});
         Step("start",()=>Tap("开始战役"));
+        bool previousLanguage=false;
+        Step("country titles",()=>
+        {
+            Check(AtlasHeadings.Length==Nations.Count && AtlasHeadings.Select(x=>x.Tag).ToHashSet().SetEquals(Nations.Keys),
+                "Missing atlas titles");
+            previousLanguage=_englishMap;
+            Press(Key.L);
+        });
+        Step("switch language",()=>
+        {
+            Check(_englishMap!=previousLanguage);
+            Press(Key.L);Press(Key.F10);
+        });
+        Step("political atlas",()=>
+        {
+            Check(_englishMap==previousLanguage && _atlasOnly && !_hits.Any(h=>h.Label=="陆军"));
+            Check(_map.Camera.IsCurrent() && _map.VisibleTiles>0,"Atlas lost the 3D surface");
+            Press(Key.Escape);
+        });
         Step("view",()=>
         {
             Check(S.Player=="GER" && _paused);

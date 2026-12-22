@@ -6,27 +6,6 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    // Atlas label anchors in east longitude, north latitude. The military and
-    // political layers still read control from the simulation on every redraw.
-    private static readonly Dictionary<string,(float lon,float lat,float size,float angle)> Anchors=new()
-    {
-        ["GER"]=(10.8f,50.5f,35,-10), ["POL"]=(21.8f,51,31,-10), ["FRA"]=(2,46.42f,40,2),
-        ["SOV"]=(40,55,52,0),["ITA"]=(12.85f,42.2f,25,32),["ENG"]=(-2.04f,53.28f,24,-45),
-        ["SPR"]=(-3.42f,39,28,-8),["SPA"]=(-4.23f,42.1f,17,0),["POR"]=(-8.07f,39.8f,16,-82),
-        ["SWE"]=(15.29f,60.6f,30,-45),["FIN"]=(26.2f,63.8f,26,-18),["NOR"]=(9,61.5f,21,-27),
-        ["BUL"]=(25.82f,42.87f,15,-3),["HUN"]=(20,47.18f,15,-6),["ROM"]=(25.2f,46.6f,23,-15),
-        ["AUS"]=(13.7f,47.48f,17,-12),["CZE"]=(17.54f,49.09f,16,10),["YUG"]=(17.86f,44.3f,20,24),
-        ["SWI"]=(8.2f,46.78f,16,-6),["GRE"]=(22,39.75f,17,19),["TUR"]=(34.25f,39.04f,26,0),
-        ["BEL"]=(4.76f,50.82f,14,21),["HOL"]=(5.67f,52.3f,14,-39),["DEN"]=(9.35f,55.96f,15,-70),
-        ["IRE"]=(-8.4f,53.21f,16,-30),["LIT"]=(23.14f,55.45f,13,2),["LAT"]=(25.1f,56.82f,13,6),
-        ["EST"]=(25.71f,58.61f,14,-3),["EGY"]=(29.68f,26.8f,26,-16),["ETH"]=(39.55f,8,23,-22),
-        ["USA"]=(-100.44f,39.04f,55,0),["CAN"]=(-104,54.5f,53,-4),["MEX"]=(-102,23,30,27),
-        ["CHI"]=(111.8f,31.92f,39,0),["PRC"]=(108.6f,36.7f,12,0),["SIA"]=(101,15,21,-16),
-        ["MAN"]=(125.49f,45.66f,24,-23),["JAP"]=(137.65f,36.1f,26,-45),["RAJ"]=(78.5f,22.8f,30,0),
-        ["SIK"]=(84,40.5f,23,0),["MON"]=(104.33f,46.42f,28,0),["TIB"]=(89.4f,31.2f,21,0),
-        ["PER"]=(54,32.6f,28,-6),["SAU"]=(45.5f,23.4f,28,20),["AST"]=(134,-25,50,0),
-        ["BRA"]=(-53,-10,41,-13),["ARG"]=(-65,-37,28,70),["SAF"]=(24,-29,25,0)
-    };
     private static readonly (string name,float lon,float lat)[] Waters=[
         ("北 大 西 洋",-27,45),("北 海",3.4f,56.4f),("波 罗 的 海",19.1f,56.27f),
         ("黑 海",34.3f,43.1f),("地 中 海",17.3f,35.6f),("太 平 洋",165,29),
@@ -39,7 +18,7 @@ public partial class IronFront
         foreach(var b in _labels)if(b.Intersects(area))return false;
         _labels.Add(area);return true;
     }
-    private Rect2 VisibleMap=>UseChart?new(-280,-166,2160,1232):new(-30,50,1660,827);
+    private Rect2 VisibleMap=>UseChart?new(-280,-166,2160,1232):_atlasOnly?new(-35,-35,1670,970):new(-30,50,1660,827);
     private Vector2 Geo(float lon,float lat)
     {
         float x=(lon+180)*Width/360,y=(84-lat)*32;
@@ -54,6 +33,7 @@ public partial class IronFront
         if(_map.Zoom>1.62f && (_map.Mode==3 || _panel is "army" or "build"))DrawRailNetwork();
         if(_showNames)
         {
+            if(_map.Mode!=0 || _map.Zoom<1.14f)
             foreach(var water in Waters)
             {
                 var point=Geo(water.lon,water.lat);
@@ -61,36 +41,19 @@ public partial class IronFront
                 int size=(int)Mathf.Clamp(12+3*_map.Zoom,13,25);
                 CenterText(point.X-110,point.Y-size*.6f,220,water.name,size,Op(Blue,.62f));
             }
-            foreach(var pair in Anchors)
-            {
-                if(!Game.C(pair.Key).Active)continue;
-                var (lon,lat,fs,angle)=pair.Value;
-                if(_map.Zoom*fs<16 || _map.Zoom>3.5f && fs>=30)continue;
-                var point=Geo(lon,lat);
-                if(!VisibleMap.HasPoint(point))continue;
-                var c=Game.C(pair.Key);
-                string title=c.Name;
-                if(fs>=25)title=string.Join(title.Length<=2?"   ":" ",title.ToCharArray());
-                int size=(int)Mathf.Clamp(fs*Mathf.Sqrt(_map.Zoom/1.6f),13,51);
-                float width=Measure(_bold,size,title)+8;
-                if(!Reserve(Rect(point.X-width*.48f,point.Y-size*.55f,width*.96f,size*1.13f)))continue;
-                _pen.DrawSetTransform(point,Mathf.DegToRad(angle));
-                CenterText(-width/2,-size*.69f+1.7f,width,title,size,Op(Paper,.46f),_bold);
-                CenterText(-width/2,-size*.69f,width,title,size,Op(Black,.82f),_bold);
-                _pen.DrawSetTransform(Vector2.Zero);
-            }
+            DrawTitles();
         }
         if(_area>0 && _screen==Screen.Campaign && _panel is "army" or "area" or "build")
         {
             var pt=_map.Project(_area);Ring(pt.X,pt.Y,16,Gold,2.2f);
             if(_panel=="army")Ring(pt.X,pt.Y,21,Op(Gold,.66f),1);
         }
-        if(_screen==Screen.Campaign)DrawOrders();
+        if(_screen==Screen.Campaign && !_atlasOnly)DrawOrders();
         if(_map.Zoom>.36f && _showNames)
         {
             foreach(var c in Game.Active)
             {
-                if(c.Capital<=0 || _map.Zoom<1.2f && !c.Def.GreatPower || _map.Zoom<1.65f && !c.Def.GreatPower && c!=Side)continue;
+                if(c.Capital<=0 || _map.Zoom<1.06f && !c.Def.GreatPower && c!=Side)continue;
                 City(Map[c.Capital],true);
             }
             if(_map.Mode==7 && _map.Zoom>.8f)
@@ -99,7 +62,8 @@ public partial class IronFront
                     if(Map[id].Value>=(_map.Zoom<1.05f?7:3) && id!=Game.Controller(id).Capital)
                         City(Map[id],false);
             }
-            if(_map.Zoom>1.72f)
+            if(_map.Mode==0 && _map.Zoom>=1.10f)DrawPorts();
+            if(_map.Zoom>1.26f)
             {
                 int threshold=_map.Zoom switch { <2.1f=>7,<2.8f=>5,<3.3f=>4,<4.3f=>3,_=>1 };
                 foreach(var p in Map)
@@ -107,7 +71,7 @@ public partial class IronFront
                        (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
             }
         }
-        if(_screen==Screen.Campaign)
+        if(_screen==Screen.Campaign && !_atlasOnly)
         {
             if(_showTroops && _map.Zoom>=.72f)Counters();
             foreach(var b in S.Battles)
@@ -130,20 +94,48 @@ public partial class IronFront
     {
         var loc=_map.Project(p.Id);float x=loc.X,y=loc.Y;
         if(!VisibleMap.HasPoint(loc))return;
-        if(capital){Dot(x,y,7.8f,Op(Black,.8f));Star(x,y,6.9f,new Color("ffe09b"));}
-        else {Dot(x,y,4,Black);Dot(x,y,p.Value>5?3:2.4f,Paper);}
-        if(p.Port && _map.Zoom>2.7f)Icon("navy",x-11,y+6,12,Op(White,.85f));
+        if(capital)
+        {
+            float r=_map.Zoom>1.2f?12.0f:9.5f;
+            Star(x,y,r,Ink);
+            Star(x,y-.5f,r-3,p.Id==Side.Capital?Gold:new Color("797c85"));
+            var border=new Vector2[11];
+            for(int k=0;k<=10;k++)
+                border[k]=loc+Vector2.Up.Rotated(k*Mathf.Pi/5)*(r*(k%2==0?1:.43f));
+            _pen.DrawPolyline(border,Op(Black,.88f),3.3f,true);
+            _pen.DrawPolyline(border,White,1.25f,true);
+            _labels.Add(Rect(x-r,y-r,r*2,r*2));
+        }
+        else
+        {
+            float r=p.Value>=6?5.6f:4;
+            Dot(x+1,y+1,r+1.1f,Op(Black,.46f));
+            Dot(x,y,r,Paper);Dot(x,y+.55f,r-.78f,Black);
+            Dot(x-.8f,y-1,r*.57f,Steel);Dot(x-1.25f,y-1.65f,r*.29f,White);
+            if(_map.Mode==0 && _map.Zoom<2.32f)return;
+        }
+        if(p.Port && _map.Zoom>2.7f && _map.Mode!=0)Icon("navy",x-11,y+6,12,Op(White,.85f));
         int fs=capital?16:p.Value>=5?15:13;
         string label=p.Name;
         if(_map.Mode==3 && _map.Zoom>2 && !capital)label+="  "+Game.R(p.Id).Rail;
         var w=Measure(_zh,fs,label)+6;
-        var spot=Rect(x+10,y-11,w,22);
+        float margin=capital?14:9;
+        Rect2 spot=Rect(x+margin,y-11,w,22);
         if(!Reserve(spot))
         {
-            spot=Rect(x-w-10,y-11,w,22);
-            if(!Reserve(spot))return;
+            spot=Rect(x-w-margin,y-11,w,22);
+            if(!Reserve(spot))
+            {
+                if(!capital)return;
+                spot=Rect(x-w*.5f,y-36,w,22);
+                if(!Reserve(spot))
+                {
+                    spot=Rect(x-w*.5f,y+13,w,22);
+                    if(!Reserve(spot))spot=Rect(x+margin,y-11,w,22);
+                }
+            }
         }
-        LabelAt(spot.Position.X+2,spot.Position.Y-1,label,fs,White,w,capital?_bold:_zh,HorizontalAlignment.Left,4);
+        LabelAt(spot.Position.X+2,spot.Position.Y-1,label,fs,White,w,_bold,HorizontalAlignment.Left,4);
     }
 
     private void Counters()
@@ -153,6 +145,8 @@ public partial class IronFront
         {
             if(_map.Zoom<1 && !c.Def.GreatPower)continue;
             bool ours=c==Player;
+            if(!ours && _map.Mode==0 && !Side.Hostile(c.Tag) && _map.Zoom<2.21f &&
+                _panel is not ("army" or "military") && (Player!=null || !c.AtWar))continue;
             bool visible=Player==null || !S.Fog || Game.Allies(Side,c);
             foreach(var stack in c.Armies.GroupBy(a=>a.At))
             {
@@ -166,7 +160,30 @@ public partial class IronFront
                 float w=ours?66:52,h=ours?27:23;
                 float x=Mathf.Floor(pt.X-w*.5f), y=Mathf.Floor(pt.Y-(Map[i].Capital?49:39));
                 Rect2 rect=Rect(x,y,w,h);
-                if(!ours && !Reserve(rect))continue;
+                if(!Reserve(rect))
+                {
+                    // Keep deployments selectable even where the country name
+                    // crosses a city. Vertical offsets preserve the map x-axis.
+                    bool placed=false;
+                    foreach(var delta in CounterOffsets)
+                    {
+                        if(Map[i].Capital && delta.X!=0)continue;
+                        var slot=Rect(x+delta.X,Mathf.Floor(pt.Y+delta.Y),w,h);
+                        if(!Reserve(slot))continue;
+                        rect=slot;x=slot.Position.X;y=slot.Position.Y;
+                        var stop=pt.Clamp(slot.Position,slot.End);
+                        var start=pt.MoveToward(stop,6);
+                        Stroke(start.X,start.Y,stop.X,stop.Y,Op(Black,.7f),2.7f);
+                        Stroke(start.X,start.Y,stop.X,stop.Y,Op(Paper,.79f),1.1f);
+                        placed=true;
+                        break;
+                    }
+                    if(!placed)
+                    {
+                        if(!ours)continue;
+                        _labels.Add(rect);
+                    }
+                }
                 bool chosen=stack.Any(a=>a.Id==_army);
                 bool hover=!UseChart && rect.HasPoint(_pointer);
                 var shade=ours?new Color("40534a"):c.Hostile(S.Player)?new Color("673c38"):new Color("354449");
@@ -198,6 +215,9 @@ public partial class IronFront
             }
         }
     }
+    private static readonly Vector2[] CounterOffsets=[
+        new(0,16),new(0,-73),new(0,37),new(42,-19),new(-42,-19),new(57,12),new(-57,12)
+    ];
     private string AtName(int i)=>Map[i].Name;
     private void DrawCorridors()
     {

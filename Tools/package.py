@@ -55,6 +55,7 @@ def add_docs(dst, windows):
 
 完整解压后，启动 {gui}。请保留同目录下的 .pck 文件和 data_IronFront 目录。
 进入游戏后，F1 查看操作，空格暂停，F5 快存，F9 快读，Esc 返回上一级。
+L 切换中英文国名，F10 显示纯地图，Q 和 E 俯仰三维相机。
 若需要强制指定静音驱动，可在终端启动 {gui} --audio-driver Dummy
 直接接管中国可使用 {gui} -- --country CHI
 无独立显卡时可降低画质。Linux 桌面可尝试 LIBGL_ALWAYS_SOFTWARE=1 ./IronFront -- --quality 0

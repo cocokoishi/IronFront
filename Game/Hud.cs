@@ -172,7 +172,7 @@ public partial class IronFront
             _miniOwner=S;_miniChange=S.Revision;
             var data=new byte[mw*mh*3];
             var colors=new Color[Map.Length];
-            colors[0]=new Color("223e49");
+            colors[0]=new Color("102956");
             for(int i=1;i<colors.Length;i++)colors[i]=_map.Tint(Game.R(i).Control);
             for(int y=0;y<mh;y++)
             for(int x=0;x<mw;x++)

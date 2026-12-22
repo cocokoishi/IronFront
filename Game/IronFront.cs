@@ -86,7 +86,7 @@ public partial class IronFront : Control
             StartGame(S.Player,true);
         }
         else if(Has("setup"))Setup();
-        else if(Has("map") || Has("country") || Has("observe") || Has("sea") || _bench)
+        else if(Has("atlas") || Has("map") || Has("country") || Has("observe") || Has("sea") || _bench)
         {
             if(Has("at"))Prepare(Has("observe")?"":_pickedTag,Opt("at"));
             else StartGame(Has("observe")?"":_pickedTag);
@@ -164,10 +164,12 @@ public partial class IronFront : Control
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
         _map.Selected=-1;
+        _atlasOnly=initial && Has("atlas");
+        _models.Atlas=_atlasOnly;
         _map.Mode=Math.Clamp(int.Parse(Opt("mode","0")),0,WarTable.Modes.Length-1);
-        _map.Tilt=float.Parse(Opt("tilt","58"));
+        _map.Tilt=float.Parse(Opt("tilt","65"));
         int target=Has("focus")?Find(Opt("focus")):Side.Capital;
-        float z=Side.Tag is "SOV" or "CHI" or "USA" or "CAN" or "JAP"?1.05f:1.52f;
+        float z=Side.Tag is "SOV" or "CHI" or "USA" or "CAN" or "JAP"?1.05f:1.80f;
         _map.Focus(target==0?Side.Capital:target,float.Parse(Opt("zoom",z.ToString(CultureInfo.InvariantCulture))),new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
@@ -223,6 +225,7 @@ public partial class IronFront : Control
             string previous=_returnTo;Close();
             if(previous!="")Modal(previous);
         }
+        else if(_atlasOnly)ToggleAtlas();
         else if(_order!=""){_order="";Notify("已取消地图指令");}
         else if(_panel!="")Panel("");
         else if(_screen==Screen.Campaign)Modal("pause");
@@ -241,6 +244,7 @@ public partial class IronFront : Control
     private void Panel(string name)
     {
         if(name!="" && _screen!=Screen.Campaign)return;
+        if(name!="" && _atlasOnly)ToggleAtlas();
         _panel=name;_tab=_page=_offset=0;_category="";_order="";
         if(name=="industry")_mix=[..Side.Production];
         if(name!="army")_army=0;
@@ -250,6 +254,12 @@ public partial class IronFront : Control
             _map.Dirty=true;
         }
         RequestRedraw();
+    }
+    private void ToggleAtlas()
+    {
+        if(!_atlasOnly)Panel("");
+        _atlasOnly=!_atlasOnly;_models.Atlas=_atlasOnly;
+        _lastPicked=0;_hoverSince=_now;_map.Invalidate();RequestRedraw();
     }
     private void TogglePanel(string name)=>Panel(name==_panel?"":name);
     private void Notify(string title,bool error=false)

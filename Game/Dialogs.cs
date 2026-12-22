@@ -11,6 +11,7 @@ public partial class IronFront
     partial void LoadPrefs()
     {
         _prefs.Load(PrefFile);
+        _englishMap=Opt("labels") switch {"zh"=>false,"en"=>true,_=>_prefs.GetValue("map","english",true).AsBool()};
         _showNames=_prefs.GetValue("map","names",true).AsBool();
         _showTroops=_prefs.GetValue("map","pieces",true).AsBool();
         _stopMajor=_prefs.GetValue("clock","bulletins",true).AsBool();
@@ -22,6 +23,7 @@ public partial class IronFront
     private void SettingsChanged()
     {
         _prefs.SetValue("map","names",_showNames);
+        _prefs.SetValue("map","english",_englishMap);
         _prefs.SetValue("map","pieces",_showTroops);
         _prefs.SetValue("map","quality",_quality);
         _prefs.SetValue("clock","bulletins",_stopMajor);
@@ -113,7 +115,8 @@ public partial class IronFront
             int index=i;
             Button(515+190*i,226,178,40,choices[i],()=>{_quality=index;SettingsChanged();},active:i==_quality);
         }
-        Toggle(280,"城市与政权名称",_showNames,()=>_showNames=!_showNames,"显示地名、首都和海域注记。");
+        Toggle(280,"城市与政权名称",_showNames,()=>_showNames=!_showNames,"按 L 切换国名语言，F10 切换纯地图。");
+        Button(787,287,154,40,_englishMap?"英文国名":"中文国名",()=>{_englishMap=!_englishMap;SettingsChanged();},"切换中文或英文国名   L",size:16);
         Toggle(358,"立体模型与部队标记",_showTroops,()=>_showTroops=!_showTroops,"关闭后仍能从陆军列表下达指令。");
         Toggle(436,"重大新闻自动展开",_stopMajor,()=>_stopMajor=!_stopMajor,"观察员模式始终连续推演。");
         Toggle(514,"自动保存",_autoSave,()=>_autoSave=!_autoSave,"每 90 天轮替写入 autosave 存档。");

@@ -24,11 +24,19 @@ cd IronFront
 
 ```sh
 ./play --country CHI
+./play --atlas --focus 柏林 --zoom 1.9
+./play --country GER --labels zh
 ./play --observe --seed 1936 --at 1941-06-01
 LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 ```
 
 没有独立显卡时可在有桌面的 Linux 机器上使用 Mesa llvmpipe。客户端保留 3D 正交相机、高程网格和模型，软件渲染时复用已绘制的区域。没有显示服务器时可直接启动 CLI。
+
+## 世界政区图
+
+![IronFront 纯地图，1936 年中欧](Docs/Screenshots/political.png)
+
+打开默认政区图，按 F10 可以隐藏界面、部队和命令箭头。按 Esc、再次按 F10 或选中一个省区都可以恢复。国名沿地势和疆域排列，用 L 切换中文和英文。星标标出首都，锚标出港口，圆点标出大城市。占领区的斜纹保留原属国的颜色。地图上的国名与边界依据实际控制范围更新。
 
 ## 第一次开局
 
@@ -42,6 +50,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 | 移动、缩放、俯仰 | 拖动或 WASD、滚轮、Q / E |
 | 回到首都、查找地区 | Home、F |
 | 轮换地图层 | Tab |
+| 切换中英文国名、纯地图视图 | L、F10 |
 | 指南、返回、系统菜单 | F1、Esc |
 | 内阁、生产、科研、建设 | F2、F3、F4、B |
 | 陆军、外交、电讯 | F6、F7、F8 |
