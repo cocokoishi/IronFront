@@ -1,0 +1,62 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    /// <summary>Advance by integral days. stopAfter runs after each complete day.</summary>
+    public int Advance(int days, Func<Simulation,bool>? stopAfter=null)
+    {
+        if(days<0 || days>36525 || D+days>1000000)throw new ArgumentOutOfRangeException(nameof(days));
+        int origin=D;
+        for(int i=0;i<days;i++)
+        {
+            S.Day++;
+            Trade();
+            foreach(var c in S.Countries.Values)
+            {
+                if(!c.Active)continue;
+                EconomyDay(c);
+                Cabinet(c);
+                if(AI(c) && Every(c,52))Shopping(c);
+            }
+            if(D%7==0)Maintenance();
+            Decisions();
+            ForeignAffairs();
+            Operations();
+            Gazette();
+            if(Date.Day==1)MonthlyRecord();
+            if(stopAfter!=null && stopAfter(this))break;
+        }
+        return D-origin;
+    }
+    private void Maintenance()
+    {
+        foreach(var p in Map)
+        {
+            if(p.Id==0)continue;
+            var r=R(p.Id);
+            var c=C(r.Control);
+            if(r.Damage>0)
+                r.Damage=Limit(r.Damage-(.008+.002*r.Rail)*(c.Has("gauge")?1.6:1));
+            if(r.Control==r.Owner)
+            {
+                r.Resistance=Math.Max(0,r.Resistance-1.2);
+                continue;
+            }
+            bool guarded=c.Armies.Any(a=>a.At==p.Id);
+            r.Resistance=Limit(r.Resistance+(guarded?-1:.23)-(c.Has("relief")?.1:0),0,88);
+            if(r.Resistance>25 && Roll()<.018)
+            {
+                r.Damage=Limit(r.Damage+.14);
+                if(Mark("resist/"+r.Control,105))Report("resist",r.Control,r.Owner,p.Id,$"当地抵抗强度为 {r.Resistance:0}%。");
+            }
+        }
+        S.Movements.RemoveAll(m=>m.End<D);
+        S.Strikes.RemoveAll(m=>m.Day<D-10);
+    }
+    partial void Decisions();
+    partial void ForeignAffairs();
+    partial void Operations();
+}
+
