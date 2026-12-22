@@ -1,0 +1,265 @@
+using Godot;
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Game;
+public partial class IronFront
+{
+    private static readonly string[] Screens=["nation","industry","build","research","military","diplomacy","fleet","wire"];
+    private void CenterOn(int id)=>_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(_panel!=""?889:706,454));
+    private void SetMode(int mode)
+    {
+        _map.Mode=Math.Clamp(mode,0,WarTable.Modes.Length-1);
+        _map.Recolor(Game);RequestRedraw();
+    }
+    private void TogglePause()
+    {
+        _paused=!_paused;
+        _ticks=0;Sound("tick");RequestRedraw();
+    }
+    private void Speed(int slot)
+    {
+        _clockSpeed=Math.Clamp(slot,0,4);
+        _paused=false;_ticks=0;RequestRedraw();
+    }
+    private void OpenArticle(int id)
+    {
+        _article=id;Modal("article");
+    }
+    private void SelectArmy(int id,bool focus=false)
+    {
+        if(Player==null){Notify("观察模式下请先接管政权");return;}
+        _army=id;Panel("army");
+        if(Unit==null){Panel("military");return;}
+        _area=Unit.At;
+        if(focus)CenterOn(_area);
+    }
+    private void Select(int i)
+    {
+        if(i==0)
+        {
+            if(_order!=""){_order="";RequestRedraw();}
+            else if(_screen==Screen.Campaign)Panel("");
+            return;
+        }
+        string country=Game.R(i).Control;
+        if(_screen==Screen.Setup){Pick(country);return;}
+        _area=i;
+        if(_order!="")
+        {
+            var pending=_order;
+            if(pending=="build")RunFor($"build {_build} {i}");
+            else if(pending=="air")RunFor($"air {Side.AirMission} {i}");
+            else if(pending=="navy")RunFor($"navy {Side.SeaMission} {i}");
+            else if(pending=="priority")RunFor("priority "+i);
+            else if(Unit!=null)RunFor($"{pending} {_army} {i}");
+            _order="";_map.Selected=i;_map.Dirty=true;
+            RequestRedraw();return;
+        }
+        if(country!=Side.Tag)_foreign=country;
+        if(_panel=="diplomacy" && country!=Side.Tag){_tab=_page=0;RequestRedraw();return;}
+        if(_panel=="build" && country==Side.Tag){_map.Selected=i;_map.Dirty=true;RequestRedraw();return;}
+        Panel("area");
+    }
+    private void Alternate(int i)
+    {
+        if(_screen==Screen.Setup)return;
+        if(i<=0){Panel("");return;}
+        if(_panel=="army" && Unit!=null)
+        {
+            RunFor($"move {_army} {i}");_order="";return;
+        }
+        _area=i;_foreign=Game.R(i).Control;
+        if(_foreign!=Side.Tag)Panel("diplomacy");else Select(i);
+    }
+    private void Order(string command)
+    {
+        _order=_order==command?"":command;
+        RequestRedraw();
+    }
+
+    public override void _Input(InputEvent ev)
+    {
+        if(_screen==Screen.Preparing)return;
+        if(ev is InputEventKey {Pressed:true} key)
+        {
+            if(key.Keycode==Key.Escape && !key.Echo){Back();GetViewport().SetInputAsHandled();return;}
+            if(_modal is "console" or "search")
+            {
+                if(_modal=="console" && key.Keycode is Key.Up or Key.Down && _history.Count>0)
+                {
+                    _past=Math.Clamp(_past+(key.Keycode==Key.Up?-1:1),0,_history.Count);
+                    _input.Text=_past<_history.Count?_history[_past]:"";_input.CaretColumn=_input.Text.Length;
+                    GetViewport().SetInputAsHandled();
+                }
+                return;
+            }
+            if(key.Echo && key.Keycode is not (Key.Q or Key.E))return;
+            if(_modal!="")
+            {
+                if(key.Keycode is Key.Space or Key.Enter && _modal=="article")Back();
+                return;
+            }
+            if(key.Keycode==Key.F1){Modal("help");return;}
+            if(!HasMap)
+            {
+                if(key.Keycode==Key.Enter)Setup();
+                return;
+            }
+            switch(key.Keycode)
+            {
+                case Key.Q:case Key.E:_map.Tilt+=key.Keycode==Key.Q?-5:5;_map.Orient();break;
+                case Key.Home:_map.Focus(Side.Capital);break;
+                case Key.R:_map.Tilt=59;_map.Focus(Side.Capital,1.55f);break;
+                case Key.F:Modal("search");break;
+            }
+            if(_screen==Screen.Setup)
+            {
+                if(key.Keycode==Key.Enter)Prepare(_pickedTag,Eras[_era]);
+                return;
+            }
+            if(key.CtrlPressed && key.Keycode==Key.S){SaveSlot("quick");return;}
+            switch(key.Keycode)
+            {
+                case Key.Space:TogglePause();break;
+                case Key.Period:_paused=true;Jump(1);break;
+                case Key.Key1:case Key.Key2:case Key.Key3:case Key.Key4:case Key.Key5:Speed((int)key.Keycode-(int)Key.Key1);break;
+                case Key.Minus:case Key.KpSubtract:Speed(_clockSpeed-1);break;
+                case Key.Plus:case Key.Equal:case Key.KpAdd:Speed(_clockSpeed+1);break;
+                case Key.Comma:SetMode((_map.Mode+WarTable.Modes.Length-1)%WarTable.Modes.Length);break;
+                case Key.Tab:SetMode((_map.Mode+1)%WarTable.Modes.Length);break;
+                case Key.F2:TogglePanel("nation");break;
+                case Key.F3:TogglePanel("industry");break;
+                case Key.F4:TogglePanel("research");break;
+                case Key.F5:SaveSlot("quick");break;
+                case Key.F6:TogglePanel("military");break;
+                case Key.F7:TogglePanel("diplomacy");break;
+                case Key.F8:TogglePanel("wire");break;
+                case Key.F9:LoadSlot("quick");break;
+                case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
+                case Key.H:if(Unit!=null)RunFor("hold "+Unit.Id);break;
+                case Key.B:TogglePanel("build");break;
+                case Key.N:if(S.News.Count>0)OpenArticle(S.News.Last().Id);break;
+            }
+            RequestRedraw();
+        }
+        if(ev is InputEventMouseMotion move)
+        {
+            _pointer=move.Position;
+            if(_moving && HasMap && _modal=="")
+            {
+                if(move.Position.DistanceTo(_dragAt)>4)_moved=true;
+                if(_moved)_map.Pan(move.Relative);
+                return;
+            }
+            int hovered=HitAt(_pointer);
+            bool changed=_hoverIndex!=hovered;
+            _hoverIndex=hovered;
+            bool map=HasMap && hovered<0 && _modal=="";
+            int picked=map?_map.Pick(_pointer):0;
+            if(_lastPicked!=picked || changed || _overMap!=map)
+            {
+                _lastPicked=picked;_overMap=map;_hoverSince=_now;RequestRedraw();
+                Input.SetDefaultCursorShape(hovered>=0 && _hits[hovered].Left!=null?
+                    Input.CursorShape.PointingHand:_order!="" && map?Input.CursorShape.Cross:Input.CursorShape.Arrow);
+            }
+            return;
+        }
+        if(ev is not InputEventMouseButton m)return;
+        _pointer=m.Position;
+        if(!m.Pressed)
+        {
+            if(m.ButtonIndex is MouseButton.Middle or MouseButton.Left && _moving)
+            {
+                _moving=false;
+                if(!_moved && m.ButtonIndex==MouseButton.Left && HasMap && _modal=="")
+                {
+                    Select(_map.Pick(_pointer)); Sound("tick");
+                }
+            }
+            return;
+        }
+        int index=HitAt(_pointer);
+        if(m.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp)
+        {
+            bool up=m.ButtonIndex==MouseButton.WheelUp;
+            if(_modal!="")
+            {
+                _modalPage=Math.Max(0,_modalPage+(up?-1:1));RequestRedraw();
+            }
+            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<428 && m.Position.Y>81)
+            {
+                _page=Math.Max(0,_page+(up?-1:1));RequestRedraw();
+            }
+            else if(_screen==Screen.Setup && m.Position.X<376)
+            {
+                _countryPage=Math.Max(0,_countryPage+(up?-1:1));RequestRedraw();
+            }
+            else if(HasMap)_map.ScaleAt(_pointer,up?1.195f:1/1.195f);
+            return;
+        }
+        if(index>=0)
+        {
+            var hit=_hits[index];
+            var click=m.ButtonIndex==MouseButton.Left?hit.Left:m.ButtonIndex==MouseButton.Right?hit.Right:null;
+            if(click!=null){Sound("click");click();_hoverSince=0;RequestRedraw();}
+            else if(m.ButtonIndex==MouseButton.Right && _modal!="" && _modal!="decision")Back();
+            return;
+        }
+        if(_modal!="" || !HasMap)return;
+        if(m.ButtonIndex==MouseButton.Right){Alternate(_map.Pick(m.Position));return;}
+        if(m.ButtonIndex is MouseButton.Left or MouseButton.Middle)
+        {
+            _moving=true;_moved=false;_dragAt=m.Position;
+        }
+    }
+    private int _lastPicked;
+    public override void _Draw()
+    {
+        _hits.Clear();
+        if(_screen is Screen.Title or Screen.Preparing)DrawTitle();
+        else
+        {
+            DrawTextureRectRegion(_map.Texture,Full,_map.Source);
+            DrawCartography();
+            if(_screen==Screen.Setup)DrawSetup();
+            else {Hud(); SidePanel();}
+        }
+        if(_modal!="")
+        {
+            _hits.Clear();HitArea(Full,"");
+            Box(0,0,1600,900,Op(Black,.56f));
+            DrawModal();
+        }
+        _hoverIndex=HitAt(_pointer);
+        if(_toastShown && _now<_notifyEnd)
+        {
+            float width=Math.Clamp(Measure(_zh,17,_notice)+75,245,850);
+            float x=800-width/2;
+            Bevel(x,785,width,44,Ink,_noticeColor==1?Rust:Brass);
+            CenterText(x+8,793,width-16,_notice,17,_noticeColor==1?Red:Paper);
+        }
+        if(!_moving && _hoverSince<0)Tooltip();
+    }
+
+    private void Tooltip()
+    {
+        string text="";
+        if(_hoverIndex>=0 && _hoverIndex<_hits.Count)text=_hits[_hoverIndex].Hint;
+        else if(HasMap && _modal=="" && _lastPicked>0 && _overMap)
+        {
+            var p=Map[_lastPicked];var r=Game.R(p.Id);
+            text=$"{p.Name}   /   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
+            if(r.Owner!=r.Control)text+="\n法理归属 "+Name(r.Owner);
+            if(_order!="")text+="\n左键确认指令";
+        }
+        if(text=="")return;
+        var lines=text.Split('\n');
+        float w=Math.Clamp(lines.Max(s=>Measure(_zh,15,s))+30,100,445),h=lines.Length*23+22;
+        float x=Mathf.Clamp(_pointer.X+18,6,1594-w),y=_pointer.Y+24;
+        if(y+h>894)y=_pointer.Y-h-12;
+        Plate(x,y,w,h);
+        for(int i=0;i<lines.Length;i++)LabelAt(x+14,y+10+i*23,lines[i],15,i==0?Gold:White,w-26);
+    }
+}
+

@@ -2,99 +2,393 @@ using Godot;
 using IronFront.Core;
 using static IronFront.Core.Catalog;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace IronFront.Game;
 
 public partial class IronFront : Control
 {
+    private enum Screen { Title, Setup, Campaign, Preparing }
+    private Screen _screen=Screen.Title;
+    private string _modal="",_panel="",_foreign="POL",_pickedTag="GER",_order="",_category="",_build="arms",_recruit="infantry";
+    private string _goods="oil",_source="ROM",_slot="",_search="",_notice="",_consoleOutput="",_returnTo="";
+    private int _frame,_seed=1936,_era,_area,_army,_article,_issue,_tab,_page,_offset,_countryPage,_modalPage,_clockSpeed=2;
+    private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
+    private int[] _mix=[40,20,20,20];
+    private bool _paused=true,_moving,_moved,_overMap,_bench,_guide=true,_showNames=true,_showTroops=true;
+    private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_toastShown,_resume;
+    private double _ticks,_now,_notifyEnd,_hoverSince,_lastRefresh;
+    private Vector2 _dragAt,_initialPointer;
+    private string[] _args=[];
+    private readonly Stopwatch _timer=new();
+    private Task<Simulation>? _creating;
+    private int _progress,_goal;
+    private int _loadStep;
+    private Screen _previous;
     private WarTable _map=null!;
     private Miniatures _models=null!;
-    private Simulation _game=null!;
-    private int _frame;
-    private string[] _args=[];
-    private bool _benchmark;
-    private readonly Stopwatch _timer=new();
-    private double _last;
-    private bool _moving;
-    private int _lastPicked;
+    private Desk _desk=null!;
+    private LineEdit _input=null!;
+    private readonly List<string> _history=[];
+    private int _past;
+    private static readonly int[] Rates=[1,3,8,24,90];
+    private static readonly string[] Eras=["1936-01-01","1939-08-01","1941-06-01","1943-01-01"];
+    private Simulation Game=>_desk.Game;
+    private GameState S=>Game.S;
+    private Country? Player=>Game.Player;
+    private Country Side=>Player??Game.C(_pickedTag);
+    private Country Selected=>Game.C(_foreign);
+    private Army? Unit=>Side.Armies.Find(u=>u.Id==_army);
+    private bool HasMap=>_screen==Screen.Campaign || _screen==Screen.Setup;
     private string Opt(string key,string fallback="")
     {
         int i=Array.IndexOf(_args,"--"+key);
         return i>=0 && i+1<_args.Length?_args[i+1]:fallback;
     }
+    private bool Has(string key)=>_args.Contains("--"+key);
+    private static string K(double n)=>n>=1e6?$"{n/1e6:0.00}M":n>=10000?$"{n/1000:0.0}k":$"{n:N0}";
+    private static string DateCn(int day)=>Format(day).Replace("-"," / ");
+
     public override void _Ready()
     {
+        CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         Engine.MaxFps=60;
         _args=OS.GetCmdlineUserArgs();
-        _game = new Simulation(1936,Opt("country","GER"));
+        _bench=Has("bench");
+        _seed=int.Parse(Opt("seed","1936"));
+        _quality=Math.Clamp(int.Parse(Opt("quality","1")),0,2);
+        LoadArt();
+        _desk=new Desk(new Simulation(_seed));
+        LoadPrefs();
+        SoundStart();
+        _input=new LineEdit {Name="CommandInput",Visible=false,MaxLength=320,ClearButtonEnabled=true};
+        _input.AddThemeFontOverride("font",_zh);
+        _input.AddThemeFontSizeOverride("font_size",18);
+        _input.AddThemeColorOverride("font_color",White);
+        _input.AddThemeColorOverride("caret_color",Gold);
+        _input.TextSubmitted+=Submitted;
+        AddChild(_input);
+        _slot=_desk.Saves().FirstOrDefault()??"";
+        _pickedTag=Opt("country","GER").ToUpperInvariant();
+        if(!Nations.ContainsKey(_pickedTag) || _pickedTag=="SPA")_pickedTag="GER";
+        if(Has("load"))
+        {
+            _desk=new Desk(Simulation.Load(Opt("load")));
+            StartGame(S.Player);
+        }
+        else if(Has("setup"))Setup();
+        else if(Has("map") || Has("country") || Has("observe") || _bench)
+        {
+            if(Has("at"))Prepare(Has("observe")?"":_pickedTag,Opt("at"));
+            else StartGame(Has("observe")?"":_pickedTag);
+        }
+        if(Has("overlay"))Modal(Opt("overlay"));
+        GD.Print($"IronFront · {Game.Active.Count()} polities · {Map.Length-1} regions · {RenderingServer.GetVideoAdapterName()}");
+        RequestRedraw();
+    }
+
+    private void MakeTable()
+    {
+        if(_map!=null)return;
         _map=new WarTable(this);
         _models=new Miniatures(_map);
-        _map.SetQuality(int.Parse(Opt("quality",_map.Software?"1":"2")));
-        _map.Tilt=float.Parse(Opt("tilt","59"));
-        _map.Focus(Find(Opt("focus","布拉格")),float.Parse(Opt("zoom","1.48")));
-        _map.Recolor(_game);
-        Refresh();
-        _benchmark=_args.Contains("--bench");
-        GD.Print($"IronFront world · {_game.Active.Count()} polities · {Map.Length-1} regions · {_models.Count} 3D models");
+        _map.SetQuality(_quality);
     }
+    private void Setup()
+    {
+        MakeTable();Close();
+        _previous=_screen;
+        _screen=Screen.Setup;
+        _paused=true;
+        _desk=new Desk(new Simulation(_seed));
+        _pickedTag=Game.C(_pickedTag).Active?_pickedTag:"GER";
+        _map.Mode=0;_map.Selected=-1;_map.Tilt=61;
+        _map.Recolor(Game);Pick(_pickedTag);
+        _countryPage=0;
+    }
+    private void Pick(string tag)
+    {
+        if(!Game.C(tag).Active)return;
+        _pickedTag=tag;
+        var c=Game.C(tag);
+        float zoom=tag switch { "SOV" or "USA" or "CHI" or "BRA"=>.75f, "JAP" or "ENG" or "AST"=>.95f,_=>1.38f };
+        _map.Focus(c.Capital,zoom,new Vector2(1010,440));
+        _map.Selected=-1;
+        RequestRedraw();
+    }
+    private void Prepare(string tag,string date)
+    {
+        int days=Day(date);
+        if(days==0){_desk=new Desk(new Simulation(_seed));StartGame(tag);return;}
+        _previous=_screen;
+        _screen=Screen.Preparing;_modal="";_goal=days;
+        _progress=0;_paused=true;
+        string intended=tag;
+        int seed=_seed;
+        _creating=Task.Run(()=>
+        {
+            var sim=new Simulation(seed);
+            while(sim.D<days)
+            {
+                sim.Advance(Math.Min(14,days-sim.D));
+                System.Threading.Volatile.Write(ref _progress,sim.D);
+            }
+            if(intended!="" && sim.C(intended).Active)sim.Switch(intended);
+            return sim;
+        });
+        RequestRedraw();
+    }
+    private void StartGame(string tag,bool fromSave=false)
+    {
+        MakeTable();
+        Close();_panel="";
+        _screen=Screen.Campaign;
+        _paused=true;_ticks=0;
+        if(tag!="" && Game.C(tag).Active)_pickedTag=tag;
+        if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
+        if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
+        _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
+        _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
+        _map.Selected=-1;
+        _map.Mode=Math.Clamp(int.Parse(Opt("mode","0")),0,WarTable.Modes.Length-1);
+        _map.Tilt=float.Parse(Opt("tilt","58"));
+        int target=Has("focus")?Find(Opt("focus")):Side.Capital;
+        float z=Side.Tag is "SOV" or "CHI" or "USA" or "CAN" or "JAP"?1.05f:1.52f;
+        _map.Focus(target==0?Side.Capital:target,float.Parse(Opt("zoom",z.ToString(CultureInfo.InvariantCulture))),new Vector2(745,430));
+        _map.Recolor(Game);
+        _models.Enabled=_showTroops;
+        if(Has("panel"))Panel(Opt("panel"));
+        if(Has("overlay"))Modal(Opt("overlay"));
+        if(Has("article"))OpenArticle(S.News.Last().Id);
+        if(Has("cmd"))
+            foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
+        _resume=true;
+        if(Has("run")){_paused=false;_clockSpeed=4;}
+        RequestRedraw();
+    }
+    private void Modal(string name)
+    {
+        _modal=name;_modalPage=0;_returnTo="";
+        if(_input!=null)_input.Visible=false;
+        if(name is "console" or "search")
+        {
+            _input!.Position=name=="console"?new Vector2(314,639):new Vector2(522,266);
+            _input.Size=name=="console"?new Vector2(961,44):new Vector2(560,41);
+            _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令，例如 help、tag CHI、observe":"输入城市名、政权代号或省区编号";
+            _input.Visible=true;_input.GrabFocus();
+            _past=_history.Count;
+        }
+        RequestRedraw();
+    }
+    private void Close()
+    {
+        _modal="";
+        if(_input!=null){_input.ReleaseFocus();_input.Visible=false;}
+        RequestRedraw();
+    }
+    private void Back()
+    {
+        if(_modal!="")
+        {
+            string previous=_returnTo;Close();
+            if(previous!="")Modal(previous);
+        }
+        else if(_order!=""){_order="";Notify("已取消地图指令");}
+        else if(_panel!="")Panel("");
+        else if(_screen==Screen.Campaign)Modal("pause");
+        else if(_screen==Screen.Setup){_screen=Screen.Title;RequestRedraw();}
+        else if(_screen==Screen.Title)Modal("exit");
+    }
+    private void Panel(string name)
+    {
+        if(name!="" && _screen!=Screen.Campaign)return;
+        _panel=name;_tab=_page=_offset=0;_category="";_order="";
+        if(name=="industry")_mix=[..Side.Production];
+        if(name!="army")_army=0;
+        if(_map!=null)
+        {
+            _map.Selected=name=="area" || name is "industry" or "build"?_area:-1;
+            _map.Dirty=true;
+        }
+        RequestRedraw();
+    }
+    private void TogglePanel(string name)=>Panel(name==_panel?"":name);
+    private void Notify(string title,bool error=false)
+    {
+        _notice=title;_notifyEnd=_now+(error?5:3);_noticeColor=error?1:0;_toastShown=true;
+        RequestRedraw();
+    }
+    private Reply Send(string command,bool announce=true)
+    {
+        var before=S.Player;
+        var commandName=command.Trim().Split(' ')[0].ToLowerInvariant();
+        Reply reply=_desk.Run(command);
+        if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
+        if(reply.Ok && _screen==Screen.Campaign)
+        {
+            if(commandName is "load" or "new" || S.Player!=before)
+            {
+                StartGame(S.Player,true);
+                if(commandName=="load")_slot=_desk.Saves().FirstOrDefault()??"";
+            }
+            else
+            {
+                if(commandName=="production")_mix=[..Side.Production];
+                if(commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace"
+                    or "step" or "until" or "execute" or "fow" or "setowner" or "setcontroller")_map.Recolor(Game);
+                if(commandName is "step" or "until" or "next" or "annex")AfterTurn();
+            }
+        }
+        RequestRedraw();return reply;
+    }
+    private void RunFor(string command)
+    {
+        if(Player==null || !Player.Active){Notify("观察模式下先接管一个政权",true);return;}
+        Send(command);
+    }
+    private void Submitted(string input)
+    {
+        if(_modal=="search")
+        {
+            int id=Find(input.Trim());
+            if(id==0)id=Map.Skip(1).FirstOrDefault(p=>input.Length>0 && p.Name.Contains(input))?.Id??0;
+            if(id==0){Notify("未找到这个地点",true);return;}
+            Close();CenterOn(id);Select(id);return;
+        }
+        if(input.Trim()=="")return;
+        _history.Add(input);_past=_history.Count;
+        var result=Send(input,false);
+        _consoleOutput="› "+input+"\n"+(result.Ok?"":"! ")+result.Message+"\n\n"+_consoleOutput;
+        if(_consoleOutput.Length>12000)_consoleOutput=_consoleOutput[..12000];
+        _input.Text="";_modalPage=0;
+        RequestRedraw();
+    }
+    private void SaveSlot(string name)
+    {
+        var r=_desk.Run("save "+name);
+        if(r.Ok){_slot=name;Close();}
+        Notify(r.Message,!r.Ok);
+    }
+    private void LoadSlot(string name)
+    {
+        var r=_desk.Run("load "+name);
+        if(r.Ok){_slot=name;StartGame(S.Player,true);Notify("读档完成 · "+Game.Today);}
+        else Notify(r.Message,true);
+    }
+    private void AfterTurn()
+    {
+        if(!HasMap)return;
+        if(Player is {Defeated:true} && _modal!=""){RequestRedraw();return;}
+        var eventLog=S.News.AsEnumerable().Reverse().TakeWhile(x=>x.Id>_seen).ToArray();
+        _seen=S.NextNotice-1;
+        if(S.EndDay>=0 && _pausedDay<S.EndDay || Player is {Defeated:true} && _pausedDay<Player.DefeatedDay)
+        {
+            _pausedDay=S.Day;_paused=true;Modal("end");
+        }
+        else if(S.Choices.Count>0 && S.Choices.Any(q=>q.Tag==S.Player && q.Id>_issue))
+        {
+            _issue=S.Choices.First(q=>q.Tag==S.Player && q.Id>_issue).Id;
+            Modal("decision");Sound("wire");
+        }
+        else if(_stopMajor && Player!=null && eventLog.FirstOrDefault(n=>n.Severity>=4 ||
+                    n.Severity>=3 && (n.Actor==S.Player || n.Other==S.Player)) is {} story)
+        {
+            OpenArticle(story.Id);Sound("wire");
+        }
+        if(_autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save"))_desk.Run("save autosave");
+        RequestRedraw();
+    }
+    private void RequestRedraw()=>QueueRedraw();
     private void Refresh()
     {
+        if(!HasMap || _map==null)return;
+        if(_screen==Screen.Campaign && (_regionRevision!=S.Revision || _renderDay!=S.Day) &&
+           (_now-_lastRefresh>.33 || _paused) && (_paused || _regionRevision!=S.Revision || Math.Abs(S.Day-_renderDay)>=12))
+        {
+            _regionRevision=S.Revision;_renderDay=S.Day;_lastRefresh=_now;
+            _map.Recolor(Game);
+        }
         if(!_map.Dirty)return;
-        if(_map.NeedsRender())_models.Sync(_game);
+        if(_map.NeedsRender())_models.Sync(Game);
         _map.Refresh();
-        QueueRedraw();
+        RequestRedraw();
+    }
+    private void Jump(int days)
+    {
+        Game.Advance(days,g=>g.S.EndDay==g.D || g.Player?.DefeatedDay==g.D ||
+            (g.S.Choices.Count>0 && g.S.Choices.Any(q=>q.Id>_issue)) ||
+            (_autoSave && g.D%90==0) || _stopMajor && g.Player!=null && g.S.LastMajor==g.D);
+        AfterTurn();
     }
     public override void _Process(double delta)
     {
+        _now+=delta;
+        if(_screen==Screen.Preparing)
+        {
+            if(_creating is {IsCompleted:true})
+            {
+                if(_creating.IsCompletedSuccessfully)
+                {
+                    _desk=new Desk(_creating.Result);
+                    StartGame(S.Player,true);
+                    if(S.Player=="" && _pickedTag!="" && !Game.C(_pickedTag).Active)
+                        Notify("该政权已经战败，已进入观察模式");
+                }
+                else {_screen=_previous;Notify(_creating.Exception?.GetBaseException().Message??"开局失败",true);}
+                _creating=null;
+                RequestRedraw();
+            }
+            else if(_loadStep!=_progress){_loadStep=_progress;RequestRedraw();}
+            return;
+        }
         _frame++;
-        if(_benchmark)
+        if(HasMap && _modal=="" && !_input.HasFocus())
+        {
+            Vector2 axis=new((Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0)-(Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0),
+                (Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)-(Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0));
+            if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl))_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));
+            if(!_paused && _screen==Screen.Campaign)
+            {
+                _ticks+=Math.Min(delta,.28)*Rates[_clockSpeed];
+                if(_ticks>=1)
+                {
+                    int n=Math.Min(24,(int)_ticks);_ticks-=n;Jump(n);
+                }
+            }
+        }
+        if(_toastShown && _now>=_notifyEnd){_toastShown=false;RequestRedraw();}
+        if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;RequestRedraw();}
+        Refresh();
+        DiagnosticsFrame();
+    }
+
+    private void DiagnosticsFrame()
+    {
+        if(_bench && HasMap)
         {
             if(_frame==10)_timer.Restart();
-            if(_frame>=10 && _frame<50){_map.Pan(new Vector2(4,0));Refresh();}
-            if(_frame==50)
+            if(_frame>=10 && _frame<90)
             {
-                _last=_timer.Elapsed.TotalMilliseconds;
-                GD.Print($"Bench motion {40000/_last:0.0} fps · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_map.View.Size}");
-                _timer.Restart();
+                float dx=float.Parse(Opt("pan","4"));
+                _map.Pan(new Vector2(dx,0));Refresh();
             }
             if(_frame==90)
+            {
+                GD.Print($"Bench motion {80000/_timer.Elapsed.TotalMilliseconds:0.0} fps · {_map.DrawCount} refreshes · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_map.View.Size}");
+                _timer.Restart();
+            }
+            if(_frame==130)
             {
                 GD.Print($"Bench stationary {40000/_timer.Elapsed.TotalMilliseconds:0.0} fps");
                 GetTree().Quit();
             }
         }
-        if(_frame==9 && _args.Contains("--capture"))
+        if(_frame==10 && Has("capture"))
         {
-            GetViewport().GetTexture().GetImage().SavePng(Opt("capture"));
-            if(!_benchmark)GetTree().Quit();
+            var err=GetViewport().GetTexture().GetImage().SavePng(Opt("capture"));
+            GD.Print($"Frame {err}, {_hits.Count} controls");
+            if(!_bench)GetTree().Quit(err==Error.Ok?0:1);
         }
-    }
-    public override void _Input(InputEvent e)
-    {
-        if(_map==null)return;
-        if(e is InputEventMouseButton m)
-        {
-            if(m.ButtonIndex==MouseButton.Middle)_moving=m.Pressed;
-            if(m.Pressed && m.ButtonIndex==MouseButton.WheelUp)_map.ScaleAt(m.Position,1.22f);
-            if(m.Pressed && m.ButtonIndex==MouseButton.WheelDown)_map.ScaleAt(m.Position,1/1.22f);
-            if(m.Pressed && m.ButtonIndex==MouseButton.Left)
-            {
-                _lastPicked=_map.Pick(m.Position);
-                _map.Selected=_lastPicked;_map.Dirty=true;
-                GD.Print($"Picked {_lastPicked} · {AtName(_lastPicked)}");
-            }
-        }
-        if(e is InputEventMouseMotion motion && _moving)_map.Pan(motion.Relative);
-        if(e is InputEventKey{Pressed:true} k && k.Keycode is Key.Q or Key.E)
-        {
-            _map.Tilt+=k.Keycode==Key.Q?-5:5;
-            _map.Orient();
-        }
-        Refresh();
-    }
-    private string AtName(int id)=>Map[id].Name;
-    public override void _Draw()
-    {
-        DrawTextureRectRegion(_map.Texture,new Rect2(0,0,1600,900),_map.Source);
     }
 }
+
