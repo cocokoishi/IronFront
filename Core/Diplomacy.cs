@@ -147,13 +147,13 @@ public sealed partial class Simulation
     {
         war.End=D; war.Winner=winner;
         C(war.A).Rivals.Remove(war.B); C(war.B).Rivals.Remove(war.A);
-        S.Battles.RemoveAll(b=>b.War==war.Id);
+        foreach(var e in S.Battles.Where(b=>b.War==war.Id).ToArray())Record(e,"cancel","交战方停战");
         foreach(var c in new[]{C(war.A),C(war.B)})
         {
             foreach(var army in c.Armies.Where(a=>a.Theatre==war.Other(c.Tag)))
             {
                 army.Theatre="";
-                if(army.Order=="attack" || army.Order=="front")ResetOrder(army);
+                if(army.Order is "attack" or "front" or "plan" or "land" or "support")ResetOrder(army);
             }
         }
     }

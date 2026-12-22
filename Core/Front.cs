@@ -60,7 +60,7 @@ public sealed partial class Simulation
         {
             if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
                 !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1)continue;
-            if((a.Order!="auto" || S.Battles.Any(b=>b.Lead==a.Id)) && assigned.ContainsKey(a.Theatre))
+            if((a.Order!="auto" || InAction(a.Id)) && assigned.ContainsKey(a.Theatre))
             {
                 assigned[a.Theatre]+=a.Divisions;
                 continue;
@@ -224,12 +224,6 @@ public sealed partial class Simulation
         if(Ordered(b,a.Tag))y+=3;
         if(x>.76 && (x>=y || x>1.05)) Launch(w,a,b,left,x);
         if(y>.76 && (y>x || y>1.05)) Launch(w,b,a,right,y);
-        if(D-w.LastAdvance>70 && D%12==0 && (x>.33 || y>.33))
-        {
-            // Even a quiet front consumes ammunition and causes casualties.
-            double grind=Math.Min(strengthA,strengthB)*Math.Min(3,Math.Max(x,y))*13;
-            Suffer(w,a,grind,0);Suffer(w,b,grind,0);
-        }
     }
     private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage)
     {
@@ -246,7 +240,7 @@ public sealed partial class Simulation
         bool free=AI(a) || a.Decisions.Contains("delegate");
         var available=a.Armies.Where(u=>u.Theatre==b.Tag && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
             u.Strength>.09 && (u.Order=="auto" && free || u.Executing && u.Order is "plan" or "attack" or "front") &&
-            !S.Battles.Any(k=>k.Lead==u.Id)).ToLookup(u=>u.At);
+            !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
         var candidates=new List<(Edge edge,double score,Army lead)>();
         foreach(var e in edges)
         {
@@ -257,7 +251,7 @@ public sealed partial class Simulation
                 ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && u.Route.Count==0);
             bool selected=chosen!=null;
             var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(UnitWeight);
-            if(group==null)continue;
+            if(group==null || !MayLead(a,group,b,e.To))continue;
             var p=Map[e.To];
             int goal=selected?group.Objective:plan.Advancing?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
@@ -299,7 +293,7 @@ public sealed partial class Simulation
 
     private Engagement Begin(War w,Country a,Country b,int from,int to,Army lead,bool landing)
     {
-        var battle=new Engagement { War=w.Id,From=from,To=to,Attacker=a.Tag,Defender=b.Tag,Lead=lead.Id,
+        var battle=new Engagement { Id=S.NextBattle++,War=w.Id,From=from,To=to,Attacker=a.Tag,Defender=b.Tag,Lead=lead.Id,
             Begin=D,Last=D,Km=Distance(from,to),Landing=landing,Type=landing?"两栖":"陆战",Weather=Weather(to) };
         S.Battles.Add(battle);w.LastBattle=D;
         if(!landing)R(from).Entrenchment*=.52;

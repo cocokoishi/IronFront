@@ -162,7 +162,7 @@ public sealed partial class Simulation
             if(target==0 || port==0 || R(target).Control!=enemy.Tag)continue;
             var unit=manual??side.Armies.Where(u=>u.Order=="auto" && u.Theatre==enemy.Tag && u.Org>.41)
                 .MaxBy(u=>UnitWeight(u)*(u.Type=="marines"?2:1));
-            if(unit==null || S.Battles.Any(e=>e.Lead==unit.Id || e.To==target))continue;
+            if(unit==null || InAction(unit.Id) || Pinned(target) || Pinned(unit.At))continue;
             if(manual==null && unit.At!=port)
             {
                 if(unit.Route.Count==0 && unit.To==0)unit.Route=Route(side,unit.At,port);

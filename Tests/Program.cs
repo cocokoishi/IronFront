@@ -13,6 +13,8 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+Tactics.Run(Check);
+if(args.FirstOrDefault()=="tactics")return;
 var baseline = new Simulation();
 baseline.Validate();
 Check(Map.Length>21000 && Hubs.Length>1500 && baseline.Active.Count()==86, "1936 roster and atlas");

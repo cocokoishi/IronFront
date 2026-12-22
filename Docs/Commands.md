@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 207 条共享命令和 127 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 212 条共享命令和 132 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -109,6 +109,7 @@
 | `armies [TAG]` | 列出现役军号、兵力、部署和命令 | `armies CHI` | `army`  `units` |
 | `unit 军号` | 查看单支部队的指挥官、路线和状态 | `unit 1` |  |
 | `move 军号 地块` | 沿逐块路线移动，对敌占地自动转为进攻 | `move 1 马格德堡` | `march` |
+| `support 军号 地块` | 从相邻地块支援攻击，胜利后不移动 | `support 1 但泽` | `support_attack` |
 | `attack 军号 地块` | 向可达的敌军地块发起进攻 | `attack 1 但泽` |  |
 | `front 军号 地块` | 进驻指定防线或向敌方最近边境集结 | `front 1 汉堡` |  |
 | `plan 军号 地块` | 准备攻势，待执行命令 | `plan 1 华沙` |  |
@@ -223,6 +224,10 @@
 | `rununtil 条件 [天数]` | 推演至内阁决策、战斗、开战、停战、科研或国家任务完成 | `rununtil decision 90` | `autoplay` |
 | `forecast 军号 地块` | 预览通行路线、里程、抵达和补给风险 | `forecast 1 马格德堡` | `eta` |
 | `fronts [TAG]` | 列出活跃陆地前线、接触长度和损失 | `fronts ITA` |  |
+| `odds 军号列表 地块` | 按当前地形和实际兵力试算局部战斗，显示火力份额和投入宽度 | `odds 1 但泽` | `estimate` |
+| `breakoff 交战地块 [退往地块]` | 撤回进攻或令守军撤向安全地块 | `breakoff 但泽` | `retreat` |
+| `combatlog [TAG或all] [数量]` | 查看已结束战斗、交战部队与战损 | `combatlog GER 10` | `afteraction` |
+| `combatstats 兵种 [TAG]` | 显示每个师的火力、装甲、正面宽度和防御能力 | `combatstats armor GER` | `divisionstats` |
 | `battle 地块` | 查询一场地面战斗的交战双方、进度、天气和伤亡 | `battle 华沙` |  |
 | `losses [TAG]` | 按战区统计陆海空消耗 | `losses ITA` | `casualties` |
 | `depots [TAG]` | 查找占领区铁路转运站和改轨工期 | `depots GER` | `railheads` |

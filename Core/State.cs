@@ -27,6 +27,8 @@ public sealed class GameState
     public Dictionary<string,int> Timers = [];
     public Dictionary<string,double> Pressures = [];
     public List<Engagement> Battles = [];
+    public int NextBattle=1;
+    public List<Engagement> BattleReports=[];
     public List<Movement> Movements = [];
     public List<Strike> Strikes = [];
     public List<NavalContact> SeaBattles = [];
@@ -119,6 +121,8 @@ public sealed class Country
 public sealed class Army
 {
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
+    public int LastCombat=-100,LastRetreat=-100;
+    public double Prepared;
     public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
     public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
     public bool SelectedByAI, Executing;
@@ -154,7 +158,7 @@ public sealed class War
     public bool Involves(string t) => A == t || B == t;
     public string Other(string t) => A == t ? B : A;
 }
-public sealed class Engagement
+public sealed partial class Engagement
 {
     public int War, From, To, Begin, Last, Lead;
     public string Attacker = "", Defender = "", Weather = "", Type = "";

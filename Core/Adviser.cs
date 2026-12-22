@@ -137,6 +137,15 @@ public sealed partial class Desk
         yield return new("rununtil decision 30","时间","推进至待选议题或 30 天后");
     }
 
+    private static string BattleText(Engagement b)
+    {
+        string title=$"#{b.Id} · {Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   推进 {b.Progress:P0}";
+        string line=$"{b.Ground} · {b.Weather} · {b.Directions} 个方向 · 正面 {b.Assault.Width}/{b.Width} 对 {b.Garrison.Width}/{b.Width}";
+        var units=b.Troops.Where(t=>t.Left<0).Select(t=>
+            $"{t.Tag} #{t.Unit} {t.Name} {t.Committed}/{t.Divisions} 师  组织 {t.Org:P0}  兵力 {t.Strength:P0}  补给 {t.Supply:P0}  损失 {t.Loss:0}");
+        return title+"\n"+line+"\n"+string.Join("\n",units);
+    }
+
     private Reply AnalysisDesk(string verb)
     {
         switch(verb)
@@ -150,11 +159,24 @@ public sealed partial class Desk
             case "forecast":
                 int id=Number(1,1);
                 return Me.Armies.Find(u=>u.Id==id) is {} army?Forecast(army,Loc(2)):Reply.No("军号不属于当前政权");
+            case "odds":
+                var estimate=Game.Estimate(Me,ListOfUnits(1),Loc(2),out var estimateData);
+                return estimate.Ok?Reply.Yes(estimate.Message+"\n"+BattleText(estimateData!),estimateData):estimate;
+            case "breakoff":return Game.BreakOff(Me,Loc(1),Arg(2)==""?0:Loc(2));
+            case "combatlog":
+                string side=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;
+                int count=Number(2,1,144,12);
+                var reports=S.BattleReports.AsEnumerable().Reverse().Where(e=>side=="" || e.Involves(side)).Take(count).ToArray();
+                return Reply.Yes(reports.Length==0?"暂无战报":string.Join("\n",reports.Select(e=>
+                    $"#{e.Id} {Format(e.Finish)}  {e.Attacker} → {Map[e.To].Name}  {e.Defender}  {e.Reason}  双方损失 {e.LossA:0}/{e.LossB:0}  被俘 {e.Prisoners}")),reports);
+            case "combatstats":
+                var type=One(1,Simulation.UnitKinds);var armyOwner=Arg(2)==""?Me:NationAt(2);
+                var stats=Game.Characteristics(armyOwner,type);
+                return Reply.Yes($"{armyOwner.Tag} · {Simulation.UnitName(type)}师  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
             case "battle":
                 int tile=Loc(1);
                 var at=S.Battles.Where(b=>b.To==tile || b.From==tile).ToArray();
-                return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(b=>
-                    $"{Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   {b.Progress:P0}")),at);
+                return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(BattleText)),at);
             case "depots":
                 var railOwner=Arg(1)==""?Me:NationAt(1);
                 var stops=Game.Lands(railOwner.Tag).Select(p=>Game.Junction(railOwner,p))

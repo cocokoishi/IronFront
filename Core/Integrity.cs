@@ -53,7 +53,7 @@ public sealed partial class Simulation
             Need(c.Armies.All(a=>a.Leader>=0 && a.Leader<=c.Officers.Count && a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
                 Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
                 (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
-                Optional(a.Theatre) && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "front" or "plan" or "land"),
+                Optional(a.Theatre) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "front" or "plan" or "land"),
                 "部队命令");
         }
         foreach(var r in S.Regions)
@@ -68,8 +68,22 @@ public sealed partial class Simulation
             CheckPlan(w.PlanA);CheckPlan(w.PlanB);
         }
         Need(S.SeaBattles.All(b=>b.At>=0 && b.At<Oceans.Waters.Length && Tag(b.A) && Tag(b.B)),"海战记录");
-        Need(S.Battles.All(b=>wars.Contains(b.War) && Land(b.From) && Land(b.To) &&
-            Tag(b.Attacker) && Tag(b.Defender) && Fraction(b.Progress)),"交战位置");
+        HashSet<int> serials=[];
+        Need(S.NextBattle>0 && S.BattleReports.Count<=144 && S.Battles.All(b=>b.Active) &&
+            S.BattleReports.All(b=>!b.Active && b.Finish>=b.Begin && b.Finish<=D),"战报日期");
+        foreach(var b in S.Battles.Concat(S.BattleReports))
+        {
+            Need(wars.Contains(b.War) && b.Id>0 && b.Id<S.NextBattle && serials.Add(b.Id) &&
+                Land(b.From) && Land(b.To) && Tag(b.Attacker) && Tag(b.Defender) &&
+                b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
+                (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
+                b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
+            Need(b.Troops.All(t=>t.Unit>0 && Tag(t.Tag) && Land(t.At) && UnitKinds.Contains(t.Type) &&
+                t.Role is "defend" or "attack" or "lead" or "support" && t.Leader>=0 && t.Leader<=12 &&
+                t.Committed>=0 && t.Committed<=t.Divisions && t.Divisions>0 && Fraction(t.Org) &&
+                Fraction(t.Strength) && Useful(t.Loss) && t.Joined>=b.Begin && t.Joined<=D &&
+                (t.Left<0 || t.Left>=t.Joined && t.Left<=D)),"参战编组");
+        }
         Need(S.Movements.All(m=>Land(m.From) && Land(m.To) && Tag(m.Side)) &&
             S.Strikes.All(s=>Land(s.At) && Tag(s.Side) && Tag(s.Target)),"军队位置");
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");

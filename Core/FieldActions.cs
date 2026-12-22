@@ -1,0 +1,184 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    private void Record(Engagement e,string result,string why)
+    {
+        if(!e.Active)return;
+        e.Finish=D;e.Outcome=result;e.Reason=why;
+        S.Battles.Remove(e);
+        S.BattleReports.Add(e);
+        if(S.BattleReports.Count>144)
+        {
+            int remove=S.Player==""?-1:S.BattleReports.FindIndex(b=>!b.Involves(S.Player));
+            S.BattleReports.RemoveAt(remove<0?0:remove);
+        }
+    }
+
+    private bool ClearToFight(Engagement e,War? w)
+    {
+        if(w==null || !w.Active || R(e.To).Control!=e.Defender || !Friendly(C(e.Attacker),e.From))return false;
+        var a=C(e.Attacker);var b=C(e.Defender);
+        var unit=a.Armies.Find(u=>u.Id==e.Lead);
+        if(unit==null || unit.At!=e.From || unit.To!=0 || unit.Theatre!=b.Tag)return false;
+        if(e.Landing)return unit.Order=="auto" || unit.Order=="land" && unit.Objective==e.To;
+        return MayLead(a,unit,b,e.To);
+    }
+
+    private void DirectContacts()
+    {
+        foreach(var side in S.Countries.Values)
+        {
+            if(!side.AtWar || !side.Active)continue;
+            foreach(var unit in side.Armies)
+            {
+                if(!unit.Executing || unit.Order!="attack" || !CanPush(unit,D) || InAction(unit.Id))continue;
+                int target=unit.Objective;
+                if(target==0 || !Map[unit.At].Adjacent.Contains(target))continue;
+                var other=Controller(target);
+                if(!MayLead(side,unit,other,target) || Pinned(target))continue;
+                var conflict=Conflict(side.Tag,other.Tag);
+                if(conflict!=null)Begin(conflict,side,other,unit.At,target,unit,false);
+            }
+        }
+    }
+
+    private void ResolveContacts()
+    {
+        if(S.Battles.Count==0)return;
+        var fighting=S.Battles.ToArray();
+        foreach(var e in fighting)
+        {
+            if(!e.Active)continue;
+            var conflict=Conflict(e.Attacker,e.Defender);
+            if(!ClearToFight(e,conflict))Record(e,"cancel","出发地、目标或部队命令改变");
+            else Fight(conflict!,e);
+        }
+        foreach(var e in fighting)
+            if(e.Active && !ClearToFight(e,Conflict(e.Attacker,e.Defender)))Record(e,"cancel","接触中断");
+        foreach(var side in S.Countries.Values)
+            if(side.AtWar)side.Armies.RemoveAll(u=>u.Strength<=.00001);
+    }
+
+    private void ApplyLosses(War w,Engagement e,bool offense,double received)
+    {
+        var wing=offense?e.Assault:e.Garrison;
+        if(wing.Divisions==0 || received<=0)return;
+        double hazard=Limit(received/wing.Divisions/15,.03,4);
+        double pace=offense && C(e.Attacker).Posture=="rapid"?1.1:1;
+        double volume=Range(.91,1.09)*(w.Type=="civil"?.74:1)*pace;
+        foreach(var t in e.Troops)
+        {
+            if((t.Role=="defend")==offense || t.Left>=0 || t.Committed==0)continue;
+            var side=C(t.Tag);
+            var unit=side.Armies.Find(u=>u.Id==t.Unit);
+            if(unit==null || unit.At!=t.At)continue;
+            var commander=Commander(side,unit);
+            bool push=offense && commander?.Using("assault",D)==true;
+            double discipline=side.Training*.23+unit.Experience*.18;
+            double shock=(.012+hazard*.078)*(1.11-discipline)*(1.4-.4*t.Supply);
+            if(push)shock*=1.19;
+            double loss=(.0008+.0081*hazard)*volume*(offense && e.Landing?1.38:1);
+            if(unit.Stance=="cautious")loss*=.85;
+            if(commander?.Trait=="scout")loss*=.95;
+            if(push)loss*=1.24;
+            double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1)*(side.Has("health")?.93:1);
+            double raw=t.Committed*Army.Size(t.Type)*loss*medical;
+            if(S.ProtectGround && side.Tag==S.Player){raw=0;shock=0;}
+            double lost=Math.Min(unit.Men,raw);
+            if(lost>0 && unit.Men-lost<unit.Divisions*50)lost=unit.Men;
+            double org=unit.Org;
+            unit.LastCombat=D;
+            unit.Org=Limit(org-volume*shock*Math.Sqrt(t.Committed/(double)t.Divisions));
+            t.OrgLost+=org-unit.Org;
+            unit.Strength=Limit(unit.Strength-lost/(unit.Divisions*Army.Size(unit.Type)));
+            unit.Experience=Limit(unit.Experience+lost/(unit.Divisions*47000));
+            t.Loss+=lost;t.Strength=unit.Strength;t.Org=unit.Org;
+            unit.Dig=Limit(unit.Dig-(offense?.17:.021));
+            unit.Prepared=Limit(unit.Prepared-(offense?.05:.015));
+            if(commander!=null)
+            {
+                if(t.Joined==D)commander.Engagements++;
+                commander.Merit+=.22+.12*Math.Min(3,hazard);
+            }
+            var action=side.Tag==w.A || side.Tag==w.B?w:Conflict(side.Tag,e.Attacker);
+            if(action!=null)BookLoss(action,side,lost);
+            if(offense)e.LossA+=lost;else e.LossB+=lost;
+            double factor=side.Has("repair")?.65:1;
+            if(unit.Type=="armor")side.Tanks=Math.Max(0,side.Tanks-lost*.013*factor);
+            side.Trucks=Math.Max(0,side.Trucks-lost*(unit.Type is "armor" or "motor"?.016:.004)*factor);
+            side.Guns=Math.Max(0,side.Guns-lost*(side.Has("tooling")?.078:.09));
+        }
+    }
+
+    private static void BookLoss(War w,Country c,double lost)
+    {
+        c.Losses+=lost;c.Experience=Limit(c.Experience+lost/15000,0,500);
+        c.Fatigue=Limit(c.Fatigue+lost/Math.Max(1,c.Population)*149,0,100);
+        if(c.Tag==w.A)w.LossA+=lost;else w.LossB+=lost;
+    }
+
+    private int SafeExit(Country side,int tile,Country attacker)
+    {
+        int best=0;double score=double.PositiveInfinity;
+        foreach(int n in Map[tile].Adjacent)
+        {
+            var host=Controller(n);
+            if(host!=side && (!Allies(side,host) || !host.Hostile(attacker.Tag)))continue;
+            double weight=(host==side?0:22)+Distance(side.Capital,n)-Map[n].Value*9-R(n).Rail*4;
+            if(Pinned(n))weight+=72;
+            if(weight>=score)continue;
+            best=n;score=weight;
+        }
+        if(best==0 && Map[tile].Port && side.SeaAccess>.42 && side.Convoys>8)
+            best=Harbors(side).Where(i=>i!=tile && R(i).Port>0).MinByOrDefault(i=>SailingKm(side,tile,i));
+        return best;
+    }
+
+    private void Withdraw(Engagement e,Country side,Army unit,int exit,bool forced)
+    {
+        var enemy=C(e.Attacker);
+        var current=e.Troops.Find(t=>t.Unit==unit.Id && t.Left<0);
+        if(current!=null)current.Left=D;
+        if(exit==0)
+        {
+            double lost=unit.Men;
+            e.Prisoners+=(int)Math.Round(lost);
+            if(Conflict(side.Tag,enemy.Tag) is {} war)BookLoss(war,side,lost);
+            side.Armies.Remove(unit);
+            return;
+        }
+        ResetOrder(unit);
+        if(!AI(side))unit.Order="hold";
+        unit.LastRetreat=D;unit.Prepared=0;unit.Theatre=enemy.Tag;
+        Rebase(side,unit,exit,"retreat");
+        unit.RestUntil=D+(forced?5:2);
+        e.Withdrawal+=unit.Divisions;
+    }
+
+    public Result BreakOff(Country c,int tile,int destination=0)
+    {
+        var e=S.Battles.Find(b=>b.To==tile && b.Involves(c.Tag));
+        if(e==null)return Result.No("指定地块没有本国参与的战斗");
+        if(e.Attacker==c.Tag)
+        {
+            foreach(var u in c.Armies.Where(a=>e.Attacking(a.Id) || a.Order is "attack" or "support" && a.Objective==tile))
+            {
+                ResetOrder(u);u.Order="hold";u.RestUntil=D+2;
+            }
+            Record(e,"cancel","主动停止进攻");
+            return Result.Yes("已停止进攻，部队留在出发地整顿");
+        }
+        var defenders=c.Armies.Where(u=>u.At==tile).ToArray();
+        if(defenders.Length==0)return Result.No("该地没有可撤出的本国守军");
+        int exit=destination==0?SafeExit(c,tile,C(e.Attacker)):destination;
+        if(exit<=0 || exit>=Map.Length || !Friendly(c,exit) || destination!=0 &&
+            (!Map[tile].Adjacent.Contains(exit) || !HostileBase(c,C(e.Attacker),exit)))
+            return Result.No("找不到安全的相邻撤退地块");
+        foreach(var u in defenders)Withdraw(e,c,u,exit,false);
+        return Result.Yes($"已从{At(tile)}撤向{At(exit)}，部队需要两天整顿");
+    }
+}
+

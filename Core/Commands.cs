@@ -123,7 +123,7 @@ public sealed partial class Desk
                 case "leaders" or "generals" or "leader" or "general" or "assign" or "unassign" or "promote"
                     or "ability" or "abilities" or "group" or "order" or "line" or "stance" or "rename"
                     or "unit" or "cp" or "command_power":return StaffDesk(verb);
-                case "move" or "attack" or "front" or "plan" or "land":return Game.Direct(Me,Number(1,1),verb,Loc(2));
+                case "move" or "attack" or "support" or "front" or "plan" or "land":return Game.Direct(Me,Number(1,1),verb,Loc(2));
                 case "execute" or "auto" or "stop" or "hold":return Game.Direct(Me,Number(1,1),verb);
                 case "split":return Game.Split(Me,Number(1,1));
                 case "merge":return Game.Merge(Me,Number(1,1),Number(2,1));

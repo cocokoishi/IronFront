@@ -265,6 +265,7 @@ public sealed partial class Simulation
             foreach(var army in c.Armies)PlaceUnderCommand(c,army);
         }
         foreach(var c in s.Countries.Values.Where(c=>c.Popularity.Length==0))Politics(c);
+        foreach(var e in s.Battles.Where(e=>e.Id==0))e.Id=s.NextBattle++;
         ValidateReferences();
         Reindex();
         if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();

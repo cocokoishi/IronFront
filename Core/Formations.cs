@@ -119,7 +119,7 @@ public sealed partial class Desk
             case "order" or "group":
                 int captain=verb=="group"?Number(1,1,12):0;
                 var ids=captain>0?c.Armies.Where(a=>a.Leader==captain).Select(a=>a.Id).ToArray():ListOfUnits(1);
-                var kind=One(2,"move","attack","land","front","plan","hold","stop","auto","execute","line");
+                var kind=One(2,"move","attack","support","land","front","plan","hold","stop","auto","execute","line");
                 return Game.CommandMany(c,ids,kind,kind is "auto" or "hold" or "stop" or "execute"?0:Loc(3),kind=="line"?Loc(4):0);
             case "stance":
                 var units=ListOfUnits(1);

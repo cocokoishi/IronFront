@@ -99,7 +99,15 @@ public sealed partial class Simulation
         if(at<=0 || at>=Map.Length)return Result.No("目标地块不存在");
         bool friendly=Friendly(c,at),hostile=c.Hostile(R(at).Control);
         if(instruction=="move" && !friendly)instruction="attack";
-        if(instruction=="attack" && !hostile)return Result.No("需要先与目标控制国交战");
+        if(instruction is "attack" or "support" && !hostile)return Result.No("需要先与目标控制国交战");
+        if(instruction=="support")
+        {
+            if(!Map[a.At].Adjacent.Contains(at) || !HostileBase(c,Controller(at),a.At))
+                return Result.No("支援部队须在相邻的参战方地块上");
+            ResetOrder(a);a.Order="support";a.Objective=at;a.Theatre=R(at).Control;
+            a.Executing=true;
+            return Result.Yes($"从{At(a.At)}支援对{At(at)}的攻击，攻克后不跟进");
+        }
         if(instruction is not ("attack" or "move" or "front" or "plan" or "land"))return Result.No("未知作战命令");
         if(instruction=="land")
         {
@@ -142,7 +150,7 @@ public sealed partial class Simulation
     public Result Split(Country c,int id)
     {
         var a=c.Armies.Find(a=>a.Id==id);
-        if(a==null || a.Divisions<2 || a.To!=0)return Result.No("至少两个师，且须停止移动");
+        if(a==null || a.Divisions<2 || a.To!=0 || InAction(a.Id))return Result.No("至少两个师，且须停止移动");
         var b=Raise(c,a.Type,a.Divisions/2,a.At);
         a.Divisions-=b.Divisions;
         b.Leader=a.Leader;b.Org=a.Org;b.Strength=a.Strength;b.Experience=a.Experience;b.Supply=a.Supply;b.Order="hold";
@@ -151,7 +159,7 @@ public sealed partial class Simulation
     public Result Merge(Country c,int first,int second)
     {
         var a=c.Armies.Find(a=>a.Id==first);var b=c.Armies.Find(a=>a.Id==second);
-        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0)
+        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0 || InAction(first) || InAction(second))
             return Result.No("部队须同地、同类、停止移动且合计不超过 24 师");
         if(a.Leader!=b.Leader && Commander(c,a) is {} officer && Assigned(c,a.Leader)+b.Divisions>officer.Capacity)
             return Result.No("合并会超出指挥官的带兵上限");
@@ -203,7 +211,7 @@ public sealed partial class Simulation
         foreach(var a in c.Armies)
         {
             if(a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
-            if(S.Battles.Count>0 && S.Battles.Any(b=>b.Lead==a.Id))continue;
+            if(InAction(a.Id) || Pinned(a.At))continue;
             if(a.Arrive>D)continue;
             if(a.To!=0)
             {
