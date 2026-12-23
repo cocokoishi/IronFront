@@ -75,6 +75,7 @@ public sealed class Country
     public AmmunitionDepot Ordnance=new();
     public EquipmentBook Ledger=new();
     public int RationDays;
+    public HomeService Home=new();
     public double DraftBalance,DraftBatch,Reporting;
     public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;
     public double Crews=-1, AirStations;

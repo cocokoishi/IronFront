@@ -37,6 +37,7 @@
 内政|cabinet|根据当前兵力、原料、航运与民生找出难题和实际可行的选项|cabinet|
 内政|tech|列出研究状态和科技编号|tech|technologies
 内政|research [编号或 all]|安排研究项目，all 直接解锁全部科技|research logistics|
+内政|hospitals [TAG]|查看战伤后送、候诊、病床、医疗专列占用及按日康复表|hospitals GER|wards medical
 内政|mobilization [TAG]|查看后备、在训、待报到、超额服役和三十天人力估计|mobilization GER|muster mobilisation
 内政|law draft/economy 等级|调整征兵法或经济动员|law economy 2|
 内政|doctrine 学说|花费陆军经验更换军事学说|doctrine 纵深|

@@ -167,6 +167,14 @@ public sealed partial class Simulation
                 Useful(depot.Requested) && Useful(depot.Tempo) && depot.Issued<=depot.Requested+.01,"弹药库收支");
             Need(double.IsFinite(c.DraftBalance) && Useful(c.Reporting) && Useful(c.DraftBatch) &&
                 c.DraftBalance<=c.DraftBatch+.001,"征召批次");
+            var health=c.Home;
+            Need(Useful(health.Waiting) && Useful(health.Registered) && Useful(health.Unfit) && Useful(c.Recovered) &&
+                Useful(health.Admitted) && Useful(health.Returned) && health.Registered<=c.Losses+.01 &&
+                Fraction(health.TrainShare) && health.TrainShare<=.12001 && health.TrainDays is >=0 and <=21 &&
+                health.Wards.Count<=42 && health.Wards.All(h=>h.Due>D && h.Due<=D+42 && Useful(h.People)) &&
+                health.Wards.Zip(health.Wards.Skip(1)).All(w=>w.First.Due<w.Second.Due) &&
+                Math.Abs(health.Registered-health.Waiting-health.Unfit-c.Recovered-health.Wards.Sum(t=>t.People))<.01,
+                "战伤收治与归队");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&

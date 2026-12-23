@@ -118,6 +118,11 @@ public sealed partial class Desk
                     }
                     return Game.Research(Me,Key(1));
                 case "cabinet":return CabinetDesk();
+                case "hospitals":
+                    var patientCountry=NationAt(1,Game.Player);
+                    if(S.Fog && Game.Player is {} own && own!=patientCountry && !Game.Allies(own,patientCountry))
+                        return Reply.No("无权查看该国的医院名册");
+                    var medical=Game.Hospitals(patientCountry);return Reply.Yes(medical.Summary,medical);
                 case "mobilization":
                     var roster=Game.Personnel(NationAt(1,Game.Player));return Reply.Yes(roster.Summary,roster);
                 case "law":return Game.ChangeLaw(Me,One(1,"draft","economy")=="draft",Number(2,0,5));

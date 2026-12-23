@@ -50,7 +50,8 @@ public sealed partial class Simulation
         double daily=c.Population*.000023*c.DraftFraction;
         double shortage=Missing(c.Armies).Men;
         double trained=c.Recruits.Sum(r=>(r.Design?.Men??Army.Size(r.Kind))*r.Count);
-        double incoming=Math.Min(pending,rate*30)+Math.Max(0,daily*30-debt);
+        double returning=c.Home.Wards.Where(t=>t.Due<=D+30).Sum(t=>t.People);
+        double incoming=Math.Min(pending,rate*30)+Math.Max(0,daily*30+returning-debt);
         return new(c.Tag,c.Population,c.Fielded,trained,shortage,c.Reserves,c.Losses,c.DraftBatch,pending,
             debt,c.Reporting,rate,CallDays(pending,rate),daily,c.Reserves+incoming-shortage);
     }

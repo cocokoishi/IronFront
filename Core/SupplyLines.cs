@@ -105,6 +105,7 @@ public sealed partial class Simulation
             (Connected(c.Capital,id) || ActiveRelay(_routesByNation[c.Index]!,id)))
             throughput+=14+1.7*r.Rail;
         double line=Math.Max(.01,throughput*(1-.73*r.Damage)*(1-.004*r.Resistance)*(c.Has("logistics")?1.10:1));
+        if(parent!=BySea && r.Rail>=2 && _holder[id]==c)line*=1-c.Home.TrainShare;
         return c.Columns.Count>0?line+RoadHandling(c,id,parent):line;
     }
 

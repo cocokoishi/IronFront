@@ -153,7 +153,7 @@ public sealed partial class Simulation
                 commander.Merit+=.22+.12*Math.Min(3,hazard);
             }
             var action=side.Tag==w.A || side.Tag==w.B?w:Conflict(side.Tag,e.Attacker);
-            if(action!=null)BookLoss(action,side,lost);
+            if(action!=null){BookLoss(action,side,lost);EvacuateWounded(side,unit,lost);}
             if(offense)e.LossA+=lost;else e.LossB+=lost;
             if(lost>0)
             {

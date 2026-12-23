@@ -286,6 +286,7 @@ public sealed partial class Simulation
         c.Training=Limit(c.Training+.000033,.18,1);
         c.Efficiency=Limit(c.Efficiency+.00066,.35,.98);
         Enroll(c);
+        HospitalDay(c);
         if(c.AtWar)
         {
             c.WarDays++; c.PeaceDays=0;

@@ -252,6 +252,11 @@ public sealed partial class Simulation
         loser.Armies.Clear();loser.Recruits.Clear();loser.Building.Clear();
         loser.Exists=surrender && !civil;
         loser.Defeated=true; loser.DefeatedDay=D;loser.Occupied=surrender;loser.VictoryLoss=1;
+        // A defeated administration cannot keep returning hospital cohorts
+        // to a reserve pool it no longer controls.
+        var wards=loser.Home;
+        wards.Unfit+=wards.Waiting+wards.Wards.Sum(w=>w.People);
+        wards.Wards.Clear();wards.Waiting=wards.TrainShare=wards.Admitted=wards.Returned=0;wards.TrainDays=0;
         loser.Reporting=loser.DraftBalance=loser.DraftBatch=0;
         loser.Guns=loser.Tanks=loser.Trucks=loser.Fuel=loser.Reserves=0;
         victor.Captures++;
