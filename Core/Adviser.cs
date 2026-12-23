@@ -91,7 +91,7 @@ public sealed partial class Desk
         }
         foreach(var choice in S.Choices.Where(q=>q.Tag==c.Tag))
         {
-            var d=Simulation.Dilemmas[choice.Key];
+            var d=Simulation.ChoiceDetails(choice);
             yield return new($"decide {choice.Id} a","内政",d.First);
             yield return new($"decide {choice.Id} b","内政",d.Second);
         }

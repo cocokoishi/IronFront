@@ -44,6 +44,7 @@ public sealed class Region
     public string Owner = "", Control = "";
     public int Rail, Fort, Industry, Arsenal, Port, Airfield, Refinery, Radar, Flak, LastChange = -300;
     public double Damage, Resistance, Entrenchment;
+    public double MovedArms,MovedCivil;
 }
 
 public sealed class Country
@@ -51,6 +52,9 @@ public sealed class Country
     internal int Index;
     public string Tag = "", Bloc = "", Government = "", Doctrine = "", Overlord = "";
     public int Besieged,IsolationDay=-1;
+    public WartimeColumn? Column;
+    public int WartimeSeat;
+    [JsonIgnore] public int GovernmentAt=>WartimeSeat>0?WartimeSeat:Capital;
     public int Capital, OriginalCapital, DefeatedDay = -1, WarDays, PeaceDays, Mobilization,
         Conscription = 1, Economy = 1, NextPlan, LastPolicy = -100, NextInitiative, LastTraining,
         LastDraft, LastTech, LastAttack, NextResponse, NextReport, LastAirAction;

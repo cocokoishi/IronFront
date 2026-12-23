@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="evacuate"){CivilDefenceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="coalitions"){Coalitions.Run(Check);return;}
 if(args.FirstOrDefault()=="exercise"){ExerciseTest.Report(args);return;}
 if(args.FirstOrDefault() is "trace" or "time"){DailyTrace.Run(args);return;}
@@ -15,6 +16,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+CivilDefenceTest.Run(Check);
 Coalitions.Run(Check);
 ExerciseTest.Verify(Check);
 Plans.Run(Check);

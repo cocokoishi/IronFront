@@ -21,6 +21,13 @@ internal static class Coalitions
         s.Advance(1);
         check(fixedForce.To>0 && Map[fixedForce.At].Adjacent.Contains(fixedForce.To),
             "Allied reinforcement starts by crossing a real land border");
+        var donor=s.C("SIC");int total=donor.Divisions;
+        int goal=Find("武汉");
+        double power=host.Power;
+        check(s.AskForces(host,donor,enemy,goal).Ok && host.Power==power-12 &&
+            donor.Armies.Any(u=>u.Host==host.Tag && u.Front==goal) && donor.Divisions==total &&
+            !s.AskForces(host,donor,enemy,goal).Ok && host.Power==power-12,
+            "A targeted request may redirect an existing column, spending power only on acceptance");
         s.Peace(host,enemy,true);
         check(partners.SelectMany(c=>c.Armies).All(u=>u.Host=="") && partners.Any(c=>c.Hostile(enemy.Tag)),
             "A separate truce ends all expeditions to that host without ending allied wars");

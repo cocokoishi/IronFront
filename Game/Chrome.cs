@@ -203,6 +203,9 @@ public partial class IronFront
         void T(float a,float b,float d,float e,float u,float v)=>Tri(V(a,b),V(d,e),V(u,v),c);
         switch(name)
         {
+            case "truck":
+                B(1,5,13,11);B(14,9,6,2);L(19,10,22,14,2);B(14,14,9,3);
+                O(6,18.5f,2.5f);O(18,18.5f,2.5f);break;
             case "policy":
                 T(1,8,12,1,23,8);B(2,20,20,2);B(4,17,16,2);for(int i=0;i<4;i++)B(5+i*4,9,2,7);break;
             case "factory":

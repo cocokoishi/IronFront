@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 224 条共享命令和 145 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 226 条共享命令和 147 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -74,6 +74,8 @@
 | `prioritize 序号` | 将施工队列中的项目移到队首 | `prioritize 2` |  |
 | `train 编制 [师数] [地块]` | 扣留人力和装备，开训新部队 | `train infantry 1 南京` | `recruit` |
 | `occupation [local/standard/guard]` | 查询或调整后方占领政策 | `occupation guard` |  |
+| `refuges [TAG]` | 列出可选战时驻地、行程、车队位置和设备接收地 | `refuges CHI` | `seats` |
+| `evacuate [地块]` | 战争时花费 20 政治点向后方转移政府和部分设备 | `evacuate 重庆` | `relocate` |
 
 ## 贸易
 

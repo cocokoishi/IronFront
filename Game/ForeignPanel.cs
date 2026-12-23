@@ -35,7 +35,7 @@ public partial class IronFront
         Flag(b.Tag,Left,249,87,56);
         LabelAt(Left+106,233,b.Name,24,Paper,238,_bold);
         Small(Left+107,273,b.Government+" / "+(b.Bloc==""?"未结盟":b.Bloc),Muted,257);
-        Button(End-40,255,40,36,"",()=>CenterOn(b.Capital),"前往首都",glyph:"target");
+        Button(End-40,255,40,36,"",()=>CenterOn(b.GovernmentAt),"定位政府",glyph:"target");
         if(_tab==2)
         {
             Section(Left,332,Pane,"内阁判断",b.Auto?"AI":"PLAYER");
@@ -70,7 +70,7 @@ public partial class IronFront
             PageControls(options.Length,3);return;
         }
         bool hostile=a.Hostile(b.Tag);
-        KeyValue(332,"政府所在地",Catalog.Map[b.Capital].Name);
+        KeyValue(332,"政府所在地",Catalog.Map[b.GovernmentAt].Name);
         KeyValue(369,"双边状态",a==b?"本国":hostile?"战争中":Game.Allies(a,b)?"盟友":Game.Agreement(a.Tag,b.Tag,"pact")?"互不侵犯":"和平",hostile?Red:Green);
         KeyValue(406,"对方看法",b.Opinion(a.Tag).ToString("+0;-0;0"));
         KeyValue(443,"现役 / 工业",$"{b.Divisions} 师   /   {b.TotalFactories:0} 座");

@@ -181,7 +181,7 @@ public sealed partial class Simulation
             reorganization*=.56;
         if(inHome && c.Doctrine=="筑垒" && c.VictoryLoss>.12)reorganization*=.76;
         bool isolated=c.CapitalLostDay>=0;
-        if(isolated)reorganization*=c.Doctrine=="纵深"?.93:.81;
+        if(isolated)reorganization*=c.WartimeSeat>0?.97:c.Doctrine=="纵深"?.93:.81;
         if(c.Doctrine=="纵深" && inHome)reorganization*=1+Limit(elapsed/500.0)*Limit(uncommitted)*.18;
         double attackPlan=c.Tag==w.A?1+w.Surprise*Limit(1-elapsed/135.0):1;
         return Math.Max(.32,operational*tech*kit*skill*motor*warWear*attackPlan*reorganization);

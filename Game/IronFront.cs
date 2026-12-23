@@ -165,6 +165,7 @@ public partial class IronFront : Control
         if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
+        _seatKey=default;_selectedSeat=0;
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
         _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;

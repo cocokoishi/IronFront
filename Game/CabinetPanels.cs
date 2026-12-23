@@ -89,7 +89,8 @@ public partial class IronFront
     private void CabinetPane()
     {
         var c=Side;
-        Tabs("概况","国家任务","法令","内阁");
+        Tabs("概况","国家任务","法令","内阁","战时");
+        if(_tab==4){EvacuationPane();return;}
         if(_tab==1){ProgramsPane(true);return;}
         if(_tab==2){LawPanel();return;}
         if(_tab==3)
@@ -100,7 +101,7 @@ public partial class IronFront
             for(int i=0;i<Math.Min(3,choices.Length);i++)
             {
                 var q=choices[i];
-                Button(Left,283+i*55,Pane,46,Simulation.Dilemmas[q.Key].Title+"  ·  "+Format(q.Expire),()=>{_issue=q.Id;Modal("decision");},active:true);
+                Button(Left,283+i*55,Pane,46,Simulation.ChoiceDetails(q).Title+"  ·  "+Format(q.Expire),()=>{_issue=q.Id;Modal("decision");},active:true);
             }
             Section(Left,477,Pane,"自动决策","AI");
             Para(Left,519,Pane,c.Auto?"该国内阁管理生产、科研、征召、建设和外交。":"你在指挥该国。可以单独委托前线作战，或开启内阁 AI 代为治理。",16,White,3);
@@ -115,7 +116,7 @@ public partial class IronFront
         Flag(c.Tag,Left+18,260,98,60);
         LabelAt(Left+138,250,c.Name,26,Paper,251,_bold,outline:3);
         LabelAt(Left+138,295,c.Government+"  /  "+(c.Bloc==""?"未结盟":c.Bloc),17,Paper,257,_zh,outline:3);
-        KeyValue(374,"政府所在地",Map[c.Capital].Name);
+        KeyValue(374,"政府所在地",Map[c.GovernmentAt].Name);
         KeyValue(408,"人口",K(c.Population));
         KeyValue(442,"国土控制",Game.Lands(c.Tag).Count+" 个地区");
         KeyValue(476,"现行学说",c.Doctrine);

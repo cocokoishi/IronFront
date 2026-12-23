@@ -13,6 +13,7 @@ public partial class IronFront
         ("孟 加 拉 湾",89.2f,14.55f),("印 度 洋",76,-15),("南 大 西 洋",-18,-19),
         ("太 平 洋",-141,15),("大 西 洋",-47,25),("墨 西 哥 湾",-90,25)];
     private readonly List<Rect2> _labels=[];
+    private readonly HashSet<int> _seatMarks=[];
     private bool Reserve(Rect2 area)
     {
         foreach(var b in _labels)if(b.Intersects(area))return false;
@@ -29,6 +30,12 @@ public partial class IronFront
     partial void DrawCartography()
     {
         _labels.Clear();
+        if(_panel=="nation" && _tab==4 && Side.Column is {} relief)
+        {
+            Trail([relief.At,..relief.Route],PlanGold,true);
+            var vehicle=_map.Project(relief.At);
+            Icon("truck",vehicle.X,vehicle.Y,24,Paper);
+        }
         if(_map.Mode==WarTable.NavalMode){DrawSeaLanes();return;}
         if(_map.Mode==7)DrawCorridors();
         if(_map.Zoom>1.62f && (_map.Mode==3 || _panel is "army" or "build"))DrawRailNetwork();
@@ -68,15 +75,16 @@ public partial class IronFront
                     if(VisibleMap.HasPoint(pos))_labels.Add(Rect(pos.X-6,pos.Y-6,12,12));
                 }
             }
+            _seatMarks.Clear();
             foreach(var c in Game.Active)
             {
                 if(c.Capital<=0 || _map.Zoom<1.06f && !c.Def.GreatPower && c!=Side)continue;
-                City(Map[c.Capital],true);
+                if(_seatMarks.Add(c.GovernmentAt))City(Map[c.GovernmentAt],true);
             }
             if(_map.Mode==7 && _map.Zoom>.8f)
             {
                 foreach(int id in Corridors.SelectMany(line=>line.Hubs.Prepend(line.Source)).Distinct())
-                    if(Map[id].Value>=(_map.Zoom<1.05f?7:3) && id!=Game.Controller(id).Capital)
+                    if(Map[id].Value>=(_map.Zoom<1.05f?7:3) && !_seatMarks.Contains(id))
                         City(Map[id],false);
             }
             if(_map.Mode==0 && _map.Zoom>=1.10f)DrawPorts();
@@ -84,7 +92,7 @@ public partial class IronFront
             {
                 int threshold=_map.Zoom switch { <2.1f=>7,<2.8f=>5,<3.3f=>4,<4.3f=>3,_=>1 };
                 foreach(var p in Hubs)
-                    if(p.Id>0 && p.Value>=threshold && !p.Capital && p.Id!=Game.Controller(p.Id).Capital &&
+                    if(p.Id>0 && p.Value>=threshold && !_seatMarks.Contains(p.Id) &&
                        (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
             }
         }
@@ -109,7 +117,7 @@ public partial class IronFront
         {
             float r=_map.Zoom>1.2f?12.0f:9.5f;
             Star(x,y,r,Ink);
-            Star(x,y-.5f,r-3,p.Id==Side.Capital?Gold:new Color("797c85"));
+            Star(x,y-.5f,r-3,p.Id==Side.GovernmentAt?Gold:new Color("797c85"));
             var border=new Vector2[11];
             for(int k=0;k<=10;k++)
                 border[k]=loc+Vector2.Up.Rotated(k*Mathf.Pi/5)*(r*(k%2==0?1:.43f));

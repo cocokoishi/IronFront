@@ -43,7 +43,7 @@ internal static class Frontier
             }
             if(sim.D%28!=0)continue;
             sim.Validate();
-            foreach(var n in sim.S.News.Where(n=>n.Id>last && (n.Actor==side || n.Other==side) &&
+            foreach(var n in sim.S.News.Where(n=>n.Id>last && (n.Actor==side || n.Other==side || n.Actor==enemy || n.Other==enemy) &&
                 (n.Severity>=3 || n.Topic is "repulse" or "redirect" or "city" or "capital" or "siege" or "encircle" or "liberate" &&
                 check.Contains(n.At))))
                 WriteLine($"* {Format(n.Day)} {n.Actor}/{n.Other} {n.Topic} {n.Title}");
@@ -63,7 +63,7 @@ internal static class Frontier
             WriteLine($"{sim.Today} {w.EffortA:0}/{w.EffortB:0} units{units.Length} on{present.Length}/{AtBorder(side,enemy)} " +
                 $"held{w.Occupied} goal{Map[w.For(side).Goal].Name} {w.For(side).Preparation:0.00} oil{a.Fuel:0} s{a.Supply:0.00} "+
                 $"vp{a.VictoryLoss:0.00}/{b.VictoryLoss:0.00} {nearest} {a.Posture}/{b.Posture} bs{b.Supply:0.00} bo{b.Fuel:0} " +
-                $"air{Simulation.ReadyPlanes(a):0}/{Simulation.ReadyPlanes(b):0} {attacks}");
+                $"air{Simulation.ReadyPlanes(a):0}/{Simulation.ReadyPlanes(b):0} {attacks} · {b.Tag} {b.Divisions}d {b.Fielded:N0} {b.Guns:N0}g seat {Map[b.GovernmentAt].Name} capitulation {sim.BreakingPoint(b):0.00}");
         }
         WriteLine($"{sim.Today} {sim.S.Ending} active {side}={a.Active} {enemy}={b.Active}");
         WriteLine($"Field checks · {battles} multi-day starts · {remote} remote leads · {impossible} non-adjacent attacks · {walks} steps · {voyages} voyages · {returns} repatriations · {displaced} invalid relocations");

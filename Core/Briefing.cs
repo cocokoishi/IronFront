@@ -65,7 +65,7 @@ public sealed partial class Desk
 
     public object Facts(Country c) => new {
         c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Popularity,c.Autonomy,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
-        capitalName=Map[c.Capital].Name,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Policies,c.Technologies,
+        capitalName=Map[c.Capital].Name,c.GovernmentAt,seatName=Map[c.GovernmentAt].Name,c.Column,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Policies,c.Technologies,
         territories=Game.Lands(c.Tag).Count,stability=I(c.Stability),support=I(c.Support),pp=I(c.Power),
         cp=I(c.CommandPower),xp=I(c.Experience),manpower=I(c.Reserves),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
         readiness=Math.Round(c.Readiness,3),supply=Math.Round(c.Supply,3),casualtyFatigue=Math.Round(c.Fatigue,2),
@@ -226,7 +226,7 @@ public sealed partial class Desk
                 var deals=S.Agreements.Where(r=>side==null || r.A==side.Tag || r.B==side.Tag).Select((r,i)=>new{number=i+1,deal=r});
                 return Reply.Yes(string.Join("\n",deals.Select(p=>$"{p.number}. {p.deal.Kind} {p.deal.A} {p.deal.B} {p.deal.Goods} {p.deal.Route} 实收 {p.deal.Delivered:0.#}/{p.deal.Amount:0.#}")),deals);
             case "agenda" or "decisions":
-                var topics=S.Choices.Where(i=>i.Tag==S.Player).Select(i=>new{i.Id,i.Tag,i.At,i.Key,i.Other,deadline=Format(i.Expire),decision=Simulation.Dilemmas[i.Key]});
+                var topics=S.Choices.Where(i=>i.Tag==S.Player).Select(i=>new{i.Id,i.Tag,i.At,i.Key,i.Other,deadline=Format(i.Expire),decision=Simulation.ChoiceDetails(i)});
                 return Reply.Yes(string.Join("\n",topics.Select(t=>$"#{t.Id} {t.decision.Title}  A {t.decision.First}  B {t.decision.Second}")),topics);
             case "history":return Reply.Yes($"共 {S.History.Count} 个月度快照",S.History.TakeLast(Number(1,1,360,12)));
             case "industry" or "queue":return Industry();

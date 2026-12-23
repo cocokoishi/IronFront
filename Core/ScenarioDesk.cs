@@ -46,6 +46,7 @@ public sealed partial class Simulation
     public Result ChangeCapital(Country c,int id)
     {
         if(!c.Active || id<=0 || id>=Map.Length || R(id).Control!=c.Tag)return Result.No("请指定本国仍控制的地块");
+        if(c.Column!=null || c.WartimeSeat>0)DemobilizeGovernment(c);
         c.Capital=c.OriginalCapital=id;c.CapitalLostDay=-1;
         _networks.Clear();S.Revision++;
         return Result.Yes(c.Name+"首都移至 "+At(id));

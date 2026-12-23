@@ -49,20 +49,16 @@ public sealed partial class Simulation
             {c.Capital=c.OriginalCapital;c.CapitalLostDay=-1;}
             if(R(c.Capital).Control!=c.Tag && Lands(c.Tag).Count>0)
             {
-                c.Capital=Lands(c.Tag).MaxBy(i=>Map[i].Value+(Map[i].Tag==c.Tag?5:0)+R(i).Rail*.3+
-                    Math.Min(3,Distance(c.OriginalCapital,i)/350)-
-                    (Map[i].Adjacent.Any(j=>c.Hostile(R(j).Control))?4:0));
-                c.Stability=Limit(c.Stability-7,5,100);
+                c.Capital=ReserveHeadquarters(c);
+                c.Stability=Limit(c.Stability-(c.WartimeSeat>0?2:7),5,100);
                 c.CapitalLostDay=D;
-                if(c.Doctrine=="纵深" && c.IndustryBase>4 && !c.Decisions.Contains("evacuation"))
-                {
-                    c.Decisions.Add("evacuation"); c.ArmsBonus+=Math.Min(12,c.Def.Arms*.36);
-                    Report("rail",c.Tag,at:c.Capital,note:"战时搬迁的机床进入后方厂房，减少了前线失地带来的工业损失。",severity:2);
-                }
+                _networks.Clear();
+                Report("headquarters",c.Tag,at:c.Capital,note:c.WartimeSeat>0?
+                    $"政府仍在{At(c.WartimeSeat)}运作。":"政府开始重整行政机关。");
             }
             bool lostCapital=c.Hostile(R(c.OriginalCapital).Control);
             bool spent=c.Fielded<Math.Max(400,c.Def.Divisions*900) && c.VictoryLoss>.14;
-            bool compelled=c.VictoryLoss>=BreakingPoint(c) || lostCapital && c.VictoryLoss+.15>BreakingPoint(c);
+            bool compelled=c.VictoryLoss>=BreakingPoint(c) || lostCapital && c.VictoryLoss+(c.WartimeSeat>0?.025:.15)>BreakingPoint(c);
             if(c.Government=="军政" && c.Doctrine=="制海" && c.Blockade>.5 && c.Fuel<50 &&
                 c.Ships<c.Def.Fleet*.2 && c.Fatigue>32 && c.IndustryHealth<.65)compelled=true;
             if((compelled || spent || Lands(c.Tag).Count==0 || total<=0) && c.Rivals.Count>0)

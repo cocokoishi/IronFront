@@ -43,7 +43,7 @@ public partial class IronFront
             else
             {
                 Para(Left,373,Pane,"与盟友共同对敌时，在这里派出援军、请求协防或查看各支部队的行军进度。",17,White,4);
-                Section(Left,503,Pane,"派遣条件","REQUISITES");
+                Section(Left,503,Pane,"派遣条件","");
                 string[] labels=["拥有共同防御关系","对同一敌人作战","有一条连续可达的陆路"];
                 for(int i=0;i<labels.Length;i++)
                 {
@@ -103,7 +103,7 @@ public partial class IronFront
             int cooldown=S.Timers.TryGetValue("plea/"+a.Tag+"/"+partner.Tag,out int prior)?Math.Max(0,prior+90-S.Day):0;
             Small(Left+3,459,"每次 12 政治点   ·   同一盟友间隔 90 天",Muted,Pane);
             Button(Left,502,Pane,42,cooldown>0?$"还需等待 {cooldown} 天":"请求"+partner.Name+"协防",Player!=null && cooldown==0?
-                ()=>RunFor($"requestforces {partner.Tag} {foe}"+dest):null,"盟友会评估本土战况和可用兵力",true,"flag",16);
+                ()=>RunFor($"requestforces {partner.Tag} {foe}"+dest):null,"指定地块后，盟友可改派现有援军。拒绝请求不扣费。",true,"flag",16);
         }
         int at=units.Where(u=>u.At==u.Front).Sum(u=>u.Divisions);
         Section(Left,570,Pane,"协防部队",$"到达 {at} / {units.Sum(u=>u.Divisions)} 师");

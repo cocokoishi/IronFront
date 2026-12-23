@@ -141,6 +141,13 @@ public sealed partial class Simulation
         S.Tension=Limit(S.Tension-5,0,100);
         Report("peace",a.Tag,b.Tag);
         ReturnForces(a); ReturnForces(b);
+        foreach(var party in new[]{a,b})
+            if(!party.AtWar)
+            {
+                if(Controller(party.OriginalCapital)==party){party.Capital=party.OriginalCapital;party.CapitalLostDay=-1;}
+                party.VictoryLoss=0;
+                DemobilizeGovernment(party);
+            }
         return Result.Yes("双方停火，恢复原有边界");
     }
 
@@ -217,6 +224,7 @@ public sealed partial class Simulation
             }
             victor.Population+=loser.Population;
         }
+        loser.WartimeSeat=0;loser.Column=null;
         loser.Armies.Clear();loser.Recruits.Clear();loser.Building.Clear();
         loser.Exists=surrender && !civil;
         loser.Defeated=true; loser.DefeatedDay=D;loser.Occupied=surrender;loser.VictoryLoss=1;

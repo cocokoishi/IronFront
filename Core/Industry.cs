@@ -188,8 +188,8 @@ public sealed partial class Simulation
                 controlled+=population;
                 security+=turnover*((p.IsHub?205:18)+population*(.00053+.00017*r.Resistance+.002*r.Damage));
             }
-            civ+=integration*(r.Industry+part*old.Civil);
-            mill+=integration*(r.Arsenal+part*old.Arms);
+            civ+=integration*(r.Industry+part*old.Civil+r.MovedCivil);
+            mill+=integration*(r.Arsenal+part*old.Arms+r.MovedArms);
             if(home)own+=w;
             else
             {

@@ -162,6 +162,29 @@ public sealed partial class Simulation
         if(host.Power<12 || !Ready("plea/"+host.Tag+"/"+source.Tag,90))
             return Result.No("请求协防需 12 政治点，同一盟友 90 天内只可请求一次");
         var result=OfferAid(source,host,enemy,destination);
+        if(!result.Ok && destination>0 && destination<Map.Length && Controller(destination)==host &&
+            source.VictoryLoss<=.06 && source.Stability>=22 && source.Opinion(host.Tag)>=15 && source.Fatigue<=60)
+        {
+            // When the original quota is already in the field, ask an
+            // unengaged detachment to change its destination on the road.
+            var candidates=source.Armies.Where(u=>u.Host==host.Tag && u.Theatre==enemy.Tag &&
+                u.Front!=destination && !Pinned(u.At) && !InAction(u.Id) && u.RestUntil<=D &&
+                !Map[u.At].Adjacent.Any(i=>source.Hostile(R(i).Control)))
+                .OrderBy(u=>Distance(u.At,destination));
+            foreach(var unit in candidates)
+            {
+                var draft=unit.Draft();
+                if(!AidPost(source,draft,host,enemy,[(destination,100)],true))continue;
+                if(draft.Route.FirstOrDefault()==unit.To)
+                {
+                    draft.From=unit.From;draft.To=unit.To;draft.Depart=unit.Depart;draft.Arrive=unit.Arrive;
+                }
+                unit.Accept(draft);
+                result=Result.Yes($"{source.Name}调转现有援军 #{unit.Id} · {unit.Divisions} 个师前往{At(destination)}");
+                Report("reliefcolumn",source.Tag,host.Tag,destination,result.Message,unit.Divisions.ToString());
+                break;
+            }
+        }
         if(!result.Ok)return result;
         host.Power-=12;S.Timers["plea/"+host.Tag+"/"+source.Tag]=D;
         return result;

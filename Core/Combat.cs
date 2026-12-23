@@ -123,6 +123,9 @@ public sealed partial class Simulation
     {
         int id=e.To;
         var p=Map[id];
+        var sovereign=C(R(id).Owner);
+        var recipient=sovereign.Active && Allies(a,sovereign) && sovereign.Hostile(b.Tag)?sovereign:a;
+        bool liberating=recipient!=a;
         bool back=p.Tag==a.Tag, capital=b.Capital==id;
         _mapChangedToday=true;
         foreach(var side in S.Countries.Values)
@@ -138,15 +141,15 @@ public sealed partial class Simulation
         int fall=e.Prisoners;
         if(fall>0 && Mark("pocket/"+w.Id,35))Report("encircle",a.Tag,b.Tag,id,$"约 {fall:N0} 人失去有组织撤退的条件。");
         var traffic=Passing(id);
-        Transfer(id,a.Tag);
+        Transfer(id,recipient.Tag);
         if(traffic.Oil+traffic.Steel*.5+traffic.Rubber>8 && Mark("supply_cut/"+id,120))
             Report("supply_cut",a.Tag,b.Tag,id,$"预计受影响的每日转运量为燃料 {traffic.Oil:0.#}、钢铁 {traffic.Steel:0.#}、橡胶 {traffic.Rubber:0.#}。");
         var r=R(id);
         r.Damage=Limit(r.Damage+.13);
         r.Fort=Math.Max(0,r.Fort-2);r.Rail=Math.Max(1,r.Rail-1);
-        double population=b.Population*p.Value/Math.Max(1,Origins[b.Tag].Sum(i=>Map[i].Value));
+        double population=sovereign.Population*p.Value/Math.Max(1,Origins[sovereign.Tag].Sum(i=>Map[i].Value));
         long displaced=(long)(population*Range(.012,.051)*(b.Has("relief")?.64:1));
-        S.Displaced+=displaced;b.Displaced+=displaced;
+        S.Displaced+=displaced;sovereign.Displaced+=displaced;
         w.LastAdvance=D;
         if(p.IsHub)w.Milestones.TryAdd("take/"+At(id),D);
         foreach(var item in _assault)
@@ -165,13 +168,13 @@ public sealed partial class Simulation
         }
         if(e.Landing)w.Siege*=.27;
         if(capital)b.CapitalLostDay=D;
-        if(p.Value>=6 || capital || back || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
+        if(p.Value>=6 || capital || back || liberating || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
         {
-            string type=e.Landing?"beach":back?"liberate":capital?"capital":p.Value>=5?"city":"capture";
+            string type=liberating?"restoreally":e.Landing?"beach":back?"liberate":capital?"capital":p.Value>=5?"city":"capture";
             if(back && p.Value>=7 && w.HighWater>=9 && Mark("turn/"+w.Id,540))type="turn";
-            Report(type,a.Tag,b.Tag,id,$"持续 {D-e.Begin+1} 天，战损约 {e.LossA+e.LossB+fall:N0} 人。当地铁路等级 {r.Rail}。");
+            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,$"持续 {D-e.Begin+1} 天，战损约 {e.LossA+e.LossB+fall:N0} 人。当地铁路等级 {r.Rail}。");
         }
-        if(displaced>18000 && Mark("refugees/"+b.Tag,160))Report("refugees",b.Tag,a.Tag,id,$"本轮登记的迁徙人口估计有 {displaced:N0} 人。");
+        if(displaced>18000 && Mark("refugees/"+sovereign.Tag,160))Report("refugees",sovereign.Tag,a.Tag,id,$"本轮登记的迁徙人口估计有 {displaced:N0} 人。");
     }
 
     private void WarNews()

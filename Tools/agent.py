@@ -56,6 +56,7 @@ def decide(sim):
             "election": bool(status["building"]),
             "shelter": status["stock"]["fuel"] > 500,
             "ration": status["stock"]["fuel"] < 900,
+            "relocate": status["pp"] >= 20 and any(city["at"] == issue["at"] for city in sim.act("refuges")["cities"]) if key == "relocate" else False,
             "joint": status["pp"] >= 25,
             "joinfront": not status["rivals"] and status["stability"] >= 25,
             "ultimatum": True,

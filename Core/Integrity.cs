@@ -42,6 +42,20 @@ public sealed partial class Simulation
         }
         foreach(var c in S.Countries.Values)
         {
+            Need(Index(c.WartimeSeat) && (c.WartimeSeat==0 || Map[c.WartimeSeat].IsHub),"战时驻地");
+            if(c.Column is {} moving)
+            {
+                Need(c.WartimeSeat==0 && Land(moving.At) && Land(moving.Goal) && Land(moving.Workshop) &&
+                    moving.Start>=0 && moving.Start<=D && moving.Stranded<=D && moving.Next>moving.Start &&
+                    moving.Route.Count>0 && moving.Route.Count<Map.Length && moving.Route[^1]==moving.Goal &&
+                    Useful(moving.Arms) && Useful(moving.Civil),"战时转运");
+                int origin=moving.At;
+                foreach(int step in moving.Route)
+                {
+                    Need(Land(step) && Map[origin].Adjacent.Contains(step),"战时转运路线");
+                    origin=step;
+                }
+            }
             Need(Index(c.Besieged) && c.IsolationDay<=D && Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
                 Index(c.SeaTarget) && Index(c.AirTarget) && Optional(c.Overlord) && Optional(c.Aim),"地图目标");
             Need(c.Patrol>=-1 && c.Patrol<Oceans.Waters.Length &&
@@ -72,7 +86,7 @@ public sealed partial class Simulation
         }
         foreach(var r in S.Regions)
             Need(r.Rail is >=0 and <=10 && r.Fort is >=0 and <=10 && r.Industry>=0 && r.Arsenal>=0 &&
-                r.Airfield>=0 && r.Port>=0 && Fraction(r.Damage) && Fraction(r.Entrenchment) &&
+                double.IsFinite(r.MovedCivil) && double.IsFinite(r.MovedArms) && r.Airfield>=0 && r.Port>=0 && Fraction(r.Damage) && Fraction(r.Entrenchment) &&
                 r.Resistance is >=0 and <=100,"地块设施");
         var wars=new HashSet<int>();
         foreach(var w in S.Wars)

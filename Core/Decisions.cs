@@ -16,16 +16,29 @@ public sealed partial class Simulation
         ["officers"]=new("参谋部兵棋会","一批新任军官要求延长合练时间，主张用演习改善协调。老参谋希望尽快轮换值勤。","组织演习 · 燃料 −250，经验 +18，训练 +3%","安排休整 · 各军组织度 +12%","b"),
         ["ration"]=new("燃油票要优先发给谁","公共汽车公司正在缩减班次，军需仓库也报告了可用油料下降。","启用军用储备 · 燃料 +600，稳定 −4","维持通勤 · 稳定 +4，战争支持 −2","a"),
         ["election"]=new("预算案进入最后表决","议会就民用基建和国防采购展开辩论。两个委员会都表示只要得到支持，就会撤回其余修正案。","支持建设 · 建造进度 +260，稳定 +2","批准采购 · 获得 1200 步兵装备","a"),
+        ["relocate"]=new("疏散政府及设备","前线正在逼近首都。车队将携带可拆卸设备，沿陆路迁往后方。成功转移后，即使首都失守，政府仍能正常运转。","组织撤离 · 政治点 −20，稳定 −2","留在原地 · 半年内不再提议","b"),
         ["joint"]=new("召开联合防务会议","外部军队已经发动进攻。各地指挥部提议共同防守铁路和战略城市。参与者各自掌握部队，并允许友军通过辖境。","成立统一战线 · 支出 25 政治点","保留独立调度 · 暂不组建联合防线","b"),
         ["joinfront"]=new("收到联合抗战邀请","中央政府请求建立共同防线。参加意味着对外参战并开放军队通行权，是否派遣援军仍由你决定。","加入统一战线并共同防御","暂不参加，维持当前关系","b"),
         ["call"]=new("盟友请求援助","外交部门收到紧急照会。盟友要求我们履行防御义务，立即投入战斗。","履约参战","保持中立 · 失去保障，政治点 −15","b"),
         ["ultimatum"]=new("最后通牒","对方政府要求接管我们的行政和军事机构。接受意味着本局失去独立指挥权。","拒绝，组织抵抗","接受，转入观察","a")
     };
 
+    public static Dilemma ChoiceDetails(Incident item)
+    {
+        var choice=Dilemmas[item.Key];
+        return item.Key switch
+        {
+            "relocate"=>choice with{Title=$"政府转往{Map[item.At].Name}？",Body=$"拟迁至{Map[item.At].Name}。"+choice.Body},
+            "call"=>choice with{Body=$"{Name(Map[item.At].Tag)}请求共同对抗{Name(item.Other)}。"+choice.Body},
+            "joinfront"=>choice with{Body=$"共同对手为{Name(item.Other)}。"+choice.Body},
+            _=>choice
+        };
+    }
+
     private void AddIncident(Country c,string key,int at,string actor="")
     {
         if(c.Tag!=S.Player || !c.Active || S.Choices.Any(q=>q.Key==key && q.Tag==c.Tag && q.Other==actor))return;
-        var choice=Dilemmas[key];
+        var choice=ChoiceDetails(new Incident{Key=key,Tag=c.Tag,At=at,Other=actor});
         int deadline=D+(key is "call" or "ultimatum"?12:35);
         var n=Report("local",c.Tag,actor,at,choice.Body+" 请在 "+Format(deadline)+" 前答复。",severity:2);
         n.Title=choice.Title;
@@ -48,6 +61,10 @@ public sealed partial class Simulation
         if(!c.Active)return Result.No("国家已经停止运作");
         switch(q.Key)
         {
+            case "relocate":
+                if(first)return Evacuate(c,q.At);
+                S.Timers["relocate/"+c.Tag]=D;
+                break;
             case "joint" or "joinfront":
                 if(first)
                 {
@@ -115,7 +132,7 @@ public sealed partial class Simulation
         c.Power=Math.Max(0,c.Power);c.Stability=Limit(c.Stability,1,100);c.Support=Limit(c.Support,0,100);
         c.Fuel=Math.Max(0,c.Fuel);c.Trucks=Math.Max(0,c.Trucks);c.Steel=Math.Max(0,c.Steel);
         c.Fatigue=Limit(c.Fatigue,0,100);c.Efficiency=Limit(c.Efficiency,.4,1);c.Training=Limit(c.Training);
-        var problem=Dilemmas[q.Key];string action=first?problem.First:problem.Second;
+        var problem=ChoiceDetails(q);string action=first?problem.First:problem.Second;
         Report("decision",c.Tag,at:c.Capital,note:action+"。",amount:problem.Title);
         return Result.Yes(action);
     }

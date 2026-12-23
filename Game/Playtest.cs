@@ -477,7 +477,29 @@ public partial class IronFront
         });
         Step("resolve lesson",()=>{Jump(18);Check(S.Exercise is {Passed:true,Bonus:true});});
         Step("finish lesson",()=>{Check(_modal=="score");Tap("退出演练");});
-        Step("final state",()=>{Check(_screen==Screen.Campaign && _modal=="" && S==world);Game.Validate();});
+        Step("return from training",()=>{Check(_screen==Screen.Campaign && _modal=="" && S==world);Game.Validate();});
+        Step("coalition setup",()=>
+        {
+            Check(Send("new 1936 CHI",false).Ok && Send("declarewar JAP CHI",false).Ok);
+            Tap("外交");
+        });
+        Step("open joint council",()=>Tap("协防"));
+        Step("opt into joint defence",()=>Tap("成立统一战线"));
+        Step("inspect allied troops",()=>
+        {
+            Check(Selected.Armies.Any(u=>u.Host==Side.Tag));
+            Tap("派出部队");
+        });
+        Step("switch to incoming troops",()=>Tap("请求援军"));
+        Step("inspect civil defence",()=>Tap("内阁"));
+        Step("wartime administration",()=>Tap("战时"));
+        Step("select a wartime seat",()=>
+        {
+            Check(_refuges.Length>0);
+            Tap("驻地 "+_refuges[0].Name);
+        });
+        Step("move wartime government",()=>Tap("转往"+AtName(_selectedSeat)));
+        Step("final state",()=>{Check(Side.Column?.Goal==_selectedSeat && Side.Column.At==Side.Capital);Game.Validate();});
     }
 }
 

@@ -195,7 +195,7 @@ public partial class IronFront
     {
         var item=S.Choices.Find(q=>q.Id==_issue)??S.Choices.FirstOrDefault(q=>q.Tag==S.Player);
         if(item==null){Close();return;}
-        var p=Simulation.Dilemmas[item.Key];
+        var p=Simulation.ChoiceDetails(item);
         Window(442,177,716,546,"内阁待议","CABINET    /    "+Format(S.Day));
         const float x=482,w=633;
         Flag(item.Tag,x,263,69,44);
