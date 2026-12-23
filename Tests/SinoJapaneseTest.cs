@@ -118,5 +118,6 @@ internal static class SinoJapaneseTest
         game.Validate();refused.Validate();unanswered.Validate();yes.Validate();auto.Validate();
         SinoJapaneseCoastTest.Run(check);
         SinoJapaneseGovernmentTest.Run(check);
+        SinoJapaneseAidTest.Run(check);
     }
 }

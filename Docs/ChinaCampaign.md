@@ -47,3 +47,22 @@
 1937 年 11 月 20 日，国民政府宣布迁驻重庆。外交等机构曾在汉口办公，体现了正式驻地与机关实际转移之间的时间差。[关于迁驻重庆的声明及外交机关行程](https://history.state.gov/historicaldocuments/frus1937v03/d768) [美国驻华使馆关于汉口办公安排的电报](https://history.state.gov/historicaldocuments/frus1937v03/d767) [美国国务院 1938 年 8 月 2 日关于外交部从汉口转至重庆的公告](https://history.state.gov/historicaldocuments/frus1931-41v01/d324)
 
 游戏以武汉地块代表中游办公区，以两段车队表现分批内迁。四川方面的表决用来模拟地方接待和共同防御能否落实。
+
+## 西北公路与滇缅公路
+
+中日交战后，中央政府可以用 `talks CHI` 查看各方是否愿意接运军需。先取得沿途许可，再由供货国提出军援。每个签署方都能拒绝，货物过境许可不允许外国军队进驻或借道进攻。
+
+| 线路 | 中国可发起的交涉 | 供货国可提出的协定 |
+| --- | --- | --- |
+| 西北公路 | 用 `negotiate xinjiangpass` 和 `negotiate hexipass` 分别与新疆及河西走廊当局交涉 | 苏联用 `negotiate northwestaid` 提议每天发运至多 28 单位步兵装备，经阿拉木图、伊宁、迪化、哈密、酒泉、武威至兰州 |
+| 滇缅公路 | 用 `negotiate yunnanpass` 和 `negotiate rangoonpass` 取得云南和仰光方面同意。当地受英国管辖时，还需用 `negotiate burmapass` 取得伦敦许可 | 美国用 `negotiate burmatrucks` 提议每天发运至多 1 辆卡车。船货在仰光换装，经曼德勒、畹町、保山、大理、昆明至贵阳 |
+
+两项军援协定各授权 180 天，签署次日开始结算。首都与接收站失联、沿线战斗和道路损毁都可能中断运输。滇缅公路还要占用海运船位。只有实际抵达的物资进入仓库，恢复通车后不会补发此前中断的货物。战事结束后这两条战时线路停止使用。
+
+过境许可齐备时，供货国也能自行指定物资和数量。在苏联用 `relays CHI guns 10` 比较试算结果，再用 `aid CHI guns 10 northwest` 选择西北公路。英国或美国可用 `aid CHI trucks 1 burmaroad` 选择滇缅公路。同一供货国已在向中国供应同种物资时，新的协定不会覆盖原合同。用 `freight` 找到合同序号，再用 `freight 1` 这样带序号的命令核对装载量、到货和受阻地点。
+
+1938 年的美方观察报告记录了经兰州转运的苏联军需物资，后来的报告还提到阿拉木图至哈密段的卡车运输。[兰州军需运输调查](https://history.state.gov/historicaldocuments/frus1938v03/d600) [阿拉木图至兰州交通情况](https://history.state.gov/historicaldocuments/frus1941v05/d584)
+
+现实中的仰光货物可经铁路运至腊戍，再由滇缅公路转运。缅甸自 1937 年起在行政上与印度分离。[美国驻仰光领事 1940 年 11 月 15 日的报告](https://history.state.gov/historicaldocuments/frus1940v04/d737) [英国议会关于缅甸行政关系的答复](https://hansard.parliament.uk/commons/1945-12-19/debates/26a14346-27af-43d0-8869-766b9342283f/WrittenAnswers)
+
+当前地图由英属印度管理缅甸，以曼德勒至畹町一段概括中间的换装行程。游戏把公路筹备简化为站点条件和各方协商，允许提前或延后通车。协定名称、货量和期限均为游戏设定。
