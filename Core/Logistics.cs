@@ -180,24 +180,29 @@ public sealed partial class Simulation
         var km=_distanceTables[c.Index]??=new double[Map.Length];
         Array.Fill(km,double.PositiveInfinity);
         var routes=_routesByNation[c.Index]??=new SupplyTree();
-        routes.Dirty=true;routes.Depots.Clear();routes.Wharves.Clear();
+        routes.Dirty=true;routes.Depots.Clear();routes.Cycles.Clear();
         var q=_railQueue;q.Clear();
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
         bool repairsKnown=c.Has("repair");
         foreach(var ally in S.Countries.Values)_access[ally.Index]=Allies(c,ally);
-        void Consider(int id,double score,ushort origin=0)
+        void Consider(int id,double score,double cycles=0)
         {
             if(score>=km[id])return;
-            km[id]=score;routes.Parent[id]=origin;
-            if(origin==BySea)
+            km[id]=score;routes.Parent[id]=cycles>0?BySea:(ushort)0;
+            if(cycles>0)
             {
-                routes.Depots.Remove(id);routes.Wharves.Add(id);
+                routes.Depots.Remove(id);routes.Cycles[id]=cycles;
             }
             else routes.Depots[id]=score;
             q.Enqueue(id,score);
         }
-        int terminal=c.Convoys>1 && c.SeaAccess>.12?HomeTerminal(c):0;
+        int terminal=c.Convoys>=2 && c.SeaAccess>.12?HomeTerminal(c):0;
+        void Harbour(int pier)
+        {
+            double distance=BerthDistance(c,terminal,pier,out var cycles);
+            Consider(pier,distance,cycles);
+        }
         foreach(int id in _areas[c.Tag])
         {
             var p=Map[id];var r=R(id);
@@ -210,10 +215,10 @@ public sealed partial class Simulation
             }
             if(!source && id!=c.Capital && (p.Value>=4 || r.Depot>0) && r.Rail>=3)Consider(id,DepotKm(c,id));
             if(!source && id!=c.Capital && p.Port && r.Port>0 && terminal!=0 && !Connected(id,c.Capital))
-                Consider(id,BerthDistance(c,terminal,id),BySea);
+                Harbour(id);
         }
         if(terminal!=0)
-            foreach(int pier in PartnerHarbours(c))Consider(pier,BerthDistance(c,terminal,pier),BySea);
+            foreach(int pier in PartnerHarbours(c))Harbour(pier);
         while(q.TryDequeue(km,out int id,out double price))
         {
             foreach(var link in Roads[id])

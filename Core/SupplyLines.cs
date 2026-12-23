@@ -14,7 +14,8 @@ public sealed partial class Simulation
         public readonly ushort[] Parent=new ushort[Map.Length];
         public readonly Dictionary<int,double> Loads=[],Demand=[],Depots=[];
         public readonly Dictionary<int,FreightRun> Detours=[];
-        public readonly List<int> Wharves=[];
+        public readonly Dictionary<int,double> Cycles=[];
+        public double ShippingWork(int port,double amount)=>Cycles[port]*amount;
         public double Shipped;
         public bool Dirty=true;
     }
@@ -38,9 +39,9 @@ public sealed partial class Simulation
             while(id is >0 and <BySea)
             {
                 tree.Loads[id]=tree.Loads.GetValueOrDefault(id)+load;
+                if(tree.Parent[id]==BySea)tree.Shipped+=tree.ShippingWork(id,load);
                 id=tree.Parent[id];
             }
-            if(id==BySea)tree.Shipped+=load;
         }
         if(tree.Demand.Count>=2 && tree.Loads.Count>=4)RelieveTraffic(c,tree,network);
         tree.Dirty=false;
@@ -48,6 +49,28 @@ public sealed partial class Simulation
     }
 
     private double ConvoyCapacity(Country c)=>Math.Max(0,c.Convoys*.83*c.SeaAccess)*(c.Has("landing")?1.21:1);
+    // Read today's existing military manifest. Troop transports have
+    // already left c.Convoys. Planned movement consumes no actual ships.
+    public double MilitaryConvoys(Country c)
+    {
+        if(!c.Active || c.Convoys<2 || c.SeaAccess<=.12)return 0;
+        if(!_networks.TryGetValue(c.Tag,out var network))
+        {
+            if(!c.Armies.Exists(a=>!a.Afloat && a.Retreat==null && !Connected(c.Capital,a.At)))return 0;
+            network=Network(c);
+        }
+        var tree=LoadLines(c,network);
+        if(tree.Shipped<=0)return 0;
+        double capacity=ConvoyCapacity(c);
+        double share=Math.Min(1,capacity/tree.Shipped),work=0;
+        foreach(var (port,cycle) in tree.Cycles)
+        {
+            if(tree.Parent[port]!=BySea || !tree.Loads.TryGetValue(port,out double load))continue;
+            work+=cycle*Math.Min(load*share,Handling(c,port,BySea));
+        }
+        return c.Convoys*Math.Min(1,work/capacity);
+    }
+
     private double Handling(Country c,int id,int parent)
     {
         var r=R(id);
@@ -139,13 +162,14 @@ public sealed partial class Simulation
             if(_tree.Detours.TryGetValue(place,out var alt))
             {
                 foreach(int i in alt.Stops)_load[i]=_load.GetValueOrDefault(i)+weight;
-                if(alt.Sea)_load[BySea]+=weight;
+                if(alt.Sea)_load[BySea]+=_tree.ShippingWork(alt.Stops[^1],weight);
                 return;
             }
             for(int i=place;i>0;i=_tree.Parent[i])
             {
                 _load[i]=_load.GetValueOrDefault(i)+weight;
                 if(i==BySea)break;
+                if(_tree.Parent[i]==BySea)weight=_tree.ShippingWork(i,weight);
             }
         }
         public IEnumerable<int> Upstream(int tile)
@@ -184,8 +208,11 @@ public sealed partial class Simulation
                     double amount=weight+_load.GetValueOrDefault(i);
                     if(amount>0)ratio=Math.Min(ratio,_world.Handling(_country,i,_tree.Parent[i])/amount);
                 }
-                if(alt.Sea && _load[BySea]+weight>0)
-                    ratio=Math.Min(ratio,_world.ConvoyCapacity(_country)/(_load[BySea]+weight));
+                if(alt.Sea)
+                {
+                    double ships=_load[BySea]+_tree.ShippingWork(alt.Stops[^1],weight);
+                    if(ships>0)ratio=Math.Min(ratio,_world.ConvoyCapacity(_country)/ships);
+                }
                 return ratio;
             }
             for(int i=place;i>0;i=_tree.Parent[i])
@@ -195,6 +222,7 @@ public sealed partial class Simulation
                 double total=_load.GetValueOrDefault(i)+weight;
                 if(total>space)ratio=Math.Min(ratio,space/total);
                 if(i==BySea)break;
+                if(_tree.Parent[i]==BySea)weight=_tree.ShippingWork(i,weight);
             }
             return ratio;
         }

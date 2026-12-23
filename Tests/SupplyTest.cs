@@ -3,8 +3,43 @@ using static IronFront.Core.Catalog;
 
 internal static class SupplyTest
 {
+    private static void ScheduledCargo(Action<bool,string> check)
+    {
+        var game=new Simulation(39,"JAP");
+        var owner=game.Player!;
+        game.S.GlobalAI=false;
+        int hub=Find("横滨"),island=Find("塞班");
+        game.RemoveUnits(owner,0,false);owner.Convoys=240;owner.Fuel=38000;
+        game.Spawn(owner,"infantry",hub,4);
+        var troop=owner.Armies[0];
+        check(game.Direct(owner,troop.Id,"move",island).Ok && game.MilitaryConvoys(owner)==0 &&
+            game.BusyStations(owner,true).Any(s=>s.At==0 && s.Demand>4) &&
+            game.MilitaryConvoys(owner)==0,"A forecast includes the island's round trip but a march order does not reserve daily cargo yet");
+        game.Advance(1);
+        check(troop.Afloat && Simulation.CommittedHulls(owner)>0 && game.MilitaryConvoys(owner)==0,
+            "A formation aboard a troop convoy cannot also draw rations through the destination quay");
+        game.Advance(troop.Arrive-game.D+1);
+        string before=game.Serialize();
+        double used=game.MilitaryConvoys(owner);
+        check(troop.At==island && !troop.Afloat && used>0 && used<owner.Convoys &&
+            Simulation.CommittedHulls(owner)==0 && game.MilitaryConvoys(owner)==used && game.Serialize()==before,
+            "After arrival only the recurring freight claim remains and reporting it has no side effects");
+        game.Spawn(owner,"infantry",island,18);
+        game.EditSite("port",island,1);
+        var limited=game.TraceSupply(owner,island);
+        var quay=limited.Stations[^1];
+        var ships=limited.Stations[0];
+        double routine=game.MilitaryConvoys(owner);
+        check(quay.At==island && quay.Share<1 && ships.Share==1 &&
+            Math.Abs(routine-owner.Convoys*ships.Demand*quay.Share/ships.Capacity)<1e-7,
+            "A small port does not tie up hulls for a cargo it cannot accept");
+        game.RemoveUnits(owner,0,false);
+        check(game.MilitaryConvoys(owner)==0,"Removing a garrison releases its committed supply tonnage immediately");
+    }
+
     public static void Run(Action<bool,string> check)
     {
+        ScheduledCargo(check);
         var game=new Simulation(14,"GER");var side=game.Player!;
         game.S.GlobalAI=false;
         game.RemoveUnits(side,0,false);
@@ -119,19 +154,31 @@ internal static class SupplyTest
             "Diversion choices survive a save boundary without storing the forecast");
         var sea=new Simulation(14,"JAP");var japan=sea.Player!;
         sea.S.GlobalAI=false;
-        sea.RemoveUnits(japan,0,false);japan.Convoys=10;
+        sea.RemoveUnits(japan,0,false);japan.Convoys=100;
         int saipan=Find("塞班"),truk=Find("特鲁克");
         sea.Spawn(japan,"infantry",saipan,7);
         var island=sea.TraceSupply(japan,saipan);
+        double shortHaul=sea.MilitaryConvoys(japan);
+        var single=Simulation.Deserialize(sea.Serialize());
+        single.MoveNow(single.Player!,single.Player!.Armies[0],truk);
+        double longHaul=single.MilitaryConvoys(single.Player!);
+        check(shortHaul>0 && longHaul>shortHaul && single.TraceSupply(single.Player!,truk).Stations[^1].Demand==7,
+            "The longer voyage takes more ship-days to sustain equal daily unloading");
         sea.Spawn(japan,"infantry",truk,7);
+        double combined=sea.MilitaryConvoys(japan);
+        check(Math.Abs(shortHaul+longHaul-combined)<1e-7,
+            "Independent overseas garrisons reserve the sum of both round trips");
+        japan.Convoys=longHaul+shortHaul*.25;
         var scarce=sea.TraceSupply(japan,saipan);
-        check(island.Source==saipan && island.Share==1 && scarce.Bottleneck is {At:0,Demand:14} &&
+        check(island.Source==saipan && island.Share==1 && scarce.Bottleneck is {At:0} &&
+            Math.Abs(sea.MilitaryConvoys(japan)-japan.Convoys)<1e-7 &&
             scarce.Delivery<island.Delivery && sea.TraceSupply(japan,truk).Share==scarce.Share,
             "Two island ports cannot each claim all of the same country's convoys");
         sea.EditSite("port",saipan,0);
         var isolated=sea.TraceSupply(japan,saipan);
         check(!isolated.Linked && isolated.Stations.Length==0 && isolated.Delivery<=.12 &&
-            sea.TraceSupply(japan,truk).Share==1,"A closed harbor cuts off the outpost and frees the remaining shipping");
+            sea.TraceSupply(japan,truk).Share==1 && Math.Abs(sea.MilitaryConvoys(japan)-longHaul)<1e-7,
+            "A closed harbor cuts off the outpost and frees the remaining shipping");
         var garrison=japan.Armies.First(u=>u.At==saipan);
         var remaining=garrison.Stocks;
         var forecast=sea.ReadySupply(japan,garrison);

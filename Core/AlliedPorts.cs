@@ -81,20 +81,28 @@ public sealed partial class Simulation
         return best;
     }
 
-    private double BerthDistance(Country c,int terminal,int id)
+    private double BerthDistance(Country c,int terminal,int id)=>BerthDistance(c,terminal,id,out _);
+
+    private double BerthDistance(Country c,int terminal,int id,out double cycles)
     {
+        cycles=0;
         if(terminal==0 || c.SeaAccess<=.12 || c.Convoys<2 || R(id).Port<=0)return double.PositiveInfinity;
         double km=SailingKm(c,terminal,id);
         if(!double.IsFinite(km))return km;
         var host=Controller(id);
         var region=R(id);
         double access=Math.Min(c.SeaAccess,host.SeaAccess);
-        double handling=255+km*.063+215*(1-access)+210*region.Damage;
+        // A ship must come back before it can load again. Each nominal
+        // cargo slot covers ten ship-days including four days alongside.
+        // Charge the crossing to the hull pool. Only transfer delays and
+        // a smaller sea loss enter the subsequent inland delivery curve.
+        cycles=Math.Max(1,(4+2*km/355)/10);
+        double handling=80+km*.011+215*(1-access)+210*region.Damage;
         if(host!=c)handling+=73;
         if(region.Owner!=host.Tag)
         {
-            handling+=Math.Max(0,340-(D-region.LastChange)*3.5);
-            if(c.Doctrine!="制海" && !c.Has("landing"))handling+=km*.15;
+            double delay=c.Doctrine=="制海" || c.Has("landing")?340:450;
+            handling+=Math.Max(0,delay-(D-region.LastChange)*3.5);
         }
         return handling;
     }

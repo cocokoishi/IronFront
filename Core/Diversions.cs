@@ -22,7 +22,11 @@ public sealed partial class Simulation
             if(demand<=0)continue;
             ratio=Math.Min(ratio,Handling(c,station,tree.Parent[station])/demand);
         }
-        if(sea && tree.Shipped+extra>0)ratio=Math.Min(ratio,ConvoyCapacity(c)/(tree.Shipped+extra));
+        if(sea)
+        {
+            double ships=tree.Shipped+tree.ShippingWork(stations[^1],extra);
+            if(ships>0)ratio=Math.Min(ratio,ConvoyCapacity(c)/ships);
+        }
         return ratio;
     }
 
@@ -34,7 +38,7 @@ public sealed partial class Simulation
             if(total<1e-7)tree.Loads.Remove(id);
             else tree.Loads[id]=total;
         }
-        if(sea)tree.Shipped=Math.Max(0,tree.Shipped+amount);
+        if(sea)tree.Shipped=Math.Max(0,tree.Shipped+tree.ShippingWork(route[^1],amount));
     }
     private static bool TraceRoute(ushort[] parent,int destination,List<int> route)
     {
@@ -78,7 +82,7 @@ public sealed partial class Simulation
                 _via[hub]=0;_miles[hub]=price;
                 q.Enqueue(hub,_quote[hub]=price+_delay[hub]);
             }
-            foreach(int port in tree.Wharves)
+            foreach(int port in tree.Cycles.Keys)
             {
                 if(tree.Parent[port]!=BySea)continue;
                 _via[port]=BySea;_miles[port]=km[port];
