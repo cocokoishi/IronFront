@@ -162,6 +162,8 @@ public partial class IronFront
             if(plan.ContactLost)return "战线中断";
             if(a.Route.Count>0 && a.Front!=a.Station)return "沿线补位";
             if(plan.Started>=0 && !plan.Running)return "暂停推进";
+            string restraint=Game.AdvanceRestraint(Side,a);
+            if(restraint!="")return restraint;
             if(plan.Running && a.At==a.Front && !plan.Line.Contains(a.At) &&
                 Map[a.At].Adjacent.Any(n=>Side.Hostile(Game.Controller(n).Tag)))return "掩护侧翼";
         }
@@ -212,12 +214,16 @@ public partial class IronFront
         int target=a.Order=="front" && a.FieldPlan>0?a.Front:a.Objective;
         LabelAt(Left+39,396,AtName(a.At)+(target>0 && target!=a.At?"   →   "+AtName(target):""),
             18,Bone,356,_bold);
+        int guard=Game.RequiredGuard(Side,a);
         string path=a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive)} 到达":
+            guard>0?"需要守住 "+AtName(guard)+"    点击定位退路":
             Game.Encounter(a.Id) is {} contact?"交战第 "+(S.Day-contact.Begin+1)+" 天   ·   "+AtName(contact.To):
             a.RestUntil>S.Day?"整顿至 "+Format(a.RestUntil):
             a.Route.Count>0?"下一站 "+AtName(a.Route[0])+"    共 "+a.Route.Count+" 段":
             a.Post>0?"受命前往 "+AtName(a.Post):"右键移动或进攻    Ctrl + 右键支援";
-        LabelAt(Left+3,430,path,15,Muted,Pane-8);
+        LabelAt(Left+3,430,path,15,guard>0?Gold:Muted,Pane-8);
+        if(guard>0)HitArea(Rect(Left,425,Pane,28),"定位等待接应的位置",()=>CenterOn(guard),
+            "友军抵达并停驻后，前锋将继续前进。也可右键敌格并直接下达进攻令。");
         void Stat(float y,string label,double ratio,Color ink)
         {
             LabelAt(Left+2,y,label,15,Muted,94);Meter(Left+88,y+6,237,10,ratio,ink);

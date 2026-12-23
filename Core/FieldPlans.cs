@@ -365,7 +365,19 @@ public sealed partial class Simulation
                 u.Front=station;u.Route=route;
                 used[station]=used.GetValueOrDefault(station)+u.Divisions;orders++;
             }
-            if(blocked>0)plan.Note=$"{blocked} 军无法到达集结位置，请检查通行权和沿线战斗。";
+            var stalled=advance?units.ToLookup(u=>CheckAdvance(c,u)):null;
+            if(stalled!=null && stalled.Contains(Delay.CutOff))
+                plan.Note=$"{stalled[Delay.CutOff].Count()} 军的后路已断，受困部队暂停进攻。请打通补给线。";
+            else if(stalled!=null && stalled.Contains(Delay.Guard))
+            {
+                int road=ExposedRoad(c,stalled[Delay.Guard].First().At);
+                plan.Note=$"前锋仅余一条退路，等待友军守住{At(road)}。";
+            }
+            else if(stalled!=null && (stalled.Contains(Delay.Supply) || stalled.Contains(Delay.Shells)))
+                plan.Note=stalled.Contains(Delay.Shells)?"弹药余量过低，请检查军工配额和前线运力。":"前锋正在等待补给，请检查前线运力与库存。";
+            else if(stalled!=null && stalled.Contains(Delay.Rest))
+                plan.Note=$"{stalled[Delay.Rest].Count()} 军暂停进攻，等待补充兵员、装备和恢复组织度。";
+            else if(blocked>0)plan.Note=$"{blocked} 军无法到达集结位置，请检查通行权和沿线战斗。";
             else if(shortages>0)plan.Note=$"{shortages} 军等待前线运力恢复，请检查沿途铁路和补给。";
             else if(shortfall>0)plan.Note=(gaps>0?$"已派 {gaps} 军补位。":"")+$"{shortfall} 处空缺受运力限制，暂缓派兵。";
             else if(gaps>0)plan.Note=$"{gaps} 军正沿友方道路前往战线空隙。";
@@ -412,7 +424,8 @@ public sealed partial class Desk
             var owner=Arg(1)==""?Me:NationAt(1);
             var plans=S.FieldPlans.Where(p=>p.Tag==owner.Tag).Select(Game.Inspect).Where(p=>p.Units.Length>0).ToArray();
             return Reply.Yes(plans.Length==0?"没有已部署的战役计划":string.Join("\n",plans.Select(p=>
-                $"#{p.Id} {p.Title}  {p.Mode}  {p.Phase}   就绪 {p.Ready}/{p.Divisions} 师   准备 {p.Preparation:P0}\n{p.Note}")),plans);
+                $"#{p.Id} {p.Title}  {p.Mode}  {p.Phase}   就绪 {p.Ready}/{p.Divisions} 师   准备 {p.Preparation:P0}"+
+                (p.Goals.Length==0?"":$"   目标 {p.Taken}/{p.Goals.Length}")+$"\n{p.Note}")),plans);
         }
         if(verb=="operation")return Game.Operate(Me,Number(1,1),One(2,"run","pause","erase","toggle"));
         var ids=ListOfUnits(1);

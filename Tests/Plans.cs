@@ -81,11 +81,12 @@ internal static class Plans
         check(board.Reassign(enemy,[pass,flank,goal],true).Ok && board.Declare(country,enemy,true).Ok,
             "Set up two roads exposed to the same opponent");
         string initial=board.Serialize();
-        FieldPlan Order(Simulation s,Army[] troops,int target)
+        FieldPlan Order(Simulation s,Army[] troops,int target,int origin=0)
         {
             var side=s.Player!;
             int[] ids=troops.Select(u=>u.Id).ToArray();
-            if(!s.MarkPlan(side,ids,"border",from,from,enemy.Tag).Ok ||
+            if(origin==0)origin=from;
+            if(!s.MarkPlan(side,ids,"border",origin,origin,enemy.Tag).Ok ||
                !s.MarkPlan(side,ids,"thrust",target).Ok || !s.Operate(side,troops[0].FieldPlan,"run").Ok)
                 throw new Exception("Cannot allocate a local thrust");
             return s.FormationPlan(troops[0])!;
@@ -119,6 +120,56 @@ internal static class Plans
         check(point.At==goal && guard.At==from && board.Controller(flank)==enemy &&
             !point.Executing && !guard.Executing,"Completing a plan cannot order an extra attack on the flank");
 
+        // The intermediate post has just one friendly road. A column in
+        // transit towards its mouth is not a covering force until arrival.
+        var single=Simulation.Deserialize(initial);
+        var home=single.Player!;
+        int[] sides=Map[pass].Adjacent.Where(i=>i!=from && single.Controller(i)==home).ToArray();
+        single.Reassign(single.C(enemy.Tag),sides,true);
+        var advance=Add(single,"armor",2);
+        single.Spawn(home,"infantry",rear,2);
+        var relief=home.Armies[^1];
+        single.Direct(home,advance.Id,"attack",pass);
+        single.Advance(6,s=>s.Controller(pass)==home);
+        var thrust=Order(single,[advance],goal,pass);
+        single.Direct(home,relief.Id,"move",from);
+        relief.RestUntil=14;
+        single.Advance(8);
+        check(advance.At==pass && single.Controller(goal)!=home && relief.At==rear &&
+            relief.Route.LastOrDefault()==from && single.AdvanceRestraint(home,advance)=="等待接应" &&
+            single.RequiredGuard(home,advance)==from && thrust.Note.Contains(Map[from].Name) &&
+            !single.S.Battles.Any(b=>b.To==goal),
+            "A single exposed road pauses a delegated attack until the supporting guard actually arrives");
+        var risk=Simulation.Deserialize(single.Serialize());
+        var hasty=risk.Player!.Armies.Single(u=>u.Id==advance.Id);
+        hasty.Stance="rapid";hasty.Org=.8;hasty.Magazine=2*hasty.DailyRounds;hasty.Stocks=3;
+        check(risk.AdvanceRestraint(risk.Player,hasty)=="",
+            "Fresh rapid troops with supplies can accept an uncovered road");
+        hasty.Magazine=0;
+        check(risk.AdvanceRestraint(risk.Player,hasty)=="等待弹药",
+            "An empty magazine prevents an automatic assault even on a rapid order");
+        hasty.Magazine=hasty.DailyRounds;hasty.Supply=.13;hasty.Stocks=0;
+        check(risk.AdvanceRestraint(risk.Player,hasty)=="等待补给",
+            "A formation which has exhausted its train waits for provisions before the next attack");
+        hasty.Stance="balanced";hasty.Supply=.26;
+        check(risk.AdvanceRestraint(risk.Player,hasty)=="等待补给",
+            "A routine push cannot live on one quarter of its fighting ration with no train left");
+        var separated=Simulation.Deserialize(single.Serialize());
+        var isolated=separated.Player!.Armies.Single(u=>u.Id==advance.Id);
+        separated.Reassign(separated.C(enemy.Tag),[from],true);
+        isolated.Stance="rapid";
+        check(separated.AdvanceRestraint(separated.Player!,isolated)=="退路已断",
+            "Even a rapid operation recognizes a completely severed supply route");
+        var manual=Simulation.Deserialize(single.Serialize());
+        check(manual.Direct(manual.Player!,advance.Id,"attack",goal).Ok,
+            "The player can explicitly override the wait for a guard");
+        manual.Advance(1);
+        check(manual.S.Battles.Any(b=>b.Lead==advance.Id && b.To==goal),
+            "A direct attack proceeds from the exposed road without rewriting the relief order");
+        single.Advance(23,s=>!thrust.Running);
+        check(thrust.Finished>0 && advance.At==goal && relief.At==from && relief.FieldPlan==0 && relief.Order=="hold",
+            "When the guard reaches the threatened road the original plan resumes and stops at its goal");
+
         var parallel=Simulation.Deserialize(initial);
         var first=Add(parallel);var second=Add(parallel);var separate=Add(parallel);
         Order(parallel,[first],pass);Order(parallel,[second],flank);Order(parallel,[separate],pass);
@@ -135,6 +186,12 @@ internal static class Plans
         check(cover.MarkPlan(own,force,"border",from,gap,enemy.Tag).Ok &&
             spare.Station==gap && cover.Direct(own,spare.Id,"move",rear).Ok,
             "A manual move can detach the column originally posted to the second road");
+        var garrison=Simulation.Deserialize(cover.Serialize());
+        garrison.Direct(garrison.Player!,right.Id,"hold");
+        garrison.Advance(1);
+        check(garrison.Player!.Armies.Single(u=>u.Id==left.Id).To==gap &&
+            garrison.Player.Armies.Single(u=>u.Id==right.Id) is {Order:"hold",FieldPlan:0,To:0},
+            "An independent stationary garrison can cover a gap fill but never acquires the operation");
         var damaged=Simulation.Deserialize(cover.Serialize());
         cover.Advance(1);
         var assigned=new[]{left,right};

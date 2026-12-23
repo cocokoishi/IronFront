@@ -127,7 +127,7 @@ public sealed partial class Simulation
         {
             "attack"=>army.Executing && army.Objective==tile,
             "plan" or "front"=>army.Executing && army.Route.Count==0 && (army.FieldPlan==0 ||
-                InAction(army.Id) || CanAdvance(army,enemy,tile)),
+                InAction(army.Id) || CanAdvance(c,army,enemy,tile)),
             "auto"=>army.Route.Count==0 && (AI(c) || c.Decisions.Contains("delegate")),
             _=>false
         };
@@ -152,7 +152,13 @@ public sealed partial class Simulation
                     if(!preview.Contains(u.Id))continue;
                     supporting=automatic=false;
                 }
-                else if(!ordered && !supporting && !automatic && !SharedAdvance(leader,u))continue;
+                else if(!ordered && !supporting && !automatic)
+                {
+                    if(!SharedAdvance(leader,u))continue;
+                    var pause=CheckAdvance(a,u);
+                    if(pause is Delay.Screen or Delay.Guard)supporting=true;
+                    else if(pause!=Delay.None)continue;
+                }
                 if(preview==null && u.LastCombat==D && !e.TakingPart(u.Id))continue;
                 if(Pinned(u.At) || !HostileBase(a,b,u.At) || InAction(u.Id) && !e.Attacking(u.Id))continue;
                 if(automatic && u.At!=e.From && Map[u.At].Value>=6 && R(u.At).Owner==a.Tag &&

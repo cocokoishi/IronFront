@@ -9,12 +9,65 @@ public sealed partial class Simulation
         other.FieldPlan==lead.FieldPlan && other.Order=="plan" && other.Executing &&
         other.Theatre==lead.Theatre && other.Objective==lead.Objective && other.Route.Count==0;
 
+    // A column entering a salient needs a guard on its sole road home.
+    // Count accessible friendly roads, not the number of bordering nations.
+    private int ExposedRoad(Country side,int at)
+    {
+        int road=0,enemies=0;
+        foreach(int next in Map[at].Adjacent)
+        {
+            if(side.Hostile(Controller(next).Tag)){enemies++;continue;}
+            if(!Friendly(side,next))continue;
+            if(road!=0)return 0;
+            road=next;
+        }
+        return enemies>=2 && road!=0 && Map[road].Adjacent.Any(i=>side.Hostile(Controller(i).Tag))?road:0;
+    }
+
+    private bool GuardedRoad(Country side,int at,Army? apart=null)
+    {
+        if(LocalScreen(side,at,apart))return true;
+        var host=Controller(at);
+        return host!=side && Allies(side,host) && LocalScreen(host,at);
+    }
+
+    private enum Delay { None,CutOff,Supply,Shells,Rest,Screen,Guard }
+    public string AdvanceRestraint(Country side,Army u)=>CheckAdvance(side,u) switch
+    {
+        Delay.CutOff=>"退路已断",Delay.Supply=>"等待补给",Delay.Shells=>"等待弹药",
+        Delay.Rest=>"整顿兵力",Delay.Screen=>"掩护侧翼",Delay.Guard=>"等待接应",_=>""
+    };
+    public int RequiredGuard(Country side,Army u)=>CheckAdvance(side,u)==Delay.Guard?ExposedRoad(side,u.At):0;
+
+    // A player can still issue a direct attack. These restraints apply
+    // only to new attacks delegated to an executing operation.
+    private Delay CheckAdvance(Country side,Army u)
+    {
+        if(u.FieldPlan==0 || u.Order!="plan" || !u.Executing || u.Route.Count>0 || u.To!=0 ||
+            !side.Hostile(u.Theatre) || u.Afloat || u.Withdrawing(D) || InAction(u.Id))return Delay.None;
+        if(!double.IsFinite(Network(side)[u.At]))return Delay.CutOff;
+        // With less than a day in the train, posture determines how much
+        // of the next fighting day's consumption must actually be arriving.
+        double minimum=u.Stance=="rapid"?.22:u.Stance=="cautious"?.42:.31;
+        if(u.Supply<minimum && u.Stocks<1)return Delay.Supply;
+        if(u.FireDays<.18)return Delay.Shells;
+        if(u.Org<(u.Stance=="rapid"?.18:u.Stance=="cautious"?.36:.26) || u.Strength<.18 || u.Usable<.25)
+            return Delay.Rest;
+        if(!GuardedRoad(side,u.At,u) && side.Armies.Any(v=>v!=u && v.FieldPlan==u.FieldPlan &&
+            v.At!=u.At && v.To==0 && !v.Withdrawing(D) && Map[u.At].Adjacent.Contains(v.At) &&
+            ExposedRoad(side,v.At)==u.At))return Delay.Screen;
+        int road=ExposedRoad(side,u.At);
+        if(road==0 || GuardedRoad(side,road))return Delay.None;
+        if(u.Stance=="rapid" && u.Org>=.55 && u.Stocks>=2 && u.FireDays>=1)return Delay.None;
+        return Delay.Guard;
+    }
+
     // Check the axis before picking a leader. Two columns on the same
     // road may have been ordered to strike in different directions.
-    private bool CanAdvance(Army u,Country enemy,int to)
+    private bool CanAdvance(Country side,Army u,Country enemy,int to)
     {
         if(FormationPlan(u) is not {Running:true,ContactLost:false} plan || !plan.Line.Contains(u.At) ||
-            u.Objective<=0 || Controller(u.Objective)!=enemy)return false;
+            u.Objective<=0 || Controller(u.Objective)!=enemy || CheckAdvance(side,u)!=Delay.None)return false;
         if(Map[u.At].Adjacent.Contains(u.Objective))return to==u.Objective;
         return plan.Kind!="thrust" || Distance(to,u.Objective)<=Distance(u.At,u.Objective)+12;
     }
@@ -70,18 +123,27 @@ public sealed partial class Simulation
         if(sites.Count==0)return [];
         double Price(int i)=>Distance(i,goal)+present.Min(j=>Distance(i,j))*.55-
             R(i).Rail*3+R(i).Damage*48;
+        var network=Network(side);
+        if(sites.Any(i=>double.IsFinite(network[i])))sites.RemoveWhere(i=>!double.IsFinite(network[i]));
         int root=sites.MinBy(Price);
         int size=plan.Kind=="thrust"?Math.Max(1,(troops.Length+2)/3):Math.Max(3,2*troops.Length+1);
         var local=new List<int>();
         var queue=new PriorityQueue<int,(double,int)>();
-        queue.Enqueue(root,(0,root));sites.Remove(root);
+        if(plan.Kind=="advance")
+        {
+            // A wide front can have several active axes. Keep those axes
+            // even if one spearhead temporarily cuts ahead of both wings.
+            foreach(var u in troops)
+                if(u.To==0 && u.Route.Count==0 && sites.Remove(u.At))queue.Enqueue(u.At,(0,u.At));
+        }
+        if(queue.Count==0){queue.Enqueue(root,(0,root));sites.Remove(root);}
         while(queue.TryDequeue(out int at,out _) && local.Count<size)
         {
             local.Add(at);
             foreach(int n in Map[at].Adjacent)
                 if(sites.Remove(n))queue.Enqueue(n,(Price(n),n));
         }
-        return [..SectorCells(side,other,local,root,0,true)];
+        return local;
     }
 
     private bool ScreenRequired(Country side,Army u,int plan)
@@ -114,10 +176,14 @@ public sealed partial class Simulation
                 used.GetValueOrDefault(tile)*(narrow?8:34)-Map[tile].Value*3+(1-share)*110+(1-delivery)*90;
             posts.Add((tile,cost));
         }
+        var unreachable=new HashSet<int>();
         foreach(var post in posts.OrderBy(p=>p.price).ThenBy(p=>p.tile))
         {
+            int land=Landmass(post.tile);
+            if(unreachable.Contains(land))continue;
             var path=Route(side,u.At,post.tile,embark:false);
-            if(path.Count>0 && !path.Take(path.Count-1).Any(Pinned))return path;
+            if(path.Count==0){unreachable.Add(land);continue;}
+            if(!path.Take(path.Count-1).Any(Pinned))return path;
         }
         return [];
     }
@@ -127,7 +193,15 @@ public sealed partial class Simulation
     // but never acquire a new order from this routine.
     private (int sent,int shortfall) FillVacancies(Country side,FieldPlan plan,Army[] troops,List<int> contact)
     {
-        if(troops.Length<2 || contact.Count<2)return (0,0);
+        var exposed=new HashSet<int>();
+        if(plan.Offensive)
+            foreach(var u in troops)
+            {
+                if(u.To!=0 || u.Withdrawing(D))continue;
+                int road=ExposedRoad(side,u.At);
+                if(road>0)exposed.Add(road);
+            }
+        if(contact.Count<2 && exposed.Count==0)return (0,0);
         var occupied=new HashSet<int>();
         var posted=new Dictionary<int,int>();
         foreach(var u in side.Armies)
@@ -144,7 +218,7 @@ public sealed partial class Simulation
             if(u.FieldPlan==plan.Id || u.Order=="hold" || u.Order=="front" && !u.Executing)
                 posted[u.At]=posted.GetValueOrDefault(u.At)+1;
         }
-        var vacant=contact.Where(i=>!occupied.Contains(i)).Distinct().ToArray();
+        var vacant=exposed.Concat(contact).Where(i=>!occupied.Contains(i)).Distinct().ToArray();
         if(vacant.Length==0)return (0,0);
         var shortage=new HashSet<int>();
         int sent=0;
@@ -153,8 +227,8 @@ public sealed partial class Simulation
             if(u.FieldPlan!=plan.Id || u.Order is not ("front" or "plan") || u.To>0 || u.Route.Count>0 ||
                 u.Withdrawing(D) || u.Afloat || u.RestUntil>D || InAction(u.Id) || Pinned(u.At) ||
                 u.Org<.33 || u.Strength<.28 || u.Usable<.37 || u.Supply<.30)continue;
-            bool exposed=Map[u.At].Adjacent.Any(i=>side.Hostile(Controller(i).Tag));
-            if(exposed && posted.GetValueOrDefault(u.At)<=1)continue;
+            bool threatened=Map[u.At].Adjacent.Any(i=>side.Hostile(Controller(i).Tag));
+            if(threatened && posted.GetValueOrDefault(u.At)<=1)continue;
             List<int>? route=null;
             TrafficEstimate? supply=null;
             double high=double.NegativeInfinity;
@@ -178,7 +252,7 @@ public sealed partial class Simulation
                 double share=supply.Share(tile,load);
                 if(share<.32 || delivery<.22 && u.Stocks<days+1){shortage.Add(tile);continue;}
                 int threat=Map[tile].Adjacent.Count(n=>side.Hostile(Controller(n).Tag));
-                double value=(Pinned(tile)?19:0)+(ValuablePost(tile)?8:0)+Map[tile].Value*1.5+
+                double value=(exposed.Contains(tile)?55:0)+(Pinned(tile)?19:0)+(ValuablePost(tile)?8:0)+Map[tile].Value*1.5+
                     threat*2+share*7+delivery*15-days*3;
                 if(plan.Offensive)value+=(Distance(u.At,u.Objective)-Distance(tile,u.Objective))*.055;
                 if(value<=high)continue;
