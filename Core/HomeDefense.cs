@@ -28,7 +28,7 @@ public sealed partial class Simulation
         if(c.Armies.Count>=desired)return;
         foreach(var u in c.Armies.OrderByDescending(u=>u.Divisions).ThenBy(u=>u.Id).ToArray())
         {
-            if(u.Order!="auto" || u.To!=0 || u.RestUntil>D || InAction(u.Id))continue;
+            if(u.Order!="auto" || u.To!=0 || u.RestUntil>D || Posted(u,D) || InAction(u.Id))continue;
             while(u.Divisions>max && c.Armies.Count<desired)
                 Detach(c,u,Math.Min(max,u.Divisions/2));
             if(c.Armies.Count==desired)break;

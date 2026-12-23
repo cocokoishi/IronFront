@@ -6,8 +6,11 @@ internal static class Frontier
 {
     internal static int Run(string[] args)
     {
-        var sim=new Simulation(args.Length>1?int.Parse(args[1]):1936);
-        var stop=Day((args.Length>2?args[2]:"1949")+"-01-01");
+        int read=Array.IndexOf(args,"--read"),write=Array.IndexOf(args,"--save");
+        var sim=read>=0?Simulation.Load(args[read+1]):new Simulation(args.Length>1?int.Parse(args[1]):1936);
+        var until=args.Length>2?args[2]:"1949";
+        var stop=Day(until.Length==4?until+"-01-01":until);
+        if(stop<sim.D)throw new ArgumentOutOfRangeException(nameof(args),"End date precedes the starting position");
         var side=args.Length>3?args[3]:"GER";
         var enemy=args.Length>4?args[4]:"SOV";
         var a=sim.C(side);var b=sim.C(enemy);
@@ -71,6 +74,16 @@ internal static class Frontier
                 int repairs=a.Building.Count(g=>g.Kind is "port" or "rail" or "repair");
                 WriteLine($"  {sim.Today} {supplied}/{present.Length} fit · {ready} reserves · {fronts} guards · {repairs} projects · {hot.Length} overloaded {worst}");
                 WriteLine($"  {stacks}");
+                if(sim.D%84==0)
+                {
+                    var weak=units.OrderBy(u=>u.Issued).Where(u=>u.Issued<.65).DistinctBy(u=>u.At).Take(4);
+                    foreach(var unit in weak)
+                    {
+                        var line=sim.TraceSupply(a,unit.At);
+                        WriteLine($"  #{unit.Id} {unit.Divisions} {unit.Duty} at {Map[unit.At].Name} {line.Distance:0} km {line.Delivery:P0}   "+
+                            string.Join(" → ",line.Stations.Select(s=>$"{s.Name} {s.Demand:0}/{s.Capacity:0}")));
+                    }
+                }
             }
             string attacks=string.Join(" ",sim.S.Battles.Where(e=>e.War==w.Id).Select(e=>
                 $"{(e.Attacker==side?"+":"-")}{Map[e.To].Name}({e.Attack/Math.Max(.1,e.Defense):0.00}/{e.Progress:0.0})"));
@@ -80,6 +93,8 @@ internal static class Frontier
                 $"vp{a.VictoryLoss:0.00}/{b.VictoryLoss:0.00} {nearest} {a.Posture}/{b.Posture} bs{b.Supply:0.00} bo{b.Fuel:0} " +
                 $"air{Simulation.ReadyPlanes(a):0}/{Simulation.ReadyPlanes(b):0} {attacks} · {b.Tag} {b.Divisions}d {b.Fielded:N0} {b.Guns:N0}g seat {Map[b.GovernmentAt].Name} capitulation {sim.BreakingPoint(b):0.00}");
         }
+        sim.Validate();
+        if(write>=0)sim.Save(args[write+1]);
         WriteLine($"{sim.Today} {sim.S.Ending} active {side}={a.Active} {enemy}={b.Active}");
         WriteLine($"Field checks · {battles} multi-day starts · {remote} remote leads · {impossible} non-adjacent attacks · {walks} steps · {voyages} voyages · {returns} repatriations · {displaced} invalid relocations");
         return remote+impossible+displaced>0?2:0;

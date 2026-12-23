@@ -183,7 +183,16 @@ public sealed partial class Simulation
         if(from==dest || dest<=0)return;
         CargoChanged(c);
         army.At=dest;army.LastMoved=D;army.Dig=0;
-        army.Org=Limit(army.Org-(kind is "return" or "retreat"?.21:.043),.06,1);
+        // An ordinary rail transfer across several small cells must not
+        // cost more organization than a fighting withdrawal of equal length.
+        double fatigue=kind switch
+        {
+            "return" or "retreat"=>.21,
+            "landing"=>.085,
+            "advance"=>.033,
+            _=>Limit(Distance(from,dest)*.00029*Map[dest].Difficulty*(1.14-.066*R(dest).Rail),.008,.072)
+        };
+        army.Org=Limit(army.Org-fatigue,.04,1);
         if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);
         army.From=0;army.Depart=army.Arrive=0;army.To=0;
         if(army.At==army.Objective && army.Order is "move" or "attack" or "land")

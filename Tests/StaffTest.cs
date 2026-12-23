@@ -1,0 +1,55 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class StaffTest
+{
+    public static void Run(Action<bool,string> check)
+    {
+        // The remote exhausted group is eligible for assignment but already
+        // sitting on a working depot. Its commander should let it recover.
+        var game=new Simulation(184,"POL");
+        var side=game.C("GER");var rival=game.Player!;
+        game.RemoveUnits(side,0,false);
+        game.Declare(side,rival,true);
+        foreach(var c in game.Active){c.NextInitiative=90;c.NextPlan=90;}
+        foreach(var u in rival.Armies)u.Order="hold";
+        var rear=game.Raise(side,"infantry",2,Find("科隆"));
+        rear.Org=.095;rear.LastMoved=0;
+        var fresh=game.Raise(side,"infantry",3,side.Capital);
+        fresh.Org=.90;
+        var capital=game.Raise(side,"infantry",5,side.Capital);
+        capital.Order="hold";capital.Org=1;
+        var manual=game.Raise(side,"infantry",2,Find("汉堡"));
+        manual.Org=.16;manual.Order="hold";
+        game.Advance(4);
+        check(rear.Duty=="recover" && rear.Post==rear.At && rear.To==0 && rear.Route.Count==0,
+            "A tired column with supplies receives a rest assignment before another long march");
+        check(fresh.Duty!="recover" && fresh.Theatre!="" && (fresh.Route.Count>0 || fresh.Post!=0) &&
+            manual.Duty=="" && manual.Order=="hold","The staff assigns fresh forces and respects manual holds");
+        var snapshot=Simulation.Deserialize(game.Serialize());
+        var start=rear.Org;
+        game.Advance(9);snapshot.Advance(9);
+        check(rear.Org>start+.12 && rear.At==Find("科隆") && snapshot.Serialize()==game.Serialize(),
+            "A rested formation recovers in place and still has the same orders after loading");
+        game.Advance(20);
+        check(rear.Org>.42 && rear.Duty!="recover" && (rear.To>0 || rear.At!=Find("科隆") || rear.Route.Count>0),
+            "Reconstituted troops become available to the staff again");
+
+        var drill=Simulation.Practice("assault",184);
+        var chi=drill.Player!;var ex=drill.S.Exercise!;
+        var main=chi.Armies.First(a=>a.Id==ex.Lead);
+        var support=chi.Armies.First(a=>a.Id==ex.Reserve);
+        int baseTile=main.At;
+        drill.MoveNow(chi,support,baseTile);support.Order="auto";support.Theatre=ex.Enemy;
+        chi.Decisions.Add("delegate");
+        drill.C(ex.Enemy).Armies.ForEach(u=>u.Org=.01);
+        drill.Direct(chi,main.Id,"attack",ex.Goal);
+        drill.Advance(1);
+        var contact=drill.S.Battles.Single(e=>e.To==ex.Goal);
+        check(contact.Troops.Any(u=>u.Unit==support.Id && u.Role=="support"),
+            "A nearby automatic formation can support an attack from the same origin");
+        drill.Advance(5);
+        check(main.At==ex.Goal && support.At==baseTile,
+            "The advancing column leaves an actual screening force behind instead of moving the whole stack");
+    }
+}

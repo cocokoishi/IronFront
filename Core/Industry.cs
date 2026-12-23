@@ -236,7 +236,10 @@ public sealed partial class Simulation
             if(!engaged && quiet && a.Order is "front" or "plan" or "auto")
                 a.Prepared=Limit(a.Prepared+(.021+(c.Has("radio")?.008:0))*a.Supply);
             if(a.To!=0)a.Prepared=Limit(a.Prepared-.022);
-            double recovery=engaged?0:(.008+.01*c.Training)*a.Supply*(quiet?1:.44);
+            // A stationary, supplied formation can reassemble stragglers
+            // faster than a column which is still on the road.
+            double recovery=engaged?0:(.012+.012*c.Training)*a.Supply*
+                (a.To!=0?.31:quiet?1:.73)*(a.Org<.42 && a.To==0?1.30:1);
             if(commander?.Trait=="reserve")recovery*=1.22;
             if(commander?.Using("rally",D)==true)recovery*=1.7;
             if(a.To>0 && commander?.Using("march",D)==true)recovery-=.012;

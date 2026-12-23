@@ -104,6 +104,7 @@ public partial class IronFront
     }
     private static string UnitTask(Army a)
     {
+        if(a.Order=="auto" && a.Duty=="recover")return "轮换休整";
         if(a.Order=="auto" && a.Duty=="reserve")return "二线待命";
         if(a.Order=="auto" && a.Duty=="guard")return "守卫要地";
         if(a.Order=="auto" && a.Duty=="relief")return "驰援";

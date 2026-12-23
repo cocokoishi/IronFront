@@ -86,7 +86,9 @@ public sealed partial class Simulation
         var cells=edges.Select(e=>e.From).Distinct().ToArray();
         var used=new Dictionary<int,int>();
         var waiting=new List<Army>();
-        foreach(var u in units)
+        // Keep a fresh garrison in each position first. After a relief
+        // column arrives the tired unit can be rotated out on the next pass.
+        foreach(var u in units.OrderByDescending(x=>x.Org*x.Strength*(.5+.5*x.Supply)))
         {
             int target=u.Route.Count==0?u.At:u.Route[^1];
             bool placed=cells.Contains(target);
@@ -114,6 +116,14 @@ public sealed partial class Simulation
         {
             int pick=0;
             double load=army.Demand*army.Divisions;
+            bool tired=!assembling && army.Org<.38;
+            if(tired && estimate.Share(army.At,load)>.76 &&
+                !Map[army.At].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))
+            {
+                PostUnit(side,army,foe.Tag,army.At,"recover",18);
+                estimate.Add(army.At,army);
+                continue;
+            }
             double least=double.PositiveInfinity;
             for(int k=0;k<cells.Length;k++)
             {
@@ -127,7 +137,7 @@ public sealed partial class Simulation
                 least=price;pick=id;
             }
             if(pick==0){estimate.Add(army.At,army);continue;}
-            if(!assembling && used.GetValueOrDefault(pick)>=4 && estimate.Share(pick,load)<.74)
+            if(!assembling && (tired || used.GetValueOrDefault(pick)>=4 && estimate.Share(pick,load)<.74))
             {
                 // Keep follow-on formations in an adjacent second line
                 // while the assault echelon consumes the available lift.
@@ -139,6 +149,7 @@ public sealed partial class Simulation
                     if(Controller(id)!=side || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))return;
                     double spare=estimate.Share(id,load)-tight;
                     double value=spare*510-Distance(pick,id)-used.GetValueOrDefault(id)*9;
+                    if(tired)value+=168*estimate.Share(id,load)-.5*Distance(army.At,id);
                     if(value<=score)return;
                     rear=id;score=value;
                 }
@@ -147,7 +158,7 @@ public sealed partial class Simulation
                 // back to the first usable staging yard. The troops remain
                 // on the map and will have to march forward again.
                 foreach(int id in estimate.Upstream(pick))ConsiderRear(id);
-                if(rear>0 && PostUnit(side,army,foe.Tag,rear,"reserve",21))
+                if(rear>0 && PostUnit(side,army,foe.Tag,rear,tired?"recover":"reserve",tired?24:21))
                 {
                     used[rear]=used.GetValueOrDefault(rear)+army.Divisions;
                     estimate.Add(rear,army);
