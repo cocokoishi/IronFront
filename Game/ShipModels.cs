@@ -38,6 +38,42 @@ internal sealed partial class ModelBuilder
         }
     }
 
+    public static ArrayMesh Wharf()
+    {
+        var b=new ModelBuilder();
+        b.Block(-.51f,-.31f,0,2.68f,.68f,3.64f,"756c5c",.97f);
+        for(int s=-1;s<=1;s+=2)
+        {
+            float z=s*.87f;
+            b.Block(-1.12f,.344f,z,1.394f,.944f,1.44f,"99775a");
+            b.Block(-1.12f,1.28f,z,1.54f,.384f,1.57f,s>0?"576068":"814938",.46f);
+            b.Block(-.416f,.389f,z,.054f,.715f,.866f,"3a4140");
+            b.Block(-.379f,1.078f,z,.054f,.092f,.922f,"d4be95");
+            b.Block(1.43f,.172f,z,1.53f,.178f,.841f,"9b875e");
+            for(int i=0;i<3;i++)
+            {
+                float x=.877f+i*.555f;
+                b.Rod(new(x,-.37f,z),new(x,.523f,z),.102f,"403d35",6);
+                b.Rod(new(x,.51f,z),new(x,.59f,z),.117f,"d9c197",6);
+            }
+        }
+        b.Block(.05f,.35f,-1.15f,.69f,.45f,.51f,"bb8450");
+        b.Rod(new(.25f,.355f,.84f),new(.25f,1.242f,.84f),.224f,"393c3b",7,.74f);
+        return b.Make();
+    }
+
+    public static ArrayMesh Derrick()
+    {
+        var b=new ModelBuilder();
+        b.Block(-.14f,-.072f,0,.91f,.62f,.88f,"b77b42");
+        b.Block(.024f,.207f,0,.649f,.238f,.898f,"323f4a");
+        b.Rod(new(-.22f,.41f,0),new(-.391f,1.32f,0),.065f,"815837",5);
+        for(int s=-1;s<=1;s+=2)
+            b.Rod(new(.132f,.038f,.32f*s),new(1.445f,1.19f,.08f*s),.069f,"d79e5d",5);
+        b.Rod(new(-.39f,1.29f,0),new(1.444f,1.18f,0),.026f,"3c4142",4);
+        return b.Make();
+    }
+
     public static ArrayMesh Merchant()
     {
         var b=new ModelBuilder();b.Shell(true);
@@ -93,6 +129,47 @@ public sealed partial class FieldStage
 {
     private readonly ArrayMesh _freighter=ModelBuilder.Merchant(),_wash=ModelBuilder.Wash();
 
+    private readonly ArrayMesh _pier=ModelBuilder.Wharf(),_derrick=ModelBuilder.Derrick(),
+        _rope=ModelBuilder.Piece(default,Vector3.Down,.026f,"333e41"),
+        _load=ModelBuilder.Piece(new(0,-.21f,0),new(0,.21f,0),.326f,"b68344");
+    private readonly Dictionary<(int,Vector2),(Vector2 coast,float yaw)> _docks=[];
+
+    private void Harbor(int id,Sounding berth)
+    {
+        Vector2 point=new((float)berth.X,(float)berth.Y);
+        if(!InView(point,75))return;
+        if(!_docks.TryGetValue((id,point),out var dock))
+        {
+            // Find a narrow strip of actual shoreline beside the sea lane.
+            // Both the storage yard and the edge of its apron must be land.
+            var towardSea=At(id).DirectionTo(point);
+            float best=float.PositiveInfinity;
+            for(int i=0;i<16;i++)
+            {
+                var normal=Vector2.Right.Rotated(i*Mathf.Tau/16);
+                for(int s=-1;s<=1;s+=2)
+                for(float d=-4;d<=4;d+=.5f)
+                {
+                    var p=point+normal.Orthogonal()*(4.15f*s)+normal*d;
+                    bool Land(Vector2 at)=>_map.Id((int)at.X,(int)at.Y)==id;
+                    if(!Land(p) || !Land(p-normal*1.32f) || !OnWater(p+normal*.98f) || !OnWater(p+normal*2))continue;
+                    float score=Math.Abs(d)+1.83f*(1-normal.Dot(towardSea));
+                    if(score<best){best=score;dock=(p,-normal.Angle());}
+                }
+            }
+            _docks[(id,point)]=dock;
+        }
+        if(dock.coast==default)return;
+        var root=Place(OnGround(dock.coast),1.07f,dock.yaw);
+        Show(_pier,root);
+        var crane=root*Place(new(.25f,1.24f,.84f),1,.56f*Mathf.Sin(.88f*_time+id));
+        Show(_derrick,crane);
+        var hook=crane*Place(new(1.445f,1.19f,0));
+        float descent=.882f+.38f*Mathf.Sin(1.76f*_time+id*2);
+        Show(_rope,hook*Stretch(default,1,descent,1));
+        Show(_load,hook*Place(new(0,-descent-.17f,0),1,-.29f*_time));
+    }
+
     private void TroopShips(Simulation game)
     {
         if(_map.Zoom<.31f)return;
@@ -110,7 +187,13 @@ public sealed partial class FieldStage
                 float size=Math.Clamp(14.3f/Mathf.Pow(_map.Zoom,.66f),2.1f,9.8f);
                 // Keep the fleet in proportion to an inshore leg. The
                 // convoy should not span both coasts at the same time.
-                float length=(float)v.Course(army).Length;
+                var course=v.Course(army);
+                float length=(float)course.Length;
+                if(HighlightConvoy==army.Id && _map.Zoom>4.7f && _map.Mode==WarTable.NavalMode)
+                {
+                    if(v.Diverted==0)Harbor(army.At,course.Points[0]);
+                    Harbor(army.To,course.Points[^1]);
+                }
                 if(v.Track.Length==1)size=Math.Min(size,Math.Max(.98f,Mathf.Sqrt(length/48)));
                 // The route follows navigable cells but a decorative model
                 // can be wider than the actual channel. Keep the flagship in

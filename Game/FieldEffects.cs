@@ -16,7 +16,7 @@ public sealed partial class FieldStage
     {
         foreach(var battle in sim.S.Battles)
         {
-            if(!Seen(sim,battle))continue;
+            if(!Seen(sim,battle) || battle.Assault.Divisions==0 || battle.Garrison.Divisions==0)continue;
             Vector2 dest=At(battle.To);
             if(!InView(dest))continue;
             Vector2 source=At(battle.From);

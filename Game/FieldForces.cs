@@ -42,7 +42,8 @@ public sealed partial class FieldStage
                 bool moving=a.To>0 && a.Arrive>a.Depart && Map[a.At].Adjacent.Contains(a.To) &&
                     (known || game.InSight(game.Player!,c,a.To));
                 var battle=a.To>0?null:_fighting.GetValueOrDefault(a.Id);
-                var position=moving?Seat(a):Berth(a.At);
+                var position=moving?Seat(a):battle is {Landing:false}?
+                    LinePost(a.At,a.At==battle.To?battle.From:battle.To):Berth(a.At);
                 var screen=_map.Project(position.X,position.Y,_map.Ground(position.X,position.Y));
                 if(!Window.Grow(-68).HasPoint(screen))continue;
                 if(moving && a.Retreat is {Pursuer:>0} r && (r.PursuitDay>game.D || r.Caught==game.D && r.Caught>0))
@@ -62,14 +63,7 @@ public sealed partial class FieldStage
             {
                 var col=_columns[i];
                 if(col.Moving || col.Battle!=null || !_chases.TryGetValue(col.Unit.Id,out var chase))continue;
-                var direction=col.Position.DirectionTo(Berth(chase.Exit));
-                var station=col.Position;
-                for(float d=.72f;d<=5.3f;d+=.72f)
-                {
-                    var at=col.Position-direction*d;
-                    if(_map.Id((int)at.X,(int)at.Y)!=col.Unit.At)break;
-                    station=at;
-                }
+                var station=LinePost(col.Unit.At,chase.Exit);
                 var projection=_map.Project(station.X,station.Y,_map.Ground(station.X,station.Y));
                 _columns[i]=col with {Position=station,Screen=projection,Rank=col.Rank-4.9f};
             }
@@ -114,8 +108,36 @@ public sealed partial class FieldStage
         }
         return _berths[id]=at;
     }
+    private readonly Dictionary<Army,Vector2> _deployed=[];
+    private readonly Dictionary<(int,int),Vector2> _linePosts=[];
+
+    // On tiny adjacent tiles the two normal billets can be closer together
+    // than a gun barrel and a squad. Back into the available part of each
+    // tile, keeping the centre of each formation inside its own boundary.
+    private Vector2 LinePost(int tile,int opponent)
+    {
+        if(_linePosts.TryGetValue((tile,opponent),out var post))return post;
+        var basePoint=Berth(tile);
+        var across=Berth(opponent);
+        float room=basePoint.DistanceTo(across);
+        if(room>=15.5f)return basePoint;
+        var wish=basePoint+across.DirectionTo(basePoint)*Math.Min(5.3f,(15.5f-room)*.63f);
+        post=basePoint;
+        float best=float.PositiveInfinity;
+        for(int x=-5;x<=5;x++)
+        for(int z=-5;z<=5;z++)
+        {
+            var point=basePoint+new Vector2(x,z);
+            if(_map.Id((int)point.X,(int)point.Y)!=tile)continue;
+            float score=point.DistanceSquaredTo(wish)+Math.Max(0,3.3f-point.DistanceTo(At(tile)))*2.31f;
+            if(score<best){best=score;post=point;}
+        }
+        return _linePosts[(tile,opponent)]=post;
+    }
+
     public Vector2 Seat(Army a)
     {
+        if(_deployed.TryGetValue(a,out var station))return station;
         if(a.To<=0 || a.Arrive<=a.Depart || !Map[a.At].Adjacent.Contains(a.To))return Berth(a.At);
         float t=Math.Clamp((_day-a.Depart)/(a.Arrive-a.Depart),0,1);
         return Berth(a.At).Lerp(Berth(a.To),t);
@@ -132,12 +154,13 @@ public sealed partial class FieldStage
         float scale=_size*(heavy?1.01f:1.16f)*(.67f+.33f*Mathf.SmoothStep(3.25f,7,_map.Zoom));
         scale*=1-density*(battle!=null?.08f:group.Moving?.11f:.24f);
         int target=battle!=null?(a.At==battle.To?battle.From:battle.To):pursuer?chase.Exit:group.Moving?a.To:0;
-        var objective=pursuer?chase.Target:target>0?Berth(target):pos;
+        var objective=pursuer?chase.Target:battle is {Landing:false}?
+            LinePost(target,a.At):target>0?Berth(target):pos;
         float angle=target==0?.41f*Mathf.Sin(phase)+.12f:-(objective-pos).Angle();
         float distance=objective.DistanceTo(pos);
         bool fire=distance is >2.1f and <152 && (pursuer && chase.Caught ||
             battle!=null && !battle.Landing && battle.Assault.Divisions>0 && battle.Garrison.Divisions>0);
-        if(fire)scale=Math.Min(scale,distance/(heavy?5.45f:3.75f));
+        if(fire)scale=Math.Min(scale,distance/(heavy?7.92f:5.52f));
         float space=Math.Clamp(scale*_map.Zoom*(heavy?2.4f:1.72f),13,72);
         foreach(var (point,radius,contact) in _occupied)
         {
@@ -148,19 +171,35 @@ public sealed partial class FieldStage
         }
         _occupied.Add((group.Screen,space,retreat?-a.Retreat!.Pursuer-2:battle?.Id??-1));
         if(!group.Moving)_stacks.Add(a.At);
+        _deployed[a]=pos;
 
         var kit=Livery(group.Tag);
         var anchor=Place(OnGround(pos,.08f),scale,angle);
         bool walking=group.Moving && _march;
         Vector3? aim=fire?OnGround(objective,.62f):null;
-        if(heavy)Armor(kit,anchor,phase,walking,aim,a.Type=="motor",retreat);
+        bool dismounted=false;
+        if(heavy)
+        {
+            Armor(kit,anchor,phase,walking,aim,a.Type=="motor",retreat);
+            if(a.Type=="motor" && aim.HasValue)
+            {
+                var scout=anchor*Place(new(1.76f,0,1.42f));
+                var point=new Vector2(scout.Origin.X,scout.Origin.Z);
+                if(_map.Id((int)point.X,(int)point.Y)==a.At)
+                {
+                    scout.Origin=OnGround(point,.08f);
+                    Rifleman(kit,scout,phase+.31f,false,aim,false);
+                    dismounted=true;
+                }
+            }
+        }
         else
         {
             int soldiers=_map.Zoom<3.84f?1:_map.Zoom<5.66f || density>.56f && !fire?2:3;
             for(int i=0;i<soldiers;i++)
             {
                 var shift=group.Moving?
-                    new Vector3(.82f-i*(retreat?1.36f:1.14f),0,i%2==0?-.274f:.321f):
+                    new Vector3(((soldiers-1)*.5f-i)*(retreat?1.28f:1.09f),0,i%2==0?-.274f:.321f):
                     i switch {0=>new Vector3(.48f,0,.03f),1=>new(-.76f,0,-.81f),_=>new(-.98f,0,.95f)};
                 var man=anchor*Place(shift);
                 var foot=new Vector2(man.Origin.X,man.Origin.Z);
@@ -173,7 +212,7 @@ public sealed partial class FieldStage
                 Rifleman(kit,man,phase+.742f*i,walking,aim,retreat);
             }
         }
-        if(fire && battle!=null && a.Type!="motor")_modeledFire.Add(battle.Id);
+        if(fire && battle!=null && (a.Type!="motor" || dismounted))_modeledFire.Add(battle.Id);
         if(retreat || pursuer || _map.Zoom>5.2f || group.Ours && _map.Zoom>3.6f)
         {
             var staff=anchor*Place(new(heavy?-2.24f:-1.1f,0,heavy?-.88f:-.64f),.89f,-angle);

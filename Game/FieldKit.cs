@@ -69,6 +69,7 @@ internal sealed partial class ModelBuilder
             => b.Block(.112f,-.66f*bottom,0,.228f,.66f*(bottom-top),.026f+inset,shade);
         switch(tag)
         {
+            case "POL":Band(0,.5f,white);Band(.5f,1,red);break;
             case "GER":Band(0,.33f,"222425");Band(.33f,.67f,white);Band(.67f,1,red);break;
             case "FRA":case "ITA":
                 Band(0,1,strip<2?tag=="FRA"?blue:"476f49":strip>2?red:white);break;

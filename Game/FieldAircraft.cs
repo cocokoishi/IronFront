@@ -13,6 +13,7 @@ internal sealed partial class ModelBuilder
         var (paint,patch,trim)=tag switch
         {
             "GER"=>("727f82","435155","e8b043"),
+            "POL"=>("8b825d","56533a","d8cfac"),
             "SOV" or "PRC"=>("889064","48563d","d9c792"),
             "CHI" or "YUE" or "SIC" or "GXC" or "SHX"=>("748161","485942","ccd5c1"),
             "ENG"=>("7c7659","495644","cfb78c"),
@@ -112,6 +113,15 @@ internal sealed partial class ModelBuilder
         }
         switch(tag)
         {
+            case "POL":
+                for(int i=-1;i<=0;i++)
+                for(int j=-1;j<=0;j++)
+                {
+                    float x=i*.28f,z=j*.28f;
+                    Quad(Spot(x,z,0),Spot(x+.28f,z,0),Spot(x+.28f,z+.28f,0),Spot(x,z+.28f,0),
+                        new(i==j?red:linen),1);
+                }
+                break;
             case "GER":Cross(.338f,.123f,0,linen);Cross(.343f,.068f,.018f,"1b2227");break;
             case "ENG":Badge(.342f,0,blue);Badge(.218f,.015f,linen);Badge(.123f,.031f,red);break;
             case "FRA":Badge(.339f,0,red);Badge(.239f,.015f,linen);Badge(.123f,.031f,blue);break;
