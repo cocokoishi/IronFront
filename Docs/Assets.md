@@ -57,7 +57,7 @@ Tools/atlas.py 使用下列开放数据构造约 1936 年的世界底图。仅�
 
 ## 海区与航路
 
-`Data/Waters.psv` 包含 53 个游戏海区的中心、97 条连接和海峡通行权节点。重新生成 `Assets/Map/Territory.bin` 后可用 `python3 Tools/waters.py` 构建 `Data/Shipping.json` 和 `Assets/Map/Oceans.bin`。前者按水域网格搜索通航路径，再简化折线。极窄的海峡和运河使用人工控制点。后者保存最近海区编号及边界距离，供地形着色器绘制。这些航路是游戏用的抽象网络。
+`Data/Waters.psv` 包含 54 个游戏海区的中心、98 条连接和海峡通行权节点。重新生成 `Assets/Map/Territory.bin` 后可用 `python3 Tools/waters.py` 构建 `Data/Shipping.json` 和 `Assets/Map/Oceans.bin`。前者按水域网格搜索通航路径，再简化折线。极窄的海峡和运河使用人工控制点。后者保存最近海区编号及边界距离，供地形着色器绘制。再执行 `python3 Tools/harbours.py`，为 480 个远洋港口寻找可达的出海口，将航迹写入 `Data/Harbours.json`。这些航路是游戏用的抽象网络。
 
 ### Assets/Art/Civic.png
 

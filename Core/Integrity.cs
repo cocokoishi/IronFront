@@ -84,6 +84,8 @@ public sealed partial class Simulation
                     sea.Hulls==HullsRequired(u) && Useful(sea.Lost) && sea.Lost<=sea.Hulls && Useful(sea.Casualties) &&
                     sea.Track.Length>0 && sea.Track.Length<=Oceans.Waters.Length && sea.Track.Contains(sea.Zone) &&
                     sea.Track.All(i=>i>=0 && i<Oceans.Waters.Length) && sea.Track[^1]==Oceans.Harbor[u.To] &&
+                    sea.Track.Zip(sea.Track.Skip(1)).All(t=>Oceans.Lanes.Any(p=>p.From==t.First && p.To==t.Second ||
+                        p.To==t.First && p.From==t.Second)) &&
                     sea.Started>=0 && sea.Started<=u.Depart && u.Depart<D+1 && u.Arrive>D && sea.Stranded<=D &&
                     sea.Diverted<=D && u.Route.FirstOrDefault()==u.To,"部队海运");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");

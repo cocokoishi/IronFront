@@ -38,3 +38,13 @@
 在软件渲染器下，拖动透视镜头时地表会暂时降低采样，仪表和命令按钮保留原分辨率。停稳后恢复设置中指定的画质。录像和截图禁用这项缩放，也可以用 `--fixed-raster` 手动禁用。测量示例为 `./play --bench --map --country CHI --focus 北平 --pan 17 --zoom 8 --quality 1`，终端分别输出移动与静止时的帧率和地表分辨率。
 
 `python3 Tools/watercourses.py` 下载并核对 Natural Earth v5.1.2 的河流中心线矢量数据，按游戏投影生成 `Assets/Map/Rivers.bin`。原始数据与许可见[素材清单](Assets.md)。
+
+## 海区与港口
+
+海区编号独立于陆地地块。运行 `python3 Tools/harbours.py` 可在更新 `Tools/waters.py` 的产物之后重建 `Data/Harbours.json`。工具使用海岸栅格，在海面上查找通往海区航路的最短路径。每条船队航迹由港口出海段、海区间航段和进港段组成。航迹坐标用于船位插值和逐日判断所在海区。调度用的航程是地理折算值，不含每一道港内弯道。
+
+- 汉堡经易北河口进入北海。河道只有少数像素宽，出海点从河口开始。[汉堡港的航道说明](https://www.hafen-hamburg.de/en/portofhamburg/fairway-adjustment/)
+- [欧洲航天局对里海的说明](https://www.esa.int/nb/articles/about-us/directorates/earth-observation-programmes/the-caspian-sea)将其列为内陆水体。巴库保留油田，通过陆路转运。游戏目前只模拟远洋运输，没有单独建模里海航运。
+- 亚速海与黑海的航路设有刻赤海峡控制点。马里乌波尔的运输船需要先进入亚速海。[美国国家航空航天局对该海峡的说明](https://esrs.jsc.nasa.gov/Collections/EarthFromSpace/photoinfo.pl?PHOTO=STS060-85-BT)
+
+港口是所属地块的运输设施。部分地块的命名城镇离海岸有一定距离，靠泊点取滨海水域。海岸解析度和海区中心点还会造成局部航迹偏差。

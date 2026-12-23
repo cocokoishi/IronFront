@@ -9,6 +9,12 @@ public sealed class TroopConvoy
     public int[] Track=[];
     public double Lost,Casualties;
     public bool Homebound;
+    private SeaCourse? _course;
+    public SeaCourse Course(Army a)=>_course??=new(a.At,a.To,Track,Diverted>0);
+    public void Replot(int[] route){Track=route;_course=null;}
+    public double Progress(Army a,double now)=>Stranded>0?1:
+        Math.Clamp((now-a.Depart)/Math.Max(1,a.Arrive-a.Depart),0,1);
+    public SeaPosition Position(Army a,double now)=>Course(a).Position(Progress(a,now));
 }
 
 public sealed partial class Army
@@ -145,9 +151,9 @@ public sealed partial class Simulation
         var v=a.Convoy!;
         int port=a.To;
         int days=Math.Max(1,a.Arrive-a.Depart);
-        int slot=Math.Clamp((D-a.Depart)*v.Track.Length/days,0,v.Track.Length-1);
+        var course=v.Course(a);
         var prior=v.Zone;
-        v.Zone=v.Track[slot];
+        v.Zone=course.Sector((D-a.Depart)/(double)days);
         if(!Friendly(c,port) || R(port).Port==0 || prior!=v.Zone && !LaneOpen(c,prior,v.Zone))
         {
             v.Zone=prior;
@@ -204,9 +210,7 @@ public sealed partial class Simulation
     {
         int closed=ClosedLanes(c);
         if(closed==0)return true;
-        foreach(var leg in Oceans.Lanes)
-            if((leg.From==from && leg.To==to || leg.From==to && leg.To==from) && (leg.Mask&closed)==0)return true;
-        return false;
+        return double.IsFinite(Shipping(closed).Cost[from,to]) && Shipping(closed).Cost[from,to]<=Shipping(0).Cost[from,to]+.01;
     }
 
     private void Divert(Country c,Army a,TroopConvoy v)
@@ -230,7 +234,7 @@ public sealed partial class Simulation
             a.Org=Limit(a.Org-.025,.04,1);
             return;
         }
-        v.Track=map.Path(v.Zone,Oceans.Harbor[best]);
+        v.Replot(map.Path(v.Zone,Oceans.Harbor[best]));
         v.Stranded=0;v.Diverted=D;v.Homebound=best==a.At;
         ResetOrder(a);
         a.To=best;a.From=a.At;

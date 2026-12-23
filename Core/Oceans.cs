@@ -15,6 +15,8 @@ public static class Oceans
     public static readonly Water[] Waters;
     public static readonly Passage[] Lanes;
     public static readonly int[] Harbor;
+    public static readonly int[][][] Approaches;
+    private sealed record PortLink(string zone,int[][] track);
     private static readonly Dictionary<string,Water> _codes;
     public static readonly int[] Gates;
 
@@ -52,7 +54,16 @@ public static class Oceans
         }
         Lanes=paths.ToArray();
         Gates=gates.ToArray();
-        Harbor=Map.Select(p=>p.Port?Nearest(p.Longitude,p.Latitude).Id:-1).ToArray();
+        var piers=JsonSerializer.Deserialize<Dictionary<int,PortLink>>(Text("Harbours.json"))!;
+        Harbor=Enumerable.Repeat(-1,Map.Length).ToArray();
+        Approaches=new int[Map.Length][][];
+        foreach(var p in Ports)
+        {
+            var entry=piers[p.Id];
+            if(entry.track.Length==0 || !_codes.TryGetValue(entry.zone,out var water))
+                throw new InvalidDataException("缺少港口航道 "+p.Name);
+            Harbor[p.Id]=water.Id;Approaches[p.Id]=entry.track;
+        }
     }
     public static Water? Zone(string query)=>_codes.GetValueOrDefault(query.ToUpperInvariant())??
         Array.Find(Waters,w=>w.Name==query);
@@ -145,5 +156,6 @@ public sealed partial class Simulation
 
     public string MaritimeName(int id)=>Oceans.Waters[id].Name;
     public Water? TargetSea(Country c)=>c.Patrol>=0?Oceans.Waters[c.Patrol]:
+        c.SeaTarget>0 && Oceans.Harbor[c.SeaTarget]>=0?Oceans.Waters[Oceans.Harbor[c.SeaTarget]]:
         c.SeaTarget>0?Oceans.Nearest(Map[c.SeaTarget].Longitude,Map[c.SeaTarget].Latitude):null;
 }

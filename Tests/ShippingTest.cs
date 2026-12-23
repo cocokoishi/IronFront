@@ -61,10 +61,22 @@ internal static class ShippingTest
     public static void Run(Action<bool,string> check)
     {
         int ny=Find("纽约"),liverpool=Find("利物浦"),dover=Find("多佛");
+        check(Ports.All(p=>Oceans.Harbor[p.Id]>=0 && Oceans.Approaches[p.Id].Length>0) &&
+            Oceans.Harbor[Find("汉堡")]==Oceans.Zone("NS")!.Id && !Map[Find("巴库")].Port &&
+            Oceans.Harbor[Find("马里乌波尔")]==Oceans.Zone("AZOV")!.Id,"Harbours enter navigable water instead of crossing dry land");
+        var strait=Scenario();
+        int azov=Oceans.Zone("AZOV")!.Id,black=Oceans.Zone("BS")!.Id;
+        check(strait.SeaRoute(strait.Player!,azov,black).Length==2 &&
+            strait.Declare(strait.Player!,strait.C("SOV"),true).Ok && strait.SeaRoute(strait.Player!,azov,black).Length==0,
+            "The Kerch gate controls voyages between the Sea of Azov and the Black Sea");
         var s=Scenario();var usa=s.Player!;
         var first=usa.Armies[0];var next=usa.Armies[1];
         s.MoveNow(usa,first,ny);s.MoveNow(usa,next,ny);
         var inspection=s.InspectPassage(usa,first,ny,liverpool);
+        var course=new SeaCourse(ny,liverpool,inspection.Route);
+        check(course.Length>4500 && course.Position(0).X==Oceans.Approaches[ny][0][0] &&
+            course.Position(1).X==Oceans.Approaches[liverpool][0][0] &&
+            course.Position(.5).Zone!=course.Position(0).Zone,"Strategic convoy risk and 3D positions share one continuous shipping track");
         int needed=Simulation.HullsRequired(first);
         check(inspection.Issue=="" && inspection.Route.Length>1 && inspection.Days>13 &&
             inspection.Fuel>0 && inspection.Ships==needed,"A transatlantic passage uses port facilities, sea lanes and tonnage");

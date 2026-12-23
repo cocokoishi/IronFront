@@ -261,6 +261,20 @@ public sealed partial class Simulation
         S=s;
         if(s.Schema!=2 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
+        // AZOV was appended to the chart. Existing patrol fractions keep
+        // their original indices and the new district starts unassigned.
+        foreach(var c in s.Countries.Values)
+            if(c.FleetShare.Length==Oceans.Waters.Length-1 && Oceans.Waters[^1].Code=="AZOV")
+            {
+                Array.Resize(ref c.FleetShare,Oceans.Waters.Length);
+                foreach(var u in c.Armies)
+                    if(u.Convoy is {} v && u.To>0 && u.To<Map.Length && v.Track.Length>0 &&
+                        v.Track[^1]!=Oceans.Harbor[u.To] && Oceans.Harbor[u.To]>=0 &&
+                        v.Zone>=0 && v.Zone<Oceans.Waters.Length)
+                    {
+                        v.Track=Shipping(0).Path(v.Zone,Oceans.Harbor[u.To]);u.Depart=s.Day;
+                    }
+            }
         foreach(var c in s.Countries.Values.Where(c=>c.Officers.Count==0))
         {
             Staff(c);

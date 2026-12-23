@@ -282,7 +282,7 @@
 {"Tag":"SOV","Name":"迈科普","X":5009,"Y":1260,"Value":4,"Flags":"o","Hub":280,"Adjacent":[9812,9827,9842,9843,9844],"Area":233,"Terrain":"平原"},
 {"Tag":"SOV","Name":"新罗西斯克","X":4955,"Y":1257,"Value":3,"Flags":"pb","Hub":281,"Adjacent":[5699,5700,5714,5727],"Area":125,"Terrain":"丘陵"},
 {"Tag":"SOV","Name":"格罗兹尼","X":5136,"Y":1302,"Value":5,"Flags":"o","Hub":282,"Adjacent":[9865,9866,9878,9889,9890,9891],"Area":282,"Terrain":"平原"},
-{"Tag":"SOV","Name":"巴库","X":5231,"Y":1395,"Value":9,"Flags":"op","Hub":283,"Adjacent":[9937,15199,15216],"Area":367,"Terrain":"平原"},
+{"Tag":"SOV","Name":"巴库","X":5231,"Y":1395,"Value":9,"Flags":"o","Hub":283,"Adjacent":[9937,15199,15216],"Area":367,"Terrain":"平原"},
 {"Tag":"SOV","Name":"第比利斯","X":5115,"Y":1353,"Value":5,"Flags":"h","Hub":284,"Adjacent":[9898,9899,9909,9910,9918,9919,9930],"Area":312,"Terrain":"山地"},
 {"Tag":"SOV","Name":"埃里温","X":5109,"Y":1402,"Value":3,"Flags":"h","Hub":285,"Adjacent":[10466,10467,10477,10478,10485,10486],"Area":410,"Terrain":"山地"},
 {"Tag":"SOV","Name":"巴统","X":5044,"Y":1355,"Value":3,"Flags":"pb","Hub":286,"Adjacent":[9906,9915,9925,9926],"Area":85,"Terrain":"丘陵"},
