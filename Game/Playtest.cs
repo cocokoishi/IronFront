@@ -510,7 +510,32 @@ public partial class IronFront
         Step("plan across policy branches",()=>{Check(_focusTree && !_seeSchedule);Tap("后方总动员");});
         Step("queue national projects",()=>Tap("规划至此"));
         Step("close planning table",()=>{Check(Side.Focus=="works" && Side.NationalTargets.Contains("mobilize"));Press(Key.Escape);});
-        Step("final state",()=>{Check(_modal=="");Game.Validate();});
+        Step("choose air branch",()=>{Check(_modal=="");Tap("海空");});
+        Step("open airbase desk",()=>Tap("管理航空联队   ·   0"));
+        Step("inspect airport",()=>
+        {
+            Check(AirDeskOpen && _map.Mode==6 && _homeField==Side.Capital);
+            Tap("机场 "+AtName(Side.Capital));
+        });
+        Step("set air superiority",()=>Tap("制空"));
+        Step("stand up a wing",()=>Tap("组建并部署"));
+        Step("select wing goal",()=>
+        {
+            Check(Side.Wings.Count==1 && _wingNumber==1 && Side.Wings[0].Mission=="superiority");
+            TapHint("默认在航程内自动分配");
+        });
+        Step("air objective",()=>
+        {
+            Check(_order=="airgoal");
+            Tap("机场 "+AtName(Side.Capital));
+            Check(_sortieTarget==Side.Capital);
+        });
+        Step("issue to air wing",()=>Tap("下达联队任务"));
+        Step("release an air wing",()=>{Check(Side.Wings[0].Target==Side.Capital);Tap("撤销编制");});
+        Step("back to service",()=>{Check(Side.Wings.Count==0);Tap("返回空军任务");});
+        Step("surface operations",()=>Tap("封锁"));
+        Step("naval planning",()=>{Check(_tab==3);Tap("登陆");});
+        Step("final state",()=>{Check(_modal=="" && _tab==4);Game.Validate();});
     }
 }
 

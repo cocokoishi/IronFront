@@ -83,8 +83,8 @@ public sealed partial class FieldStage
         _activeFlights.Clear();
         foreach(var b in sim.S.Battles)
         {
-            var c=sim.C(b.Attacker);
-            if(Simulation.ReadyPlanes(c)<15 || !InView(At(b.To),230))continue;
+            var c=sim.C(b.Assault.AirPower>=b.Garrison.AirPower?b.Attacker:b.Defender);
+            if(Math.Max(b.Assault.AirPower,b.Garrison.AirPower)<15 || !InView(At(b.To),230))continue;
             if(!_activeFlights.Add(c.Tag))continue;
             Flight(At(b.To),b.Lead*.36f,2,true);
             if(Sorties>=6)return;
@@ -102,23 +102,28 @@ public sealed partial class FieldStage
 
         void BasePatrol(Country c,bool player)
         {
-            if(Simulation.ReadyPlanes(c)<24 || c.Fuel<6)return;
-            int airfield=c.AirTarget>0 && (_map.Mode==6 || c.AtWar)?c.AirTarget:c.Capital;
-            if(airfield==0)return;
-            if(!InView(At(airfield),188) || sim.R(airfield).Airfield==0 && airfield!=c.AirTarget)
+            if(Simulation.ReadyPlanes(c)<24 || Simulation.FuelReadiness(c,3)<.12)return;
+            int airfield=0;
+            foreach(var group in sim.AirGroups(c))
             {
-                airfield=0;
-                foreach(var site in Hubs)
+                if(group.Ready>sim.D || group.Mission=="reserve" || group.Planes<10)continue;
+                int target=group.Target;
+                if(group.Wing!=0 && target>0 && Catalog.Distance(group.Home,target)<=group.Range &&
+                    (InView(At(target),186) || InView(At(group.Home),186)) &&
+                    At(target).DistanceTo(At(group.Home))<Catalog.Width*.36f)
                 {
-                    if(sim.R(site.Id).Airfield==0 || sim.R(site.Id).Control!=c.Tag || !InView(At(site.Id)))continue;
-                    airfield=site.Id;break;
+                    _activeFlights.Add(c.Tag);
+                    Flight(At(group.Home),group.Wing*.45f,2,false,At(target));
+                    return;
                 }
+                if(!InView(At(group.Home),188))continue;
+                if(airfield==0 || group.Home==c.Capital || group.Wing>0)airfield=group.Home;
             }
             if(airfield==0 || !_activeFlights.Add(c.Tag))return;
             Flight(At(airfield),airfield*.16f,player || _map.Mode==6?2:1,false);
         }
     }
-    private void Flight(Vector2 center,float phase,int count,bool combat)
+    private void Flight(Vector2 center,float phase,int count,bool combat,Vector2? objective=null)
     {
         // An elliptical racetrack. Heading follows its tangent, bank varies
         // with curvature and the wingman trails behind the leader.
@@ -129,6 +134,15 @@ public sealed partial class FieldStage
         float skew=phase%2.1f-1.25f;
         Vector2 pos=center+new Vector2(Mathf.Sin(t)*radius,.51f*radius*Mathf.Cos(t)).Rotated(skew);
         Vector2 dir=new Vector2(Mathf.Cos(t),-.51f*Mathf.Sin(t)).Rotated(skew).Normalized();
+        if(objective is {} goal && center.DistanceTo(goal)>10)
+        {
+            Vector2 axis=(goal-center)*.5f;
+            Vector2 lateral=axis.Orthogonal().Normalized()*Math.Min(axis.Length()*.36f,32);
+            float clock=Mathf.Tau*_time/Math.Clamp(axis.Length()/5f,13,45)+phase;
+            pos=center+axis-axis*Mathf.Cos(clock)+lateral*Mathf.Sin(clock);
+            dir=(axis*Mathf.Sin(clock)+lateral*Mathf.Cos(clock)).Normalized();
+            roll=.11f+.78f*Mathf.Pow(Mathf.Abs(Mathf.Cos(clock)),6);
+        }
         if(!InView(pos,350))return;
         float size=_size*(combat?1.14f:1.05f);
         for(int i=0;i<count;i++)

@@ -31,6 +31,10 @@ public partial class IronFront
                 "plan"=>"点选目标城市，或拖出进攻目标线",
                 "thrust"=>"点选纵深目标，部队将集中突破",
                 "land"=>"点击敌方港口，准备两栖登陆",
+                "wingbase"=>"选择己方机场",
+                "airgoal"=>"在虚线范围内点击任务目标",
+                "rebasewing"=>"选择另一座有空位的己方机场",
+                "relief"=>"选择受援方控制的地块",
                 "support"=>"选择相邻敌格，进攻时提供火力支援",
                 _=>"点击地图指定目标"};
             CenterText(610,674,448,text+"     ·     Esc 取消",16,Paper);

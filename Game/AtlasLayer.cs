@@ -58,8 +58,7 @@ public partial class IronFront
         if(_screen==Screen.Campaign && !_atlasOnly)
         {
             DrawOrders();
-            PlanMarkers();
-            FieldInk();
+            if(_map.Mode!=6){PlanMarkers();FieldInk();}
         }
         if(_map.Zoom>.36f && _showNames)
         {
@@ -96,13 +95,18 @@ public partial class IronFront
                        (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
             }
         }
-        if(_screen==Screen.Campaign && !_atlasOnly)DrawMarkers();
+        if(_screen==Screen.Campaign && !_atlasOnly)
+        {
+            if(_map.Mode==6)AirChart();
+            else DrawMarkers();
+        }
     }
 
     private void City(Place p,bool capital)
     {
         var loc=_map.Project(p.Id);float x=loc.X,y=loc.Y;
         if(!VisibleMap.HasPoint(loc))return;
+        if(_map.Mode==6 && _screen==Screen.Campaign && !_atlasOnly && Game.RunwayCapacity(Side,p.Id)>0)return;
         if(_map.Zoom>3.15f && _screen==Screen.Campaign && !_atlasOnly && _showTroops &&
            Game.Controller(p.Id).Armies.Any(a=>a.At==p.Id) && (_map.Mode!=WarTable.NavalMode))
         {

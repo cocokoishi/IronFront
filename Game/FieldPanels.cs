@@ -187,21 +187,22 @@ public partial class IronFront
     private void AirNavalPane()
     {
         var c=Side;
+        if(_tab==5){WingsPane();return;}
         Tabs("空军任务","舰队任务","行动记录","封锁","登陆");
         if(_tab==3){ConvoyPane();return;}
         if(_tab==4){LandingPane();return;}
         if(_tab==2)
         {
-            var air=S.Strikes.Where(t=>t.Side==c.Tag || t.Target==c.Tag).ToArray();
-            Section(Left,242,Pane,"近期空袭","10 DAYS");
+            var air=S.Strikes.Where(t=>t.Side==c.Tag || t.Target==c.Tag).Reverse().ToArray();
+            Section(Left,242,Pane,"近期空战","42 DAYS");
             int first=LimitPage(air.Length,5);
             for(int i=0;i<5&&i+first<air.Length;i++)
             {
                 var strike=air[first+i];float y=293+i*71;
-                Button(Left,y,Pane,58,$"{Format(strike.Day)}  {Name(strike.Side)} → {AtName(strike.At)}    {strike.Damage:P0}",
+                Button(Left,y,Pane,58,$"{Format(strike.Day)}  {Name(strike.Side)} → {AtName(strike.At)}   "+(strike.Kind=="bomb"?$"破坏 {strike.Damage:P1}":$"空战 {strike.Lost:0}/{strike.Intercepted:0}"),
                     ()=>CenterOn(strike.At),size:15);
             }
-            if(air.Length==0)Small(Left,307,"近十天没有收到相关的轰炸报告。");
+            if(air.Length==0)Small(Left,307,"近六周没有收到相关的空战报告。");
             KeyValue(705,"飞机累计损失",K(c.AirLosses));
             KeyValue(752,"舰艇累计损失",K(c.NavalLosses));
             PageControls(air.Length,5);return;
@@ -215,6 +216,7 @@ public partial class IronFront
         Picture(airForce?5:4,Rect(Left,241,Pane,157));
         if(airForce)
         {
+            Button(Left+11,337,Pane-22,48,"管理航空联队   ·   "+c.Wings.Count,()=>OpenAirDesk(),"选择机场、检查作战半径、下达独立任务",true,"air");
             KeyValue(410,"可用 / 全部飞机",K(Simulation.ReadyPlanes(c))+" / "+K(c.Aircraft),Green);
             KeyValue(442,"机组 / 场站容量",K(c.Crews)+" / "+K(Simulation.AirCapacity(c)));
             KeyValue(474,"每日训练机组",$"+{Simulation.CrewIntake(c):0.0} 组");
