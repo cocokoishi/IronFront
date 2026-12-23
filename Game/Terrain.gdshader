@@ -40,6 +40,32 @@ float border_line(vec2 pixel,float controller) {
     float b=mix(border_sample(p+ivec2(0,1),controller),border_sample(p+ivec2(1,1),controller),t.x);
     return mix(a,b,t.y);
 }
+// A texel may contain land or water, but the depth and hillshade in its
+// survey channels measure different things. Interpolate each side separately
+// at the reconstructed coastline so the sea cannot bleed into the land.
+vec4 shore_sample(ivec2 at) {
+    at=clamp(at,ivec2(0),ivec2(map_size)-1);
+    vec4 cell=round(texelFetch(atlas,at,0)*255.);
+    vec4 adjacent=round(texelFetch(frontiers,at,0)*255.);
+    bool sea=cell.r+cell.g<.5;
+    float depth=sea || adjacent.r+adjacent.g<.5?abs(cell.b-128.)/16.:
+        (adjacent.b+adjacent.a<.5?cell.a/32.:2.);
+    return vec4(clamp(depth,.075,2.)*(sea?1.:-1.),texelFetch(surface_data,at,0).rg,sea?1.:0.);
+}
+vec3 shoreline(vec2 pixel){
+    ivec2 p=ivec2(floor(pixel-.5));
+    vec2 f=fract(pixel-.5);
+    vec4 weights=vec4(1.-f.x,f.x,1.-f.x,f.x)*vec4(1.-f.y,1.-f.y,f.y,f.y);
+    vec4 a=shore_sample(p),b=shore_sample(p+ivec2(1,0));
+    vec4 c=shore_sample(p+ivec2(0,1)),d=shore_sample(p+ivec2(1,1));
+    float signed_d=dot(weights,vec4(a.x,b.x,c.x,d.x));
+    vec4 wet=vec4(a.w,b.w,c.w,d.w);
+    weights*=signed_d>0.?wet:1.-wet;
+    vec2 channels=(a.yz*weights.x+b.yz*weights.y+c.yz*weights.z+d.yz*weights.w)/
+        max(.001,dot(weights,vec4(1.)));
+    return vec3(signed_d,channels);
+}
+
 float speckle(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a,a.yzx + 33.33);
@@ -72,11 +98,23 @@ void fragment(){
     d.x=max(d.x,center_d-.57);
     float zoom=clamp(magnification,.38,3.45);
     float fine=smoothstep(.4,1.6,magnification);
-    // Bilinear sampling of the land and sea channels across the same
-    // coastline otherwise paints little yellow teeth on steep shores.
-    if(center_d<.78 && fine>.0){
-        vec2 nearest=texelFetch(surface_data,at,0).rg;
-        local=mix(local,nearest,smoothstep(.044,.177,abs(nearest.g-local.g)));
+    vec2 near_id=vec2(0.);
+    if(d.x<7.3 && (id>.5 || center_d<1.76)){
+        vec4 encoded=round(texelFetch(frontiers,at,0)*255.);
+        near_id=encoded.rb+encoded.ga*256.;
+    }
+    float contour_blend=smoothstep(1.12,2.19,magnification);
+    bool coast=contour_blend>.0 && center_d<1.75 && (id<.5?near_id.x>.5:
+        near_id.x<.5 || (near_id.y<.5 && region.a<56.));
+    float shore_distance=d.x;
+    if(coast){
+        vec3 coast_info=shoreline(pixel);
+        float raw_distance=id<.5?d.x:(near_id.x<.5?-d.x:-d.y);
+        float signed_d=mix(raw_distance,coast_info.x,contour_blend);
+        shore_distance=abs(signed_d);
+        local=mix(local,coast_info.yz,contour_blend);
+        if(signed_d>0.)id=0.;
+        else if(id<.5){id=near_id.x;near_id=vec2(0.);}
     }
     vec3 result;
     if(id<.5){
@@ -104,9 +142,7 @@ void fragment(){
         }else{
             result*=1.-.142*border;
         }
-        float coastline=d.x;
-        if(!in_motion && magnification>1.48 && center_d<1.44)coastline=max(0.,border_line(pixel,0.));
-        float shore=1.-smoothstep(.0,1.38,coastline*mix(zoom,magnification,approach*.61));
+        float shore=1.-smoothstep(.0,1.38,shore_distance*mix(zoom,magnification,approach*.61));
         result=mix(result,vec3(.055,.103,.129),shore*.82);
     }else{
         vec4 paint=lookup(id);
@@ -180,8 +216,6 @@ void fragment(){
         }
         if(id==selected)result=mix(result,vec3(1.,.80,.36),.33);
         if(d.x<7.3){
-            vec4 encoded=round(texelFetch(frontiers,at,0)*255.);
-            vec2 near_id=encoded.rb+encoded.ga*256.;
             // At a junction the nearest border can be internal. Consider the
             // second candidate too, so the national casing runs continuously.
             float neighbor_a=lookup(near_id.x).a;
@@ -190,9 +224,11 @@ void fragment(){
             bool second=neighbor_b!=paint.a;
             float national=first?d.x:(second?d.y:20.);
             float texel=first?center_d:(second?region.a/32.:20.);
-            if(!in_motion && magnification>1.48 && texel<1.75)national=border_line(pixel,paint.a);
             float edge=first?near_id.x:near_id.y;
             bool ocean=edge<.5;
+            if(ocean && coast)national=shore_distance;
+            else if(contour_blend>.0 && texel<(in_motion?1.08:1.75))
+                national=mix(national,border_line(pixel,paint.a),contour_blend);
             // There are three independent scales of information: the
             // political controller, the administrative area, and the local
             // maneuver cell. Reveal the latter gradually during approach.
@@ -204,7 +240,7 @@ void fragment(){
             float subregion=any(notEqual(current.ba,adjacent.ba))?.146:0.;
             float weight=any(notEqual(current.rg,adjacent.rg))?.392*fine:max(amount*.292,subregion*fine);
             vec3 dark=vec3(.074,.088,.091);
-            result=mix(result,dark,field*weight);
+            result=mix(result,dark,field*weight*(ocean?.24:1.));
 
             // A fine ink stroke with a restrained inner bevel preserves the
             // shape of a frontier even beside very dark country pigments.

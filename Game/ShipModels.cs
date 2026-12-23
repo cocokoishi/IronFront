@@ -132,13 +132,14 @@ public sealed partial class FieldStage
     private readonly ArrayMesh _pier=ModelBuilder.Wharf(),_derrick=ModelBuilder.Derrick(),
         _rope=ModelBuilder.Piece(default,Vector3.Down,.026f,"333e41"),
         _load=ModelBuilder.Piece(new(0,-.21f,0),new(0,.21f,0),.326f,"b68344");
-    private readonly Dictionary<(int,Vector2),(Vector2 coast,float yaw)> _docks=[];
+    private readonly Dictionary<(int,Vector2,Vector2),(Vector2 coast,float yaw)> _docks=[];
 
-    private void Harbor(int id,Sounding berth)
+    private void Harbor(int id,Sounding berth,Sounding approach)
     {
         Vector2 point=new((float)berth.X,(float)berth.Y);
         if(!InView(point,75))return;
-        if(!_docks.TryGetValue((id,point),out var dock))
+        var lane=point.DirectionTo(new((float)approach.X,(float)approach.Y));
+        if(!_docks.TryGetValue((id,point,lane),out var dock))
         {
             // Find a narrow strip of actual shoreline beside the sea lane.
             // Both the storage yard and the edge of its apron must be land.
@@ -148,16 +149,23 @@ public sealed partial class FieldStage
             {
                 var normal=Vector2.Right.Rotated(i*Mathf.Tau/16);
                 for(int s=-1;s<=1;s+=2)
+                for(float side=2.65f;side<6.25f;side+=.71f)
                 for(float d=-4;d<=4;d+=.5f)
                 {
-                    var p=point+normal.Orthogonal()*(4.15f*s)+normal*d;
+                    var p=point+normal.Orthogonal()*(side*s)+normal*d;
                     bool Land(Vector2 at)=>_map.Id((int)at.X,(int)at.Y)==id;
                     if(!Land(p) || !Land(p-normal*1.32f) || !OnWater(p+normal*.98f) || !OnWater(p+normal*2))continue;
-                    float score=Math.Abs(d)+1.83f*(1-normal.Dot(towardSea));
+                    // Prefer piers outside the fairway even if a closer
+                    // bank would fit. Keep the crane off the sailing track.
+                    var head=p+normal*1.96f-point;
+                    float along=head.Dot(lane);
+                    float crossing=along< -1.5f?0:Math.Max(0,2.28f-Math.Abs(head.Cross(lane)));
+                    float score=Math.Abs(d)+1.83f*(1-normal.Dot(towardSea))+
+                        .36f*Math.Abs(side-4.15f)+.91f*Math.Max(0,along)+2.1f*crossing;
                     if(score<best){best=score;dock=(p,-normal.Angle());}
                 }
             }
-            _docks[(id,point)]=dock;
+            _docks[(id,point,lane)]=dock;
         }
         if(dock.coast==default)return;
         var root=Place(OnGround(dock.coast),1.07f,dock.yaw);
@@ -189,10 +197,10 @@ public sealed partial class FieldStage
                 // convoy should not span both coasts at the same time.
                 var course=v.Course(army);
                 float length=(float)course.Length;
-                if(HighlightConvoy==army.Id && _map.Zoom>4.7f && _map.Mode==WarTable.NavalMode)
+                if(HighlightConvoy==army.Id && _map.Zoom>4.7f && _map.Mode==WarTable.NavalMode && course.Points.Length>1)
                 {
-                    if(v.Diverted==0)Harbor(army.At,course.Points[0]);
-                    Harbor(army.To,course.Points[^1]);
+                    if(v.Diverted==0)Harbor(army.At,course.Points[0],course.Points[1]);
+                    Harbor(army.To,course.Points[^1],course.Points[^2]);
                 }
                 if(v.Track.Length==1)size=Math.Min(size,Math.Max(.98f,Mathf.Sqrt(length/48)));
                 // The route follows navigable cells but a decorative model

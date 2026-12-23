@@ -36,11 +36,18 @@ internal sealed class Watercourses
                 }
                 Vector2 start=n<2?normal:Mitre(points[n-2].DirectionTo(a).Orthogonal(),normal);
                 Vector2 end=n+1==points.Length?normal:Mitre(b.DirectionTo(points[n+1]).Orthogonal(),normal);
+                // Round sharp corners without moving any surveyed point or
+                // extending a bend by more than 0.4 map units. Reuse the
+                // existing subdivision count and the shared bank normals.
+                var enter=-start.Orthogonal().Normalized()-across;
+                var leave=-end.Orthogonal().Normalized()-across;
+                float bend=Math.Min(size,1.6f/Math.Max(.001f,Math.Max(enter.Length(),leave.Length())));
+                Vector2 Course(float t)=>a.Lerp(b,t)+(enter*(1-t)-leave*t)*(bend*t*(1-t));
                 int parts=(int)Math.Ceiling(size/.82);
                 for(int i=0;i<parts;i++)
                 {
                     float s=i/(float)parts,t=(i+1)/(float)parts;
-                    var p=a.Lerp(b,s);var q=a.Lerp(b,t);
+                    var p=Course(s);var q=Course(t);
                     var key=((int)((p.X+q.X)/256),(int)((p.Y+q.Y)/256));
                     if(!_sections.TryGetValue(key,out var spans))_sections[key]=spans=[];
                     spans.Add(new Span(p,q,start.Lerp(end,s),start.Lerp(end,t),rank));

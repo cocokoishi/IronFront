@@ -13,7 +13,7 @@ public sealed partial class FieldStage
     private readonly List<(Vector2 point,float radius,int battle)> _occupied=[];
     private readonly Dictionary<int,Engagement> _fighting=[];
     private readonly HashSet<int> _modeledFire=[];
-    private readonly record struct Pursuit(Vector2 Target,int Exit,bool Caught);
+    private readonly record struct Pursuit(Vector2 Target,Vector2 Contact,int Exit,bool Caught);
     private readonly Dictionary<int,Pursuit> _chases=[];
     private readonly ArrayMesh _retreat=ModelBuilder.Streamer("fbaa39"),_chase=ModelBuilder.Streamer("e84a2d");
 
@@ -47,7 +47,14 @@ public sealed partial class FieldStage
                 var screen=_map.Project(position.X,position.Y,_map.Ground(position.X,position.Y));
                 if(!Window.Grow(-68).HasPoint(screen))continue;
                 if(moving && a.Retreat is {Pursuer:>0} r && (r.PursuitDay>game.D || r.Caught==game.D && r.Caught>0))
-                    _chases[r.Pursuer]=new(position,r.To,r.Caught==game.D);
+                {
+                    // Size the detachment once at the forecast contact. Keep
+                    // the muzzle trained on the moving rear of the column.
+                    float when=Math.Max(r.PursuitDay,r.Caught);
+                    float portion=Math.Clamp((when-a.Depart)/(a.Arrive-a.Depart),0,1);
+                    var contact=Berth(a.At).Lerp(Berth(a.To),portion);
+                    _chases[r.Pursuer]=new(position,contact,r.To,r.Caught==game.D);
+                }
                 float rank=(moving && a.Retreat!=null?-1:battle!=null?0:moving?2:4)+(ours?0:.24f)+
                     screen.DistanceSquaredTo(WarTable.ScreenMid)/1200000f;
                 if(battle?.Lead==a.Id)rank-=.2f;
@@ -63,7 +70,7 @@ public sealed partial class FieldStage
             {
                 var col=_columns[i];
                 if(col.Moving || col.Battle!=null || !_chases.TryGetValue(col.Unit.Id,out var chase))continue;
-                var station=LinePost(col.Unit.At,chase.Exit);
+                var station=LinePost(col.Unit.At,chase.Exit,true);
                 var projection=_map.Project(station.X,station.Y,_map.Ground(station.X,station.Y));
                 _columns[i]=col with {Position=station,Screen=projection,Rank=col.Rank-4.9f};
             }
@@ -109,30 +116,31 @@ public sealed partial class FieldStage
         return _berths[id]=at;
     }
     private readonly Dictionary<Army,Vector2> _deployed=[];
-    private readonly Dictionary<(int,int),Vector2> _linePosts=[];
+    private readonly Dictionary<(int,int,bool),Vector2> _linePosts=[];
 
     // On tiny adjacent tiles the two normal billets can be closer together
     // than a gun barrel and a squad. Back into the available part of each
     // tile, keeping the centre of each formation inside its own boundary.
-    private Vector2 LinePost(int tile,int opponent)
+    private Vector2 LinePost(int tile,int opponent,bool chasing=false)
     {
-        if(_linePosts.TryGetValue((tile,opponent),out var post))return post;
+        if(_linePosts.TryGetValue((tile,opponent,chasing),out var post))return post;
         var basePoint=Berth(tile);
         var across=Berth(opponent);
         float room=basePoint.DistanceTo(across);
-        if(room>=15.5f)return basePoint;
-        var wish=basePoint+across.DirectionTo(basePoint)*Math.Min(5.3f,(15.5f-room)*.63f);
+        if(!chasing && room>=15.5f)return basePoint;
+        var wish=basePoint+across.DirectionTo(basePoint)*(chasing?6.84f:Math.Min(5.3f,(15.5f-room)*.63f));
         post=basePoint;
         float best=float.PositiveInfinity;
-        for(int x=-5;x<=5;x++)
-        for(int z=-5;z<=5;z++)
+        int radius=chasing?7:5;
+        for(int x=-radius;x<=radius;x++)
+        for(int z=-radius;z<=radius;z++)
         {
             var point=basePoint+new Vector2(x,z);
             if(_map.Id((int)point.X,(int)point.Y)!=tile)continue;
             float score=point.DistanceSquaredTo(wish)+Math.Max(0,3.3f-point.DistanceTo(At(tile)))*2.31f;
             if(score<best){best=score;post=point;}
         }
-        return _linePosts[(tile,opponent)]=post;
+        return _linePosts[(tile,opponent,chasing)]=post;
     }
 
     public Vector2 Seat(Army a)
@@ -160,7 +168,8 @@ public sealed partial class FieldStage
         float distance=objective.DistanceTo(pos);
         bool fire=distance is >2.1f and <152 && (pursuer && chase.Caught ||
             battle!=null && !battle.Landing && battle.Assault.Divisions>0 && battle.Garrison.Divisions>0);
-        if(fire)scale=Math.Min(scale,distance/(heavy?7.92f:5.52f));
+        if(pursuer)scale=Math.Min(scale,Math.Max(.66f,pos.DistanceTo(chase.Contact)/(heavy?7.14f:5.52f)));
+        else if(fire)scale=Math.Min(scale,distance/(heavy?7.92f:5.52f));
         float space=Math.Clamp(scale*_map.Zoom*(heavy?2.4f:1.72f),13,72);
         foreach(var (point,radius,contact) in _occupied)
         {
