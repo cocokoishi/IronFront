@@ -291,10 +291,11 @@ public sealed partial class Simulation
         if(right.Count>0 && left.Count==0) strengthA=Effective(a,b,w,right.Select(e=>new Edge(e.To,e.From)).ToList());
         w.EffortA=strengthA;w.EffortB=strengthB;
         Entrench(a,left);Entrench(b,right);
-        FollowAdvance(a,b,left,w.PlanA);FollowAdvance(b,a,right,w.PlanB);
         double estimateA=strengthA/Opposition(a,b,left);
         double estimateB=strengthB/Opposition(b,a,right);
         Direction(w,a,b,left,estimateA);Direction(w,b,a,right,estimateB);
+        // Reserve the actual assembly force before answering local calls.
+        FollowAdvance(a,b,left,w.PlanA);FollowAdvance(b,a,right,w.PlanB);
         w.Momentum=w.Momentum*.72+Math.Clamp(Math.Log(strengthA/strengthB),-2,2)*.28;
         if(!w.Active)return;
         bool forward=left.Count>0 && Attacking(a,b.Tag);
@@ -451,7 +452,12 @@ public sealed partial class Simulation
                 if((sector<.17 || detour>460) && !liberation && prospect.Relief==0 && prospect.Sealed==0 &&
                     (hold>0 || flanks<2) && p.Value<5)continue;
                 score+=sector*18+Math.Clamp(closer*.094,-9,9)-Math.Min(14,detour*.028);
-                if(plan.Path.Length>0 && plan.Path[0]==e.To)score+=11;
+                if(plan.Path.Length>0)
+                {
+                    int point=plan.Path[0];
+                    if(point==e.To)score+=25;
+                    else if(Map[point].Adjacent.Contains(e.To))score+=12;
+                }
                 if(e.To==goal)score+=50;
             }
             if(p.Tag==a.Tag)score+=3;
@@ -467,6 +473,8 @@ public sealed partial class Simulation
             double Priority((Edge edge,double score,Army lead) item)
             {
                 double penalty=engaged.Count==0?0:Math.Max(0,132-engaged.Min(k=>Distance(k.To,item.edge.To)))*.024;
+                if(item.lead.Order=="auto" && engaged.Any(k=>Map[k.To].Adjacent.Contains(item.edge.To)))
+                    return item.score+5;
                 return item.score-penalty;
             }
             var selected=candidates.MaxBy(Priority);

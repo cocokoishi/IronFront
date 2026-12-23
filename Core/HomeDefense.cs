@@ -264,54 +264,44 @@ public sealed partial class Simulation
         }
     }
 
-    // Between the twelve-day deployment reviews, use one real marching
-    // leg to bring infantry up behind a thrust. A reserve must stay on its
-    // own side of the front and must not strip the neck it is reinforcing.
+    // Newly taken ground is especially vulnerable from three or more
+    // directions. Follow the point while it is still holding the field.
     private void FollowAdvance(Country side,Country foe,List<Edge> edges,Offensive op)
     {
         if(!AI(side) || edges.Count==0)return;
         var targets=edges.Select(e=>e.From).Distinct().Where(id=>Controller(id)==side &&
-            D-R(id).LastChange<=12 && !ValuablePost(id) && !Pinned(id))
-            .OrderByDescending(id=>Sector(op,id)).ThenByDescending(id=>R(id).LastChange);
-        TrafficEstimate? movement=null;
-        foreach(int id in targets)
+                D-R(id).LastChange<=12 && !Pinned(id))
+            .Select(id=>(id,open:Map[id].Adjacent.Count(i=>side.Hostile(Controller(i).Tag))))
+            .Where(t=>t.open>=2).OrderByDescending(t=>t.open+Sector(op,t.id))
+            .ThenByDescending(t=>R(t.id).LastChange).ThenBy(t=>t.id);
+        foreach(var (id,open) in targets)ReinforceGain(side,foe,op,id,open);
+        CoverGap(side,foe,edges,op);
+    }
+
+    private void ReinforceGain(Country side,Country foe,Offensive op,int id,int open=0)
+    {
+        // The next review may already find the post under counterattack.
+        // Very exposed gains request relief as soon as the battle closes.
+        if(open==0)
         {
-            int threats=Map[id].Adjacent.Count(i=>side.Hostile(Controller(i).Tag));
-            if(threats<2 || !double.IsFinite(TransitKm(side,id)))continue;
-            int here=0;bool pending=false,foot=false;
-            foreach(var u in side.Armies)
-            {
-                if(u.Afloat || u.Retreat!=null)continue;
-                if(u.To==id || u.Route.LastOrDefault()==id){pending=true;break;}
-                if(u.At!=id || !StandingGuard(u))continue;
-                here+=u.Divisions;
-                if(!Mobile(u) && FreshColumn(u))foot=true;
-            }
-            if(pending || here>=Math.Max(3,BaseWidth(id)/18) || foot && threats<4)continue;
-            Army? escort=null;
-            double best=double.NegativeInfinity;
-            int duration=0;
-            foreach(var u in side.Armies)
-            {
-                if(u.Order!="auto" || u.Theatre!=foe.Tag || u.Host!="" || InTransit(u) || u.Regrouping(D) ||
-                    u.RestUntil>D || !FreshColumn(u) || Posted(u,D) && u.Duty!="reserve" ||
-                    !Map[id].Adjacent.Contains(u.At) || Pinned(u.At) || InAction(u.Id) ||
-                    !CanRelieve(side,u,id))continue;
-                int days=LegDays(side,u,u.At,id);
-                if(days>7)continue;
-                movement??=new TrafficEstimate(this,side,[]);
-                double delivery=movement.Forecast(id,u.Divisions*u.Demand);
-                if(delivery<.42)continue;
-                double priority=FieldWeight(side,u)+delivery*5-days+(u.Duty=="reserve"?4:0)-
-                    (Mobile(u)?6:0)-Math.Max(0,here+u.Divisions-BaseWidth(id)/18);
-                if(priority<=best)continue;
-                best=priority;escort=u;duration=days+8;
-            }
-            if(escort==null || !PostUnit(side,escort,foe.Tag,id,"relief",duration))continue;
-            StartMarch(side,escort,id);
-            movement!.Add(escort.At,escort,-1);
-            movement.Add(id,escort);
+            if(!AI(side) || Controller(id)!=side || Pinned(id))return;
+            open=Map[id].Adjacent.Count(i=>side.Hostile(Controller(i).Tag));
+            if(open<3)return;
         }
+        if(!double.IsFinite(TransitKm(side,id)))return;
+        int here=0,posts=0;
+        bool foot=false;
+        foreach(var u in side.Armies)
+        {
+            if(u.Afloat || u.Withdrawing(D))continue;
+            if(DueAt(side,u,id))return;
+            if(u.At!=id || !StandingGuard(u))continue;
+            here+=u.Divisions;posts++;
+            if(!Mobile(u) && FreshColumn(u))foot=true;
+        }
+        int need=Math.Max(3,BaseWidth(id)/18)+(open>=3?1:0);
+        if(here>=need || posts>=2 || open<3 && foot)return;
+        SendReserve(side,foe,op,id,need-here,false);
     }
 
     private bool CanRelieve(Country side,Army u,int tile)

@@ -51,12 +51,12 @@ public sealed partial class Simulation
 
     // Supplies, an exit, and covering fire are separate questions. A field
     // may have three friendly neighbours but only a single usable road back.
-    private readonly record struct Prospect(int Open,int Roads,int Covered,int Relief,int Sealed,bool Rear,bool OnAxis);
+    private readonly record struct Prospect(int Open,int Roads,int Covered,int Relief,int Sealed,int Shields,bool Rear,bool OnAxis);
 
     private Prospect InspectAdvance(Country side,Country foe,Edge edge,Army group,Offensive plan,
         ILookup<int,Army> posts,Dictionary<int,double> guards)
     {
-        int open=0,roads=0,covered=0,relief=0,sealedOff=0;
+        int open=0,roads=0,covered=0,relief=0,sealedOff=0,shields=0;
         foreach(int n in Map[edge.To].Adjacent)
         {
             var host=Controller(n);
@@ -84,11 +84,17 @@ public sealed partial class Simulation
             }
             if(Pinned(n))continue;
             roads++;
-            if(n!=edge.From && posts.Contains(n))covered++;
+            if(n!=edge.From && posts.Contains(n))
+            {
+                covered++;
+                // Taking this field protects the shoulder of a neighbouring
+                // occupied position. No report of enemy strength is required.
+                if(Map[n].Adjacent.Count(i=>side.Hostile(Controller(i).Tag))>=3)shields++;
+            }
         }
         bool rear=posts[edge.From].Any(u=>u!=group);
         bool onAxis=plan.Active && (plan.Path.FirstOrDefault()==edge.To || edge.To==plan.Goal);
-        return new(open,roads,covered,relief,sealedOff,rear,onAxis);
+        return new(open,roads,covered,relief,sealedOff,shields,rear,onAxis);
     }
 
     // A short step that secures an existing lodgement or closes an enemy
@@ -133,6 +139,10 @@ public sealed partial class Simulation
             if(!Sustained(group) && (p.Open>=2 || !liberation))return false;
             if(group.Org<(counter?.52:salient?.58:.38) || group.Strength<.29 || group.Usable<.35)return false;
         }
+        // Favor gains which widen a salient. An exposed single column
+        // needs another route back or a genuine operational reason to risk it.
+        if(p.Open>=3 && !urgent && !p.OnAxis && !p.Rear && p.Covered<2 && p.Shields==0)value-=7;
+        value+=Math.Min(2,p.Shields)*8;
         if(salient)value-=urgent?4:8;
         if(p.Open<=2 && p.Roads>=2)value+=4;
         if(thrust && p.OnAxis)value+=8;

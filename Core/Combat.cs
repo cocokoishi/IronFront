@@ -87,6 +87,7 @@ public sealed partial class Simulation
         {
             Capture(w,e,a,b,lead);
             Record(e,"taken",e.Prisoners>0?"守军退路被切断":e.Withdrawal>0?"守军撤出阵地":"占领目标地块");
+            if(!e.Landing)ReinforceGain(a,b,w.For(a.Tag),to);
             return;
         }
         int patience=lead.Stance=="cautious"?3:lead.Stance=="rapid"?9:6;

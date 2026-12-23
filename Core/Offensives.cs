@@ -127,6 +127,8 @@ public sealed partial class Simulation
             need-=u.Divisions;
             if(need<=0)break;
         }
+        bool here=columns.Any(u=>u.At==at);
+        if(need>0 || !here)FillAssembly(side,enemy,op,need,here);
     }
 
     private void Direction(War w,Country a,Country b,List<Edge> edges,double relative)
@@ -234,6 +236,8 @@ public sealed partial class Simulation
                 if(supply>=.35)HoldAssembly(a,b,plan,columns,need);
                 return;
             }
+            if(AI(a) && supply>=.44 && (ready<need || !present.ContainsKey(plan.Staging)))
+                FillAssembly(a,b,plan,need-ready,present.ContainsKey(plan.Staging));
             double amount=Math.Min(a.Fuel,a.Consumption*.22*Pulse);
             a.Fuel-=amount;plan.FuelCost+=amount;
             return;
