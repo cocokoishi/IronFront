@@ -75,6 +75,8 @@ public sealed partial class Simulation
             }
             throughput=branch*(r.Owner==c.Tag?1:.70+.25*recovery)*(c.Has("rails")?1.12:1);
         }
+        if(r.Depot>0 && parent!=BySea && _holder[id]==c && r.Rail>=3)
+            throughput+=14+1.7*r.Rail;
         double line=Math.Max(.01,throughput*(1-.73*r.Damage)*(1-.004*r.Resistance)*(c.Has("logistics")?1.10:1));
         return c.Columns.Count>0?line+RoadHandling(c,id,parent):line;
     }
@@ -260,6 +262,7 @@ public sealed partial class Simulation
         var r=R(id);
         int next=tree.Parent[id];
         string name=next==BySea?"海运接卸":next>0 && !tree.Depots.ContainsKey(id)?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
+        if(r.Depot>0 && next!=BySea && _holder[id]==c)name=next==0?"补给仓库":"中转仓库";
         return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next))
             {MotorCapacity=RoadHandling(c,id,next)};
     }

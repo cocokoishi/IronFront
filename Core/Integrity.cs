@@ -109,7 +109,7 @@ public sealed partial class Simulation
                 "部队命令");
         }
         foreach(var r in S.Regions)
-            Need(r.Rail is >=0 and <=10 && r.Fort is >=0 and <=10 && r.Industry>=0 && r.Arsenal>=0 &&
+            Need(r.Rail is >=0 and <=10 && r.Depot is 0 or 1 && r.Fort is >=0 and <=10 && r.Industry>=0 && r.Arsenal>=0 &&
                 double.IsFinite(r.MovedCivil) && double.IsFinite(r.MovedArms) && r.Airfield>=0 && r.Port>=0 && Fraction(r.Damage) && Fraction(r.Entrenchment) &&
                 r.Resistance is >=0 and <=100,"地块设施");
         var wars=new HashSet<int>();

@@ -87,7 +87,7 @@ public sealed partial class Desk
     {
         var p=Map[id];var r=Game.R(id);var c=Game.Controller(id);
         return new {id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
-            p.Longitude,p.Latitude,r.Rail,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
+            p.Longitude,p.Latitude,r.Rail,warehouse=r.Depot,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
             weather=Game.Weather(id),supply=Math.Round(Game.SupplyAt(c,id),3),depot=Game.Junction(c,id),
@@ -97,7 +97,7 @@ public sealed partial class Desk
     private Reply Province(int i)
     {
         var r=Game.R(i);var p=Map[i];
-        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
+        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
     private Reply ProgramsView(bool focus)
     {
@@ -135,7 +135,7 @@ public sealed partial class Desk
         var c=Me;
         return Reply.Yes($"建设产能 {Game.CivilCapacity(c):0.0} · 工程 {c.Building.Count} · 训练 {c.Recruits.Count}",new
         {
-            c.Factories,c.Mills,c.Yards,construction=Game.CivilCapacity(c),c.Building,c.Recruits,c.Production,
+            c.Factories,c.Mills,c.Yards,construction=Game.CivilCapacity(c),schedule=Game.ConstructionSchedule(c),c.Building,c.Recruits,c.Production,
             output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
             resources=Simulation.Raw.Select(x=>new {id=x,stock=c.Stock(x),supply=Simulation.Extraction(c,x),demand=Simulation.Demand(c,x)}),
             buildings=Simulation.Buildings.Values,templates=Simulation.Divisions

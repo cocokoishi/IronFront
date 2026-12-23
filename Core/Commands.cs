@@ -75,6 +75,12 @@ public sealed partial class Desk
                 case "design" or "draftdesign" or "retiretemplate" or "refit" or "designs":return DesignDesk(verb);
                 case "train" or "recruit":return Game.Enlist(Me,Key(1),Number(2,1,24,1),_args.Length>3?Loc(3):0);
                 case "production" or "factoryplan" or "dockyards":return FactoryDesk(verb);
+                case "warehouses":
+                    var proposals=Game.WarehouseOptions(Arg(1)==""?Me:NationAt(1));
+                    return Reply.Yes(proposals.Length==0?"当前没有急需扩建的仓库站点":string.Join("\n",proposals.Take(18).Select(p=>
+                        $"#{p.At} {p.Name} · 补轨 {p.RailNeeded} 级 · 负载 {p.Demand:0.#}/{p.Capacity:0.#} · "+
+                        $"折算 {p.CurrentKm:0} → {p.ProjectedKm:0} km"+(p.Exposed?" · 接敌":""))),proposals);
+                case "warehouse":return Game.BuildWarehouse(Me,Loc(1));
                 case "motorize":
                     if(Arg(2)!="")return Game.Dispatch(Me,Loc(1),Number(2,0,3));
                     var lift=Game.EstimateLift(Me,Loc(1));

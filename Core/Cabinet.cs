@@ -81,6 +81,7 @@ public sealed partial class Simulation
     {
         int parallel=Math.Clamp(1+(int)(CivilCapacity(c)/12),1,10);
         if(c.Building.Count>=parallel)return;
+        PlanWarehouse(c,parallel);
         ClearBottlenecks(c,parallel);
         int total=c.Factories+c.Mills;
         // Fixed-cost state programs should not turn tiny economies into great

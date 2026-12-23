@@ -68,6 +68,7 @@ public sealed partial class Simulation
                 case "arms":r.Arsenal=level;break;
                 case "civil":r.Industry=level;break;
                 case "rail":r.Rail=level;break;
+                case "depot":r.Depot=level;break;
                 case "fort":r.Fort=level;break;
                 case "refinery":r.Refinery=level;break;
                 case "radar":r.Radar=level;break;

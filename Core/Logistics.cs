@@ -91,6 +91,7 @@ public sealed partial class Simulation
     {
         bool convert=NeedsConversion(id,c);
         int work=convert?(c.Has("gauge")?59:106):33;
+        if(R(id).Depot>0)work=(work*3+3)/4;
         int repairs=(int)Math.Ceiling(R(id).Damage*(c.Has("repair")?56:88));
         return Math.Max(0,work+repairs-(D-R(id).LastChange));
     }
@@ -101,26 +102,34 @@ public sealed partial class Simulation
     public double DepotKm(Country c,int id)
     {
         var r=R(id);
-        if(Map[id].Tag==c.Tag || r.Control!=c.Tag || r.Rail<3 || Map[id].Value<4 ||
-            r.Damage>.48 || !Connected(c.Capital,id) || DepotDelay(c,id)>0)
+        if(r.Control!=c.Tag || r.Rail<3 || r.Damage>.48 ||
+            r.Depot==0 && (Map[id].Tag==c.Tag || Map[id].Value<4) ||
+            !YardConnection(c,id) || DepotDelay(c,id)>0)
             return double.PositiveInfinity;
+        return YardDistance(c,id,r.Rail,r.Depot>0);
+    }
+    private double YardDistance(Country c,int id,int level,bool depot)
+    {
+        var r=R(id);
         double trunk=Distance(c.Capital,id);
-        double traction=(c.Has("rails")?.32:.38)+Math.Max(0,5-r.Rail)*.033;
+        double traction=(c.Has("rails")?.32:.38)+Math.Max(0,5-level)*.033;
         double conversion=NeedsConversion(id,c)?c.Has("gauge")?42:115:0;
         double unloading=128+conversion+r.Damage*380+r.Resistance*5;
-        return unloading+trunk*traction;
+        double price=unloading+trunk*traction;
+        return depot?price*.72:price;
     }
 
     public sealed record Railhead(int At,string Location,int Rail,bool Linked,bool DifferentGauge,int Wait,double? Cost,string Status);
     public Railhead? Junction(Country c,int id)
     {
-        if(R(id).Control!=c.Tag || Map[id].Tag==c.Tag || Map[id].Value<4 || c.Capital==id)return null;
+        if(R(id).Control!=c.Tag || c.Capital==id ||
+            R(id).Depot==0 && (Map[id].Tag==c.Tag || Map[id].Value<4))return null;
         var region=R(id);
         double km=DepotKm(c,id);
-        bool link=Connected(c.Capital,id);
+        bool link=YardConnection(c,id);
         bool broad=NeedsConversion(id,c);
         int days=DepotDelay(c,id);
-        string status=!link?"干线中断":region.Rail<3?"铁路需达 3 级":region.Damage>.48?"设施待修":
+        string status=region.Rail<3?"铁路需达 3 级":region.Damage>.48?"设施待修":!link?"干线中断":
             days>0?(broad?"改轨":"整修")+$" · 约 {days} 天":$"转运中 · {km:0} km";
         return new(id,At(id),region.Rail,link,broad,days,double.IsFinite(km)?Math.Round(km):null,status);
     }
@@ -180,13 +189,13 @@ public sealed partial class Simulation
         {
             var p=Map[id];var r=R(id);
             bool source=p.Tag==c.Tag && (p.Value>=4 || r.Rail>=5) && !IsOverseas(c,id)
-                && Connected(c.Capital,id);
+                && YardConnection(c,id);
             if(id==c.Capital || source)
             {
                 double repairs=id==c.Capital?0:Math.Max(0,88-(D-r.LastChange))*(repairsKnown?7:12);
                 Consider(id,r.Damage*180+repairs);
             }
-            if(!source && id!=c.Capital && p.Value>=4 && r.Rail>=3)Consider(id,DepotKm(c,id));
+            if(!source && id!=c.Capital && (p.Value>=4 || r.Depot>0) && r.Rail>=3)Consider(id,DepotKm(c,id));
             if(!source && id!=c.Capital && p.Port && r.Port>0 && c.Convoys>3 && c.SeaAccess>.12)
             {
                 double crossing=Distance(c.Capital,id);

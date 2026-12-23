@@ -9,6 +9,7 @@ public sealed partial class Simulation
         new("civil","民用工厂",3100,8,"增加建设能力和进口额度"),
         new("arms","军工厂",2240,10,"按当前比例生产装备"),
         new("rail","铁路",820,10,"提高本地与过境补给"),
+        new("depot","补给仓库",1280,1,"增加装卸能力。铁路 3 级且接通总仓后可发货"),
         new("fort","陆上要塞",990,10,"提高防御，阻滞敌军"),
         new("refinery","炼油厂",2640,5,"每日增加燃料，合成橡胶需要技术"),
         new("airfield","空军基地",890,10,"延长空中任务的有效航程"),
@@ -24,10 +25,10 @@ public sealed partial class Simulation
     };
 
     public static int Level(Region r,string kind) => kind switch {
-        "civil"=>r.Industry,"arms"=>r.Arsenal,"rail"=>r.Rail,"fort"=>r.Fort,"refinery"=>r.Refinery,
+        "civil"=>r.Industry,"arms"=>r.Arsenal,"rail"=>r.Rail,"depot"=>r.Depot,"fort"=>r.Fort,"refinery"=>r.Refinery,
         "port"=>r.Port,"airfield"=>r.Airfield,"radar"=>r.Radar,"aa"=>r.Flak,"repair"=>0,_=>0 };
 
-    public Result Construct(Country c,string kind,int at,int count=1)
+    public Result CanBuild(Country c,string kind,int at,int count=1)
     {
         if(!Buildings.TryGetValue(kind,out var spec))return Result.No("工程类型错误");
         if(at<=0 || at>=Map.Length || R(at).Control!=c.Tag) return Result.No("需要控制该地块");
@@ -37,6 +38,13 @@ public sealed partial class Simulation
         if(kind=="repair" && R(at).Damage<.02)return Result.No("该地没有显著损坏");
         if(Level(R(at),kind)+c.Building.Count(p=>p.Kind==kind && p.At==at)+count>spec.Max)
             return Result.No("当地可用建设槽不足");
+        return Result.Yes("可开工");
+    }
+    public Result Construct(Country c,string kind,int at,int count=1)
+    {
+        var allowed=CanBuild(c,kind,at,count);
+        if(!allowed.Ok)return allowed;
+        var spec=Buildings[kind];
         for(int j=0;j<count;j++) c.Building.Add(new Build{At=at,Kind=kind});
         return Result.Yes($"{At(at)} · {spec.Name} ×{count} 已加入建设队列");
     }
@@ -127,6 +135,7 @@ public sealed partial class Simulation
                 case "civil": r.Industry++;break;
                 case "fort":r.Fort=Math.Min(10,r.Fort+1);break;
                 case "rail":r.Rail=Math.Min(10,r.Rail+1);break;
+                case "depot":r.Depot=1;break;
                 case "port":r.Port++;break;
                 case "airfield":r.Airfield++;break;
                 case "refinery":r.Refinery++;break;
@@ -135,8 +144,9 @@ public sealed partial class Simulation
                 case "repair":r.Damage=0;break;
             }
             c.Building.RemoveAt(i);
+            if(job.Kind is "rail" or "repair" or "depot" or "port")InvalidateFreight(c);
             if(c.Tag==S.Player)
-                Report(job.Kind switch {"civil" or "arms" or "refinery"=>"factory","rail" or "repair"=>"rail",_=>"fort"},
+                Report(job.Kind switch {"civil" or "arms" or "refinery"=>"factory","rail" or "depot" or "repair"=>"rail",_=>"fort"},
                     c.Tag,at:job.At,note:$"{Buildings[job.Kind].Name}工程已交付。");
             S.Revision++;
             UpdateIndustry(c);

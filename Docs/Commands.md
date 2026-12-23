@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 252 条共享命令和 173 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 254 条共享命令和 175 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -73,6 +73,8 @@
 | `dockyards [运输船百分比]` | 查看船坞产量或在运输船与军舰之间分配船坞 | `dockyards 60` | `shipbuilding` |
 | `motorize 地块 [连数]` | 试算运力，派出 1 至 3 个运输连，每连扣 120 辆卡车，0 为召回 | `motorize 柏林 1` | `haul` |
 | `truckfleet [TAG]` | 查看增援车站、车况、到达时间与燃料负担 | `truckfleet GER` | `motorposts` |
+| `warehouse 地块` | 建设补给仓库并自动补齐缺少的铁路等级 | `warehouse 2108` | `supplyhub` |
+| `warehouses [TAG]` | 按线路拥堵与可缩短的运输距离推荐仓库位置 | `warehouses GER` | `depotplans` |
 | `build 类型 地块 [数目]` | 在本国控制的地块安排工程 | `build rail 天津 2` | `construct` |
 | `cancel 类别 编号` | 取消 train、build、research、deal 或 justify | `cancel build 1` |  |
 | `prioritize 序号` | 将施工队列中的项目移到队首 | `prioritize 2` |  |

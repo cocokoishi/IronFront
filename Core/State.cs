@@ -42,7 +42,7 @@ public sealed class GameState
 public sealed class Region
 {
     public string Owner = "", Control = "";
-    public int Rail, Fort, Industry, Arsenal, Port, Airfield, Refinery, Radar, Flak, LastChange = -300;
+    public int Rail, Depot, Fort, Industry, Arsenal, Port, Airfield, Refinery, Radar, Flak, LastChange = -300;
     public double Damage, Resistance, Entrenchment;
     public double MovedArms,MovedCivil;
 }
