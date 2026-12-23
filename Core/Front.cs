@@ -146,6 +146,19 @@ public sealed partial class Simulation
 
     private static double UnitWeight(Army a) => a.Divisions*a.Strength*(.27+.73*a.Usable)*(.53+.47*a.Org)*
         (.89+.23*a.Experience)*(a.Type switch {"armor"=>1.36,"motor"=>1.13,"militia"=>.64,"marines"=>1.07,_=>1});
+    // An estimate of local combat weight, in fit infantry divisions. A
+    // tank waiting at a depot cannot spearhead the assault. Count vehicles
+    // actually issued to a crew, and discount mobile formations without fuel.
+    public static double FieldWeight(Country c,Army u)
+    {
+        if(u.Afloat)return 0;
+        double fuel=FuelReadiness(c,14);
+        double armor=Limit(u.Needs.Tanks*Math.Min(u.Strength,u.ArmorFleet)/(172*Math.Max(.15,u.Strength)));
+        double motor=Limit(u.Needs.Trucks*Math.Min(u.Strength,u.MotorPool)/(335*Math.Max(.15,u.Strength)));
+        double mobility=1+(.18+(c.Has("medium")?.18:0))*armor*fuel-
+            (1-fuel)*(.37*armor+.21*motor);
+        return UnitWeight(u)*mobility*(.62+.38*u.Supply);
+    }
     private double Effective(Country c, Country opponent,War w, List<Edge> edges)
     {
         double operational=0;int groups=0;
@@ -154,19 +167,15 @@ public sealed partial class Simulation
             if(a.Afloat || a.Theatre!=opponent.Tag)continue;
             double distance=edges.Count==0?0:edges.Min(e=>Distance(a.At,e.From));
             double local=edges.Count==0?1:Limit(1-distance/4400,.34,1);
-            operational+=UnitWeight(a)*local;
+            operational+=FieldWeight(c,a)*local;
             groups++;
         }
         if(groups==0)operational=.46;
         operational=Math.Min(operational*(1-c.SecurityFraction),BeachCapacity(c,edges));
         double uncommitted=c.Divisions>0?c.Reserves/(c.Divisions*14000):0;
-        double kit=.74+.26*Limit(c.Guns/Math.Max(500,c.Divisions*125));
-        double armor=Limit(c.Tanks/Math.Max(20,c.Divisions*86));
-        double fuel=FuelReadiness(c,20);
         double tech=1+(c.Has("infantry")?.1:0)+(c.Has("artillery")?.11:0)+(c.Has("automatic")?.11:0);
         double skill=(.35+.84*c.Training)*(.55+.55*c.Readiness)*(.79+.0027*c.Support);
         double warWear=1-c.Fatigue*.0045;
-        double motor=1+armor*(.11+(c.Has("medium")?.16:0))*fuel;
         int elapsed=D-w.Start;
         bool inHome=edges.Any(e=>Map[e.From].Tag==c.Tag);
         double reorganization=1;
@@ -187,7 +196,7 @@ public sealed partial class Simulation
         if(isolated)reorganization*=c.WartimeSeat>0?.97:c.Doctrine=="纵深"?.93:.81;
         if(c.Doctrine=="纵深" && inHome)reorganization*=1+Limit(elapsed/500.0)*Limit(uncommitted)*.18;
         double attackPlan=c.Tag==w.A?1+w.Surprise*Limit(1-elapsed/135.0):1;
-        return Math.Max(.32,operational*tech*kit*skill*motor*warWear*attackPlan*reorganization);
+        return Math.Max(.32,operational*tech*skill*warWear*attackPlan*reorganization);
     }
     private double AttackFactor(Country a,Country b)
     {
@@ -297,14 +306,14 @@ public sealed partial class Simulation
         {
             foreach(var u in defenders.Armies)
                 if(!u.Afloat && u.Org>.06 && Controller(u.At)==b)
-                    guards[u.At]=guards.GetValueOrDefault(u.At)+UnitWeight(u)*(.8+.2*u.Supply)*(1+.28*u.Dig);
+                    guards[u.At]=guards.GetValueOrDefault(u.At)+FieldWeight(defenders,u)*(1+.28*u.Dig);
         }
         Screen(b);
         foreach(string other in a.Rivals)
             if(other!=b.Tag && Allies(C(other),b))Screen(C(other));
         var power=new Dictionary<int,double>();
         foreach(var stack in available)
-            power[stack.Key]=stack.Sum(UnitWeight);
+            power[stack.Key]=stack.Sum(u=>FieldWeight(a,u));
         foreach(var e in edges)
         {
             if(!available.Contains(e.From) || !HostileBase(a,b,e.From) ||
@@ -314,7 +323,7 @@ public sealed partial class Simulation
                 ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && u.Route.Count==0);
             bool selected=chosen!=null;
             var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(u=>
-                UnitWeight(u)*(.34+.66*u.Supply)*(.55+.45*u.Org));
+                FieldWeight(a,u)*(.62+.38*u.Supply)*(.55+.45*u.Org));
             if(group==null || !MayLead(a,group,b,e.To))continue;
             var p=Map[e.To];
             bool liberation=p.Tag==a.Tag || R(e.To).Owner==a.Tag;
@@ -361,7 +370,7 @@ public sealed partial class Simulation
                     !(e.To==goal && flanks>=3 && hold==0))continue;
             }
             double score=value+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
-                SupplyAt(a,e.From)*4+Range(0,1.7)+approach*10;
+                group.Supply*4+Range(0,1.7)+approach*10;
             score+=Math.Min(2.5,odds)*1.6+Math.Min(3,directions)*1.55;
             if(theirs>0 && odds<1)score-=5;
             if(flanks>=3 && liberation)score+=6;

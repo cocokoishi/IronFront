@@ -8,14 +8,19 @@ internal static class ForceTest
         var game=new Simulation(448,"GER");
         var desk=new Desk(game);var c=game.Player!;
         double before=Simulation.Burn(c);
-        c.Tanks+=90000;c.Trucks+=450000;
-        check(before==Simulation.Burn(c),"A depot of unissued vehicles creates no fuel bill");
         var armor=c.Armies.First(u=>u.Type=="armor");
+        var weight=Simulation.FieldWeight(c,armor);
+        c.Tanks+=90000;c.Trucks+=450000;
+        check(weight==Simulation.FieldWeight(c,armor),
+            "Unissued vehicles do not inflate the staff estimate of a fighting unit");
+        check(before==Simulation.Burn(c),"A depot of unissued vehicles creates no fuel bill");
         double idle=Simulation.FuelUse(c).Ground;
         armor.To=Map[armor.At].Adjacent[0];
         var moving=Simulation.FuelUse(c);
         armor.ArmorFleet=0;
         var dismounted=Simulation.FuelUse(c);
+        check(Simulation.FieldWeight(c,armor)<weight*.72,
+            "An armored corps missing its fighting vehicles loses priority despite full depots");
         check(moving.Ground>idle && dismounted.Ground<moving.Ground &&
             dismounted.Tanks<moving.Tanks && moving.Air==dismounted.Air && moving.Fleet==dismounted.Fleet,
             "Only assigned, crewed vehicles burn fuel, and a moving tank corps costs more than a stationary one");
@@ -42,7 +47,10 @@ internal static class ForceTest
         check(desk.Run("forceplan USA").Ok && desk.Run("fueluse").Ok && status==game.Serialize(),
             "Staff and fuel reports have no effect on the war, inventory or RNG");
         int plenty=game.ForcePlan(c).Arms.Single(x=>x.Kind=="armor").Goal;
+        var ready=Simulation.FieldWeight(c,armor);
         c.Fuel=0;c.FuelFulfilled=0;
+        check(Simulation.FieldWeight(c,armor)<ready*.7,
+            "Fuel shortages degrade a mobile column before it is chosen to lead an assault");
         check(plenty>game.ForcePlan(c).Arms.Single(x=>x.Kind=="armor").Goal,
             "A field army short of fuel plans fewer tank divisions");
         us.Reserves=12;
