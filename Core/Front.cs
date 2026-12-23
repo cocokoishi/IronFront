@@ -59,7 +59,7 @@ public sealed partial class Simulation
                 if(u.Afloat || u.Retreat!=null)continue;
                 var host=_holder[u.At];
                 if(host==visitor || !SharesDefence(visitor,host,c) || !Contact(c,host))continue;
-                if(!Map[u.At].Adjacent.Any(n=>_holder[n]==c))continue;
+                if(!Map[u.At].Adjacent.Any(n=>_holder[n]==c) || !InSight(c,visitor,u.At))continue;
                 visiting[host.Tag]=visiting.GetValueOrDefault(host.Tag)+u.Divisions;
                 hosted.Add(visitor.Tag);
             }

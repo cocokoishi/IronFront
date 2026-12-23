@@ -49,8 +49,13 @@ public sealed partial class Simulation
             {
                 if(sent.Theatre!=tag || sent.Afloat || sent.Withdrawing(D) || available.Contains(sent))continue;
                 int destination=sent.Route.LastOrDefault(sent.At);
+                // A corps being relieved still eats from the same railway.
+                // Count arriving, resting and second-line troops until they
+                // actually leave this theatre, not just front-line sentries.
                 if(Map[destination].Adjacent.Any(i=>Controller(i).Tag==tag) ||
-                    sent.Duty=="reserve" && Distance(destination,at)<185)gap-=sent.Divisions;
+                    Distance(destination,at)<430 && sent.Duty is not ("guard" or "bunker") ||
+                    !Connected(side.Capital,destination) && sent.Duty is "recover" or "reserve" or "relief")
+                    gap-=sent.Divisions;
             }
             if(gap<=0)continue;
             double Cost(Army u)=>Distance(u.At,at)*(Mobile(u)?.78:1)+
@@ -66,7 +71,7 @@ public sealed partial class Simulation
             if(called.Contains(u))continue;
             // Preserve existing staging orders for the other borders when
             // a temporary threat has suspended the cabinet's war proposal.
-            if(u.Theatre!="" && !demand.ContainsKey(u.Theatre) || InTransit(u))continue;
+            if(InTransit(u) || u.Theatre!="" && !demand.ContainsKey(u.Theatre) && !side.Hostile(u.Theatre))continue;
             StandDown(side,u);
         }
         free.RemoveAll(u=>!called.Contains(u));
@@ -116,7 +121,7 @@ public sealed partial class Simulation
         {CancelPost(u);return false;}
         bool pending=u.At==u.Post || u.Route.LastOrDefault()==u.Post;
         bool holding=u.Duty=="reserve" && u.Theatre=="" && c.AtWar && c.VictoryLoss<.06 &&
-            !Map[u.At].Adjacent.Any(i=>c.Hostile(R(i).Control));
+            (InTransit(u) || !Map[u.At].Adjacent.Any(i=>c.Hostile(R(i).Control)));
         bool mission=u.Duty=="mission" && HasStation(c,Controller(u.Post));
         bool bunker=u.Duty=="bunker" && u.Theatre!="" && AlertAtFrontier(c,C(u.Theatre)) && c.VictoryLoss<.32 && c.Besieged==0;
         if(u.Order=="auto" && (u.Duty=="bunker"?bunker:c.Hostile(u.Theatre) || mission || holding) && Friendly(c,u.Post) && pending && u.Until>=D)

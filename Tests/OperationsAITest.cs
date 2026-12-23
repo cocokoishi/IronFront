@@ -90,6 +90,21 @@ internal static class OperationsAITest
         var priority=Simulation.Deserialize(game.Serialize());
         priority.C(own.Tag).Priority=opponent.Capital;
         int Sent(Simulation g)=>g.C(own.Tag).Armies.Where(u=>u.Order=="auto" && u.Theatre=="GRE").Sum(u=>u.Divisions);
+        var crowded=Simulation.Deserialize(game.Serialize());var deployed=crowded.C("GER");
+        int frontier=crowded.Lands("BUL").First(i=>Map[i].Adjacent.Any(j=>crowded.Controller(j).Tag=="GRE"));
+        foreach(var u in deployed.Armies.Where(u=>u.Order=="auto").ToArray())
+        {
+            if(!crowded.MoveNow(deployed,u,frontier).Ok || !crowded.Direct(deployed,u.Id,"auto").Ok)
+                throw new InvalidOperationException("Unable to stage the foreign screen");
+            u.Supply=u.Org=1;
+        }
+        crowded.Advance(4);
+        check(deployed.Armies.Any(u=>u.At==frontier && u.Theatre=="" && u.Duty=="reserve" &&
+                u.Route.Count>0 && crowded.Controller(u.Route[^1])==deployed) &&
+            deployed.Armies.Any(u=>u.At==frontier && u.Route.Count==0 && u.Theatre=="GRE") &&
+            deployed.Divisions==roster,
+            "Surplus corps return along a real road while a stationary screen still covers the departure field");
+        crowded.Validate();
         game.Advance(4);priority.Advance(4);
         check(Sent(game)>0 && Sent(game)<roster*.7 && Sent(priority)>Sent(game) &&
             own.Armies.Any(u=>u.Route.Count>0 && game.Controller(u.Route[^1])==host) &&

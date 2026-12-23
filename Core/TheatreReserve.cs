@@ -17,7 +17,8 @@ public sealed partial class Simulation
         if(!AI(side) || home || side.Divisions<32 || side.VictoryLoss>=.06 ||
             Distance(side.Capital,center)<500 || edges.Any(e=>R(e.To).Owner==side.Tag && !IsOverseas(side,e.To)))
             return 0;
-        bool landing=double.IsFinite(lift);
+        bool landing=double.IsFinite(lift) || edges.All(e=>Map[e.To].Tag!=enemy.Tag &&
+            !Connected(enemy.Capital,e.To));
         int width=edges.Select(e=>e.From).Distinct().Count();
         double estimate=StaffEstimate(side,enemy).Divisions.Estimate;
         if(!landing && (enemy.Def.GreatPower || estimate>=side.Divisions*.62))return 0;
@@ -25,10 +26,21 @@ public sealed partial class Simulation
         int seen=0;
         foreach(var u in enemy.Armies)
             if(!u.Afloat && u.Retreat==null && line.Contains(u.At) && InSight(side,enemy,u.At))seen+=u.Divisions;
-        double threat=Math.Max(seen,Math.Min(estimate,landing?3+lift:6+width*2.15))+visitors;
-        double screen=3+Math.Min(1.45*width,threat+.45*width);
-        double allowance=Math.Min(6+width*3.65,screen+threat*1.48);
-        return (int)Math.Ceiling(Math.Max(allowance,5+(seen+visitors)*1.28));
+        // A common front needs one screen. Count only friendly troops
+        // actually present, leaving their uncommitted forces out of the bill.
+        var posts=edges.Select(e=>e.From).ToHashSet();
+        double partners=0;
+        foreach(var partner in CoBelligerents(side,enemy))
+            foreach(var unit in partner.Armies)
+                if(posts.Contains(unit.At) && StandingGuard(unit))
+                    partners+=Math.Min(unit.Divisions,FieldWeight(partner,unit));
+        double threat=Math.Max(seen,Math.Min(estimate,landing?3+Math.Min(lift,width*2.1):6+width*2.15))+visitors;
+        double screen=3+Math.Min(1.3*width,threat+.4*width);
+        double delivery=posts.Average(i=>SupplyAt(side,i));
+        double liftFactor=Limit(.54+delivery*.72,.64,1);
+        double allowance=Math.Min(6+width*3.45,screen+threat*1.42)*liftFactor;
+        double hold=Math.Max(3,Math.Min(width,threat)+2);
+        return (int)Math.Ceiling(Math.Max(hold,Math.Max(allowance,4+(seen+visitors)*1.12)-partners*.71));
     }
 
     // Allocate the forces left after guards, reserves and explicit orders.
@@ -61,10 +73,16 @@ public sealed partial class Simulation
     {
         if(u.Host!="" || u.FieldPlan>0 || u.Order!="auto" || InTransit(u) ||
             InAction(u.Id) || Pinned(u.At) || u.Regrouping(D))return;
-        // Never strip a contact. A surplus column behind a distant line can
-        // physically march back to a supplied railhead on the home network.
-        if(Map[u.At].Adjacent.Any(i=>side.Hostile(R(i).Control)))return;
-        if(!Connected(u.At,side.Capital) && Distance(u.At,side.Capital)>450)
+        // Only a stationary screen can release the second echelon. Recheck
+        // after every order: two departing columns cannot cover each other.
+        int adjacent=Map[u.At].Adjacent.Count(i=>side.Hostile(R(i).Control));
+        if(adjacent>0)
+        {
+            int cover=side.Armies.Where(v=>v!=u && v.At==u.At && StandingGuard(v) &&
+                v.Supply>.31 && v.Org>.32).Sum(v=>v.Divisions);
+            if(cover<Math.Clamp(1+adjacent,2,5))return;
+        }
+        if((Map[u.At].Tag!=side.Tag || !Connected(u.At,side.Capital)) && Distance(u.At,side.Capital)>450)
         {
             var yard=Lands(side.Tag).Where(i=>Map[i].IsHub && Connected(i,side.Capital) &&
                     R(i).Rail>=3 && R(i).Damage<.4 && !Pinned(i) &&
@@ -73,6 +91,7 @@ public sealed partial class Simulation
                     Math.Min(5,R(i).Rail)*16+side.Armies.Count(a=>a.Route.LastOrDefault(a.At)==i)*65);
             if(yard>0 && PostUnit(side,u,"",yard,"reserve",60))return;
         }
+        if(adjacent>0)return;
         PostUnit(side,u,"",u.At,"reserve",DeploymentInterval-1);
     }
 }
