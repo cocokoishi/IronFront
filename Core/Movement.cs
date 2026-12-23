@@ -13,6 +13,8 @@ public sealed partial class Simulation
     private readonly double[] _roadDistance=new double[Map.Length];
     private readonly int[] _trail=new int[Map.Length];
     private readonly HashSet<int> _departures=[];
+    private readonly bool[] _marchAccess=new bool[Nations.Count];
+    private readonly List<int> _openPiers=[];
 
     // Dijkstra costs are in equivalent road kilometres and include transshipment
     // at a friendly port. Enemy territory may only be the last step of an order.
@@ -27,7 +29,15 @@ public sealed partial class Simulation
         var queue=_marchQueue;queue.Clear();
         queue.Enqueue(from,0);
         costs[from]=0;
-        var departures=_departures;departures.Clear();
+        var departures=_departures;departures.Clear();_openPiers.Clear();
+        foreach(var contact in S.Countries.Values)_marchAccess[contact.Index]=Allies(c,contact);
+        foreach(var deal in S.Agreements)
+        {
+            if(deal.Kind!="access")continue;
+            if(deal.A==c.Tag)_marchAccess[C(deal.B).Index]=true;
+            else if(deal.B==c.Tag)_marchAccess[C(deal.A).Index]=true;
+        }
+        bool invasion=attack && c.Hostile(R(to).Control);
         while(queue.TryDequeue(out int i,out double price))
         {
             if(price>costs[i])continue;
@@ -35,8 +45,8 @@ public sealed partial class Simulation
             foreach(var road in Roads[i])
             {
                 int next=road.To;
-                if(costs[next]<=price || next!=to && !Friendly(c,next))continue;
-                if(next==to && attack && c.Hostile(R(to).Control) && !HostileBase(c,_holder[to],i))continue;
+                if(costs[next]<=price || next!=to && !_marchAccess[_holder[next].Index])continue;
+                if(next==to && invasion && !HostileBase(c,_holder[to],i))continue;
                 double cost=price+RoadCost(road);
                 if(cost>=costs[next])continue;
                 costs[next]=cost;
@@ -44,12 +54,15 @@ public sealed partial class Simulation
                 queue.Enqueue(next,cost);
             }
             if(!embark || !Map[i].Port || R(i).Port<=0 || c.Convoys<2 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
-            foreach(var p in Ports)
+            if(departures.Count==1)
+                foreach(var p in Ports)
+                    if(R(p.Id).Port>0 && _marchAccess[_holder[p.Id].Index])_openPiers.Add(p.Id);
+            foreach(int port in _openPiers)
             {
-                if(p.Id==i || R(p.Id).Port<=0 || !Friendly(c,p.Id))continue;
-                double cost=price+SailingKm(c,i,p.Id)*.21+380;
-                if(cost>=costs[p.Id])continue;
-                costs[p.Id]=cost;prev[p.Id]=i;queue.Enqueue(p.Id,cost);
+                if(costs[port]<=price+380)continue;
+                double cost=price+SailingKm(c,i,port)*.21+380;
+                if(cost>=costs[port])continue;
+                costs[port]=cost;prev[port]=i;queue.Enqueue(port,cost);
             }
         }
         if(prev[to]==0)return [];

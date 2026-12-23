@@ -214,7 +214,7 @@ public sealed partial class Simulation
             foreach(var link in Roads[id])
             {
                 int j=link.To;
-                if(km[j]<=price || !_access[_holder[j].Index])continue;
+                if(km[j]<=price+link.Base*.56 || !_access[_holder[j].Index])continue;
                 // All incoming arcs share the same rail, damage and gauge
                 // adjustment. Build it once on first visit in this search.
                 double total=price+SupplyCost(c,link,serial,gauge);

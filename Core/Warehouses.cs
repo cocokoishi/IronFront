@@ -11,6 +11,7 @@ public sealed partial class Simulation
 
     private sealed record Trunk(int Day,int Revision,int Capital,HashSet<int> Connected);
     private readonly Dictionary<string,Trunk> _trunkLines=[];
+    private readonly Queue<int> _trunkQueue=new();
     private bool YardConnection(Country c,int id)
     {
         if(!Connected(c.Capital,id))return false;
@@ -18,8 +19,8 @@ public sealed partial class Simulation
         if(!_trunkLines.TryGetValue(c.Tag,out var trunk) || trunk.Day!=D ||
             trunk.Revision!=S.Revision || trunk.Capital!=c.Capital)
         {
-            var reach=new HashSet<int>{c.Capital};
-            var open=new Queue<int>();
+            var reach=trunk?.Connected??[];reach.Clear();reach.Add(c.Capital);
+            var open=_trunkQueue;open.Clear();
             open.Enqueue(c.Capital);
             while(open.TryDequeue(out int at))
                 foreach(int next in Map[at].Adjacent)

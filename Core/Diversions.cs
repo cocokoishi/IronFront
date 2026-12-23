@@ -109,7 +109,7 @@ public sealed partial class Simulation
                 foreach(var link in Roads[here])
                 {
                     int there=link.To;
-                    if(_quote[there]<=toll || !double.IsFinite(km[there]))continue;
+                    if(_quote[there]<=toll+link.Base*.56 || !double.IsFinite(km[there]))continue;
                     double arc=SupplyCost(c,link,serial,gauge);
                     double total=toll+arc+_delay[there];
                     if(total>=_quote[there])continue;
