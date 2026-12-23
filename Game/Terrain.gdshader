@@ -11,7 +11,7 @@ uniform sampler2D farmland : filter_linear_mipmap, repeat_enable;
 uniform bool in_motion=false;
 uniform float magnification = 1.0;
 uniform float selected = -1.0;
-uniform float season = 0.0;
+uniform vec2 season=vec2(0.);
 uniform int map_style = 0;
 uniform vec2 map_size = vec2(8192.0,4608.0);
 
@@ -119,6 +119,8 @@ void fragment(){
         // levels. No camera switch changes the character of the surface.
         float closeup=.66*smoothstep(1.05,6.75,magnification)+.34*smoothstep(3.72,10.7,magnification);
         bool landscape=map_style==0 || map_style==1;
+        vec4 condition=landscape?plane(id,3):vec4(0.);
+        float winter=pixel.y<2688.?season.x:season.y;
         float detail_level=map_style==1?smoothstep(.48,3.4,magnification):.34*fine+.66*closeup;
         float grain=0.;
         vec3 land=mix(vec3(.289,.369,.274),vec3(.544,.539,.383),smoothstep(.06,.64,aridity));
@@ -139,13 +141,20 @@ void fragment(){
             grain=((dot(crop,vec3(.36,.53,.11))-.422)*.62+scrub*.45)*detail_level;
             land=mix(land,crop*vec3(.975,1.086,1.21),soil*.54*detail_level);
             vec3 forest=vec3(.188,.267,.196)+brush*.27;
-            land=mix(land,forest,(1.-smoothstep(-.08,.045,scrub))*.67*(1.-arid)*detail_level);
+            float tree_cover=(1.-smoothstep(-.08,.045,scrub))*.63;
+            tree_cover=mix(tree_cover,.85,condition.r*.52);
+            land=mix(land,forest,tree_cover*(1.-arid)*detail_level);
+            land=mix(land,vec3(.686,.576,.424)+grain*.19,condition.a*.43*detail_level);
             land+=grain*.233;
         }
         land=mix(land,vec3(.496,.464,.401)+grain*.37,stone);
         land=mix(land,vec3(.851,.856,.807),smoothstep(.53,.91,COLOR.g));
         float sunlight=clamp(shade,-.391,.413);
-        float frost=smoothstep(.095,.59,cold)*season;
+        // Wet fields darken while exposed ridges keep the snow. Use the
+        // same local weather as the battle report in either hemisphere.
+        float snow=condition.b*detail_level*(.26+.17*stone+.14*smoothstep(-.08,.14,grain));
+        float frost=max(snow,smoothstep(.095,.59,cold)*winter);
+        land*=1.-condition.g*detail_level*.136;
         if(map_style==1){
             result=mix(land,country_ink(paint.rgb),.042);
             result=mix(result,vec3(.818,.846,.831)+grain*.25,frost*.82);
@@ -161,6 +170,7 @@ void fragment(){
             }
             result=mix(local_ink,vec3(.827,.86,.858)+grain*.21,frost*(.078+.403*closeup));
             result*=1.+sunlight*relief;
+            result*=1.-condition.g*closeup*.057;
             result+=noise*.023+(aridity-.48)*.014;
             if(detail.a>.6){
                 float stripe=smoothstep(.31,.47,abs(fract((pixel.x+pixel.y)*.115)-.5));

@@ -12,6 +12,44 @@ public sealed partial class FieldStage
     private static bool Seen(Simulation sim,Engagement battle)=>sim.Player is not {} who || !sim.S.Fog ||
         battle.Involves(who.Tag) || sim.InSight(who,sim.C(battle.Defender),battle.To) ||
         sim.InSight(who,sim.C(battle.Attacker),battle.From);
+    private readonly ArrayMesh _flakes=ModelBuilder.Puff("eff3e2a8"),_rain=ModelBuilder.Shower();
+    // A world-aligned lattice supplies repeatable positions without touching
+    // campaign randomness. Snow and rain are drawn only over the actual cells
+    // experiencing cold or wet weather. Never repaint the terrain for these.
+    private void FieldWeather(Simulation sim)
+    {
+        if(_map.Mode is not (0 or 1 or 5) || _map.Zoom<6 || _quality==0 || _travel)return;
+        const float step=13.4f;
+        int left=(int)Math.Floor(_map.Center.X/step)-10,top=(int)Math.Floor(_map.Center.Y/step)-9;
+        float fade=Mathf.SmoothStep(6,9.6f,_map.Zoom);
+        for(int z=top;z<top+19;z++)
+        for(int x=left;x<left+21;x++)
+        {
+            // Map indices are small enough for an integer hash in this grid.
+            uint seed=unchecked((uint)(x*62431+z*101111));
+            seed=unchecked((seed^(seed>>13))*2654435761u);
+            float phase=(seed>>16)/65536f;
+            var origin=new Vector2(x+(seed&255)/256f,z+((seed>>8)&255)/256f)*step;
+            if(Math.Abs(origin.X-_map.Center.X)*_map.Zoom>1320 ||
+                Math.Abs(origin.Y-_map.Center.Y)*_map.Zoom>1270)continue;
+            int tile=_map.Id((int)origin.X,(int)origin.Y);
+            if(tile==0)continue;
+            var condition=sim.Weather(tile);
+            bool cold=condition=="严寒";
+            if(!cold && condition is not ("季风" or "阴雨"))continue;
+            if(_map.Software && !cold && condition=="阴雨" && (seed&1)!=0)continue;
+            float u=Cycle(phase+_time*(cold?.253f:1.42f));
+            var drift=cold?new Vector2(u*4.12f,.83f*Mathf.Sin(phase*27+u*7)):new Vector2(2.37f*u,.53f*u);
+            var point=OnGround(origin+drift,.21f+(1-u)*13.2f);
+            if(!Window.HasPoint(_map.Project(point.X,point.Z,point.Y)))continue;
+            float envelope=fade*Mathf.SmoothStep(0,.13f,Math.Min(u,1-u));
+            if(cold)
+                Show(_flakes,Place(point,(.084f+.052f*phase)*envelope,u*3));
+            else
+                Show(_rain,Place(point,(.81f+.25f*phase)*envelope));
+        }
+    }
+
     private void FireAndIndustry(Simulation sim)
     {
         foreach(var battle in sim.S.Battles)
@@ -42,6 +80,7 @@ public sealed partial class FieldStage
             var point=At(strike.At);
             if(InView(point))SmokeAt(point,strike.At,2,.69f);
         }
+        FieldWeather(sim);
         if(_map.Zoom<1.5f)return;
         int chimneys=0;
         foreach(var (id,origin) in _map.Smokestacks)

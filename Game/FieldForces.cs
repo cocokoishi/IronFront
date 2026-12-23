@@ -155,7 +155,7 @@ public sealed partial class FieldStage
         scale*=1-density*(battle!=null?.08f:group.Moving?.11f:.24f);
         int target=battle!=null?(a.At==battle.To?battle.From:battle.To):pursuer?chase.Exit:group.Moving?a.To:0;
         var objective=pursuer?chase.Target:battle is {Landing:false}?
-            LinePost(target,a.At):target>0?Berth(target):pos;
+            LinePost(target,a.At==battle.To?battle.To:battle.From):target>0?Berth(target):pos;
         float angle=target==0?.41f*Mathf.Sin(phase)+.12f:-(objective-pos).Angle();
         float distance=objective.DistanceTo(pos);
         bool fire=distance is >2.1f and <152 && (pursuer && chase.Caught ||

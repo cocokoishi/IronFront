@@ -6,10 +6,12 @@ namespace IronFront.Game;
 
 internal sealed partial class ModelBuilder
 {
+    private bool _frost;
     // Y is vertical. A roof is formed by a ridge and two end slopes.
     private void Roof(float x,float y,float z,float sx,float height,float sz,string tone,float hip=.11f)
     {
         var ink=Paint(tone);
+        if(_frost)ink=ink.Lerp(new Color("c9cdbf"),.39f);
         float w=sx*.5f,d=sz*.5f,run=w*(1-hip);
         Vector3 a=new(x-w,y,z-d),b=new(x+w,y,z-d),c=new(x+w,y,z+d),e=new(x-w,y,z+d);
         Vector3 m=new(x-run,y+height,z),n=new(x+run,y+height,z);
@@ -185,9 +187,9 @@ internal sealed partial class ModelBuilder
         return id>0 && (id==p.Id || Map[id].Hub==p.Id);
     }
 
-    public static (ArrayMesh? Mesh,Vector3? Plume) Settlement(WarTable table,Place p,int size,bool detailed,bool works,bool depot)
+    public static (ArrayMesh? Mesh,Vector3? Plume) Settlement(WarTable table,Place p,int size,bool detailed,bool works,bool depot,bool winter)
     {
-        var b=new ModelBuilder();
+        var b=new ModelBuilder{_frost=winter};
         var shade=new ModelBuilder();
         var style=Vernacular(p);
         var r=new Random(p.Id*191+731);

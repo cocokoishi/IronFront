@@ -20,6 +20,16 @@ internal sealed partial class ModelBuilder
         return b.Make(true);
     }
 
+    public static ArrayMesh Shower()
+    {
+        var b=new ModelBuilder();
+        var tip=new Vector3(-.225f,1.22f,-.05f);
+        var tint=new Color("c9e5f17b");
+        foreach(var span in new[]{Vector3.Right*.044f,Vector3.Back*.044f})
+            b.Quad(-span,span,tip+span*.45f,tip-span*.45f,tint,1);
+        return b.Make(true);
+    }
+
     public static ArrayMesh Puff(string tint)
     {
         var b=new ModelBuilder();

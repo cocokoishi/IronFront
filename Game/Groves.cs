@@ -29,7 +29,12 @@ internal sealed partial class ModelBuilder
             if(pine)
             {
                 Tri(baseY+u*.34f,baseY+v*.34f,sparse?crown:middle+height*.07f,ink,light*.77f);
-                if(!sparse)Tri(root+height*.41f+u*.28f,root+height*.41f+v*.28f,crown,tip,light*1.15f);
+                if(!sparse)
+                {
+                    float branch=.291f+.021f*((j+color)%3);
+                    Tri(root+height*.37f+u*branch,root+height*.37f+v*branch,root+height*.863f,ink,light*.98f);
+                    Tri(root+height*.59f+u*.22f,root+height*.59f+v*.22f,crown,tip,light*1.16f);
+                }
             }
             else
             {
@@ -75,7 +80,7 @@ internal sealed partial class ModelBuilder
             float slope=table.Elevation(x,z);
             if(slope>13f && p.Terrain=="山地")continue;
             bool pine=latitude>53 || p.Terrain is "山地" or "丘陵" || latitude>35 && r.Next(5)<2;
-            bool frost=winter && p.Latitude>46 && (p.Latitude>53 || slope>2.8f);
+            bool frost=winter && latitude>41;
             int count=r.Next(5,13)+(moisture>.8f?12:0);
             float radius=1.4f+r.NextSingle()*3.6f;
             float turn=r.NextSingle()*Mathf.Tau;
@@ -111,7 +116,6 @@ public sealed partial class Miniatures
     private void ShowCanopy(Simulation sim)
     {
         if(_table.Mode is not (0 or 1 or 5) || _table.Zoom<4.7f || _table.Quality==0 && _table.Zoom<7)return;
-        bool winter=sim.Date.Month is 12 or 1 or 2;
         bool sparse=_table.FastMotion || _table.Quality==0 || _table.Zoom<6.5f;
         const int size=64;
         var view=_table.ForestView;
@@ -122,6 +126,8 @@ public sealed partial class Miniatures
         for(int j=t;j<=b;j++)
         for(int i=l;i<=r;i++)
         {
+            int nearest=_table.Id(i*size+size/2,j*size+size/2);
+            bool winter=nearest>0 && sim.Weather(nearest)=="严寒";
             var key=new Stand(i,j,_table.GridStep,winter,sparse);
             if(!_woods.TryGetValue(key,out var patch))
             {

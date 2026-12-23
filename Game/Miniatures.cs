@@ -91,7 +91,7 @@ internal sealed partial class ModelBuilder
 public sealed partial class Miniatures
 {
     private readonly WarTable _table;
-    private readonly record struct TownKey(int Id,int Stride,bool Near,bool Works,bool Depot);
+    private readonly record struct TownKey(int Id,int Stride,bool Near,bool Works,bool Depot,bool Winter);
     private readonly Dictionary<TownKey,(ArrayMesh? Mesh,Vector3? Plume)> _towns=[];
     private readonly Queue<TownKey> _townOrder=[];
     private (GameState? Owner,int Revision) _sites;
@@ -120,12 +120,12 @@ public sealed partial class Miniatures
         var r=sim.R(p.Id);
         bool works=r.Arsenal+r.Industry+r.Refinery>0 || p.Flags.Contains('i') && p.Value>=5;
         bool detailed=_table.Zoom>=5.1f && _table.Quality>=1 || _table.Zoom>9;
-        var key=new TownKey(p.Id,_table.GridStep,detailed,works,r.Depot>0);
+        var key=new TownKey(p.Id,_table.GridStep,detailed,works,r.Depot>0,detailed && sim.Weather(p.Id)=="严寒");
         if(!_towns.TryGetValue(key,out var site))
         {
             bool major=Nations[p.Tag].Population>=12 || p.Flags.Contains('i') && p.Value>=7 && !p.Capital;
             int level=!p.IsHub?0:p.Value>=7 && major?3:p.Value>=4?2:1;
-            site=ModelBuilder.Settlement(_table,p,level,detailed,key.Works,key.Depot);
+            site=ModelBuilder.Settlement(_table,p,level,detailed,key.Works,key.Depot,key.Winter);
             if(_towns.Count>=450)_towns.Remove(_townOrder.Dequeue());
             _townOrder.Enqueue(key);_towns[key]=site;
         }

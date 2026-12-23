@@ -123,7 +123,8 @@ public sealed class WarTable
         return DataTexture(Width,Height,data);
     }
 
-    private const int PaletteWidth=1024,PaletteRows=32,SeaStart=32640;
+    private const int PaletteWidth=1024,PaletteRows=32,PalettePlanes=4,SeaStart=32640;
+    private (GameState? Game,int Day) _surveyDate;
     // Pack both distance fields with the 16-bit picking index. Opposite
     // signs across a boundary allow subpixel contour reconstruction.
     private static ImageTexture AtlasTexture(byte[] ids,byte[] edges)
@@ -167,7 +168,7 @@ public sealed class WarTable
         View.AddChild(Camera);
         Camera.MakeCurrent();
         Camera.Environment=new Godot.Environment {
-            BackgroundMode=Godot.Environment.BGMode.Color, BackgroundColor=new Color("0c2245"),
+            BackgroundMode=Godot.Environment.BGMode.Color, BackgroundColor=new Color("112533"),
             AmbientLightSource=Godot.Environment.AmbientSource.Color, AmbientLightColor=new Color("ebe8da"),
             AmbientLightEnergy=.6f };
         var sun=new DirectionalLight3D{LightColor=new Color("ffe1b4"),LightEnergy=1.1f,ShadowEnabled=false,
@@ -175,7 +176,7 @@ public sealed class WarTable
         Board.AddChild(sun);
         _height=Bytes("Height",HeightW*2305);
         _ids=Bytes("Territory",Width*Height*2);
-        _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(PaletteWidth,PaletteRows*3,false,Image.Format.Rgba8));
+        _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(PaletteWidth,PaletteRows*PalettePlanes,false,Image.Format.Rgba8));
         _terrain=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/Terrain.gdshader")};
         var boundaries=Bytes("Boundaries",Width*Height*4);
         Coast=AtlasTexture(_ids,boundaries);
@@ -459,13 +460,14 @@ public sealed class WarTable
     internal bool AtlasOnly;
     internal bool FrontVisible(string from,string to)=>_front[_nationIds[from]+256*_nationIds[to]]!=0;
 
-    private readonly byte[] _colors=new byte[PaletteWidth*PaletteRows*12];
+    private readonly byte[] _colors=new byte[PaletteWidth*PaletteRows*4*PalettePlanes];
     public void Recolor(Simulation sim)
     {
-        // Write one contiguous palette instead of 66,000 managed-to-native
-        // calls whenever a front moves. Each plane has 32,768 entries.
+        // Each plane has 32,768 entries. The fourth one carries vegetation
+        // and weather independently of controller, ownership and geography.
         const int plane=PaletteWidth*PaletteRows*4;
         var pixels=_colors;
+        bool weather=Mode is 0 or 1 && _surveyDate!=(sim.S,sim.D);
         for(int i=1;i<Map.Length;i++)
         {
             var r=sim.R(i);
@@ -480,12 +482,22 @@ public sealed class WarTable
             var p=Map[i];
             pixels[k]=(byte)p.District;pixels[k+1]=(byte)(p.District>>8);
             pixels[k+2]=(byte)p.Hub;pixels[k+3]=(byte)(p.Hub>>8);
+            if(!weather)continue;
+            k+=plane;
+            var sky=sim.Weather(i);
+            pixels[k]=(byte)(p.Terrain switch {"森林"=>193,"丛林"=>255,_=>0});
+            pixels[k+1]=(byte)(sky switch {"阴雨"=>107,"季风"=>255,"泥泞"=>178,_=>0});
+            pixels[k+2]=(byte)(sky=="严寒"?255:0);
+            pixels[k+3]=(byte)(p.Terrain=="沙漠"?255:0);
         }
-        using var image=Image.CreateFromData(PaletteWidth,PaletteRows*3,false,Image.Format.Rgba8,pixels);
+        if(weather)_surveyDate=(sim.S,sim.D);
+        using var image=Image.CreateFromData(PaletteWidth,PaletteRows*PalettePlanes,false,Image.Format.Rgba8,pixels);
         if(Mode==NavalMode)ColorSea(sim,image);
         _palette.Update(image);
         MarkFronts(sim,!AtlasOnly);
-        _terrain.SetShaderParameter("season",sim.Date.Month switch { 1=>1.0f,12 or 2=>.85f,3 or 11=>.35f,_=>0f });
+        static float Winter(int month)=>month switch {1=>1,12 or 2=>.85f,3 or 11=>.35f,_=>0};
+        int month=sim.Date.Month;
+        _terrain.SetShaderParameter("season",new Vector2(Winter(month),Winter((month+5)%12+1)));
         _terrain.SetShaderParameter("map_style",Mode);
         Invalidate();
     }
