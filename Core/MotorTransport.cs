@@ -122,7 +122,7 @@ public sealed partial class Simulation
         if(!AI(c) || !Every(c,12) || c.Columns.Count==0 && (c.Trucks<LorriesPerCompany ||
             !c.AtWar && (c.Aim=="" || c.Pressure<.4)))return;
         bool active=c.AtWar || c.Aim!="" && c.Pressure>.4;
-        var stops=BusyStations(c);
+        var stops=StaffFreight(c).ToArray();
         foreach(var node in stops)
         {
             if(c.Columns.TryGetValue(node.At,out var column) &&

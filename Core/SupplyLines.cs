@@ -89,10 +89,25 @@ public sealed partial class Simulation
         private readonly double[] _km;
         private readonly Dictionary<int,double> _load;
         private readonly Dictionary<int,double> _limits=[],_delivery=[];
-        public TrafficEstimate(Simulation world,Country c,List<Army> waiting)
+        public TrafficEstimate(Simulation world,Country c,List<Army> waiting,bool fullOrders=false)
         {
             _world=world;_country=c;
             _km=world.Network(c);_tree=world.LoadLines(c,_km);
+            if(fullOrders)
+            {
+                _load=new(){[BySea]=0};
+                foreach(var u in c.Armies)
+                {
+                    int destination=u.At;
+                    foreach(int next in u.Route)
+                    {
+                        if(!double.IsFinite(_km[next]))break;
+                        destination=next;
+                    }
+                    Add(destination,u);
+                }
+                return;
+            }
             _load=new(_tree.Loads);
             _load[BySea]=_tree.Shipped;
             foreach(var u in c.Armies)
@@ -101,6 +116,15 @@ public sealed partial class Simulation
                 Add(u.At,u,-1);Add(u.Route[^1],u);
             }
             foreach(var u in waiting)Add(u.At,u,-1);
+        }
+        public IEnumerable<SupplyStop> Manifests()
+        {
+            foreach(var (at,amount) in _load)
+            {
+                if(amount<=0)continue;
+                var station=at==BySea?_world.ShippingPool(_country,_tree):_world.Station(_country,_tree,at);
+                yield return station with {Demand=amount};
+            }
         }
         public void Add(int place,Army unit,int direction=1)
         {
@@ -171,14 +195,23 @@ public sealed partial class Simulation
             return ratio;
         }
     }
+    // Schedule against the busier of the current and projected duties.
+    // A moving formation is counted once in each scenario, never twice.
+    private IEnumerable<SupplyStop> StaffFreight(Country c)
+    {
+        var rush=new TrafficEstimate(this,c,[],true).Manifests().ToDictionary(s=>s.At);
+        foreach(var s in BusyStations(c))
+            if(!rush.TryGetValue(s.At,out var plan) || plan.Demand<s.Demand)rush[s.At]=s;
+        return rush.Values.OrderBy(s=>s.Share).ThenByDescending(s=>s.Shortage).ThenBy(s=>s.At);
+    }
     private void ClearBottlenecks(Country c,int slots)
     {
         // Spend part of the building budget on keeping field routes open.
         // Work on damaged infrastructure before adding track at that site.
         int assigned=c.Building.Count(b=>b.Kind is "port" or "repair" or "rail");
         int budget=Math.Max(1,(slots+1)/3);
-        if(assigned>=budget || c.Building.Count>=slots || !c.AtWar)return;
-        foreach(var stop in BusyStations(c))
+        if(assigned>=budget || c.Building.Count>=slots || !c.AtWar && (c.Aim=="" || c.Pressure<.35))return;
+        foreach(var stop in StaffFreight(c))
         {
             if(stop.Share>.9)break;
             int at=stop.At;
@@ -254,8 +287,10 @@ public sealed partial class Simulation
     }
     private SupplyStop ShippingPool(Country c,SupplyTree tree)=>
         new(0,"全国海运","海运船团",0,0,0,tree.Shipped,ConvoyCapacity(c));
-    public SupplyStop[] BusyStations(Country c)
+    public SupplyStop[] BusyStations(Country c,bool fullOrders=false)
     {
+        if(fullOrders)return new TrafficEstimate(this,c,[],true).Manifests()
+            .OrderBy(s=>s.Share).ThenByDescending(s=>s.Demand/s.Capacity).ThenBy(s=>s.At).ToArray();
         var tree=LoadLines(c,Network(c));
         var stops=tree.Loads.Keys.Select(i=>Station(c,tree,i)).ToList();
         if(tree.Shipped>0)stops.Add(ShippingPool(c,tree));

@@ -633,7 +633,9 @@ public partial class IronFront
             Check(_panel=="supply" && _map.Mode==3 && _tab==1 && Game.TraceSupply(Side,_area).Linked);
             Tap("全国运力");
         });
-        Step("back to same roster",()=>{Check(_tab==0);Tap("返回部队");});
+        Step("forecast the peak rail load",()=>{Check(_tab==0);Tap("试算战时满载");});
+        Step("inspect normal dispatches",()=>{Check(_fullFreight);Tap("返回今日运量");});
+        Step("back to same roster",()=>{Check(!_fullFreight && _tab==0);Tap("返回部队");});
         Step("move supplies onto the map",()=>
         {
             Check(Unit?.Replacement=="first" && _panel=="army");

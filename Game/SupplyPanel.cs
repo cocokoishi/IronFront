@@ -6,6 +6,12 @@ namespace IronFront.Game;
 public partial class IronFront
 {
     private int _beforeSupply=-1;
+    private bool _fullFreight;
+    private void ToggleFreight()
+    {
+        _fullFreight=!_fullFreight;_page=0;
+        _map.Dirty=true;
+    }
     private readonly HashSet<int> _supplyPoints=[];
     private int[] _returnUnits=[];
     private void OpenSupplies(int target=0,bool center=false)
@@ -13,7 +19,7 @@ public partial class IronFront
         if(_panel!="supply")
         {
             _returnUnits=_panel=="army"?_team.ToArray():[];
-            _beforeSupply=_map.Mode;
+            _beforeSupply=_map.Mode;_fullFreight=false;
             Panel("supply");SetMode(3);
         }
         _tab=target>0?1:0;_page=0;
@@ -54,12 +60,14 @@ public partial class IronFront
         Box(Left,227,Pane,94,Op(Black,.68f));
         if(all)
         {
-            stops=Game.BusyStations(c);
+            stops=Game.BusyStations(c,_fullFreight);
             int count=stops.Count(s=>s.Share<1);
             int low=c.Armies.Where(u=>Game.UnitSupply(c,u)<.55).Sum(u=>u.Divisions);
-            LabelAt(Left+13,235,$"{count} 处超载",21,count>0?Red:Green,194,_bold);
-            Right(End-12,239,$"{low} 师运输不足",16,low>0?Gold:Bone,_bold,196);
-            Small(Left+13,274,$"在用节点 {stops.Length}     运输船 {K(c.Convoys)}     航线可用 {c.SeaAccess:P0}",Bone,385);
+            LabelAt(Left+13,235,$"{(_fullFreight?"预计":"今日")} {count} 处超载",19,count>0?Red:Green,198,_bold);
+            Button(End-183,236,170,34,_fullFreight?"返回今日运量":"试算战时满载",ToggleFreight,
+                "用在途部队的最后可达地块和全部部队的满额作战需求，按现有线路估算。\n试算不会调动军队或改变运量。",active:_fullFreight,size:15);
+            Small(Left+13,282,_fullFreight?"按部队抵达后的作战需求估算，不影响当日运输。":
+                $"运输不足 {low} 师     运输船 {K(c.Convoys)}     航线可用 {c.SeaAccess:P0}",Bone,385);
         }
         else
         {
@@ -79,7 +87,7 @@ public partial class IronFront
         for(int row=0;row<shown && row+start<stops.Length;row++)
             SupplyRow(stops[row+start],371+row*60,all);
         if(stops.Length==0)Para(Left,396,Pane,all?"当前没有部队使用这条运输网。":"补给线中断。检查沿线控制权、港口损坏、海域控制和运输船余量。",16,Muted,4,6);
-        Small(Left,735,all?"点击站名查看线路，右键定位。点击地图追踪补给。":"满载时看沿途最低通过率。点击站名可定位。",Muted,Pane);
+        Small(Left,735,all?_fullFreight?"点击站名查今日线路，点击卡车提前调派车辆。":"点击站名查看线路，右键定位。点击地图追踪补给。":"满载时看沿途最低通过率。点击站名可定位。",Muted,Pane);
         bool canReturn=Player!=null && Side.Armies.Any(u=>_returnUnits.Contains(u.Id));
         Button(Left,768,200,42,canReturn?"返回部队":"查看驻军",canReturn?()=>SelectForces(_returnUnits):
             Player!=null && c.Armies.Any(u=>u.At==at)?()=>SelectForces(c.Armies.Where(u=>u.At==at).Select(u=>u.Id),true):null,
@@ -201,7 +209,7 @@ public partial class IronFront
         _supplyPoints.Clear();
         if(_tab==0)
         {
-            foreach(var s in Game.BusyStations(Side))
+            foreach(var s in Game.BusyStations(Side,_fullFreight))
             {
                 if(s.At==0 || _map.Zoom<1.85f && s.Share>=1)continue;
                 var loc=_map.Project(s.At);

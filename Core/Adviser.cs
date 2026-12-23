@@ -219,9 +219,10 @@ public sealed partial class Desk
                 return Reply.Yes(stops.Length==0?"尚无占领区铁路枢纽":string.Join("\n",stops.Take(36).Select(s=>
                     $"#{s.At} {s.Location} · 铁路 {s.Rail} · {s.Status}")),stops);
             case "bottlenecks":
-                var carrier=Arg(1)==""?Me:NationAt(1);
-                var nodes=Game.BusyStations(carrier);
-                return Reply.Yes(nodes.Length==0?"没有使用中的补给线":$"{carrier.Name} · {nodes.Count(n=>n.Share<1)} 处超载 · 运量折合步兵师/日\n"+
+                bool rush=Key(1)=="peak" || Key(2)=="peak";
+                var carrier=Arg(1)=="" || Key(1)=="peak"?Me:NationAt(1);
+                var nodes=Game.BusyStations(carrier,rush);
+                return Reply.Yes(nodes.Length==0?"没有使用中的补给线":$"{carrier.Name} · {(rush?"满负荷预计":"今日")} {nodes.Count(n=>n.Share<1)} 处超载 · 运量折合步兵师/日\n"+
                     string.Join("\n",nodes.Take(36).Select(StationText)),nodes);
             case "supplyline":
                 int site=Loc(1);var serving=NationAt(2,Game.Controller(site));

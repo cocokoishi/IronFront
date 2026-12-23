@@ -270,7 +270,7 @@
 | `losses [TAG]` | 按战区统计陆海空消耗 | `losses ITA` | `casualties` |
 | `depots [TAG]` | 查找占领区铁路转运站和改轨工期 | `depots GER` | `railheads` |
 | `supplyline 地块 [TAG]` | 沿实际补给路径查询各站运量、额定运力与短缺 | `supplyline 卢沟桥 CHI` | `railroute` |
-| `bottlenecks [TAG]` | 按超载程度和运力占用率列出有部队使用的车站和港口 | `bottlenecks GER` | `traffic` |
+| `bottlenecks [TAG] [peak]` | 列出在用车站和港口，peak 按在途终点及满负荷试算 | `bottlenecks GER` | `traffic` |
 | `supply 地块 [TAG]` | 估算从该国补给网到达目标的能力 | `supply 上海 CHI` | `logistics` |
 | `weather 地块` | 读取地形、天气和行动系数 | `weather 列宁格勒` | `climate` |
 | `stockpile [TAG]` | 查询各类物资与储备 | `stockpile CHI` | `stocks` |

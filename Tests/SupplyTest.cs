@@ -55,6 +55,17 @@ internal static class SupplyTest
         var quiet=booking.TraceSupply(sender,sender.Capital).Stations[^1].Demand;
         check(Math.Abs(quiet-.41*8)<1e-7,
             "A stocked peacetime garrison occupies only its daily consumption on the railway");
+        var unchanged=booking.Serialize();
+        var full=booking.BusyStations(sender,true);
+        check(full.Single().Demand==8 && booking.BusyStations(sender).Single().Demand==quiet &&
+            new Desk(booking).Run("bottlenecks GER peak").Message.Contains("满负荷预计") && booking.Serialize()==unchanged,
+            "Peak estimates use the full combat load but never overwrite today's cargo reservations");
+        int destination=Map[sender.Capital].Adjacent.First(i=>booking.Controller(i)==sender && !Map[i].IsHub);
+        booking.Direct(sender,receivers.Id,"move",destination);
+        check(booking.BusyStations(sender,true).Any(s=>s.At==destination && s.Demand==8) &&
+            booking.BusyStations(sender).All(s=>s.At!=destination),
+            "The projected station serves an ordered destination, while the daily load stays at the origin");
+        booking.Direct(sender,receivers.Id,"hold");
         booking.Declare(sender,booking.C("POL"),true);
         receivers.Stocks=0;
         booking.Advance(1);
