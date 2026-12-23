@@ -45,6 +45,13 @@ public sealed partial class Desk
             switch(verb)
             {
                 case "exercise":return ExerciseDesk();
+                case "fallback":return Game.FallBack(Me,Loc(1));
+                case "pockets":
+                    var risks=Game.Pockets(Arg(1)==""?Me:NationAt(1));
+                    return Reply.Yes(risks.Length==0?"未发现孤立或退路狭窄的部队":string.Join("\n",risks.Select(p=>
+                        $"#{p.At} {p.Name}  {p.Divisions} 师  "+(p.Isolated?"已被包围":$"近侧退路 {p.Exits} 条")+
+                        $"  组织 {p.Org:P0}  运输 {p.Delivery:P0}  储备 {p.Stocks:0.0} 天  {p.Advice}"+
+                        (p.Route.Length==0 || p.Pinned?"":$"  约 {p.Slowest} 天"))),risks);
                 case "new":
                     var fresh=new Simulation(Number(1,int.MinValue,int.MaxValue,1936),Arg(2));
                     Game=fresh;return Summary(Game.Player);

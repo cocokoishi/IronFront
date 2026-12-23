@@ -80,6 +80,7 @@ public sealed partial class Desk
             ("focus",1)=>Simulation.Focuses.Keys.Prepend("cancel"),
             ("complete_focus",1)=>Simulation.Focuses.Keys,
             ("build" or "setbuilding",1)=>Simulation.Buildings.Keys,
+            ("fallback",1) when c!=null=>Game.Pockets(c).Select(p=>p.At.ToString()),
             ("motorize",2)=>["1","2","3","0"],
             ("motorize",1) when c!=null=>c.Columns.Keys.Select(i=>i.ToString()).Concat(
                 Game.BusyStations(c).Where(n=>n.At>0 && Game.Controller(n.At)==c).Select(n=>n.Name)).Distinct(),

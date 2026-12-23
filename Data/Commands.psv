@@ -75,6 +75,8 @@
 外交|embargo TAG|停止和对方的贸易往来|embargo JAP|
 外交|leave|在和平时期退出阵营|leave|leave_faction
 军事|wars|列出活跃战争、交战方和损失|wars|
+军事|pockets [TAG]|报告被围地块、退路和可供解围的相邻目标|pockets GER|encirclements
+军事|fallback 地块|令危险地块内的军撤向后方，交火时先脱离到相邻地块|fallback 2108|pullback
 军事|battles|查看进行中的地面战斗|battles|combats
 军事|armies [TAG]|列出现役军号、兵力、部署和命令|armies CHI|army units
 军事|unit 军号|查看单支部队的指挥官、路线和状态|unit 1|

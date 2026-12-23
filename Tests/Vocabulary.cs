@@ -57,6 +57,11 @@ internal static class Vocabulary
                             Need("declarewar GER POL");Need("tp 1 6539");
                             if(entry.Name is "breakoff" or "combatdays" or "tactic" or "tactics"){Need("attack 1 但泽");Need("step 1");}
                             break;
+                        case "fallback":
+                            Need("declarewar GER POL");Need("tp 1 2108");
+                            foreach(int id in Map[2108].Adjacent.Where(i=>i!=sim.Player!.Capital))
+                                Need($"setcontroller POL {id}");
+                            break;
                         case "attack":Need("declarewar GER POL");break;
                         case "land":Need("declarewar GER ENG");Need("tp 4 汉堡");break;
                         case "operation":Need("plan 1 华沙");break;

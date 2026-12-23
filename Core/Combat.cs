@@ -24,6 +24,7 @@ public sealed partial class Simulation
             if(!c.AtWar && !c.Armies.Any(a=>a.Order!="auto"))continue;
             if(c.AtWar && (D%12==0 || c.Armies.Any(a=>a.Theatre=="" && a.Order=="auto")))Assign(c,fronts);
             SupplyArmies(c);
+            ProtectWithdrawal(c);
         }
         AirAndSea(fronts);
         foreach(var t in fronts)
