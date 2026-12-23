@@ -129,7 +129,16 @@ internal static class BalkanTest
         check(!g.Agreement("GER","YUG","pact") && !ger.Hostile("YUG") && yug.Government=="军政",
             "A coup suspends the political undertaking but cannot itself start the invasion");
         foreach(var u in ger.Armies.Take(3))Require(g.MoveNow(ger,u,985));
-        Answer(g,"danube");
+        var go=Send(g,"danube");
+        var waiting=Simulation.Deserialize(g.Serialize());var stalled=waiting.C("GER");
+        foreach(var u in stalled.Armies)u.Org=.1;
+        waiting.Advance(1);
+        check(waiting.S.Choices.Any(x=>x.Id==go.Id) && !waiting.Decide(go.Id,"a").Ok &&
+            !stalled.Hostile("YUG"),"Falling below the required muster blocks an attack without silently erasing the player's pending vote");
+        foreach(var u in stalled.Armies)u.Org=.97;
+        Require(waiting.Decide(go.Id,"a"));
+        check(stalled.Hostile("YUG"),"Reinforcement can restore the same cabinet option before its deadline");
+        Require(g.Decide(go.Id,"a"));
         check(ger.Hostile("YUG") && !bul.Hostile("YUG") && !rom.Hostile("YUG"),
             "After staging, Germany can invade from allied territory without a general Balkan call-up");
         Require(g.Annex(ger,yug,"defeat"));

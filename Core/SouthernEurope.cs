@@ -98,7 +98,7 @@ public sealed partial class Simulation
             if(!motive || !MayFight(a,enemy))return When(false,why,"",enemy.Capital);
             var (count,needed)=OnApproach(a,enemy);
             string evidence=$"靠近进攻出发地的可用兵力 {count}/{needed} 师，国内补给 {a.Supply:P0}。";
-            return When(count>=needed && Means(a,needed),"无法形成有效突击。"+evidence,evidence,enemy.Capital);
+            return When(count>=needed && Means(a,needed),"无法形成有效突击。"+evidence,evidence,enemy.Capital) with{AwaitMuster=true};
         }
         if(!t.Internal && t.Key!="armistice" && a.Hostile(t.To))return When(false,"双方已经交战，原有外交条款无法执行","");
         if(CentralIssue(t.Key))return CentralTerms(t);

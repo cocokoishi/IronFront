@@ -57,7 +57,8 @@ public sealed partial class Simulation
         bool landing=vic.Jurisdiction.Any(i=>!MetropolitanFrance(i) && R(i).Control is "ENG" or "USA" or "FRA" &&
             Map[i].Latitude is >22 and <39 && Map[i].Longitude<13 && Map[i].Longitude> -15) ||
             Origins["FRA"].Any(i=>MetropolitanFrance(i) && Map[i].Port && R(i).Control is "FRA" or "ENG" or "USA" &&
-                R(i).LastChange>(Note("armistice")?.Closed??D));
+                R(i).LastChange>(Note("armistice")?.Closed??D) && D-R(i).LastChange>=7 &&
+                Controller(i).Armies.Any(u=>!u.Afloat && u.Strength>.4 && Distance(u.At,i)<175));
         return new(Signed("armistice") && !returned && ger.Hostile("FRA") && MayFight(ger,vic) &&
             Contact(ger,vic) && ger.VictoryLoss<.12 && landing && south.Length>0 && Lands("VIC").Any(i=>!MetropolitanFrance(i) && Map[i].IsHub)?
             "":"需要盟军在法国或北非取得登陆场、空闲德军和维希海外驻地",

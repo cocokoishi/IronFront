@@ -63,7 +63,7 @@ public sealed partial class Simulation
             if((tag=="" || t.Includes(tag)) && (Note(t.Key) is {Pending:false})==closed)yield return Conference(t.Key);
     }
 
-    private readonly record struct NegotiatingPosition(string Block,string Evidence,int At,int[] Tiles);
+    private readonly record struct NegotiatingPosition(string Block,string Evidence,int At,int[] Tiles,bool AwaitMuster=false);
     private static string ParcelText(int[] land)
     {
         if(land.Length==0)return "";
@@ -190,7 +190,23 @@ public sealed partial class Simulation
         {
             var t=Negotiations[n.Key];
             var valid=ValidNote(n);
-            if(!valid.Ok){Lapse(n,valid.Message);continue;}
+            if(!valid.Ok)
+            {
+                // A changing muster is neither a refusal nor a territorial
+                // settlement. A private staff draft can go back for revision.
+                // A submitted bill stays voteable (or explicitly rejectable)
+                // until its announced deadline. No vote is ever overwritten.
+                if(t.Internal && Situation(t).AwaitMuster && n.At==Situation(t).At)
+                {
+                    if(n.Notice>0 || D<n.Due)continue;
+                    if(AI(C(t.From)))
+                    {
+                        S.Notes.Remove(n);S.Timers["note/"+t.Key]=D;
+                        continue;
+                    }
+                }
+                Lapse(n,valid.Message);continue;
+            }
             if(n.Notice>0 && S.Choices.All(q=>q.Id!=n.Notice))n.Notice=0;
             var c=C(n.State==NoteStatus.Sent?t.To:t.From);
             if(n.Notice>0)continue;

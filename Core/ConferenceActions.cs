@@ -116,6 +116,15 @@ public sealed partial class Simulation
             if(!AI(side) || Settled(bill) || Note(bill) is {Pending:false} || !MayFight(side,target) ||
                side.VictoryLoss>.15 || side.Fatigue>=60 || !Mark("assembly/"+bill,21))return;
             var line=ContactLine(side,target).Where(e=>double.IsFinite(TransitKm(side,e.From))).ToList();
+            var (inPlace,minimum)=OnApproach(side,target);
+            if(inPlace>=minimum)
+            {
+                S.Timers["reserved/"+side.Tag+"/"+target.Tag]=D;
+                return;
+            }
+            int moving=side.Armies.Where(u=>u.Order=="auto" && u.Theatre==target.Tag && u.To!=0 && u.Front>0 &&
+                line.Any(e=>Distance(u.Front,e.From)<100)).Sum(u=>u.Divisions);
+            if(inPlace+moving>=minimum+2)return;
             if(line.Count==0)return;
             S.Timers["reserved/"+side.Tag+"/"+target.Tag]=D;
             StageReserves(side,target,line,share);
