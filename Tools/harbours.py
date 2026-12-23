@@ -99,7 +99,7 @@ def routes():
     atlas = json.loads(Path('Data/Atlas.json').read_text())
     # A river city can be closer to the wrong sea across dry land. Locate
     # the mouth of the estuary when the port is upriver of this coarse grid.
-    mouths = {'汉堡': (8.55, 53.94), '基尔': (10.27, 54.51), '巴士拉': (48.72, 29.85),
+    mouths = {'地拉那': (19.45, 41.32), '汉堡': (8.55, 53.94), '基尔': (10.27, 54.51), '巴士拉': (48.72, 29.85),
               '天津': (117.88, 38.96), '上海': (121.86, 31.34), '加尔各答': (88.06, 21.51)}
     approaches, terminals = {}, {}
     for number, p in enumerate(atlas):

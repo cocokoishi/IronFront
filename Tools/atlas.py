@@ -374,4 +374,13 @@ for start in range(0,H,128):
 bands[:,:,1]&=248
 bands[:,:,0]=np.where(bands[:,:,0]==3,3,bands[:,:,0]&252)
 emit('Surface',bands)
+# The Durrës roadstead shares the capital's tile. Vlorë has a separate
+# coastal tile. Preserve the numbering used by existing saves and orders.
+for node in nodes:
+    if node['Tag'] != 'ALB':
+        continue
+    if node['Name'] == '萨兰达·西北':
+        node.update(Name='弗洛勒', X=4540, Y=1394)
+    if node['Name'] in ('地拉那', '萨兰达', '弗洛勒') and 'p' not in node['Flags']:
+        node['Flags'] += 'p'
 Path('Data/Atlas.json').write_text('[\n'+',\n'.join(json.dumps(n,ensure_ascii=False,separators=(',',':')) for n in nodes)+'\n]\n')
