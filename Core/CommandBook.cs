@@ -128,8 +128,9 @@ public sealed partial class Desk
             ("decide",1)=>S.Choices.Select(q=>q.Id.ToString()),
             ("decide",2)=>["a","b"],
             ("setowner" or "setcontroller" or "set_state_owner" or "set_state_controller" or "tag" or
-                "ai" or "forced_ai" or "trade" or "aid" or "annex" or "deleteallunits" or
+                "forced_ai" or "trade" or "aid" or "annex" or "deleteallunits" or
                 "add_autonomy" or "add_opinion" or "remove_from_faction" or "free",1)=>tags,
+            ("ai",1)=>new[]{"on","off"}.Concat(tags),
             ("declarewar" or "giveguarantee" or "diplomatic_status" or "puppet" or "add_to_faction" or "border" or
                 "revoke_guarantee" or "revokeaccess" or "allowaccess" or "whitepeace" or "objectives",1 or 2)=>tags,
             _=>Fallback()

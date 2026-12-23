@@ -17,7 +17,10 @@ internal static class IntelligenceTest
         check(desk.Run("intel POL").Ok && desk.Run("recon").Ok &&
             !desk.Run("wing create 柏林 40 recon 重庆").Ok && trial==s.Serialize(),
             "Reading the intelligence desk and declining an impossible flight are side-effect free");
-        s.S.GlobalAI=false;c.AirMission="reserve";
+        check(desk.Run("ai off").Ok && desk.Run("ai off").Ok && !s.S.GlobalAI &&
+            desk.Run("ai on").Ok && s.S.GlobalAI && desk.Run("ai").Ok && !s.S.GlobalAI,
+            "Explicit global AI settings are idempotent and the shorthand still toggles");
+        c.AirMission="reserve";
         foreach(var u in c.Armies.Concat(pol.Armies))u.Order="hold";
         int vacancies=s.AvailableRoom(c,baseId);
         check(s.Spawn(pol,"armor",target,4).Ok && desk.Run("wing create 柏林 60 recon 华沙").Ok &&

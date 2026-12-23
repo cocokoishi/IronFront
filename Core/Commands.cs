@@ -219,12 +219,12 @@ public sealed partial class Desk
                     if(!old && next)Me.Decisions.Add("delegate");
                     return Reply.Yes(next?"自动作战已开启，手动命令仍然优先":"仅自动防御，进攻由玩家下令");
                 case "ai":
-                    if(_args.Length>1)
+                    if(_args.Length>1 && Key(1) is not ("on" or "off" or "1" or "0"))
                     {
                         var targetAi=NationAt(1);targetAi.Auto=Toggle(2,targetAi.Auto);
                         return Reply.Yes(targetAi.Name+(targetAi.Auto?" AI 开启":" AI 关闭"));
                     }
-                    S.GlobalAI=!S.GlobalAI;return Reply.Yes(S.GlobalAI?"全局 AI 已启用":"全局 AI 已禁用");
+                    S.GlobalAI=Toggle(1,S.GlobalAI);return Reply.Yes(S.GlobalAI?"全局 AI 已启用":"全局 AI 已禁用");
                 case "allowdiplo" or "ad" or "nocb" or "yesman":
                     S.FreeDiplomacy=Toggle(1,S.FreeDiplomacy);return Reply.Yes("自由外交 "+S.FreeDiplomacy);
                 case "instantconstruction" or "ic":
