@@ -41,8 +41,10 @@ public partial class IronFront
             var depot=Game.Junction(country,i);
             Section(Left,502,Pane,depot==null?"本地与邻接区域":"前线铁路转运站",depot?.Status??"REGION");
             var troops=country.Armies.Where(a=>a.At==i).ToArray();
-            bool visible=!S.Fog || Player==null || Game.Allies(Side,country) || p.Adjacent.Any(j=>Game.R(j).Control==S.Player);
-            KeyValue(544,"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":"情报不足");
+            bool visible=CanLocate(country,i);
+            var sighting=!visible?Game.LastSighting(Side,i):null;
+            KeyValue(544,sighting!=null?"航报驻军":"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":
+                sighting!=null?$"{sighting.Divisions} 师  ·  {Format(sighting.Day)}":"情报不足",sighting==null?Paper:Gold);
             KeyValue(578,"新建民工 / 军工 / 炼油",$"{r.Industry} / {r.Arsenal} / {r.Refinery}");
             KeyValue(612,"日产原料",Game.Accessible(i).Summary);
             Para(Left,656,Pane,string.Join("  ·  ",p.Adjacent.Select(AtName)),15,Muted,3,6);
@@ -191,6 +193,7 @@ public partial class IronFront
     private void AirNavalPane()
     {
         var c=Side;
+        if(_tab==6){PhotoPane();return;}
         if(_tab==5){WingsPane();return;}
         Tabs("空军任务","舰队任务","行动记录","封锁","登陆");
         if(_tab==3){ConvoyPane();return;}
@@ -203,7 +206,7 @@ public partial class IronFront
             for(int i=0;i<5&&i+first<air.Length;i++)
             {
                 var strike=air[first+i];float y=293+i*71;
-                Button(Left,y,Pane,58,$"{Format(strike.Day)}  {Name(strike.Side)} → {AtName(strike.At)}   "+(strike.Kind=="bomb"?$"破坏 {strike.Damage:P1}":$"空战 {strike.Lost:0}/{strike.Intercepted:0}"),
+                Button(Left,y,Pane,58,$"{Format(strike.Day)}  {Name(strike.Side)} → {AtName(strike.At)}   "+(strike.Kind=="bomb"?$"破坏 {strike.Damage:P1}":strike.Kind=="recon"?"空中侦察":$"空战 {strike.Lost:0}/{strike.Intercepted:0}"),
                     ()=>CenterOn(strike.At),size:15);
             }
             if(air.Length==0)Small(Left,307,"近六周没有收到相关的空战报告。");

@@ -11,13 +11,7 @@ public partial class IronFront
     private readonly List<StackMarker> _stacks=[];
     private readonly List<ContactMarker> _flares=[];
 
-    private bool CanLocate(Country c,int tile)
-    {
-        if(Player==null || !S.Fog || Game.Allies(Side,c))return true;
-        foreach(int i in Map[tile].Adjacent)if(Game.Controller(i)==Side)return true;
-        foreach(var unit in Side.Armies)if(Distance(unit.At,tile)<200)return true;
-        return false;
-    }
+    private bool CanLocate(Country c,int tile)=>Player==null || !S.Fog || Game.InSight(Side,c,tile);
     private bool CanSee(Engagement e)=>Player==null || !S.Fog || e.Involves(S.Player) ||
         CanLocate(Game.C(e.Defender),e.To) || CanLocate(Game.C(e.Attacker),e.From);
 

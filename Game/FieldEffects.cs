@@ -105,12 +105,18 @@ public sealed partial class FieldStage
             {
                 if(group.Ready>sim.D || group.Mission=="reserve" || group.Planes<10)continue;
                 int target=group.Target;
+                if(group.Mission=="recon")
+                {
+                    var photo=c.Reports.LastOrDefault(r=>r.Wing==group.Wing && r.Day>=sim.D-4);
+                    if(photo==null || !c.Hostile(sim.R(photo.At).Control))continue;
+                    target=photo.At;
+                }
                 if(group.Wing!=0 && target>0 && Catalog.Distance(group.Home,target)<=group.Range &&
                     (InView(At(target),186) || InView(At(group.Home),186)) &&
                     At(target).DistanceTo(At(group.Home))<Catalog.Width*.36f)
                 {
                     _activeFlights.Add(c.Tag);
-                    Flight(At(group.Home),group.Wing*.45f,2,false,At(target));
+                    Flight(At(group.Home),group.Wing*.45f,group.Mission=="recon"?1:2,false,At(target));
                     return;
                 }
                 if(!InView(At(group.Home),188))continue;

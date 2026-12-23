@@ -75,7 +75,13 @@ public partial class IronFront
             Small(Left+80,y+33,$"距前线 {p.FrontKm} 千米    厂址 {AtName(p.Workshop)}",Muted,Pane-92);
             Right(End-14,y+7,$"{p.Days} 天",16,Gold,_mono,115);
         }
-        Small(Left,711,"撤离途中设备停产。请选择驻地再下令。",Muted,Pane);
+        var destination=_refuges.First(p=>p.At==_selectedSeat);
+        var warning=Game.CapitalAlert(c,destination.Days);
+        string advice=warning.Axis==0?"未见迫近首都的敌军，撤离途中设备停产。":
+            $"{AtName(warning.Axis)}方向   接敌约 {warning.FrontDays} 天   撤离 {destination.Days} 天";
+        Small(Left,706,advice,warning.Urgent?Red:Gold,Pane);
+        Small(Left,729,warning.Axis==0?"可主动撤离，出发前核对目的地。":warning.Reason,Muted,Pane);
+        HitArea(Rect(Left,703,Pane,50),"首都预警",warning.Axis>0?()=>CenterOn(warning.Axis):null,warning.Summary);
         Button(Left,757,Pane,47,"转往"+AtName(_selectedSeat),Player!=null && c.Power>=20?
             ()=>RunFor($"evacuate {_selectedSeat}"):null,"消耗 20 政治点，稳定度下降 2",true,"flag",18);
         PageControls(_refuges.Length,3);

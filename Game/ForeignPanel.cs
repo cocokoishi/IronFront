@@ -9,28 +9,7 @@ public partial class IronFront
         var b=Selected;var a=Side;
         Tabs("外交","各国","研判","援助","协防");
         if(_tab==4){CoalitionPane();return;}
-        if(_tab==1)
-        {
-            var countries=Game.Active.OrderByDescending(x=>x.Def.GreatPower).ThenBy(x=>x.Tag).ToArray();
-            int start=LimitPage(countries.Length,10);
-            for(int n=0;n<10 && n+start<countries.Length;n++)
-            {
-                var t=countries[n+start];
-                int y=242+n*56;
-                bool over=HitArea(Rect(Left,y,Pane,50),t.Name,()=>
-                {
-                    _foreign=t.Tag;_tab=0;_page=0;_area=t.Capital;CenterOn(_area);
-                    if(Player==null)_pickedTag=t.Tag;
-                },t.Tag+" · "+t.Government);
-                Bevel(Left,y,Pane,50,t==b?Olive:over?Steel:Gun,t==b?Brass:Line);
-                Flag(t.Tag,Left+12,y+10,48,30);
-                LabelAt(Left+72,y+10,t.Name,18,White,172,_bold);
-                LabelAt(Left+243,y+14,t.Bloc==""?"未结盟":t.Bloc,14,Muted,91);
-                Right(End-11,y+14,t.Tag,14,Gold,_mono,60);
-            }
-            PageControls(countries.Length,10);
-            return;
-        }
+        if(_tab==1){CountryIndex(a,b);return;}
         if(_tab==3){TradePane(true);return;}
         Flag(b.Tag,Left,249,87,56);
         LabelAt(Left+106,233,b.Name,24,Paper,238,_bold);
@@ -38,6 +17,7 @@ public partial class IronFront
         Button(End-40,255,40,36,"",()=>CenterOn(b.GovernmentAt),"定位政府",glyph:"target");
         if(_tab==2)
         {
+            if(_intelligence is {Shared:false} intel){PublishedIntent(b,intel);return;}
             Section(Left,332,Pane,"内阁判断",b.Auto?"AI":"PLAYER");
             LabelAt(Left,373,b.Plan==""?"暂未作出评估":b.Plan,17,Gold,Pane,_bold);
             Para(Left,412,Pane,b.PlanReason,16,White,3);
@@ -73,7 +53,8 @@ public partial class IronFront
         KeyValue(332,"政府所在地",Catalog.Map[b.GovernmentAt].Name);
         KeyValue(369,"双边状态",a==b?"本国":hostile?"战争中":Game.Allies(a,b)?"盟友":Game.Agreement(a.Tag,b.Tag,"pact")?"互不侵犯":"和平",hostile?Red:Green);
         KeyValue(406,"对方看法",b.Opinion(a.Tag).ToString("+0;-0;0"));
-        KeyValue(443,"现役 / 工业",$"{b.Divisions} 师   /   {b.TotalFactories:0} 座");
+        KeyValue(443,"对方独立保障",string.Join("、",Game.Active.Where(k=>k.Guarantees.Contains(b.Tag))
+            .Select(k=>k.Name).Take(3).DefaultIfEmpty("无")));
         Section(Left,488,Pane,"外交行动",b.Tag);
         if(Player==null || a==b || !b.Active)
         {

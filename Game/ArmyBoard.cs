@@ -7,24 +7,24 @@ namespace IronFront.Game;
 public partial class IronFront
 {
     private int _depotTile,_rosterFilter,_rosterSort;
-    private (Vector2 Center,Vector2 Before,float Zoom,float Yaw,float Tilt)? _armyView;
-    private void FitArmyMap(string to)
+    private (Vector2 Center,Vector2 Before,float Zoom,float Yaw,float Tilt)? _deskView;
+    private void FitDeskMap(string to)
     {
         if(_panel==to || _map==null)return;
-        if(_armyView is {} view)
+        if(_deskView is {} view)
         {
             if(_map.Center==view.Center && _map.Zoom==view.Zoom && _map.Yaw==view.Yaw && _map.Tilt==view.Tilt)
             {
                 _map.Center=view.Before;_map.Orient();
             }
-            _armyView=null;
+            _deskView=null;
         }
-        if(to!="military" || WideDesk)return;
+        if(to is not ("military" or "diplomacy") || WideDesk)return;
         _flight=null;
         var anchor=_map.Unproject(WarTable.ScreenMid);
         var center=_map.Center;
         _map.FramePoint(anchor,new(1095,450),_map.Zoom,_map.Tilt,_map.Yaw);
-        _armyView=(_map.Center,center,_map.Zoom,_map.Yaw,_map.Tilt);
+        _deskView=(_map.Center,center,_map.Zoom,_map.Yaw,_map.Tilt);
     }
     private bool ArmyOpen=>_screen==Screen.Campaign && _panel=="military" && _tab<=2 && !_atlasOnly;
     private int DraftSite=>_depotTile>0 && Game.Controller(_depotTile)==Side?_depotTile:Side.Capital;

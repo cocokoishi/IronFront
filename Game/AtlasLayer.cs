@@ -38,6 +38,7 @@ public partial class IronFront
         }
         if(_map.Mode==WarTable.NavalMode){DrawSeaLanes();return;}
         if(_map.Mode==7)DrawCorridors();
+        if(ForeignOpen && _studyPath)StudyChart();
         if(_map.Zoom>1.62f && (_map.Mode==3 || _panel is "army" or "build"))DrawRailNetwork();
         if(_showNames)
         {

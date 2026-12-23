@@ -174,7 +174,8 @@ public partial class IronFront : Control
         _returnAfterContact=[];
         _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
         _showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
-        _batches=1;_recruit="infantry";_armyView=null;
+        _batches=1;_recruit="infantry";_deskView=null;
+        _fileKey=default;_photo=null;_studyPath=false;_countrySet=0;
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
         _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
@@ -192,6 +193,7 @@ public partial class IronFront : Control
         _map.Focus(target==0?Side.Capital:target,z,new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
+        if(initial && Has("foreign") && S.Countries.ContainsKey(Opt("foreign")))_foreign=Opt("foreign");
         if(initial && Has("panel"))
         {
             if(Opt("panel")=="supply")OpenSupplies(Has("focus")?_area:0);
@@ -199,6 +201,11 @@ public partial class IronFront : Control
             if(_panel=="army" && Side.Armies.Count>0){_army=Side.Armies[0].Id;_team.Add(_army);}
             _tab=int.Parse(Opt("tab",_tab.ToString()));
             if(_panel=="build" && _tab==2)FrameYards(0);
+            if(ForeignOpen && Has("approach"))
+            {
+                ForeignBook();
+                if(_staging is {Staging:>0} front)StudyCamera(front);
+            }
         }
         if(initial && Has("sea") && Oceans.Zone(Opt("sea")) is {} water)
         {
@@ -218,6 +225,7 @@ public partial class IronFront : Control
         if(initial && Has("dismiss") && _modal is "article" or "decision")Close();
         if(initial && Has("designer"))OpenDesigner(_panel=="army" && _team.Count>0,Opt("designer"));
         if(initial && Has("airbase"))OpenAirDesk(Find(Opt("airbase")));
+        if(initial && Has("photos"))PhotoDesk();
         if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab",_tab.ToString()));}
         _resume=true;
@@ -286,7 +294,7 @@ public partial class IronFront : Control
         if(name!="" && _screen!=Screen.Campaign)return;
         if(name!="" && _atlasOnly)ToggleAtlas();
         if(_panel!=name && name!="")_rise=_now;
-        FitArmyMap(name);
+        FitDeskMap(name);_studyPath=false;
         if(_panel=="battle" && name!="battle")_returnAfterContact=[];
         if(_panel=="supply" && name!="supply")
         {
@@ -339,7 +347,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
-            _pocketStamp=default;_yardStamp=default;
+            _fileKey=default;_pocketStamp=default;_yardStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);

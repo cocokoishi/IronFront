@@ -20,6 +20,7 @@ public partial class IronFront
         if(_panel=="army"){OrdersPanel();return;}
         if(FactoryOpen){ProductionBoard();return;}
         if(ArmyOpen){ArmyBoard();return;}
+        if(ForeignOpen){ForeignBoard();return;}
         if(_panel=="build"){WorksBoard();return;}
         if(!Titles.TryGetValue(_panel,out var title))return;
         Plate(14,106,448,779);

@@ -5,7 +5,7 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private static readonly string[] Missions=["支援","制空","轰炸","待命"];
+    private static readonly string[] Missions=["支援","制空","轰炸","待命","侦察"];
     private int _homeField,_sortieTarget,_wingSize=100,_wingNumber;
     private string _mission="support";
     private int _beforeAirMap;
@@ -99,21 +99,21 @@ public partial class IronFront
             var group=Game.AirGroups(c).FirstOrDefault(a=>a.Wing==_wingNumber);
             KeyValue(347,$"配属 {selected!.Size} 架",$"现有 {group.Planes:0} 架   ·   损失 {selected.Losses:0}");
         }
-        for(int k=0;k<4;k++)
+        for(int k=0;k<Simulation.AirOrders.Length;k++)
         {
             string mission=Simulation.AirOrders[k];
             int range=Simulation.Reach(c,mission);
-            Button(Left+k*104,397,98,38,Missions[k],()=>
+            Button(Left+k*83,397,78,38,Missions[k],()=>
             {
                 _mission=mission;
                 if(_sortieTarget>0 && (mission=="reserve" || Distance(_homeField,_sortieTarget)>range))_sortieTarget=0;
                 _map.Invalidate();RequestRedraw();
-            },range==0?"保留机位并停止出动":$"作战半径 {range} 千米",_mission==mission,size:16);
+            },mission=="recon"?$"每四天侦察敌方阵地，报告保留两周。半径 {range} 千米":range==0?"保留机位并停止出动":$"作战半径 {range} 千米",_mission==mission,size:16);
         }
         string where=_sortieTarget>0?$"{AtName(_sortieTarget)}  ·  {Distance(place,_sortieTarget):0} 千米":
             _mission=="reserve"?"停止出动":$"地图指定目标    {Simulation.Reach(c,_mission)} 千米";
         Button(Left,448,323,42,where,place==0 || _mission=="reserve"?null:()=>Order("airgoal"),
-            "默认在航程内自动分配。指定目标后，只覆盖其周围 220 千米。",_order=="airgoal","target",16);
+            _mission=="recon"?"侦察敌方控制地块。留空时由参谋部选择战线目标。":"默认在航程内自动分配。指定目标后，只覆盖其周围 220 千米。",_order=="airgoal","target",16);
         Button(End-80,448,80,42,"清除",_sortieTarget>0?()=>{_sortieTarget=0;_map.Invalidate();}:null,"恢复本地自动选区",size:15);
         Button(Left,506,choose?Pane:274,45,choose?"组建并部署":"下达联队任务",place>0 && Player!=null?IssueWing:null,
             "新编联队两天后就绪，修改任务不额外收费",true,"air",17);
@@ -121,7 +121,9 @@ public partial class IronFront
         {
             if(Send("wing disband "+selected.Id).Ok)WingSelection(null);
         },"飞机与机组交回全国统一调度",size:15);
-        Section(Left,578,Pane,"独立联队",$"{c.Wings.Count}   /   48");
+        Section(Left,578,265,"独立联队",$"{c.Wings.Count}   /   48");
+        Button(Left+278,565,132,40,"航报 "+c.Reports.Count,()=>PhotoDesk(),"查看过去十四天的航空侦察报告",
+            c.Reports.Count>0,"eye",16);
         if(c.Wings.Count==0)
             Para(Left,636,Pane,"目前由参谋部调度全部机群。先选机场，调整数量和任务，再点击「组建并部署」。机场周围的虚线表示所选任务的最大航程。",16,Muted,5);
         var forces=Game.AirGroups(c);
@@ -147,6 +149,7 @@ public partial class IronFront
         int site=Game.RunwayCapacity(c,_homeField)>0?_homeField:c.Capital;
         int range=Simulation.Reach(c,_mission);
         var bright=new Color("83d1e4");
+        if(_tab==6 && _panel=="fleet"){PhotoChart();return;}
         if(AirDeskOpen && range>0)
         {
             var start=Map[site];

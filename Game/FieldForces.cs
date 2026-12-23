@@ -59,8 +59,7 @@ public sealed partial class FieldStage
         {
             var xy=Position(a,_day);
             if(!InView(xy) || _stacks.Contains(a.At) && a.To==0)continue;
-            if(!friendly && !Map[a.At].Adjacent.Any(i=>game.R(i).Control==game.S.Player) &&
-                !game.Player!.Armies.Any(x=>Distance(x.At,a.At)<200))continue;
+            if(!friendly && !game.InSight(game.Player!,c,a.At))continue;
             bool heavy=a.Type is "armor" or "motor";
             if(!ours && _map.Mode==0 && _map.Zoom<2.24f && !c.AtWar && !heavy)continue;
             if(!heavy && _map.Zoom<(ours?.98f:1.59f))continue;

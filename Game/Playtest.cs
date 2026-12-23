@@ -718,7 +718,46 @@ public partial class IronFront
             var report=Warnings.First(r=>r.At==2061);
             Check(report.Breach!=0);Tap("评估解围 · "+AtName(report.Breach));
         });
-        Step("final state",()=>{Check(_modal=="" && _panel=="forecast" && Unit!=null);Game.Validate();});
+        Step("check forecast",()=>{Check(_modal=="" && _panel=="forecast" && Unit!=null);Game.Validate();});
+        Step("order an aerial survey",()=>
+        {
+            Check(Send("new 1936 GER",false).Ok && Send("ai off",false).Ok);
+            Check(Send("declarewar GER POL",false).Ok && Send("spawn armor 华沙 4 POL",false).Ok);
+            Close();OpenAirDesk(Side.Capital);
+        });
+        Step("select reconnaissance",()=>Tap("侦察"));
+        Step("set photo objective",()=>{Check(_mission=="recon");TapHint("侦察敌方控制地块");});
+        Step("choose Warsaw for reconnaissance",()=>{Check(_order=="airgoal");Select(Find("华沙"));});
+        Step("deploy reconnaissance aircraft",()=>Tap("组建并部署"));
+        Step("await photographs",()=>
+        {
+            Check(Side.Wings.Single().Mission=="recon" && Side.Wings.Single().Target==Find("华沙"));
+            Check(Send("step 8",false).Ok);Close();
+        });
+        Step("open the photo ledger",()=>{Check(Side.Reports.Count==2);Tap("航报 2");});
+        Step("select a dated sighting",()=>{Check(_panel=="fleet" && _tab==6);Tap("侦察 华沙");});
+        Step("inspect an earlier flight",()=>{Check(_sighting==Find("华沙"));TapHint("前一份航报");});
+        Step("return to squadrons",()=>{Check(CurrentPhoto()?.Day==4);Tap("返回联队");});
+        Step("open foreign affairs",()=>{Check(_modal=="" && AirDeskOpen);_foreign="POL";Press(Key.F7);});
+        Step("compare military reports",()=>
+        {
+            Check(ForeignOpen && _intelligence is {Shared:false,Photos:2} && _staging is {Staging:>0});
+            Tap("研判");
+        });
+        Step("classified plans remain hidden",()=>
+        {
+            Check(_tab==2 && _hits.All(x=>x.Hint!="显示作战地区"));
+            TapHint("未下达进攻");
+        });
+        Step("survey a front without issuing orders",()=>
+        {
+            Check(_studyPath && _hits.Any(h=>h.Label.StartsWith("测绘目标 ")));
+            Tap("各国");
+        });
+        Step("filter belligerents",()=>Tap("交战"));
+        Step("inspect current opponent",()=>{Check(_countrySet==3);Tap(Selected.Name);});
+        Step("link the photo archive",()=>{Check(_tab==0 && Selected.Tag=="POL");Tap("航报  2");});
+        Step("final state",()=>{Check(_modal=="" && _panel=="fleet" && CurrentPhoto()?.Day==8);Game.Validate();});
     }
 }
 
