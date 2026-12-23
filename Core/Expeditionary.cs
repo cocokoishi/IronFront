@@ -17,7 +17,7 @@ public sealed partial class Simulation
     private IEnumerable<Country> CoBelligerents(Country c,Country enemy)
     {
         foreach(var ally in S.Countries.Values)
-            if(ally.Active && ally!=c && Allies(c,ally) && ally.Hostile(enemy.Tag))yield return ally;
+            if(ally!=c && SharesDefence(c,ally,enemy))yield return ally;
     }
 
     private Foothold? ChooseFoothold(Country c,Country enemy,int home)

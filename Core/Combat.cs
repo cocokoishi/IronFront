@@ -135,7 +135,7 @@ public sealed partial class Simulation
         int id=e.To;
         var p=Map[id];
         var sovereign=C(R(id).Owner);
-        var recipient=sovereign.Active && Allies(a,sovereign) && sovereign.Hostile(b.Tag)?sovereign:a;
+        var recipient=sovereign!=a && SharesDefence(a,sovereign,b)?sovereign:a;
         bool liberating=recipient!=a;
         bool back=p.Tag==a.Tag, capital=b.Capital==id;
         _mapChangedToday=true;

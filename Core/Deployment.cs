@@ -11,6 +11,13 @@ public sealed partial class Simulation
         var host=Controller(tile);
         return host==a || Allies(host,a) && host.Hostile(b.Tag) || LaunchRight(a,host,b);
     }
+    // Defensive cooperation is directional. A launch clause covers the host's
+    // troops and visiting forces against that foe only if both are at war.
+    // A plain transit pass or a neutral host cannot create a co-belligerent.
+    private bool SharesDefence(Country guest,Country host,Country enemy)=>
+        guest.Active && host.Active && guest.Hostile(enemy.Tag) && host.Hostile(enemy.Tag) &&
+        (Allies(guest,host) || LaunchRight(guest,host,enemy));
+
     private void RallySubjects(Country senior,Country enemy)
     {
         foreach(var client in Active.Where(c=>c.Overlord==senior.Tag && c.Autonomy<50 &&

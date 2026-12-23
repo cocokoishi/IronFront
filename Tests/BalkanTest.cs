@@ -40,6 +40,35 @@ internal static class BalkanTest
         g.Validate();
     }
 
+    private static void CheckExpedition(Simulation g,Action<bool,string> check)
+    {
+        var local=g.C("GRE");var ally=g.C("ENG");var invader=g.C("ITA");
+        if(!ally.Hostile(invader.Tag))Require(g.Declare(invader,ally,true));
+        Answer(g,"aegean");
+        const int front=7353,approach=998;
+        check(!g.Allies(ally,local) && g.LaunchRight(ally,local,invader) && !g.HasStation(local,ally),
+            "The Aegean agreement covers the specified invader without merging Greek and British command");
+        Require(g.Reassign(invader,[front],false));
+        foreach(var u in local.Armies)Require(g.MoveNow(local,u,999));
+        var visitor=ally.Armies[0];var attacker=invader.Armies[0];
+        Require(g.MoveNow(ally,visitor,approach));Require(g.MoveNow(invader,attacker,front));
+        visitor.Org=attacker.Org=.98;
+        Require(g.Estimate(invader,[attacker.Id],approach,out var prediction));
+        check(prediction!=null && prediction.Garrison.Divisions+prediction.Garrison.Reserve==visitor.Divisions,
+            "The troops that disembarked at Athens defend it under their own flag");
+        var pass=Simulation.Deserialize(g.Serialize());
+        foreach(var r in pass.S.Agreements.Where(r=>r.Kind=="base" && r.A=="ENG" && r.B=="GRE"))r.Goods="";
+        Require(pass.Estimate(pass.C("ITA"),[attacker.Id],approach,out var plain));
+        check(plain?.Garrison.Divisions==0 && !pass.Direct(pass.C("ENG"),visitor.Id,"attack",front).Ok,
+            "Plain transit does not authorize combat for either side of the agreement");
+        Require(g.MoveNow(invader,attacker,invader.Capital));
+        Require(g.Direct(ally,visitor.Id,"attack",front));g.Advance(6);
+        check(g.R(front).Owner=="GRE" && g.Controller(front)==local && visitor.At==front &&
+            g.Friendly(local,front) && g.Friendly(ally,front),
+            "A visiting column that retakes a field restores it to the fighting host, keeping the road open");
+        g.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
         var early=Quiet();
@@ -113,6 +142,7 @@ internal static class BalkanTest
         Answer(g,"epirus");
         check(ita.Hostile("GRE") && !ger.Hostile("GRE") && !rom.Hostile("GRE"),
             "Rejected Italian terms plus a real assembly start the Greek campaign, leaving the other governments neutral");
+        CheckExpedition(Simulation.Deserialize(g.Serialize()),check);
         Answer(g,"sofia");
         var bul=g.C("BUL");var yug=g.C("YUG");
         check(!bul.AtWar && g.LaunchRight(ger,bul,gre) && g.LaunchRight(ger,bul,yug) &&

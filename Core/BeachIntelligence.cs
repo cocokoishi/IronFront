@@ -41,7 +41,7 @@ public sealed partial class Simulation
                 foreach(var tag in viewer.Rivals)
                 {
                     var force=C(tag);
-                    if(force!=host && !Allies(force,host))continue;
+                    if(force!=host && !SharesDefence(force,host,viewer))continue;
                     foreach(var u in force.Armies)
                         if(u.At==at && !u.Afloat && u.Retreat==null)count+=u.Divisions;
                 }

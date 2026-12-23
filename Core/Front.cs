@@ -58,7 +58,7 @@ public sealed partial class Simulation
             {
                 if(u.Afloat || u.Retreat!=null)continue;
                 var host=_holder[u.At];
-                if(host==visitor || !c.Hostile(host.Tag) || !Allies(host,visitor) || !Contact(c,host))continue;
+                if(host==visitor || !SharesDefence(visitor,host,c) || !Contact(c,host))continue;
                 if(!Map[u.At].Adjacent.Any(n=>_holder[n]==c))continue;
                 visiting[host.Tag]=visiting.GetValueOrDefault(host.Tag)+u.Divisions;
                 hosted.Add(visitor.Tag);
@@ -369,7 +369,7 @@ public sealed partial class Simulation
         }
         Screen(b);
         foreach(string other in a.Rivals)
-            if(other!=b.Tag && Allies(C(other),b))Screen(C(other));
+            if(other!=b.Tag && SharesDefence(C(other),b,a))Screen(C(other));
         var power=new Dictionary<int,double>();
         foreach(var stack in available)
             power[stack.Key]=stack.Where(u=>u.Order=="auto" && u.Route.Count==0 && u.Org>.37)
