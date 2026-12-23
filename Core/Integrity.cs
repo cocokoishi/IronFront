@@ -72,6 +72,7 @@ public sealed partial class Simulation
                 c.Wings.All(w=>w.Id>0 && w.Id<c.NextWing && Land(w.Home) && Index(w.Target) &&
                     w.Size is >=10 and <=1000 && AirOrders.Contains(w.Mission) && w.Ready>=0 &&
                     Useful(w.Sorties) && Useful(w.Losses)) && AirOrders.Contains(c.AirMission),"空军联队");
+            Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&
                 Fraction(route.Traffic) && Fraction(route.Blocked) && Useful(route.Escort) &&

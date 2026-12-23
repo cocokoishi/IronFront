@@ -169,6 +169,8 @@
 研判|breakoff 交战地块 [退往地块]|撤回进攻或令守军撤向安全地块|breakoff 但泽|retreat
 研判|combatlog [TAG或all] [数量]|查看已结束战斗、交战部队与战损|combatlog GER 10|afteraction
 研判|combatstats 兵种 [TAG]|显示每个师的火力、装甲、正面宽度和防御能力|combatstats armor GER|divisionstats
+研判|forceplan [TAG]|按战线、学说、人力、装备和用油查各兵种建议规模与下批训练方案|forceplan GER|armyplan
+研判|fueluse [TAG]|分列现役装甲车辆和卡车数量、各军种与运输车队的每日燃料需求|fueluse USA|burn
 研判|lineup 地块 [场次]|查交战双方逐师正面、集结时间、组织度与损失|lineup 但泽|frontage
 研判|rotation 军号 auto/priority/reserve/swap [师序号]|指定本军参战顺序，或命令一个前线师与可用预备师轮换|rotation 1 priority|relieve
 研判|combatdays 地块 [场次]|查询该地块的逐日交战记录，场次从最近的一场向前数|combatdays 但泽|daylog

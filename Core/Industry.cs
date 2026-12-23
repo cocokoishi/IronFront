@@ -266,16 +266,6 @@ public sealed partial class Simulation
         "steel"=>Math.Max(0,c.BaseSteel+c.SteelDelta)*(c.Has("metallurgy")?1.25:1),
         "rubber"=>Math.Max(0,c.BaseRubber+c.RubberDelta)+(c.Has("synthetic")?c.RailStock:0),
         _=>0 };
-    public static double Burn(Country c)
-    {
-        double flying=ReadyPlanes(c);
-        if(c.AirMission=="reserve")flying=Math.Min(flying,c.Wings.Where(w=>w.Mission!="reserve").Sum(w=>w.Size));
-        else if(c.Wings.Count>0)flying=Math.Max(0,flying-c.Wings.Where(w=>w.Mission=="reserve").Sum(w=>w.Size));
-        double mechanized=c.Divisions*.06+Math.Min(c.Tanks,300*c.Divisions)*.00175+
-            Math.Min(c.Trucks,230*c.Divisions)*.00065+(.18*ReadyPlanes(c)+.82*flying)*.0022+c.Ships*.085;
-        double sea=c.SeaMission switch { "reserve"=>.75,"supremacy"=>1.15,_=>1 };
-        return (c.AtWar?1.03:.25)*mechanized*(c.Posture=="rapid"?1.12:1)*sea*(c.Has("conservation")?.85:1)+TransportFuel(c);
-    }
 
     // Today's deliveries can still power vehicles when storage is empty.
     // Sustained operations additionally require a reserve for shortfalls.
@@ -310,6 +300,7 @@ public sealed partial class Simulation
         c.Planning=Limit(c.Planning+(c.Has("radio")?.0042:.003));
         PrepareAir(c);
         c.Consumption=Burn(c);
+        if(c.RationDays>0)c.RationDays--;
         c.OilFlow=Extraction(c,"oil")-c.Consumption;
         c.FuelFulfilled=c.Consumption<=0?1:Limit((c.Fuel+Extraction(c,"oil"))/c.Consumption);
         c.Fuel=Limit(c.Fuel+c.OilFlow,0,3600+c.TotalFactories*105+c.BaseOil*160);

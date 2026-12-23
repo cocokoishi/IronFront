@@ -9,7 +9,7 @@ public sealed partial class Simulation
         c.NextPlan=D+21+Random(8);
         if(Lands(c.Tag).Count==0)return;
         PlanPrograms(c);
-        bool threatened=c.AtWar || (S.Tension>34 && c.Def.GreatPower) || S.Orders.Any(o=>o.Target==c.Tag);
+        bool threatened=Alarm(c);
         int economy=c.AtWar && c.Fatigue<57 ? (c.Def.GreatPower && c.WarDays>135?4:3) :
             threatened || c.Def.Expansionist || c.Tag=="SOV"?2:c.Tag=="USA" && S.Tension<25?0:1;
         if(c.Economy!=economy && c.Power>88 && D-c.LastPolicy>96)
@@ -40,7 +40,8 @@ public sealed partial class Simulation
             Allocate(c,mix);
         }
         BuildPriorities(c);
-        TrainArmy(c,threatened);
+        var advice=ForcePlan(c);
+        if(advice.Batch>0)Enlist(c,advice.Kind,advice.Batch,advice.At);
         if(c.AtWar && c.Supply<.52 && c.Posture!="hold") c.Posture="hold";
         else if(c.AtWar && c.Posture=="hold" && c.Readiness>.78 && c.Doctrine!="筑垒")
         {
@@ -106,28 +107,5 @@ public sealed partial class Simulation
         }
     }
     private bool RollingShare(Country c,double rate) => ((D+Shift(c.Tag)+c.Building.Count*37)%100)<rate*100;
-
-    private void TrainArmy(Country c,bool threatened)
-    {
-        int existing=c.Divisions+c.Recruits.Sum(r=>r.Count);
-        double armyShare=c.AtWar?.054:c.Def.Expansionist?.032:threatened?.023:.014;
-        if(c.Tag=="USA" && !c.AtWar)armyShare*=.38;
-        if(c.Def.Doctrine=="制海") armyShare*=.8;
-        int target=(int)(armyShare*c.Population/14000);
-        target=Math.Min(target,Math.Max(c.Def.Divisions,c.Mills*4+c.Def.Divisions/2));
-        int missing=target-existing;
-        if(missing<=0 || c.Recruits.Count>=Math.Clamp(1+c.Mills/12,1,6))return;
-        string kind=c.Tanks>460+c.Divisions*11 && c.Has("armor") && c.Trucks>620?"armor":
-            c.Has("landing") && c.Doctrine=="制海" && !c.Armies.Any(a=>a.Type=="marines") ? "marines":
-            c.Has("machine") && c.Trucks>1300+c.Divisions*68?"motor":
-            c.Guns<4000 && c.AtWar && c.Reserves>24000 ? "militia":"infantry";
-        var div=Divisions[kind];
-        int n=Math.Min(Math.Min(missing,(int)(c.Reserves/Army.Size(kind))),Math.Max(1,c.Mills/9));
-        if(c.AtWar)n=Math.Min(n,(int)Math.Max(0,(c.Guns-c.Divisions*62)/div.Guns));
-        n=Math.Min(n,Math.Min((int)(c.Guns/div.Guns),8));
-        if(div.Tanks!=0)n=Math.Min(n,(int)(c.Tanks/div.Tanks));
-        if(div.Trucks!=0)n=Math.Min(n,(int)(c.Trucks/div.Trucks));
-        if(n>0) Enlist(c,kind,n);
-    }
 }
 

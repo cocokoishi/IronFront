@@ -44,13 +44,19 @@ internal static class Maritime
         japan.Yards=0;japan.Ships=0;japan.Fuel=0;japan.StoredOil=0;
         double initial=japan.IndustryHealth;
         demo.SetNavalTask(usa,"raid",0);
-        demo.Advance(120);
+        demo.Advance(60);
+        check(japan.RationDays>0 && japan.Fuel==0 && Simulation.FuelUse(japan).Civil>0,
+            "A wartime ration card reduces commuting demand without conjuring a tanker of fuel");
+        var limited=Simulation.Deserialize(demo.Serialize());
+        demo.Advance(60);limited.Advance(60);
+        check(demo.Serialize()==limited.Serialize(),"Civilian ration expiry and merchant losses persist through a checkpoint");
         check(japan.MaritimeStress>.06 && japan.IndustryHealth<initial && japan.Active,
             "A sustained import crisis affects island production gradually, without instant surrender");
         double stress=japan.MaritimeStress;
         demo.SetNavalTask(usa,"reserve",0);demo.Advance(84);
         check(japan.SeaAccess>0 && japan.Blockade==0 && japan.MaritimeStress<stress,
             "Standing down the blockading fleet removes local pressure and allows recovery");
+        check(japan.RationDays==0,"The temporary restriction expires after its budgeted days");
         demo.Validate();
     }
 }

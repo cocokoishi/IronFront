@@ -181,6 +181,18 @@ public sealed partial class Desk
                 var stats=Game.Characteristics(armyOwner,type,design);
                 return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
             case "rotation":return Game.DeployLine(Me,Number(1,1),Key(2),Number(3,1,10000,0));
+            case "forceplan":
+                var subject=Arg(1)==""?Me:NationAt(1);
+                var plan=Game.ForcePlan(subject);
+                string training=plan.Batch>0?$"train {plan.Kind} {plan.Batch} {plan.At}":"暂无新训建议";
+                return Reply.Yes($"{subject.Name} · 现役和在训 {plan.Existing} 师   建议 {plan.Target} 师   补员预留 {plan.ManpowerFloor:N0} 人\n"+
+                    string.Join("\n",plan.Arms.Select(r=>$"{r.Name}  现役 {r.Active}    在训 {r.InTraining}    目标 {r.Goal}"))+
+                    $"\n{plan.Reason}\n{training}",plan);
+            case "fueluse":
+                var consumer=Arg(1)==""?Me:NationAt(1);
+                var burn=Simulation.FuelUse(consumer);
+                return Reply.Yes($"{consumer.Name} · 日需 {burn.Total:N2}  坦克 {burn.Tanks:N0} 辆  军用卡车 {burn.Trucks:N0} 辆\n"+
+                    $"野战 {burn.Ground:N2}   空军 {burn.Air:N2}   舰队 {burn.Fleet:N2}   补给车队 {burn.Columns:N2}   民用 {burn.Civil:N2}   限行余 {consumer.RationDays} 天",burn);
             case "lineup":
                 int rosterPoint=Loc(1),occurrence=Number(2,1,145,1);
                 var roster=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())

@@ -67,6 +67,7 @@ public sealed class Country
         NavalLosses, AirLosses, Displaced, Consumption, Supply, Imports, Exports, TradeSlots,
         VictoryLoss, Recovered, Blockade, Bank, Criticality, WeatherTraining, Pressure;
     public int BaseOil, BaseSteel, BaseRubber;
+    public int RationDays;
     public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;
     public double Crews=-1, AirStations;
     public int NextWing=1,NextDesign=1;

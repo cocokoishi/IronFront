@@ -14,7 +14,7 @@ public sealed partial class Simulation
         ["airraid"]=new("防空演习的费用","空袭警报系统需要更新。城市议会提出在每个工厂附近增设临时避难点。","首都设防 · 政治点 −24，防空 +2","先行疏散 · 稳定 +2","a"),
         ["refugee"]=new("边界上的临时营地","迫于战事离开家园的平民仍未得到安置。救济机构愿意与军队共用运输工具。","开放军车 · 卡车 −80，稳定 +5，疲劳 −3","增拨救济经费 · 政治点 −15，稳定 +2","b"),
         ["officers"]=new("参谋部兵棋会","一批新任军官要求延长合练时间，主张用演习改善协调。老参谋希望尽快轮换值勤。","组织演习 · 燃料 −250，经验 +18，训练 +3%","安排休整 · 各军组织度 +12%","b"),
-        ["ration"]=new("燃油票要优先发给谁","公共汽车公司正在缩减班次，军需仓库也报告了可用油料下降。","启用军用储备 · 燃料 +600，稳定 −4","维持通勤 · 稳定 +4，战争支持 −2","a"),
+        ["ration"]=new("燃油票要优先发给谁","公共汽车公司正在缩减班次，军需仓库也报告了可用油料下降。","限行 90 天 · 民用油耗 −65%，稳定 −4","维持通勤 · 稳定 +4，战争支持 −2","a"),
         ["election"]=new("预算案进入最后表决","议会就民用基建和国防采购展开辩论。两个委员会都表示只要得到支持，就会撤回其余修正案。","支持建设 · 建造进度 +260，稳定 +2","批准采购 · 获得 1200 步兵装备","a"),
         ["relocate"]=new("疏散政府及设备","前线正在逼近首都。车队将携带可拆卸设备，沿陆路迁往后方。成功转移后，即使首都失守，政府仍能正常运转。","组织撤离 · 政治点 −20，稳定 −2","留在原地 · 半年内不再提议","b"),
         ["joint"]=new("召开联合防务会议","外部军队已经发动进攻。各地指挥部提议共同防守铁路和战略城市。参与者各自掌握部队，并允许友军通过辖境。","成立统一战线 · 支出 25 政治点","保留独立调度 · 暂不组建联合防线","b"),
@@ -121,7 +121,7 @@ public sealed partial class Simulation
                 else foreach(var a in c.Armies)a.Org=Limit(a.Org+.12);
                 break;
             case "ration":
-                if(first){c.Fuel+=600;c.Stability-=4;}
+                if(first){c.RationDays=90;c.Stability-=4;}
                 else {c.Stability+=4;c.Support-=2;}
                 break;
             case "election":
@@ -148,7 +148,7 @@ public sealed partial class Simulation
         if(c.Mills>=5)eligible.Add("strike");
         if(c.Studies.Count>0)eligible.Add("university");
         if(c.Building.Count>0)eligible.Add("election");
-        if(c.Fuel<c.Consumption*50)eligible.Add("ration");
+        if(c.RationDays==0 && c.Fuel<c.Consumption*50)eligible.Add("ration");
         if(c.AtWar)eligible.AddRange(["shelter","refugee","airraid"]);
         string? pick=eligible.Where(k=>Ready(c.Tag+"/choice/"+k,200)).MaxBy(k=>Select(k,D*29,12345));
         if(pick!=null){Mark(c.Tag+"/choice/"+pick,200);AddIncident(c,pick,c.Capital);}
