@@ -5,7 +5,7 @@ using static IronFront.Core.Catalog;
 namespace IronFront.Game;
 public partial class IronFront
 {
-    private void CenterOn(int id){_flight=null;_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(WideDesk?1064:_panel!=""?889:706,454));}
+    private void CenterOn(int id){_followVessel=false;_flight=null;_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(WideDesk?1064:_panel!=""?889:706,454));}
     private void SetMode(int mode)
     {
         _map.Mode=Math.Clamp(mode,0,WarTable.Modes.Length-1);
@@ -211,7 +211,7 @@ public partial class IronFront
             if(_selecting || _drawingLine){MapChanged();return;}
             if(_moving && HasMap && _modal=="")
             {
-                if(move.Position.DistanceTo(_dragAt)>4)_moved=true;
+                if(move.Position.DistanceTo(_dragAt)>4){_moved=true;if(!_orbit)_followVessel=false;}
                 if(_moved)
                 {
                     if(_orbit)Orbit(-move.Relative.X*.25f,move.Relative.Y*.21f);

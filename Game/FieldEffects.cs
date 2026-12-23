@@ -197,6 +197,8 @@ public sealed partial class FieldStage
     }
     private void Fleets(Simulation game)
     {
+        TroopShips(game);
+        if(HighlightConvoy!=0 && _map.Zoom>2.95f)return;
         if(_map.Mode==WarTable.NavalMode)
         {
             foreach(var zone in Oceans.Waters)
@@ -236,17 +238,6 @@ public sealed partial class FieldStage
         var loc=origin+new Vector2(run*Mathf.Sin(t),Math.Min(7,run*.29f)*Mathf.Cos(t)).Rotated(heading);
         if(_map.Id((int)loc.X,(int)loc.Y)!=0 || !InView(loc))return;
         float turn=heading+new Vector2(run*Mathf.Cos(t),-Math.Min(7,run*.29f)*Mathf.Sin(t)).Angle();
-        var hull=Place(new Vector3(loc.X,.21f,loc.Y),scale,-turn);
-        Ships++;
-        for(int j=0;j<7;j++)
-        {
-            float u=Cycle(_time*.31f+j*.14286f+phase);
-            var puff=new Vector3(-.52f-u*2.57f,1.94f+u*1.63f,.27f*u*Mathf.Sin(u*8+_time));
-            Show(_smoke,hull*Place(puff,.18f+.34f*Mathf.Sin(Mathf.Pi*u),u*2));
-            for(int s=-1;s<=1;s+=2)
-                Show(_foam,hull*Stretch(new(1.96f-u*9.12f,.03f,s*(.39f+1.27f*u)),.92f,1,.157f+.19f*u,s*.201f));
-        }
-        Show(_shadow,hull*Stretch(default,3.27f,1,.85f));
-        Show(_ship,hull*Place(default,1,0,.036f*Mathf.Sin(_time*1.65f+phase),.019f*Mathf.Cos(_time)));
+        if(AtWater(loc,turn,scale))ShipAt(loc,turn,scale,phase,false);
     }
 }

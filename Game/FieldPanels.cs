@@ -193,6 +193,7 @@ public partial class IronFront
     private void AirNavalPane()
     {
         var c=Side;
+        if(_tab==7){PassagePane();return;}
         if(_tab==6){PhotoPane();return;}
         if(_tab==5){WingsPane();return;}
         Tabs("空军任务","舰队任务","行动记录","封锁","登陆");
@@ -233,6 +234,8 @@ public partial class IronFront
         }
         else
         {
+            Button(Left+11,337,Pane-22,48,"部队海运   ·   "+Game.TroopPassages(c).Count(),()=>ShippingDesk(),
+                "检查正在集结或已经出海的部队，派出护航舰队",true,"navy");
             KeyValue(416,"可用舰艇",K(c.Ships)+" 艘");
             KeyValue(453,"运输船",K(c.Convoys)+" 艘");
             KeyValue(490,"海运可达率",c.SeaAccess.ToString("P0"),c.SeaAccess>.6?Green:Red);

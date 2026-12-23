@@ -24,6 +24,7 @@ public partial class IronFront
 
     private void Dolly(Vector2 cursor,float multiplier)
     {
+        _followVessel=false;
         float z=_flight?.EndZoom??_map.Zoom;
         float to=Math.Clamp(z*multiplier,.197f,16f);
         float pitch=_flight?.EndTilt??_map.Tilt;
@@ -66,6 +67,7 @@ public partial class IronFront
 
     private void ResetSurvey()
     {
+        _followVessel=false;
         _flight=null;
         _map.Tilt=65;_map.Yaw=0;
         _map.Focus(Side.Capital,1.8f);

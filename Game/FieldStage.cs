@@ -112,6 +112,11 @@ public sealed partial class FieldStage
         =>Window.Grow(margin).HasPoint(_map.Project(loc.X,loc.Y,_map.Ground(loc.X,loc.Y)));
     public static Vector2 Position(Army a,float day)
     {
+        if(a.Convoy is {} trip)
+        {
+            var position=trip.Position(a,day);
+            return new((float)position.X,(float)position.Y);
+        }
         if(a.To==0 || a.From<=0 || a.Arrive<=a.Depart || !Map[a.At].Adjacent.Contains(a.To))return At(a.At);
         float t=Math.Clamp((day-a.Depart)/(a.Arrive-a.Depart),0,1);
         return At(a.From).Lerp(At(a.To),t);
@@ -134,6 +139,7 @@ public sealed partial class FieldStage
             _view.Msaa3D=_quality==2 && !_travel?Viewport.Msaa.Msaa2X:Viewport.Msaa.Disabled;
         }
         _map.SetLens(Lens,_map.Center);
+        Swells(on);
         if(on)
         {
             if(_map.Mode!=WarTable.NavalMode)

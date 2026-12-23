@@ -71,8 +71,8 @@ internal sealed partial class ModelBuilder
     public static ArrayMesh Warship()
     {
         var b=new ModelBuilder();
-        b.Block(0,.01f,0,5.4f,.62f,1.18f,"38454b",1.1f);
-        b.Block(0,.58f,0,5.85f,.16f,1.31f,"a2997d");
+        b.Shell(false);
+        b.Block(0,.51f,0,4.58f,.2f,.91f,"7d8b8b");
         b.Block(.17f,.71f,0,2.35f,.54f,.79f,"708388",.71f);
         b.Rod(new(-.51f,1.12f,0),new(-.51f,1.93f,0),.25f,"414a50");
         b.Block(.62f,1.22f,0,.62f,.64f,.52f,"98a5a4");

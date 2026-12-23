@@ -776,7 +776,36 @@ public partial class IronFront
         Step("review the warning",()=>{Check(!Side.Hostile("POL"));Tap("暂缓");});
         Step("revisit declaration",()=>{Check(!Side.Hostile("POL"));Tap("宣战");});
         Step("sign declaration",()=>Tap("确认宣战"));
-        Step("final state",()=>{Check(Side.Hostile("POL"));Game.Validate();});
+        Step("check declared war",()=>{Check(Side.Hostile("POL"));Game.Validate();});
+        int convoyArmy=0;
+        Step("book Atlantic transport",()=>
+        {
+            Check(Send("new 1936 USA",false).Ok && Send("ai off",false).Ok && Send("allowdiplo on",false).Ok);
+            Check(Send("ally ENG",false).Ok);
+            convoyArmy=Side.Armies[0].Id;
+            Check(Send($"tp {convoyArmy} 纽约",false).Ok && Send($"move {convoyArmy} 利物浦",false).Ok);
+            Check(Send("step 9",false).Ok);Close();Panel("fleet");
+        });
+        Step("find the fleet desk",()=>Tap("舰队任务"));
+        Step("open troop transport",()=>Tap("部队海运   ·   1"));
+        Step("confirm the Atlantic route",()=>
+        {
+            Check(PassageOpen && _trip?.Id==convoyArmy && _trip.AtSea && _course is {Length:>4000});
+            Tap("海运部队 "+convoyArmy);
+        });
+        Step("inspect moving ships",()=>Tap("定位船队"));
+        Step("assign an escort",()=>
+        {
+            Check(_followVessel && _map.Perspective && _field.Ships>0);
+            Tap("派舰护航");
+        });
+        Step("verify local patrol assignment",()=>
+        {
+            Check(_trip!=null && Side.Patrol==_trip.Weakest && Side.SeaMission=="escort");
+            Tap("航线全览");
+        });
+        Step("return from the sea chart",()=>{Check(!_followVessel && _map.Zoom<1);Tap("返回舰队");});
+        Step("final state",()=>{Check(_tab==1 && _panel=="fleet" && !PassageOpen);Game.Validate();});
     }
 }
 

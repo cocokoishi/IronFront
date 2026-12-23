@@ -113,14 +113,14 @@ public partial class IronFront
         {
             var army=units[n+start];int y=613+n*68;
             bool arrive=army.At==army.Front;
-            string label=arrive?"已进驻":army.Route.Count==0?"道路中断":"行军中";
+            string label=army.Afloat?"海运中":arrive?"已进驻":army.Route.Count==0?"道路中断":"行军中";
             int width=_sendingAid?331:Pane;
-            bool hover=HitArea(Rect(Left,y,width,61),"定位援军 "+army.Id,()=>CenterOn(army.At),"定位部队 · "+army.Name);
+            bool hover=HitArea(Rect(Left,y,width,61),"定位援军 "+army.Id,()=>{if(_sendingAid && army.Afloat)ShippingDesk(army.Id);else CenterOn(army.Afloat?army.To:army.At);},"定位部队 · "+army.Name);
             Bevel(Left,y,width,61,hover?Steel:Gun,Line);
-            LabelAt(Left+10,y+5,$"#{army.Id}   {army.Divisions} 师   {AtName(army.At)}",16,White,width-100,_bold);
+            LabelAt(Left+10,y+5,$"#{army.Id}   {army.Divisions} 师   {(army.Convoy is {} boat?Game.MaritimeName(boat.Zone):AtName(army.At))}",16,White,width-100,_bold);
             Right(Left+width-10,y+5,label,15,arrive?Green:Gold,_bold,77);
             Small(Left+10,y+32,$"目标  {AtName(army.Front)}    组织 {army.Org:P0}   补给 {army.Supply:P0}",Muted,width-17);
-            if(_sendingAid)Button(End-72,y+7,72,46,"撤回",Player!=null?()=>RunFor($"recall {army.Id}"):null,"沿可用路线回国",size:15);
+            if(_sendingAid)Button(End-72,y+7,72,46,"撤回",Player!=null && !army.Afloat?()=>RunFor($"recall {army.Id}"):null,"沿可用路线回国",size:15);
         }
         PageControls(units.Length,3);
     }

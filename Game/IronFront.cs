@@ -176,6 +176,7 @@ public partial class IronFront : Control
         _showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
         _batches=1;_recruit="infantry";_deskView=null;
         _fileKey=default;_photo=null;_studyPath=false;_countrySet=0;
+        _tripStamp=default;_beforeConvoys=0;_tripUnit=0;_trip=null;_course=null;
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
         _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
@@ -226,6 +227,7 @@ public partial class IronFront : Control
         if(initial && Has("designer"))OpenDesigner(_panel=="army" && _team.Count>0,Opt("designer"));
         if(initial && Has("airbase"))OpenAirDesk(Find(Opt("airbase")));
         if(initial && Has("photos"))PhotoDesk();
+        if(initial && Has("voyages"))ShippingDesk(int.TryParse(Opt("voyages"),out int shipId)?shipId:0,Has("aboard"));
         if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab",_tab.ToString()));}
         _resume=true;
@@ -347,7 +349,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
-            _fileKey=default;_pocketStamp=default;_yardStamp=default;
+            _fileKey=default;_pocketStamp=default;_yardStamp=default;_tripStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);
@@ -443,6 +445,8 @@ public partial class IronFront : Control
             _regionRevision=S.Revision;_renderDay=S.Day;_lastRefresh=_now;
             _map.Recolor(Game);
         }
+        TrackConvoy();
+        _field.HighlightConvoy=PassageOpen?_tripUnit:0;
         _map.MotionSampling(Recording || Has("capture") || Has("fixed-raster"));
         bool dirty=_map.Dirty;
         if(dirty)
@@ -518,7 +522,7 @@ public partial class IronFront : Control
             MoveLens((float)Math.Min(.087,delta));
             Vector2 axis=new((Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0)-(Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0),
                 (Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)-(Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0));
-            if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
+            if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_followVessel=false;_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
             if(!_paused && _screen==Screen.Campaign)
             {
                 _ticks+=Math.Min(delta,.28)*(Recording?_captureRate:Rates[_clockSpeed]);

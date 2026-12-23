@@ -256,6 +256,9 @@ public partial class IronFront
             5=>Player==null?[("未参战","777e76"),("参战国保留国色","e3c58a")]:
                 [("本国","618e75"),("交战","b75245"),("盟友","628aa1"),("其他","848a7d")],
             6=>[("空军基地 · 颜色越亮容量越高","66bcce")],
+            8 when PassageOpen && _trip is {AtSea:true} t && _map.Zoom>=2.95f=>
+                [(AtName(t.From)+" → "+AtName(t.To),"ebc677"),("预计 "+Format(t.Arrival)+" 抵达","94c3a5")],
+            8 when PassageOpen && _trip!=null=>[("已航行","94c3a5"),("计划航线","ebc677"),("遇袭风险","cd725d")],
             8=>[("航路","91c3d5"),("封闭","ed8873"),("海战","d0a95c"),("点击海面查看舰队","9fbbaa")],
             7=>[("石油","514062"),("钢铁","629cc7"),("橡胶","1a8b58"),("油运线","e3c58a"),("运输中断","ed8873")],
             _=>[]

@@ -23,7 +23,7 @@ public partial class IronFront
             RequestInterface();
         }
         bool draw=_modal=="" && !_atlasOnly && _screen==Screen.Campaign &&
-            (_selecting || _drawingLine || _panel=="supply" && _tab!=0 || S.Exercise is {Finished:false} || _team.Count>0 || _now-_markedAt<.5 ||
+            (PassageOpen || _selecting || _drawingLine || _panel=="supply" && _tab!=0 || S.Exercise is {Finished:false} || _team.Count>0 || _now-_markedAt<.5 ||
             S.Battles.Count>0 || S.FieldPlans.Any(p=>p.Running && p.Tag==S.Player) || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
         if(draw!=_liveSignal || draw && (_now-_lastSignal>=.045 || Recording))
         {
@@ -44,6 +44,7 @@ public partial class IronFront
         if(Buffered)_pen=_signals;
         var t=(float)_now;
         if(_panel=="supply" && _tab!=0)DrawDispatch(t);
+        if(PassageOpen && _map.Mode==WarTable.NavalMode && _trip!=null && _course!=null)ConvoySignal(_trip,_course,t);
         if(_selecting && _pointer.DistanceTo(_box)>6)
         {
             Rect2 rect=new Rect2(_box,_pointer-_box).Abs();
@@ -78,6 +79,7 @@ public partial class IronFront
             var battalions=Chosen;
             foreach(var unit in Player.Armies)
             {
+                if(unit.Afloat)continue;
                 bool selected=_team.Contains(unit.Id);
                 if(!selected && unit.Order=="auto")continue;
                 var map=FieldStage.Position(unit,S.Day+(float)Math.Min(.999,_ticks));

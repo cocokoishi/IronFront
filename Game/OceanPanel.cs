@@ -28,6 +28,11 @@ public partial class IronFront
 
     private void DrawSeaLanes()
     {
+        if(PassageOpen)
+        {
+            PassageTable();
+            if(_trip!=null && _course!=null){PassageMap(_trip,_course);return;}
+        }
         Vector2 Spot(int i)
         {
             var z=Oceans.Waters[i];

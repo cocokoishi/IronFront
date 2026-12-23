@@ -18,6 +18,7 @@ public sealed class WarTable
     private readonly ShaderMaterial _terrain;
     private readonly Watercourses _rivers=new();
     private readonly byte[] _ids,_height;
+    internal readonly ImageTexture Coast;
     private readonly ImageTexture _palette;
     private readonly ImageTexture _waters;
     private readonly Dictionary<(int,int,int),MeshInstance3D> _tiles=[];
@@ -175,7 +176,8 @@ public sealed class WarTable
         _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(PaletteWidth,PaletteRows*3,false,Image.Format.Rgba8));
         _terrain=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/Terrain.gdshader")};
         var boundaries=Bytes("Boundaries",Width*Height*4);
-        _terrain.SetShaderParameter("atlas",AtlasTexture(_ids,boundaries));
+        Coast=AtlasTexture(_ids,boundaries);
+        _terrain.SetShaderParameter("atlas",Coast);
         _terrain.SetShaderParameter("surface_data",SurveySurface());
         _terrain.SetShaderParameter("farmland",GD.Load<Texture2D>("res://Assets/Art/Acreage.png"));
         // Two 16-bit neighbors per texel. No territory geometry is baked

@@ -23,3 +23,13 @@ ffmpeg -framerate 20 -i /tmp/ironfront-march/field-%05d.png -an \
 | `--sweep`、`--tilt-to`、`--zoom-to` | 录制期间的相对旋转角、结束俯仰角和结束倍率 |
 
 动画独立于战局随机数。行军在相邻地块间按出发、抵达日期插值。炮塔转向、步兵骨骼、视野内战机和港外舰影是部队或任务的示意，代表的是军级编队或海空兵力。画面里模型的个数不等于模拟中的装备数量。暂停时日期和行军进度冻结，风、炊烟和待机动作仍会播放。
+
+### 大西洋运兵
+
+下面的控制台参数在新战局中接管美国，创建可通行的盟约，再发出三道跨海调令。它仅用于再现演示画面。
+
+```sh
+./play --country USA --cmd 'ai off;allowdiplo on;ally ENG;tp 48 纽约;tp 49 波士顿;tp 50 诺福克;move 48 利物浦;move 49 普利茅斯;move 50 朴次茅斯;step 9' --dismiss --voyages 48 --aboard --run --rate .15 --record /tmp/convoy --fps 20 --frames 100 --no-save
+```
+
+`--voyages` 可以跟军号，省略军号则打开第一个航次。`--aboard` 启用近景跟踪。去掉该参数可以录制完整运输路线。
