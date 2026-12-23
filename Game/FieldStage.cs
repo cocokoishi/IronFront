@@ -46,7 +46,7 @@ public sealed partial class FieldStage
         _foam=ModelBuilder.Disc("b4d8d987"),_white=ModelBuilder.Puff("d8d5c53c"),
         _fire=ModelBuilder.Puff("ffad35e9"),_light=ModelBuilder.Puff("fff8c5ff"),
         _smoke=ModelBuilder.Puff("423d38a6"),_dust=ModelBuilder.Puff("beaa83a3"),
-        _ship=ModelBuilder.Warship(),_plane=ModelBuilder.Aircraft(),_prop=ModelBuilder.Propeller();
+        _ship=ModelBuilder.Warship(),_prop=ModelBuilder.Propeller();
     private readonly WarTable _map;
     private readonly SubViewport _view;
     private readonly Node3D _scene;

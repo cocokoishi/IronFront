@@ -182,25 +182,6 @@ internal sealed partial class ModelBuilder
         return b.Make();
     }
 
-    public static ArrayMesh Aircraft()
-    {
-        var b=new ModelBuilder();
-        b.Rod(new(-2,.45f,0),new(.78f,.45f,0),.093f,"bdbdaf",9,3.1f);
-        b.Rod(new(.76f,.45f,0),new(1.58f,.45f,0),.298f,"848671",9,.57f);
-        b.Block(.077f,.479f,0,.94f,.12f,5.09f,"90947f",.71f);
-        b.Block(-1.61f,.52f,0,.56f,.09f,1.71f,"686e5b",.76f);
-        b.Block(-1.68f,.5f,0,.72f,.62f,.112f,"60664f",.53f);
-        b.Block(.38f,.6f,0,.96f,.33f,.372f,"334950",.61f);
-        b.Block(.31f,.726f,0,.06f,.211f,.314f,"b4b09a");
-        for(int s=-1;s<=1;s+=2)
-        {
-            b.Rod(new(-.45f,.46f,s*.98f),new(.96f,.49f,s*.98f),.181f,"565f58",8,1.16f);
-            b.Rod(new(.068f,.554f,s*1.636f),new(.068f,.602f,s*1.636f),.255f,"e6ddbe",12);
-            b.Rod(new(.068f,.601f,s*1.636f),new(.068f,.628f,s*1.636f),.129f,"8b4337",12);
-        }
-        b.Rod(new(1.55f,.45f,0),new(1.72f,.45f,0),.197f,"ac7e46",8,.25f);
-        return b.Make();
-    }
     public static ArrayMesh Propeller()
     {
         var b=new ModelBuilder();

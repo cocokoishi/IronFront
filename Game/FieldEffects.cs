@@ -7,7 +7,7 @@ namespace IronFront.Game;
 public sealed partial class FieldStage
 {
     private readonly Dictionary<int,(Vector2 origin,float length,float angle)> _moorings=[];
-    private readonly HashSet<string> _activeFlights=[],_activeFleets=[];
+    private readonly HashSet<string> _activeFleets=[];
 
     private static bool Seen(Simulation sim,Engagement battle)=>sim.Player is not {} who || !sim.S.Fog ||
         battle.Involves(who.Tag) || sim.InSight(who,sim.C(battle.Defender),battle.To) ||
@@ -81,101 +81,6 @@ public sealed partial class FieldStage
             }
         }
     }
-    private void Aircraft(Simulation sim)
-    {
-        _activeFlights.Clear();
-        foreach(var b in sim.S.Battles)
-        {
-            if(!Seen(sim,b))continue;
-            var c=sim.C(b.Assault.AirPower>=b.Garrison.AirPower?b.Attacker:b.Defender);
-            if(Math.Max(b.Assault.AirPower,b.Garrison.AirPower)<15 || !InView(At(b.To),230))continue;
-            if(!_activeFlights.Add(c.Tag))continue;
-            Flight(At(b.To),b.Lead*.36f,2,true);
-            if(Sorties>=6)return;
-        }
-        if(_map.Zoom<1.02f && _map.Mode!=6)return;
-        if(sim.Player is {} p)BasePatrol(p,true);
-        foreach(var country in sim.Active)
-        {
-            if(country==sim.Player || _activeFlights.Contains(country.Tag) ||
-               !country.Def.GreatPower && _map.Mode!=6)continue;
-            if(sim.Player!=null && sim.S.Fog && !sim.Allies(country,sim.Player))continue;
-            BasePatrol(country,false);
-            if(Sorties>=(_map.Mode==6?8:4))return;
-        }
-
-        void BasePatrol(Country c,bool player)
-        {
-            if(Simulation.ReadyPlanes(c)<24 || Simulation.FuelReadiness(c,3)<.12)return;
-            int airfield=0;
-            foreach(var group in sim.AirGroups(c))
-            {
-                if(group.Ready>sim.D || group.Mission=="reserve" || group.Planes<10)continue;
-                int target=group.Target;
-                if(group.Mission=="recon")
-                {
-                    var photo=c.Reports.LastOrDefault(r=>r.Wing==group.Wing && r.Day>=sim.D-4);
-                    if(photo==null || !c.Hostile(sim.R(photo.At).Control))continue;
-                    target=photo.At;
-                }
-                if(group.Wing!=0 && target>0 && Catalog.Distance(group.Home,target)<=group.Range &&
-                    (InView(At(target),186) || InView(At(group.Home),186)) &&
-                    At(target).DistanceTo(At(group.Home))<Catalog.Width*.36f)
-                {
-                    _activeFlights.Add(c.Tag);
-                    Flight(At(group.Home),group.Wing*.45f,group.Mission=="recon"?1:2,false,At(target));
-                    return;
-                }
-                if(!InView(At(group.Home),188))continue;
-                if(airfield==0 || group.Home==c.Capital || group.Wing>0)airfield=group.Home;
-            }
-            if(airfield==0 || !_activeFlights.Add(c.Tag))return;
-            Flight(At(airfield),airfield*.16f,player || _map.Mode==6?2:1,false);
-        }
-    }
-    private void Flight(Vector2 center,float phase,int count,bool combat,Vector2? objective=null)
-    {
-        // An elliptical racetrack. Heading follows its tangent, bank varies
-        // with curvature and the wingman trails behind the leader.
-        float period=combat?10.6f:20.7f;
-        float t=Mathf.Tau*_time/period+phase;
-        float radius=(combat?128:267)/Mathf.Pow(_map.Zoom,.74f);
-        float roll=.21f+.42f*Mathf.Abs(Mathf.Cos(t));
-        float skew=phase%2.1f-1.25f;
-        Vector2 pos=center+new Vector2(Mathf.Sin(t)*radius,.51f*radius*Mathf.Cos(t)).Rotated(skew);
-        Vector2 dir=new Vector2(Mathf.Cos(t),-.51f*Mathf.Sin(t)).Rotated(skew).Normalized();
-        if(objective is {} goal && center.DistanceTo(goal)>10)
-        {
-            Vector2 axis=(goal-center)*.5f;
-            Vector2 lateral=axis.Orthogonal().Normalized()*Math.Min(axis.Length()*.36f,32);
-            float clock=Mathf.Tau*_time/Math.Clamp(axis.Length()/5f,13,45)+phase;
-            pos=center+axis-axis*Mathf.Cos(clock)+lateral*Mathf.Sin(clock);
-            dir=(axis*Mathf.Sin(clock)+lateral*Mathf.Cos(clock)).Normalized();
-            roll=.11f+.78f*Mathf.Pow(Mathf.Abs(Mathf.Cos(clock)),6);
-        }
-        if(!InView(pos,350))return;
-        float size=_size*(combat?1.14f:1.05f);
-        for(int i=0;i<count;i++)
-        {
-            var point=pos+(-dir*5.58f+dir.Orthogonal()*4.77f)*(i*size);
-            var h=OnGround(point);
-            float altitude=Math.Max(16,h.Y+9)+(combat?1.33f:2.9f)*size+Mathf.Cos(t*2)*2.57f;
-            var location=new Vector3(h.X,altitude+i*1.96f,h.Z);
-            float angle=-dir.Angle();
-            Show(_faint,Stretch(h+new Vector3(altitude*.38f,.17f,altitude*.32f),1.88f*size,1,.46f*size,angle));
-            Show(_faint,Stretch(h+new Vector3(altitude*.38f,.17f,altitude*.32f),.39f*size,1,2.42f*size,angle));
-            var root=Place(location,size,angle,-roll,.08f*Mathf.Cos(t*2));
-            Show(_plane,root);
-            for(int s=-1;s<=1;s+=2)
-            {
-                Show(_prop,root*Place(new(1.01f,.49f,.98f*s),1,0,_time*22f));
-                if(combat && Cycle(t*3f)<.23f)
-                    Show(_shot,root*Place(new(5.36f+Cycle(t*17f)*13,.36f,.7f*s)));
-            }
-            Sorties++;
-        }
-    }
-
     private (Vector2 origin,float length,float angle) Anchorage(int port)
     {
         if(_moorings.TryGetValue(port,out var sea))return sea;
