@@ -44,21 +44,25 @@ public sealed partial class Simulation
         {
             int i=s.At;
             var r=R(i);
-            if(i==c.Capital || r.Depot>0 || s.Demand<3 || !Connected(c.Capital,i) ||
+            if(i==c.Capital || r.Depot>0 || s.Demand<3 ||
                 tree.Parent[i]==BySea || c.Building.Any(job=>job.At==i && job.Kind=="depot"))continue;
             int pending=c.Building.Count(job=>job.At==i && job.Kind=="rail");
             int gap=Math.Max(0,3-r.Rail-pending);
             double km=TransitKm(c,i);
             if(!double.IsFinite(km))continue;
-            double projected=Math.Min(km,YardDistance(c,i,Math.Max(3,r.Rail+pending),true));
+            bool abroad=!Connected(c.Capital,i);
+            int rail=Math.Max(3,r.Rail+pending);
+            double quote=abroad?PortProjection(c,tree,network,i,rail):YardDistance(c,i,rail,true);
+            if(!double.IsFinite(quote) || abroad && r.Damage>.48)continue;
+            double projected=Math.Min(km,quote);
             double shortage=Limit(1-s.Share);
             double saving=Limit((km-projected)/440);
             if(shortage<.08 && saving<.20)continue;
-            // A warehouse on the far end of a loaded trunk both shortens
-            // the onward journey and takes freight off the entire branch.
+            // A domestic trunk can release capacity on its approach.
+            // An overseas relay still shares every upstream station.
             double shift=Limit(s.Demand/24);
             bool exposed=Map[i].Adjacent.Any(j=>c.Hostile(_holder[j].Tag));
-            double value=(saving*(.6+shift)*20+shortage*19+shift*6)/
+            double value=(saving*(.6+shift)*20+shortage*(abroad?10:19)+shift*6)/
                 (1+.46*gap)*(exposed?.41:1)*(1-.72*r.Damage);
             if(Map[i].IsHub)value+=1;
             options.Add(new(i,At(i),gap,s.Demand,s.Capacity,km,projected,exposed,value));
@@ -93,7 +97,15 @@ public sealed partial class Simulation
         foreach(var candidate in WarehouseOptions(c))
         {
             if(candidate.Value<8)break;
-            if(candidate.Exposed && candidate.RailNeeded>0 || candidate.RailNeeded+c.Building.Count>=slots)continue;
+            if(candidate.Exposed && candidate.RailNeeded>0)continue;
+            if(candidate.RailNeeded+c.Building.Count>=slots)
+            {
+                // A small civilian workforce can improve a remote track
+                // one level at a time. Reassess the route after handover.
+                if(!Connected(c.Capital,candidate.At) && candidate.RailNeeded>0 &&
+                    !c.Building.Any(job=>job.At==candidate.At) && Construct(c,"rail",candidate.At).Ok)break;
+                continue;
+            }
             if(BuildWarehouse(c,candidate.At).Ok)break;
         }
     }

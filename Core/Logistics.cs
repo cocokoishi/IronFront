@@ -116,9 +116,14 @@ public sealed partial class Simulation
         var r=R(id);
         if(r.Control!=c.Tag || r.Rail<3 || r.Damage>.48 ||
             r.Depot==0 && (Map[id].Tag==c.Tag || Map[id].Value<4) ||
-            !YardConnection(c,id) || DepotDelay(c,id)>0)
-            return double.PositiveInfinity;
-        return YardDistance(c,id,r.Rail,r.Depot>0);
+            DepotDelay(c,id)>0)return double.PositiveInfinity;
+        if(!Connected(c.Capital,id))
+        {
+            if(r.Depot==0)return double.PositiveInfinity;
+            var km=Network(c);
+            return ActiveRelay(_routesByNation[c.Index]!,id)?km[id]:double.PositiveInfinity;
+        }
+        return YardConnection(c,id)?YardDistance(c,id,r.Rail,r.Depot>0):double.PositiveInfinity;
     }
     private double YardDistance(Country c,int id,int level,bool depot)
     {
@@ -138,11 +143,13 @@ public sealed partial class Simulation
             R(id).Depot==0 && (Map[id].Tag==c.Tag || Map[id].Value<4))return null;
         var region=R(id);
         double km=DepotKm(c,id);
-        bool link=YardConnection(c,id);
+        bool abroad=!Connected(c.Capital,id);
+        bool link=abroad?double.IsFinite(km):YardConnection(c,id);
         bool broad=NeedsConversion(id,c);
         int days=DepotDelay(c,id);
-        string status=region.Rail<3?"铁路需达 3 级":region.Damage>.48?"设施待修":!link?"干线中断":
-            days>0?(broad?"改轨":"整修")+$" · 约 {days} 天":$"转运中 · {km:0} km";
+        string status=region.Rail<3?"铁路需达 3 级":region.Damage>.48?"设施待修":
+            days>0?(broad?"改轨":"整修")+$" · 约 {days} 天":!link?"干线中断":
+            abroad?$"港口铁路接力 · {km:0} km":$"转运中 · {km:0} km";
         return new(id,At(id),region.Rail,link,broad,days,double.IsFinite(km)?Math.Round(km):null,status);
     }
 
@@ -181,6 +188,7 @@ public sealed partial class Simulation
         Array.Fill(km,double.PositiveInfinity);
         var routes=_routesByNation[c.Index]??=new SupplyTree();
         routes.Dirty=true;routes.Depots.Clear();routes.Cycles.Clear();
+        routes.Overseas.Clear();routes.Feeders.Clear();
         var q=_railQueue;q.Clear();
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
@@ -213,21 +221,29 @@ public sealed partial class Simulation
                 double repairs=id==c.Capital?0:Math.Max(0,88-(D-r.LastChange))*(repairsKnown?7:12);
                 Consider(id,r.Damage*180+repairs);
             }
-            if(!source && id!=c.Capital && (p.Value>=4 || r.Depot>0) && r.Rail>=3)Consider(id,DepotKm(c,id));
+            if(!source && id!=c.Capital && (p.Value>=4 || r.Depot>0) && r.Rail>=3)
+            {
+                if(Connected(c.Capital,id))Consider(id,DepotKm(c,id));
+                else if(r.Depot>0 && r.Damage<=.48 && DepotDelay(c,id)==0)routes.Overseas.Add(id);
+            }
             if(!source && id!=c.Capital && p.Port && r.Port>0 && terminal!=0 && !Connected(id,c.Capital))
                 Harbour(id);
         }
         if(terminal!=0)
             foreach(int pier in PartnerHarbours(c))Harbour(pier);
+        ConnectOverseasYards(c,routes,km,serial,gauge);
+        bool feeders=routes.Feeders.Count>0;
         while(q.TryDequeue(km,out int id,out double price))
         {
             foreach(var link in Roads[id])
             {
                 int j=link.To;
-                if(km[j]<=price+link.Base*.56 || !_access[_holder[j].Index])continue;
+                if(km[j]<=price+(feeders?15:link.Base*.56) || !_access[_holder[j].Index])continue;
                 // All incoming arcs share the same rail, damage and gauge
                 // adjustment. Build it once on first visit in this search.
-                double total=price+SupplyCost(c,link,serial,gauge);
+                double arc=SupplyCost(c,link,serial,gauge);
+                if(feeders && routes.Feeders.GetValueOrDefault(j)==id)arc=RailFreight(arc,R(j).Rail);
+                double total=price+arc;
                 if(total>=km[j])continue;
                 km[j]=total;routes.Parent[j]=(ushort)id;q.Enqueue(j,total);
             }
