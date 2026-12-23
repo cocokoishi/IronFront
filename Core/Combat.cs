@@ -47,6 +47,7 @@ public sealed partial class Simulation
         var lead=a.Armies.Find(u=>u.Id==e.Lead)!;
         int to=e.To;
         EvaluateBattle(w,e,lead);
+        if(e.Landing)LandingDamage(e,a,lead);
         int days=D-e.Begin+1;
         double ratio=Limit(e.Attack/Math.Max(.1,e.Defense),.035,8);
         bool defended=e.Garrison.Divisions>0;
@@ -113,7 +114,7 @@ public sealed partial class Simulation
             offensive.Setbacks++;offensive.LastFailure=D;
         }
         S.Timers["rest/"+a.Tag+"/"+to]=D;
-        if(e.Landing){a.Convoys=Math.Max(0,a.Convoys-3);EndCrossing(w,a,e,false);}
+        if(e.Landing)EndCrossing(w,a,e,false);
         foreach(var unit in a.Armies)
         {
             if(!e.Attacking(unit.Id))continue;

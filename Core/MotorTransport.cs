@@ -94,6 +94,7 @@ public sealed partial class Simulation
             if(!Connected(c.Capital,at))
             {
                 if(group.Returning || !group.Arrived)group.Due++;
+                c.Ledger.Wear+=new EquipmentLot(Trucks:group.Vehicles*.002);
                 group.Vehicles*=.998;
                 continue;
             }
@@ -105,6 +106,7 @@ public sealed partial class Simulation
             }
             group.Arrived=true;
             double wear=(.00053+.0015*R(at).Damage+.001*(1-WeatherFactor(c,at)))*(c.Has("repair")?.68:1);
+            c.Ledger.Wear+=new EquipmentLot(Trucks:group.Vehicles*wear);
             group.Vehicles*=1-wear;
         }
         if(complete!=null)foreach(int at in complete)c.Columns.Remove(at);
@@ -113,7 +115,11 @@ public sealed partial class Simulation
     {
         if(!from.Columns.Remove(at,out var group))return;
         if(!group.Arrived)from.Trucks+=group.Vehicles;
-        else if(from.Hostile(next.Tag))next.Trucks+=group.Vehicles*.22;
+        else if(from.Hostile(next.Tag))
+        {
+            if(from.Ledger.Recording)from.Ledger.Combat+=new EquipmentLot(Trucks:group.Vehicles);
+            next.Trucks+=group.Vehicles*.22;
+        }
         else from.Trucks+=group.Vehicles;
     }
 

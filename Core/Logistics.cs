@@ -404,11 +404,13 @@ public sealed partial class Simulation
         foreach(var a in c.Armies)
         {
             if(a.Afloat || a.Retreat!=null || !c.AtWar || a.Supply>.5)continue;
+            var before=IssuedEquipment(a);
             double lack=.5-a.Supply;
             double wear=lack*(c.Has("repair")?.65:1);
             if(a.Needs.Trucks>0)a.MotorPool=Limit(a.MotorPool-wear*.012);
             if(a.Needs.Tanks>0)a.ArmorFleet=Limit(a.ArmorFleet-wear*.007);
             a.Rifles=Limit(a.Rifles-wear*.002);
+            c.Ledger.Wear+=before-IssuedEquipment(a);
             if(a.Supply<.26 && a.Distance>=39999 && a.Strength>.36)
             {
                 double casualties=Math.Min(a.Men*.0015,a.Men*(.26-a.Supply)*.008);

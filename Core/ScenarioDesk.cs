@@ -39,7 +39,8 @@ public sealed partial class Simulation
             if(R(side.Capital).Control!=side.Tag)side.Capital=Lands(side.Tag).MaxBy(i=>Map[i].Value);
             ReturnForces(side);UpdateIndustry(side);
         }
-        S.Battles.RemoveAll(e=>R(e.To).Control!=e.Defender || !Friendly(C(e.Attacker),e.From));
+        foreach(var battle in S.Battles.Where(e=>R(e.To).Control!=e.Defender || !Friendly(C(e.Attacker),e.From)).ToArray())
+            Record(battle,"cancel","地块控制权改变");
         _networks.Clear();UpdateIndustry(to);
         return Result.Yes($"{parcels.Length} 个地块 → {to.Name}");
     }

@@ -53,7 +53,7 @@ public partial class IronFront
             Picture(4,Rect(Left,297,Pane,144));
             LabelAt(Left,469,"如何组织登陆",20,Paper,Pane,_bold);
             string[] steps=["在己方港口选择部队，或先调动陆军到港。","点「两栖登陆」，再在地图上选择敌方港口。",
-                "每师准备两艘运输船。确保每段航路的制海权达到 50%，备齐油料后部队自动出发。"];
+                "每师至少两艘船，装甲和摩托化部队需额外运力。各段制海权达到 50% 后启航。"];
             for(int i=0;i<steps.Length;i++)
             {
                 int y=520+i*71;

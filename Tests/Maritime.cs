@@ -25,12 +25,37 @@ internal static class Maritime
         check(s.SeaControl(c,source,port).control>.5 && s.Crossings(c).Single().Preparation==1 &&
             s.Fighting.Single(w=>w.Involves(home.Tag)).CrossingB.Preparation==0,
             "Real patrols open a prepared route and do not advance the enemy timetable");
+        c.Yards=0;
+        int required=Simulation.AssaultHulls(unit);
+        var reserve=c.Convoys;
         var resume=Simulation.Deserialize(s.Serialize());
         s.Advance(1);resume.Advance(1);
-        check(s.Serialize()==resume.Serialize() && s.S.Battles.Concat(s.S.BattleReports)
-            .Any(b=>b.Landing && b.Lead==unit.Id && b.From==source && b.To==port),
-            "A saved landing launches from its embarkation port only after the weak segment is covered");
-        s.Advance(12);
+        check(s.Serialize()==resume.Serialize() && unit.Convoy is {Beach:"ENG"} && unit.At==source &&
+            unit.Arrive>s.D && s.S.Battles.All(b=>!b.Landing) && Math.Abs(reserve-c.Convoys-required)<1e-5 &&
+            s.TroopPassages(c).Any(v=>v.Id==unit.Id && v.Assault && v.Fuel>0 && v.Status=="驶向滩头") &&
+            Math.Abs(Simulation.CommittedHulls(c)-required)<1e-5,
+            "A prepared landing reserves real hulls and sails before a beach battle can begin");
+        int landingDay=unit.Arrive;
+        var detour=Simulation.Deserialize(s.Serialize());var away=detour.Player!.Armies.First(a=>a.Id==unit.Id);
+        detour.R(port).Port=0;detour.Advance(1);
+        check(away.Convoy is {Beach:"",Diverted:>0} && away.To!=port && detour.S.Battles.All(e=>!e.Landing),
+            "A landing fleet whose target closes reroutes without starting a land battle");
+        detour.Advance(40,_=>!away.Afloat);
+        check(!away.Afloat && away.At!=port && detour.Friendly(detour.Player,away.At) &&
+            Math.Abs(detour.Player.Convoys-reserve)<1e-5,"Diverted lift returns only when the actual hulls reach a friendly quay");
+        var seaSave=Simulation.Deserialize(s.Serialize());
+        while(s.D<landingDay)s.Advance(1);
+        var beach=s.S.Battles.Single(b=>b.Landing && b.Lead==unit.Id);
+        check(!unit.Afloat && unit.At==source && beach.Begin==landingDay && beach.To==port &&
+            beach.LandingTonnage==required && Math.Abs(unit.BeachLift+beach.LandingLost-required)<1e-6 &&
+            Math.Abs(c.Convoys-(reserve-required))<.00001,"Shore contact starts on arrival with all surviving landing craft still committed");
+        var halt=Simulation.Deserialize(s.Serialize());
+        check(halt.BreakOff(halt.Player!,port).Ok && Math.Abs(halt.Player!.Convoys+beach.LandingLost-reserve)<1e-6 &&
+            Simulation.CommittedHulls(halt.Player!)==0,"Breaking off the assault returns surviving offloading craft exactly once");
+        halt.Validate();
+        s.Advance(14);
+        seaSave.Advance(s.D-seaSave.D);
+        check(s.Serialize()==seaSave.Serialize(),"A mid-voyage save resumes landing and the subsequent fighting identically");
         check(home.Blockade>0 && home.Approaches.Any(p=>p.Zone==zone && p.Raiders>0 && p.Escort==0) &&
             Math.Abs(home.Approaches.Sum(p=>p.Traffic)-1)<.0001 && new Desk(s).Run("blockade ENG").Ok,
             "A fleetless country still faces port interdiction and all merchandise is counted once");

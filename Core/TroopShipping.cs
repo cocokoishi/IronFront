@@ -9,6 +9,8 @@ public sealed class TroopConvoy
     public int[] Track=[];
     public double Lost,Casualties;
     public bool Homebound,Evacuating;
+    public string Beach="";
+    public double PaidFuel;
     private SeaCourse? _course;
     public SeaCourse Course(Army a)=>_course??=new(a.At,a.To,Track,Diverted>0);
     public void Replot(int[] route){Track=route;_course=null;}
@@ -28,14 +30,15 @@ public sealed record PassageReport(int Id,string Name,int Divisions,int From,int
     bool AtSea,double Lost,double Casualties,int Zone)
 {
     public bool Evacuating { get; init; }
-    public string Status=>Issue!=""?Issue:AtSea?Evacuating?"海上撤离":"运输中":"等待装船";
+    public bool Assault { get; init; }
+    public string Status=>Issue!=""?Issue:AtSea?Assault?"驶向滩头":Evacuating?"海上撤离":"运输中":"等待装船";
 }
 
 public sealed partial class Simulation
 {
     public static int HullsRequired(Army unit)=>Math.Max(2,(int)Math.Ceiling(unit.Divisions*
         (unit.Type switch {"armor"=>3.25,"motor"=>2.75,"marines"=>1.6,"militia"=>1.55,_=>2})));
-    public static double CommittedHulls(Country c)=>c.Armies.Sum(u=>u.Convoy is {} v?v.Hulls-v.Lost:0);
+    public static double CommittedHulls(Country c)=>c.Armies.Sum(u=>u.Convoy is {} v?v.Hulls-v.Lost:u.BeachLift);
     private (double Risk,Country? Enemy) DangerAt(Country c,int water)
     {
         double peak=0,total=0;
@@ -81,7 +84,7 @@ public sealed partial class Simulation
         }
         double distance=valid?SailingKm(c,from,to):0;
         int days=afloat!=null?Math.Max(0,a.Arrive-D):track.Length==0?0:LegDays(c,a,from,to);
-        double fuel=double.IsFinite(distance)?ShipFuel(ships,distance):0;
+        double fuel=afloat is {PaidFuel:>0}?afloat.PaidFuel:double.IsFinite(distance)?ShipFuel(ships,distance):0;
         string issue=afloat!=null?afloat.Stranded>0?"等待靠泊":afloat.Homebound?"返航":afloat.Diverted>0?"改航中":"":
             !valid?"港口不可用":track.Length==0?"海峡关闭":
             a.At!=from?"向出发港集结":(!evacuating && Pinned(from)) || Pinned(to)?"港口交战":
@@ -89,7 +92,7 @@ public sealed partial class Simulation
             c.Fuel<fuel?$"还需 {Math.Ceiling(fuel-c.Fuel):0} 燃料":c.SeaAccess<.18?"封锁未解除":
             danger>=.83?"航线遇袭风险过高":"";
         return new(a.Id,a.Name,a.Divisions,from,to,goal>0?goal:to,ships,fuel,days,track,weakest,danger,
-            issue,afloat!=null?a.Arrive:-1,afloat!=null,afloat?.Lost??0,afloat?.Casualties??0,afloat?.Zone??-1){Evacuating=afloat?.Evacuating??false};
+            issue,afloat!=null?a.Arrive:-1,afloat!=null,afloat?.Lost??0,afloat?.Casualties??0,afloat?.Zone??-1){Evacuating=afloat?.Evacuating??false,Assault=afloat is {Beach.Length:>0}};
     }
 
     public IEnumerable<PassageReport> TroopPassages(Country c)
@@ -137,7 +140,7 @@ public sealed partial class Simulation
     {
         c.Convoys=Math.Max(0,c.Convoys-lift.Ships);
         c.Fuel=Math.Max(0,c.Fuel-lift.Fuel);
-        a.Convoy=new(){Hulls=lift.Ships,Zone=lift.Route[0],Track=lift.Route,Started=D,Evacuating=evacuation};
+        a.Convoy=new(){Hulls=lift.Ships,Zone=lift.Route[0],Track=lift.Route,Started=D,Evacuating=evacuation,PaidFuel=lift.Fuel};
         a.Dig=0;
         _networks.Remove(c.Tag);
     }
@@ -146,6 +149,7 @@ public sealed partial class Simulation
     // Sunk tonnage never comes back when the empty ships rejoin the pool.
     private void ReleaseShipping(Country c,Army a)
     {
+        ReleaseCraft(c,a);
         if(a.Convoy is not {} voyage)return;
         c.Convoys+=voyage.Hulls-voyage.Lost;
         a.Convoy=null;
@@ -160,7 +164,9 @@ public sealed partial class Simulation
         var course=v.Course(a);
         var prior=v.Zone;
         v.Zone=course.Sector((D-a.Depart)/(double)days);
-        if(!Friendly(c,port) || R(port).Port==0 || prior!=v.Zone && !LaneOpen(c,prior,v.Zone))
+        bool assault=v.Beach!="";
+        bool accessible=assault?ApproachOpen(c,a,v):Friendly(c,port) && R(port).Port>0;
+        if(!accessible || prior!=v.Zone && !LaneOpen(c,prior,v.Zone))
         {
             v.Zone=prior;
             Divert(c,a,v);
@@ -173,17 +179,20 @@ public sealed partial class Simulation
             // actual, dated course. No presentation query consumes a roll.
             double fraction=Math.Pow(danger,1.78)*.018*(c.Has("escorts")?.74:1);
             double sunk=(v.Hulls-v.Lost)*fraction;
-            v.Lost+=sunk;
+            v.Lost+=sunk;LostTransport(c,sunk);
+            var loaded=IssuedEquipment(a);
             double losses=a.Men*fraction*.57;
             v.Casualties+=losses;
             a.Strength*=1-fraction*.57;
             a.Rifles*=1-fraction*.38;
             a.MotorPool*=1-fraction*.59;
             a.ArmorFleet*=1-fraction*.61;
+            c.Ledger.Combat+=loaded-IssuedEquipment(a);
             a.Org=Limit(a.Org-fraction*1.45,.04,1);
             if(Conflict(c.Tag,foe.Tag) is {} war)BookLoss(war,c,losses);
         }
         if(a.Arrive>D)return;
+        if(assault){UnloadAssault(c,a,v);return;}
         if(Pinned(port))
         {
             if(v.Stranded==0)v.Stranded=D;
@@ -239,6 +248,14 @@ public sealed partial class Simulation
             a.Arrive=D+1;
             a.Org=Limit(a.Org-.025,.04,1);
             return;
+        }
+        if(v.Beach!="")
+        {
+            if(Conflict(c.Tag,v.Beach)?.Crossing(c.Tag) is {} p && p.Unit==a.Id)
+            {
+                p.From=p.To=p.Unit=0;p.Review=D+21;p.Preparation*=.4;p.Status="舰队改航";
+            }
+            v.Beach="";
         }
         v.Replot(map.Path(v.Zone,Oceans.Harbor[best]));
         v.Stranded=0;v.Diverted=D;v.Homebound=best==a.At;

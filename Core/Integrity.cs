@@ -124,7 +124,9 @@ public sealed partial class Simulation
                     p.Rail is >=0 and <=10 && p.Fort is >=0 and <=10)),"空中侦察报告");
             foreach(var u in c.Armies)
                 if(u.Convoy is {} sea)Need(Land(u.From) && u.From==u.At && Land(u.To) && Map[u.From].Port && Map[u.To].Port &&
-                    sea.Hulls==HullsRequired(u) && Useful(sea.Lost) && sea.Lost<=sea.Hulls && Useful(sea.Casualties) &&
+                    Optional(sea.Beach) && sea.Beach!=c.Tag && Useful(sea.PaidFuel) &&
+                    (sea.Beach==""?sea.Hulls==HullsRequired(u) || sea.Diverted>0 && sea.Hulls==AssaultHulls(u):
+                        sea.Hulls==AssaultHulls(u) && !sea.Evacuating && sea.Diverted==0) && Useful(sea.Lost) && sea.Lost<=sea.Hulls && Useful(sea.Casualties) &&
                     sea.Track.Length>0 && sea.Track.Length<=Oceans.Waters.Length && sea.Track.Contains(sea.Zone) &&
                     sea.Track.All(i=>i>=0 && i<Oceans.Waters.Length) && sea.Track[^1]==Oceans.Harbor[u.To] &&
                     sea.Track.Zip(sea.Track.Skip(1)).All(t=>Oceans.Lanes.Any(p=>p.From==t.First && p.To==t.Second ||
@@ -133,6 +135,9 @@ public sealed partial class Simulation
                     sea.Diverted<=D && u.Route.FirstOrDefault()==u.To,"部队海运");
             foreach(var u in c.Armies)
             {
+                Need(u.BeachLift>=0 && u.BeachLift<=AssaultHulls(u) &&
+                    (u.BeachLift==0 || !u.Afloat && S.Battles.Any(e=>e.Landing && e.Lead==u.Id && e.Attacker==c.Tag &&
+                        Math.Abs(u.BeachLift+e.LandingLost-e.LandingTonnage)<.001)),"滩头运输船");
                 Need(u.LastPursuit>=-1 && u.LastPursuit<=D && u.RegroupUntil>=0 && u.RegroupUntil<=D+101 &&
                     (!u.Regrouping(D) || u.To==0 && u.RestUntil>=u.RegroupUntil),"撤退整编");
                 if(u.Retreat is not {} r)continue;
@@ -214,6 +219,8 @@ public sealed partial class Simulation
                 Land(b.From) && Land(b.To) && Tag(b.Attacker) && Tag(b.Defender) &&
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
+                b.LandingDeparture>=0 && b.LandingDeparture<=b.Begin && Useful(b.LandingTonnage) &&
+                Useful(b.LandingLost) && b.LandingLost<=b.LandingTonnage+.00001 &&
                 b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
             Need(b.Rearguard>=0 && b.RearDelay is >=0 and <=.55 && b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&

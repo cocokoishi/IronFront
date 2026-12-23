@@ -7,6 +7,8 @@ public sealed partial class Simulation
     private void Record(Engagement e,string result,string why)
     {
         if(!e.Active)return;
+        if(e.Landing && C(e.Attacker).Armies.Find(u=>u.Id==e.Lead) is {} landing)
+            ReleaseCraft(C(e.Attacker),landing);
         e.Finish=D;e.Outcome=result;e.Reason=why;
         S.Battles.Remove(e);
         S.BattleReports.Add(e);
@@ -215,6 +217,8 @@ public sealed partial class Simulation
             double lost=unit.Men;
             e.Prisoners+=(int)Math.Round(lost);
             if(Conflict(side.Tag,enemy.Tag) is {} war)BookLoss(war,side,lost);
+            ReleaseCraft(side,unit);
+            if(side.Ledger.Recording)side.Ledger.Combat+=IssuedEquipment(unit);
             side.Armies.Remove(unit);
             CargoChanged(side);
             return;

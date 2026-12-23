@@ -52,10 +52,11 @@ public sealed partial class Simulation
         if(u.At!=from || u.To!=0)return "向出发港集结";
         if(InAction(u.Id))return "已接敌";
         if(Pinned(from) || Pinned(to))return "港口正在交战";
-        if(side.Ships<5 || side.Convoys<2*u.Divisions)return "缺少舰艇或运输船";
+        if(side.Ships<5 || side.Convoys<AssaultHulls(u))return "缺少舰艇或运输船";
         if(!CanPush(u,D) || u.Org<.35)return "部队整补";
         if(side.Fuel<20 || side.SeaAccess<.15)return "缺乏油料或航线受阻";
         if(SailingKm(side,from,to)>AmphibiousRange(side))return "超出支援航程";
+        if(side.Fuel<ShipFuel(AssaultHulls(u),SailingKm(side,from,to)))return "航渡燃油不足";
         if(security<.50)return "航路制海不足";
         return "";
     }
@@ -66,10 +67,10 @@ public sealed partial class Simulation
         {
             if(u.Order!="land" || u.Objective==0 || u.Withdrawing(D))continue;
             var (security,weak)=SeaControl(c,u.At,u.Objective);
-            string why=LandingCheck(c,u,u.At,u.Objective,security);
+            string why=u.Convoy is {Beach.Length:>0}?$"航渡中 · {Format(u.Arrive)} 抵达":u.BeachLift>0?"抢滩中":LandingCheck(c,u,u.At,u.Objective,security);
             yield return new LandingReport(u.Id,u.Theatre,u.At,u.Objective,u.ReadyDay,
                 Limit(1-(u.ReadyDay-D)/(double)Math.Max(1,u.ReadyDay-u.PlanDay)),
-                2*u.Divisions,security,weak,why!=""?why:u.ReadyDay>D?"装载准备":"等待出发",true)
+                AssaultHulls(u),security,weak,why!=""?why:u.ReadyDay>D?"装载准备":"等待出发",true)
                 {Coast=ObserveBeach(c,u.Objective)};
         }
         foreach(var w in Fighting)
@@ -80,9 +81,9 @@ public sealed partial class Simulation
             var (security,weak)=SeaControl(c,p.From,p.To);
             var u=c.Armies.Find(x=>x.Id==p.Unit);
             var coast=ObserveBeach(c,p.To);
-            string status=p.Status==PreparingLanding?"筹备 · "+coast.Summary:p.Status;
+            string status=u?.Convoy is {Beach.Length:>0}?$"航渡中 · {Format(u.Arrive)} 抵达":u is {BeachLift:>0}?"抢滩中":p.Status==PreparingLanding?"筹备 · "+coast.Summary:p.Status;
             yield return new LandingReport(p.Unit,w.Other(c.Tag),p.From,p.To,-1,
-                Limit(p.Preparation/p.Required),2*(u?.Divisions??0),security,weak,status,false)
+                Limit(p.Preparation/p.Required),u==null?0:AssaultHulls(u),security,weak,status,false)
                 {Coast=coast};
         }
     }
@@ -100,10 +101,7 @@ public sealed partial class Simulation
 
     private void StartCrossing(War w,Country side,Country enemy,Army u,int port,int target)
     {
-        if(!side.Hostile(enemy.Tag))return;
-        side.Convoys=Math.Max(0,side.Convoys-1);
-        side.Fuel=Math.Max(0,side.Fuel-Math.Min(28,SailingKm(side,port,target)*.003*u.Divisions));
-        Begin(w,side,enemy,port,target,u,true);
+        SailAssault(side,enemy,u,port,target);
     }
 
     private void EndCrossing(War w,Country side,Engagement e,bool captured)
@@ -124,6 +122,7 @@ public sealed partial class Simulation
         {
             var enemy=side==a?b:a;
             var p=w.Crossing(side.Tag);
+            if(side.Armies.Any(u=>u.Convoy?.Beach==enemy.Tag))continue;
             if(!AI(side) && !side.Decisions.Contains("delegate") ||
                 side.SeaMission=="reserve" || side.Ships<9 || side.Convoys<12 || side.Fuel<50 ||
                 side.Divisions<5 || side.VictoryLoss>.13 || side.SeaAccess<.21 ||
