@@ -11,7 +11,7 @@ public partial class IronFront
     private void IndustryPane()
     {
         var c=Side;
-        Tabs("生产线","进出口","合同","库存","弹药");
+        IndustryTabs();
         if(_tab==1){TradePane(false);return;}
         if(_tab==2){Deals();return;}
         if(_tab==3)
@@ -19,7 +19,18 @@ public partial class IronFront
             Section(Left,239,Pane,"军需仓库","STOCKPILES");
             int row=0;
             foreach(string g in new[]{"guns","tanks","trucks","planes","ships","convoys","oil","steel","rubber","coal"})
-                KeyValue(283+row++*33,Simulation.Goods(g),K(c.Stock(g)));
+            {
+                int index=row++,y=283+index*33;
+                bool equipment=index<Simulation.EquipmentItems.Length;
+                string title=Simulation.Goods(g);
+                bool over=HitArea(Rect(Left,y-4,Pane,31),title+"库存",()=>
+                {
+                    if(equipment)InspectEquipment(index);
+                    else {_tab=1;_goods=g;_source="";_page=0;}
+                },equipment?"点开生产、发放、损耗和补充明细。":"查看供应方和采购报价。");
+                if(over)Box(Left,y-4,Pane,31,Worn);
+                KeyValue(y,title+"  ›",K(c.Stock(g)),over?Gold:White);
+            }
             Section(Left,625,Pane,"生产约束","RESOURCES");
             KeyValue(666,"钢铁到位率",c.SteelSupply.ToString("P0"),c.SteelSupply>.8?Green:Red);
             KeyValue(699,"橡胶到位率",c.RubberSupply.ToString("P0"),c.RubberSupply>.8?Green:Red);

@@ -301,6 +301,11 @@ public partial class IronFront
         });
         Step("inspect rubber trade",()=>{Check(_shipping==64);Tap("橡胶进口");});
         Step("open domestic balance",()=>{Check(_tab==1 && _goods=="rubber");Tap("查看国内产出");});
+        Step("trace the stock of vehicles",()=>{Check(_tab==3);Tap("卡车库存");});
+        Step("inspect the aircraft register",()=>{Check(_tab==5 && _ledgerRow==2);Tap("战机收支");});
+        Step("preserve workshops while reading",()=>{Check(_ledgerRow==3 && _shipping==64);Tap("查看库存");});
+        Step("inspect the coal market",()=>{Check(_tab==3);Tap("采购煤炭");});
+        Step("restore the materials view",()=>{Check(_tab==1 && _goods=="coal");Tap("查看国内产出");});
         Step("order fuel",()=>{Check(_tab==3);Tap("采购燃料");});
         Step("quote a contract",()=>{Check(_tab==1 && _goods=="oil" && _supplier!=null);Tap("填至上限");});
         Step("confirm the import",()=>
