@@ -76,16 +76,6 @@ public sealed partial class Simulation
         return Result.Yes("训练取消，人员与预留装备已退回");
     }
 
-    public Result Allocate(Country c,int[] mix)
-    {
-        if(mix.Length!=4 || mix.Any(p=>p<0 || p>100) || mix.Sum()!=100)
-            return Result.No("步兵、装甲、运输、飞机四条生产线之和必须为 100");
-        var difference=mix.Zip(c.Production).Sum(x=>Math.Abs(x.First-x.Second))*.005;
-        c.Efficiency=Math.Max(.4,c.Efficiency-difference*(c.Has("assembly")?.13:.28));
-        c.Production=[..mix];
-        return Result.Yes($"产线比例 {string.Join(" / ",mix)} · 当前效率 {c.Efficiency:P0}");
-    }
-
     public Result ChangeLaw(Country c,bool draft,int level)
     {
         int old=draft?c.Conscription:c.Economy;
@@ -257,15 +247,9 @@ public sealed partial class Simulation
         return c.Mills*c.Efficiency*c.IndustryHealth*technology*(.61+c.Economy*.17)*
             (.71+.004*c.Stability)*(1-.04*Math.Max(0,c.Conscription-2))*(1-c.Fatigue*.0025);
     }
-    public static double[] Output(Country c)
-    {
-        double units=c.FactoryFlow*.01;
-        return [c.Production[0]*units*36,c.Production[1]*units*(c.Has("armor")?.77:.67),
-            c.Production[2]*units*1.88,c.Production[3]*units*.84];
-    }
     public static double Demand(Country c,string item) => item switch {
-        "oil"=>c.Consumption,"steel"=>Math.Max(.2,MillRate(c)*.98+c.Yards*.29),
-        "rubber"=>Math.Max(.12,MillRate(c)*(c.Production[2]+c.Production[3]+c.Production[1]*.42)*.003),
+        "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production),
+        "rubber"=>RubberNeed(MillRate(c),c.Production),
         _=>0 };
     public static double Extraction(Country c,string item) => item switch {
         "oil"=>Math.Max(0,c.BaseOil+c.OilDelta+c.StoredOil)*(c.Has("refining")?1.2:1),
@@ -319,19 +303,7 @@ public sealed partial class Simulation
         c.OilFlow=Extraction(c,"oil")-c.Consumption;
         c.FuelFulfilled=c.Consumption<=0?1:Limit((c.Fuel+Extraction(c,"oil"))/c.Consumption);
         c.Fuel=Limit(c.Fuel+c.OilFlow,0,3600+c.TotalFactories*105+c.BaseOil*160);
-        c.Steel+=Extraction(c,"steel");
-        c.Rubber+=Extraction(c,"rubber");
-        double steel=Demand(c,"steel"),rubber=Demand(c,"rubber");
-        c.SteelSupply=Limit(c.Steel/steel);
-        c.RubberSupply=Limit(c.Rubber/rubber);
-        c.Steel=Limit(c.Steel-steel,0,1200+c.Mills*60+c.BaseSteel*35);
-        c.Rubber=Limit(c.Rubber-rubber,0,600+c.Mills*20+c.BaseRubber*40);
-        c.FactoryFlow=MillRate(c)*(.52+.32*c.SteelSupply+.16*c.RubberSupply);
-        var output=Output(c);
-        c.Guns+=output[0]; c.Tanks+=output[1]; c.Trucks+=output[2]; c.Aircraft+=output[3];
-        double shipWork=c.Yards*c.IndustryHealth*(c.Has("shipyard")?1.28:1)*(.72+.28*c.SteelSupply);
-        c.Ships+=shipWork*.0034;
-        c.Convoys+=shipWork*.006;
+        Manufacture(c);
         if(c.Fuel<c.Consumption*20 && (c.Tag==S.Player||c.Def.GreatPower) && Mark("fuel/"+c.Tag,270))Report("fuel",c.Tag);
         if((c.SteelSupply<.6 || c.RubberSupply<.6) && c.Tag==S.Player && Mark("short/"+c.Tag,150))
             Report("shortage",c.Tag,note:$"钢材到位率 {c.SteelSupply:P0}，橡胶到位率 {c.RubberSupply:P0}。");

@@ -319,7 +319,8 @@ public sealed partial class Simulation
         foreach(var c in S.Countries.Values)
         {
             Require(Nations.ContainsKey(c.Tag),"国家数据");
-            Require(c.Production.Length==4 && c.Production.Sum()==100 && c.Production.All(v=>v>=0),c.Tag+" 生产比例");
+            Require(ValidMix(c.Production) && c.MerchantShare is >=0 and <=100,c.Tag+" 生产比例");
+            Require(c.Tooling.Length==4 && c.Tooling.All(x=>x is >=.5 and <=1),c.Tag+" 转产熟练度");
             Require(c.Conscription>=0 && c.Conscription<DraftRates.Length && c.Economy>=0 && c.Economy<EconomyNames.Length,c.Tag+" 法律");
             Require(c.Fuel>=-.01 && c.Reserves>=-.01 && c.Guns>=-.01 && c.Aircraft>=-.01 && c.Ships>=-.01,c.Tag+" 库存为负");
             Require(!c.Active || c.Capital>0 && c.Capital<Map.Length,c.Tag+" 首都");

@@ -67,9 +67,7 @@ public sealed partial class Desk
                 case "build" or "construct":return Game.Construct(Me,Key(1),Loc(2),Number(3,1,10,1));
                 case "design" or "draftdesign" or "retiretemplate" or "refit" or "designs":return DesignDesk(verb);
                 case "train" or "recruit":return Game.Enlist(Me,Key(1),Number(2,1,24,1),_args.Length>3?Loc(3):0);
-                case "production" or "produce":
-                    if(Arg(1)=="")return Industry();
-                    return Game.Allocate(Me,[Number(1,0,100),Number(2,0,100),Number(3,0,100),Number(4,0,100)]);
+                case "production" or "factoryplan" or "dockyards":return FactoryDesk(verb);
                 case "roadmap":return ProgramDesk();
                 case "tech" or "research":
                     if(Arg(1)=="")return ProgramsView(false);

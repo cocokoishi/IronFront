@@ -4,6 +4,7 @@ using static System.Console;
 
 if(args.FirstOrDefault()=="methods"){MethodTest.Run(Check);return;}
 if(args.FirstOrDefault()=="staff"){StaffTest.Run(Check);return;}
+if(args.FirstOrDefault()=="production"){ProductionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="supply"){SupplyTest.Run(Check);return;}
 if(args.FirstOrDefault()=="templates"){Templates.Run(Check);return;}
 if(args.FirstOrDefault()=="replacements"){ReplacementTest.Run(Check);return;}
@@ -27,6 +28,7 @@ static void Check(bool ok, string reason)
 MethodTest.Run(Check);
 StaffTest.Run(Check);
 SupplyTest.Run(Check);
+ProductionTest.Run(Check);
 Templates.Run(Check);
 ReplacementTest.Run(Check);
 Aviation.Run(Check);

@@ -109,13 +109,34 @@ public sealed partial class Desk
             progress=focus?(c.Focus==p.Id?c.FocusProgress:0):c.Studies.Find(t=>t.Id==p.Id)?.Progress??0}).ToArray();
         return Reply.Yes(string.Join("  ",entries.Where(t=>t.available).Select(t=>t.Id+" "+t.Name)),entries);
     }
+    private Reply FactoryDesk(string verb)
+    {
+        var c=Me;
+        if(verb=="production" && _args.Length==1)return Industry();
+        bool navy=verb=="dockyards";
+        if(navy && _args.Length>2 || !navy && _args.Length is not (1 or 5 or 6))
+            return Reply.No(navy?"dockyards [运输船百分比]":"用四个百分比分配军工，可附加独立的运输船占比");
+        int[] mix=navy || _args.Length==1?c.Production:[Number(1,0,100),Number(2,0,100),Number(3,0,100),Number(4,0,100)];
+        int share=navy && _args.Length>1?Number(1,0,100):_args.Length>5?Number(5,0,100):c.MerchantShare;
+        if(verb!="factoryplan" && _args.Length>1)return Game.Allocate(c,mix,share);
+        if(!Simulation.ValidMix(mix))return Reply.No("四条产线总和须为 100");
+        var plan=Game.PreviewIndustry(c,mix,share);
+        var yard=$"船坞 {c.Yards:0}  运输船 {share}%  ·  30 天预计下水军舰 {plan.MonthShips:0.00}  运输船 {plan.MonthConvoys:0.00}";
+        if(navy)return Reply.Yes(yard,plan);
+        string Material(MaterialFlow f)=>$"{Simulation.Goods(f.Item)}  日需 {f.Demand:0.0}  "+
+            (f.FirstShortage>0?$"第 {f.FirstShortage} 天短缺":$"30 天后余 {f.AfterMonth:0.0}");
+        string lines=string.Join("\n",plan.Lines.Select(line=>
+            $"{Simulation.Goods(line.Item)}  {line.Share}%  熟练 {line.Tooling:P0}  日产 {line.Daily:0.00}  "+
+            $"30 天 {line.Month:0.#}  存量 {line.Stock:0}  待补 {line.Missing:0}"));
+        return Reply.Yes($"{lines}\n{yard}\n{Material(plan.Steel)}  {Material(plan.Rubber)}\n按当前厂况、法令和上次到货量试算",plan);
+    }
     private Reply Industry()
     {
         var c=Me;
         return Reply.Yes($"建设产能 {Game.CivilCapacity(c):0.0} · 工程 {c.Building.Count} · 训练 {c.Recruits.Count}",new
         {
             c.Factories,c.Mills,c.Yards,construction=Game.CivilCapacity(c),c.Building,c.Recruits,c.Production,
-            output=Simulation.Output(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
+            output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
             resources=Simulation.Raw.Select(x=>new {id=x,stock=c.Stock(x),supply=Simulation.Extraction(c,x),demand=Simulation.Demand(c,x)}),
             buildings=Simulation.Buildings.Values,templates=Simulation.Divisions
         });
