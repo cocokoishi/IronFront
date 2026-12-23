@@ -51,6 +51,7 @@ internal static class Vocabulary
                             break;
                         case "attack":Need("declarewar GER POL");break;
                         case "land":Need("declarewar GER ENG");Need("tp 4 汉堡");break;
+                        case "operation":Need("plan 1 华沙");break;
                         case "execute":Need("front 1 汉堡");break;
                         case "release":Need("annex LUX");break;
                         case "unclip":Need("clip 1");break;

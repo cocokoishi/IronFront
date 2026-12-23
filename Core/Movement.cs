@@ -73,6 +73,7 @@ public sealed partial class Simulation
 
     public static void ResetOrder(Army a)
     {
+        a.FieldPlan=a.Station=0;
         a.Order="auto";a.Objective=a.Front=a.To=a.Depart=a.Arrive=a.From=0;
         a.Executing=false;a.Route.Clear();a.Theatre="";CancelPost(a);
     }
@@ -81,7 +82,11 @@ public sealed partial class Simulation
     {
         var a=c.Armies.Find(x=>x.Id==armyId);
         if(a==null)return Result.No("部队不存在或不归当前国家指挥");
-        return DirectArmy(c,a,instruction,at);
+        if(instruction=="plan")return MarkPlan(c,[armyId],"advance",at);
+        if(instruction=="execute" && a.FieldPlan>0)return Operate(c,a.FieldPlan,"toggle");
+        var result=DirectArmy(c,a,instruction,at);
+        if(result.Ok)RetireOrders();
+        return result;
     }
     private Result DirectArmy(Country c,Army a,string instruction,int at)
     {
@@ -177,7 +182,7 @@ public sealed partial class Simulation
         army.Org=Limit(army.Org-(kind is "return" or "retreat"?.21:.043),.06,1);
         if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);
         army.From=0;army.Depart=army.Arrive=0;army.To=0;
-        if(army.At==army.Objective && army.Order!="auto")
+        if(army.At==army.Objective && army.Order is "move" or "attack" or "land")
         {
             ResetOrder(army);army.Order="hold";
         }

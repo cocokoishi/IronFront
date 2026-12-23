@@ -91,6 +91,12 @@
 指挥|ability 军官号 能力|下令强行军、固守、突击或轮换|ability 1 march|
 指挥|group 军官号 指令 [地块]|向一位指挥官指挥的所有军下令|group 1 move 马格德堡|formation
 指挥|order 军号列表 指令 [地块]|批量下令，全部单位可执行时才生效|order 1,2 hold|
+指挥|plans [TAG]|查看战役计划的兵力、集结进度和目标|plans GER|battleplans
+指挥|borderplan 军号列表 TAG|在共同陆地边界上展开防线|borderplan 1,2 POL|borderline
+指挥|offensive 军号列表 目标起点 [终点]|标绘进攻目标线，保留已有的集结线|offensive 1,2 华沙 罗兹|offensive_line
+指挥|thrust 军号列表 目标 [终点]|沿窄正面向纵深目标集中突破|thrust 1,2 华沙|spearhead
+指挥|operation 计划号 run/pause/erase/toggle|启动、暂停、删除或切换整份战役计划|operation 1 run|battleplan
+指挥|waypoint 军号列表 地块|在原行军路线末尾增加一个目标|waypoint 1 马格德堡|via
 指挥|line 军号列表 起点 终点|沿连续的陆地部署防线|line 1,2 柏林 马格德堡|frontline
 指挥|stance 军号列表 rapid/balanced/cautious|调整指定部队的进攻姿态|stance 1,2 rapid|
 指挥|rename 军号 名称|重命名一支部队|rename 1 机动预备军|

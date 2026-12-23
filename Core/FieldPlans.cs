@@ -1,0 +1,354 @@
+using System.Text.Json.Serialization;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed class FieldPlan
+{
+    public int Id,Created,Started=-1,Finished=-1,NextReview;
+    public string Tag="",Enemy="",Kind="",Note="";
+    public int[] Line=[],Goals=[];
+    public bool Running;
+    [JsonIgnore] public bool Offensive=>Kind is "advance" or "thrust";
+    [JsonIgnore] public string Mode=>Kind switch
+    {
+        "advance"=>"全线进攻","thrust"=>"集中突破","border"=>"沿界布防",_=>"后撤防线"
+    };
+}
+
+public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,string Phase,string Note,
+    int[] Line,int[] Goals,int[] Units,int Divisions,int Ready,int Fighting,int Taken,double Preparation,bool Running);
+
+public sealed partial class Simulation
+{
+    public FieldPlan? FormationPlan(Army army)=>army.FieldPlan==0?null:S.FieldPlans.Find(p=>p.Id==army.FieldPlan);
+    public PlanStatus Inspect(FieldPlan p)
+    {
+        var c=C(p.Tag);
+        var force=c.Armies.Where(a=>a.FieldPlan==p.Id).ToArray();
+        int size=force.Sum(a=>a.Divisions);
+        int ready=force.Where(a=>a.Route.Count==0 && a.To==0 && a.RestUntil<=D && a.Org>=.3).Sum(a=>a.Divisions);
+        int count=force.Count(a=>InAction(a.Id));
+        int held=p.Goals.Count(i=>Allies(c,Controller(i)));
+        string place=p.Offensive?GoalLabel(p.Goals):GoalLabel(p.Line);
+        double prep=force.Sum(a=>a.Divisions*a.Prepared)/Math.Max(1,size);
+        string phase=p.Finished>=0?"达成目标":p.Running && !c.Hostile(p.Enemy)?"等待开战":
+            count>0?"交火":p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
+        return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
+            size,ready,count,held,prep,p.Running);
+    }
+    private static string GoalLabel(int[] ids)=>ids.Length==0?"":ids[0]==ids[^1]?Map[ids[0]].Name:
+        Map[ids[0]].Name+" — "+Map[ids[^1]].Name;
+
+    private void RetireOrders()
+    {
+        S.FieldPlans.RemoveAll(p=>!C(p.Tag).Active || !C(p.Tag).Armies.Any(u=>u.FieldPlan==p.Id));
+    }
+    private static int Spread(int n,int count,int slots)=>count==1?slots/2:
+        (int)Math.Round(n*(slots-1.0)/(count-1));
+
+    // Trace an objective only through the chosen opponent. A neutral country
+    // or the sea splits a line, even when it would shorten the path.
+    public List<int> ObjectiveLine(int start,int end)
+    {
+        if(start<=0 || end<=0 || start>=Map.Length || end>=Map.Length || Controller(start)!=Controller(end))return [];
+        if(start==end)return [start];
+        var side=Controller(start);
+        var visited=new Dictionary<int,(int from,double distance)>{{start,(0,0)}};
+        var queue=new PriorityQueue<int,(double,int)>();
+        queue.Enqueue(start,(0,start));
+        while(queue.TryDequeue(out int here,out _))
+        {
+            if(here==end)
+            {
+                var result=new List<int>();
+                for(int i=end;i>0;i=visited[i].from)result.Add(i);
+                result.Reverse();return result;
+            }
+            foreach(int n in Map[here].Adjacent)
+            {
+                if(Controller(n)!=side)continue;
+                double cost=visited[here].distance+Distance(here,n);
+                if(visited.TryGetValue(n,out var old) && old.distance<=cost+.001)continue;
+                visited[n]=(here,cost);
+                queue.Enqueue(n,(cost+Distance(n,end),n));
+            }
+        }
+        return [];
+    }
+
+    private List<int> Facing(Country c,Country b)
+    {
+        var contact=ContactLine(c,b);
+        var cells=contact.Where(e=>Friendly(c,e.From) && (!c.Hostile(b.Tag) || HostileBase(c,b,e.From)))
+            .Select(e=>e.From).Distinct().ToList();
+        if(cells.Count==0 && c.Hostile(b.Tag))
+            foreach(var ally in Active.Where(t=>t!=c && Allies(t,c) && t.Hostile(b.Tag)))
+                foreach(var e in Border(ally,b))if(!cells.Contains(e.From))cells.Add(e.From);
+        return cells;
+    }
+
+    // Cover a connected stretch. Pick a near end and a far end across this
+    // component, keeping a stable along-front order for station assignment.
+    private int[] AutoLine(Country c,Country b,List<int> front,int axis,int columns,bool thrust)
+    {
+        if(front.Count==0)return [];
+        int root=front.MinBy(i=>Distance(i,axis));
+        int limit=thrust?Math.Max(1,columns/3):Math.Max(3,columns*2+1);
+        var selected=new HashSet<int>{root};
+        var open=new PriorityQueue<int,(double,int)>();
+        open.Enqueue(root,(0,root));
+        var set=front.ToHashSet();
+        while(open.TryDequeue(out int q,out _) && selected.Count<limit)
+        {
+            foreach(int n in Map[q].Adjacent)
+            {
+                if(!set.Contains(n) || !selected.Add(n))continue;
+                open.Enqueue(n,(Distance(n,axis),n));
+                if(selected.Count>=limit)break;
+            }
+        }
+        int first=selected.MaxBy(i=>Distance(i,root));
+        int last=selected.MaxBy(i=>Distance(i,first));
+        if(first==last)return [first];
+        var path=DefensiveLine(c,first,last);
+        if(path.Count==0)return [root];
+        return path.Where(i=>HostileBase(c,b,i) || !b.Hostile(c.Tag)).ToArray();
+    }
+
+    private static bool Deployable(Country c,Army[] units,int[] ids)=>units.Length>0 &&
+        units.Length==ids.Distinct().Count() && c.Active;
+
+    public Result MarkPlan(Country c,int[] ids,string kind,int start,int end=0,string enemy="")
+    {
+        if(kind is not ("advance" or "thrust" or "border" or "line"))return Result.No("未知战役计划");
+        var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
+        if(!Deployable(c,group,ids))return Result.No("请选择本国现役部队");
+        if(group.Any(a=>InAction(a.Id)))return Result.No("交战中的部队须先脱离战斗");
+        var draft=new FieldPlan{Id=S.NextFieldPlan,Tag=c.Tag,Created=D,Kind=kind};
+        if(kind=="line")
+        {
+            draft.Line=DefensiveLine(c,start,end).ToArray();
+            if(draft.Line.Length<2)return Result.No("请指定两个不同且由陆路连通的友方地块");
+        }
+        else
+        {
+            if(kind=="border")
+            {
+                if(!S.Countries.TryGetValue(enemy,out var rival) || !rival.Active)return Result.No("请选择邻国");
+                start=rival.Capital;
+            }
+            if(start<=0 || start>=Map.Length)return Result.No("请指定目标地块");
+            var other=kind=="border"?C(enemy):Controller(start);
+            if(!other.Active || other==c || Allies(c,other))return Result.No("请在其他非盟国领土上标记方向");
+            draft.Enemy=other.Tag;
+            var fronts=Facing(c,other);
+            if(fronts.Count==0)return Result.No("没有相接的陆上战线，请先取得桥头堡或盟友支援");
+            if(draft.Offensive)
+            {
+                draft.Goals=ObjectiveLine(start,end>0?end:start).ToArray();
+                if(draft.Goals.Length==0 || draft.Goals.Length>96)return Result.No("目标线必须在同一政权的连通陆地上，最多 96 格");
+            }
+            // A user-drawn assembly line remains the point of departure. It
+            // is not erased when an objective is added behind the frontier.
+            var prior=FormationPlan(group[0]);
+            if(draft.Offensive && prior!=null && group.All(a=>a.FieldPlan==prior.Id) &&
+                prior.Finished<0 && !prior.Running && prior.Line.All(i=>Friendly(c,i)))
+                draft.Line=[..prior.Line];
+            else
+            {
+                int axis=draft.Offensive?draft.Goals[draft.Goals.Length/2]:start;
+                draft.Line=AutoLine(c,other,fronts,axis,group.Length,kind=="thrust");
+            }
+            if(draft.Line.Length==0)return Result.No("无法沿接触线部署");
+            if(draft.Goals.Length>1 && Distance(draft.Line[0],draft.Goals[0])+Distance(draft.Line[^1],draft.Goals[^1])>
+                Distance(draft.Line[0],draft.Goals[^1])+Distance(draft.Line[^1],draft.Goals[0]))
+                Array.Reverse(draft.Goals);
+        }
+        int west=draft.Line[0],east=draft.Line[^1];
+        group=group.OrderBy(u=>Distance(u.At,west)-Distance(u.At,east)).ThenBy(u=>u.Id).ToArray();
+        var orders=new List<Army>();
+        for(int n=0;n<group.Length;n++)
+        {
+            var unit=group[n];int destination=draft.Line[Spread(n,group.Length,draft.Line.Length)];
+            var route=Route(c,unit.At,destination);
+            if(destination!=unit.At && route.Count==0)return Result.No($"#{unit.Id} 无法到达{At(destination)}，未修改原命令");
+            var pending=unit.Draft();
+            ResetOrder(pending);
+            pending.Order=draft.Offensive?"plan":"front";
+            pending.Station=destination;pending.Front=destination;
+            pending.Objective=draft.Offensive?draft.Goals[Spread(n,group.Length,draft.Goals.Length)]:destination;
+            pending.Theatre=draft.Enemy;pending.FieldPlan=draft.Id;pending.Route=route;
+            orders.Add(pending);
+        }
+        for(int n=0;n<group.Length;n++)group[n].Accept(orders[n]);
+        S.NextFieldPlan++;S.FieldPlans.Add(draft);
+        RetireOrders();
+        draft.Note=draft.Offensive?"先行集结，再执行进攻。目标未开战时仅部署到边境。":"抵达后就地构筑阵地。";
+        return Result.Yes($"计划 #{draft.Id} · {draft.Mode} · {group.Length} 军 · {Inspect(draft).Title}");
+    }
+
+    public Result Operate(Country c,int id,string action)
+    {
+        var plan=S.FieldPlans.Find(p=>p.Id==id && p.Tag==c.Tag);
+        if(plan==null)return Result.No("未找到本国战役计划");
+        var units=c.Armies.Where(u=>u.FieldPlan==id).ToArray();
+        if(action=="erase")
+        {
+            foreach(var u in units){ResetOrder(u);u.Order="hold";}
+            S.FieldPlans.Remove(plan);
+            return Result.Yes("已撤销计划，各军就地驻守");
+        }
+        if(!plan.Offensive)return Result.No("这是防御部署，请先标绘进攻目标");
+        if(plan.Finished>=0)return Result.No("已达成目标，请重新标绘");
+        if(action is not ("run" or "pause" or "toggle"))return Result.No("计划可用 run / pause / erase");
+        bool go=action=="toggle"?!plan.Running:action=="run";
+        plan.Running=go;plan.NextReview=D;
+        if(go && plan.Started<0)plan.Started=D;
+        foreach(var u in units)u.Executing=go;
+        if(!go)
+        {
+            foreach(var u in units)
+            {
+                u.Route.Clear();u.To=u.From=u.Arrive=u.Depart=0;
+                u.Front=u.At;
+            }
+            foreach(var e in S.Battles.Where(e=>units.Any(u=>u.Id==e.Lead)).ToArray())
+                Record(e,"cancel","暂停战役计划");
+        }
+        plan.Note=!go?"暂停推进，部队在当前位置整顿":!c.Hostile(plan.Enemy)?"等待开战，不会自动宣战":"执行推进，部队将自行跟随前线";
+        return Result.Yes($"计划 #{plan.Id} · {plan.Note}");
+    }
+
+    private void GuidePlans()
+    {
+        if(S.FieldPlans.Count==0)return;
+        RetireOrders();
+        foreach(var plan in S.FieldPlans)
+        {
+            if(plan.Finished>=0 || plan.NextReview>D)continue;
+            var c=C(plan.Tag);
+            plan.NextReview=D+3;
+            var units=c.Armies.Where(u=>u.FieldPlan==plan.Id).ToArray();
+            bool war=plan.Enemy!="" && c.Hostile(plan.Enemy);
+            var other=plan.Enemy==""?null:C(plan.Enemy);
+            int[] open=plan.Offensive?plan.Goals.Where(i=>Controller(i)==other).ToArray():[];
+            if(plan.Offensive && (other==null || !other.Active || open.Length==0 || Allies(c,other)))
+            {
+                plan.Finished=D;plan.Running=false;
+                plan.Note=plan.Goals.All(i=>Allies(c,Controller(i)))?"已控制全部目标":"目标方或领土控制发生改变，终止推进";
+                foreach(var u in units)
+                {
+                    u.Executing=false;u.Front=u.At;u.Route.Clear();
+                    u.To=u.From=u.Depart=u.Arrive=0;
+                }
+                continue;
+            }
+            if(plan.Started>=0 && !plan.Running)continue;
+            bool advance=plan.Running && war;
+            bool dynamic=advance || plan.Kind=="border" && war;
+            List<int>? contact=null;
+            if(dynamic)
+            {
+                contact=Facing(c,other!);
+                if(contact.Count==0){plan.Note="未发现可通行的前线，计划待命";continue;}
+            }
+            int orders=0,blocked=0;
+            var used=new Dictionary<int,int>();
+            foreach(var u in units)
+            {
+                bool locked=InAction(u.Id) || Pinned(u.At) || u.RestUntil>D;
+                int destination=u.Route.LastOrDefault(u.At);
+                if(locked || u.To!=0 || u.Route.Count>0 || dynamic && contact!.Contains(u.At))
+                    used[destination]=used.GetValueOrDefault(destination)+u.Divisions;
+            }
+            foreach(var u in units)
+            {
+                if(plan.Offensive && Controller(u.Objective)!=other)
+                    u.Objective=open.MinBy(i=>Distance(u.At,i));
+                if(InAction(u.Id) || u.RestUntil>D || u.To!=0 || Pinned(u.At))continue;
+                if(u.Route.Count>0)
+                {
+                    if(u.Route.All(i=>Friendly(c,i)))continue;
+                    u.Route.Clear();
+                }
+                int station=u.Station;
+                if(dynamic)
+                {
+                    if(contact!.Contains(u.At))
+                    {
+                        // Don't let a neighbouring country's open front pull a
+                        // spearhead off the axis it was explicitly given.
+                        if(!advance || Distance(u.At,u.Objective)<=contact.Min(i=>Distance(i,u.Objective))+170)
+                        {u.Front=u.At;continue;}
+                    }
+                    int destination=advance?u.Objective:u.Station;
+                    station=contact.MinBy(i=>Distance(i,destination)*(plan.Kind=="thrust"?1.93:1.02)
+                        +Distance(i,u.At)*(plan.Kind=="thrust"?.45:.85)+
+                        used.GetValueOrDefault(i)*(plan.Kind=="thrust"?8:34)-Map[i].Value*3);
+                }
+                else if(!Friendly(c,station))
+                {
+                    int next=plan.Line.Where(i=>Friendly(c,i)).MinByOrDefault(i=>Distance(u.Station,i));
+                    if(next==0){blocked++;continue;}
+                    station=next;
+                }
+                if(station==u.At)continue;
+                var route=Route(c,u.At,station);
+                if(route.Count==0){blocked++;continue;}
+                u.Front=station;u.Route=route;
+                used[station]=used.GetValueOrDefault(station)+u.Divisions;orders++;
+            }
+            if(blocked>0)plan.Note=$"{blocked} 支部队无法到达集结位置，检查通行权和海运";
+            else if(plan.Running && !war)plan.Note="尚未开战，部队只集结到边境";
+            else if(advance)plan.Note=orders>0?$"{orders} 支部队调整出发阵地":"按目标方向推进，疲惫的部队就地休整";
+            else plan.Note=plan.Offensive?"集结后等待执行命令":"就地防守，修筑野战工事";
+        }
+    }
+
+    public Result Waypoint(Country c,int[] ids,int point)
+    {
+        var units=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
+        if(!Deployable(c,units,ids) || point<=0 || point>=Map.Length)return Result.No("部队或路径点无效");
+        var changes=new List<Army>();
+        foreach(var u in units)
+        {
+            if(InAction(u.Id) || u.Route.Count>0 && u.Order!="move")
+                return Result.No($"{u.Name} 已在交战或正在执行其他任务，无法追加路线");
+            int from=u.Route.LastOrDefault(u.At);
+            if(from==point)return Result.No("该地已是路线终点");
+            bool attack=c.Hostile(Controller(point).Tag);
+            var suffix=Route(c,from,point,attack);
+            if(suffix.Count==0)return Result.No($"{u.Name} 无法从{At(from)}到达{At(point)}，保留原路线");
+            var order=u.Draft();
+            if(order.Route.Count==0)ResetOrder(order);
+            order.Route.AddRange(suffix);order.Objective=point;
+            order.Order=attack?"attack":"move";order.Executing=true;
+            order.Theatre=attack?Controller(point).Tag:"";
+            changes.Add(order);
+        }
+        for(int n=0;n<units.Length;n++)units[n].Accept(changes[n]);
+        RetireOrders();
+        return Result.Yes($"追加路径点 · {At(point)}，共 {units.Length} 支部队");
+    }
+}
+
+public sealed partial class Desk
+{
+    private Reply PlanDesk(string verb)
+    {
+        if(verb=="plans")
+        {
+            var owner=Arg(1)==""?Me:NationAt(1);
+            var plans=S.FieldPlans.Where(p=>p.Tag==owner.Tag).Select(Game.Inspect).Where(p=>p.Units.Length>0).ToArray();
+            return Reply.Yes(plans.Length==0?"没有已部署的战役计划":string.Join("\n",plans.Select(p=>
+                $"#{p.Id} {p.Title}  {p.Mode}  {p.Phase}   就绪 {p.Ready}/{p.Divisions} 师   准备 {p.Preparation:P0}\n{p.Note}")),plans);
+        }
+        if(verb=="operation")return Game.Operate(Me,Number(1,1),One(2,"run","pause","erase","toggle"));
+        var ids=ListOfUnits(1);
+        if(verb=="borderplan")return Game.MarkPlan(Me,ids,"border",0,0,NationAt(2).Tag);
+        if(verb=="waypoint")return Game.Waypoint(Me,ids,Loc(2));
+        return Game.MarkPlan(Me,ids,verb=="thrust"?"thrust":"advance",Loc(2),Arg(3)==""?0:Loc(3));
+    }
+}
+

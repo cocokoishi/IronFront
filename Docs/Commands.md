@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 212 条共享命令和 132 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 218 条共享命令和 138 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -139,6 +139,12 @@
 | `ability 军官号 能力` | 下令强行军、固守、突击或轮换 | `ability 1 march` |  |
 | `group 军官号 指令 [地块]` | 向一位指挥官指挥的所有军下令 | `group 1 move 马格德堡` | `formation` |
 | `order 军号列表 指令 [地块]` | 批量下令，全部单位可执行时才生效 | `order 1,2 hold` |  |
+| `plans [TAG]` | 查看战役计划的兵力、集结进度和目标 | `plans GER` | `battleplans` |
+| `borderplan 军号列表 TAG` | 在共同陆地边界上展开防线 | `borderplan 1,2 POL` | `borderline` |
+| `offensive 军号列表 目标起点 [终点]` | 标绘进攻目标线，保留已有的集结线 | `offensive 1,2 华沙 罗兹` | `offensive_line` |
+| `thrust 军号列表 目标 [终点]` | 沿窄正面向纵深目标集中突破 | `thrust 1,2 华沙` | `spearhead` |
+| `operation 计划号 run/pause/erase/toggle` | 启动、暂停、删除或切换整份战役计划 | `operation 1 run` | `battleplan` |
+| `waypoint 军号列表 地块` | 在原行军路线末尾增加一个目标 | `waypoint 1 马格德堡` | `via` |
 | `line 军号列表 起点 终点` | 沿连续的陆地部署防线 | `line 1,2 柏林 马格德堡` | `frontline` |
 | `stance 军号列表 rapid/balanced/cautious` | 调整指定部队的进攻姿态 | `stance 1,2 rapid` |  |
 | `rename 军号 名称` | 重命名一支部队 | `rename 1 机动预备军` |  |

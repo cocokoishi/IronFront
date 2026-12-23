@@ -153,7 +153,8 @@ public sealed partial class Simulation
             foreach(var army in c.Armies.Where(a=>a.Theatre==war.Other(c.Tag)))
             {
                 army.Theatre="";
-                if(army.Order is "attack" or "front" or "plan" or "land" or "support")ResetOrder(army);
+                if(army.FieldPlan==0 && army.Order is "attack" or "front" or "plan" or "land" or "support")ResetOrder(army);
+                else if(army.FieldPlan>0)army.Theatre=war.Other(c.Tag);
             }
         }
     }

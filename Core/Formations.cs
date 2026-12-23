@@ -8,15 +8,15 @@ public sealed partial class Simulation
     {
         var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
         if(group.Length==0 || group.Length!=ids.Distinct().Count())return Result.No("请选择本国部队");
-        bool deploy=command=="line";
-        var positions=deploy?DefensiveLine(c,target,end):[];
-        if(deploy && positions.Count<2)return Result.No("防线需要两个不同、由己方或盟友连通的地块");
-        var pending=new List<(Army original,Army order)>();
-        if(deploy)
+        if(command=="line")return MarkPlan(c,ids,"line",target,end);
+        if(command=="plan")return MarkPlan(c,ids,"advance",target,end);
+        if(command=="execute" && group.Any(a=>a.FieldPlan>0))
         {
-            group=group.OrderBy(a=>Distance(a.At,target)-Distance(a.At,end)).ThenBy(a=>a.Id).ToArray();
-            command="front";
+            if(!group.All(a=>a.FieldPlan==group[0].FieldPlan))
+                return Result.No("选中部队属于不同计划，请按计划分别执行");
+            return Operate(c,group[0].FieldPlan,"toggle");
         }
+        var pending=new List<(Army original,Army order)>();
         if(command=="execute" && group.Select(a=>a.Executing).Distinct().Count()>1)
             return Result.No("编组中的计划执行状态不同，请分开下令");
         // Validate on private drafts. A failed route or missing transport
@@ -24,12 +24,6 @@ public sealed partial class Simulation
         foreach(var unit in group)
         {
             int goal=target;
-            if(deploy)
-            {
-                int slot=group.Length==1?positions.Count/2:
-                    (int)Math.Round(pending.Count*(positions.Count-1.0)/(group.Length-1));
-                goal=positions[slot];
-            }
             var draft=unit.Draft();
             if(command=="move" && goal==unit.At)
             {
@@ -43,7 +37,8 @@ public sealed partial class Simulation
             pending.Add((unit,draft));
         }
         foreach(var (a,b) in pending)a.Accept(b);
-        return Result.Yes($"{pending.Count} 支部队已接令"+(deploy?$" · {At(target)} 至 {At(end)} 防线":target>0?$" → {At(target)}":""));
+        RetireOrders();
+        return Result.Yes($"{pending.Count} 支部队已接令"+(target>0?$" → {At(target)}":""));
     }
 
     // Trace a land line, preferring border cells when the two endpoints are
@@ -115,6 +110,7 @@ public sealed partial class Desk
             case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
+            case "plans" or "operation" or "borderplan" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
             case "line":return Game.CommandMany(c,ListOfUnits(1),"line",Loc(2),Loc(3));
             case "order" or "group":
                 int captain=verb=="group"?Number(1,1,12):0;

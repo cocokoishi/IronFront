@@ -37,6 +37,7 @@ public sealed partial class Desk
             if(verb.Length==0)return Reply.No("请输入命令");
             var topic=Lookup(verb)?.Topic;
             if(topic=="研判")return AnalysisDesk(verb);
+            if(topic=="指挥")return StaffDesk(verb);
             if(topic=="编辑")return EditDesk(verb);
             if(topic=="政局")return PoliticalDesk(verb);
             if(topic=="物资" && verb is not ("add_equipment" or "add_latest_equipment" or "manpower" or "pp" or "xp" or "st" or "ws" or "fuel" or "cp"))

@@ -27,7 +27,8 @@ public sealed class GameState
     public Dictionary<string,int> Timers = [];
     public Dictionary<string,double> Pressures = [];
     public List<Engagement> Battles = [];
-    public int NextBattle=1;
+    public int NextBattle=1,NextFieldPlan=1;
+    public List<FieldPlan> FieldPlans=[];
     public List<Engagement> BattleReports=[];
     public List<Movement> Movements = [];
     public List<Strike> Strikes = [];
@@ -122,6 +123,7 @@ public sealed class Country
 public sealed class Army
 {
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
+    public int FieldPlan,Station;
     public int LastCombat=-100,LastRetreat=-100,Post,Until;
     public string Duty="";
     public double Prepared;
@@ -135,6 +137,7 @@ public sealed class Army
     }
     internal void Accept(Army order)
     {
+        FieldPlan=order.FieldPlan;Station=order.Station;
         Post=order.Post;Until=order.Until;Duty=order.Duty;
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;

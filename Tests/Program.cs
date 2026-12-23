@@ -13,6 +13,8 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+Plans.Run(Check);
+if(args.FirstOrDefault()=="plans")return;
 Tactics.Run(Check);
 if(args.FirstOrDefault()=="tactics")return;
 var baseline = new Simulation();

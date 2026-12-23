@@ -27,6 +27,15 @@ public sealed partial class Simulation
         Need(S.CoreOverrides.All(p=>Land(p.Key) && p.Value.All(Tag) && p.Value.Distinct().Count()==p.Value.Count),"核心主张");
         Need(S.History.Count>0 && S.History.All(m=>m.Day>=0 && m.Day<=D && m.Powers.All(
             k=>Tag(k.Key) && k.Value!=null)),"月报");
+        var plans=new HashSet<int>();
+        foreach(var plan in S.FieldPlans)
+        {
+            Need(plan.Id>0 && plan.Id<S.NextFieldPlan && plans.Add(plan.Id) && Tag(plan.Tag) && Optional(plan.Enemy) &&
+                plan.Kind is "line" or "border" or "advance" or "thrust" &&
+                plan.Line.Length>0 && plan.Line.All(Land) && plan.Goals.All(Land) &&
+                (!plan.Offensive || plan.Goals.Length>0 && plan.Enemy!="") && plan.Created<=D &&
+                plan.Started<=D && plan.Finished<=D,"战役计划标绘");
+        }
         foreach(var c in S.Countries.Values)
         {
             Need(Index(c.Besieged) && c.IsolationDay<=D && Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
@@ -53,7 +62,8 @@ public sealed partial class Simulation
             Need(c.Armies.All(a=>a.Leader>=0 && a.Leader<=c.Officers.Count && a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
                 Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
                 (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
-                Optional(a.Theatre) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "front" or "plan" or "land"),
+                Optional(a.Theatre) && Index(a.Station) && (a.FieldPlan==0 || Land(a.Station) &&
+                S.FieldPlans.Any(p=>p.Id==a.FieldPlan && p.Tag==c.Tag)) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "front" or "plan" or "land"),
                 "部队命令");
         }
         foreach(var r in S.Regions)

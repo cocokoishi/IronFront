@@ -36,6 +36,9 @@ public sealed partial class Simulation
         if(S.GlobalAI)SecureHubs(c,fronts);
         var weights=new Dictionary<string,double>();
         var assigned=new Dictionary<string,double>();
+        var axes=new Dictionary<string,int>();
+        bool crisis=false;
+        double force=c.Divisions;
         foreach(var theatre in fronts)
         {
             var w=theatre.War;
@@ -43,7 +46,21 @@ public sealed partial class Simulation
             var edges=theatre.Edges(c.Tag);
             bool home=edges.Any(e=>Map[e.From].Tag==c.Tag && !IsOverseas(c,e.From));
             double exposure=theatre.Land?1:.018;
-            if(home && c.VictoryLoss>.02)exposure*=1.6;
+            int center=edges.Count==0?0:edges.MinBy(e=>Distance(c.Capital,e.From)).From;
+            axes[enemy.Tag]=center;
+            if(center>0)
+            {
+                double depth=Distance(c.Capital,center);
+                if(home && c.VictoryLoss>.02)exposure*=1.6;
+                if(home && depth<540 || depth<305)
+                {
+                    crisis=true;
+                    exposure*=1+Limit(1-depth/580)*2;
+                }
+                if(!home && depth>1650)exposure*=.82;
+                if(theatre.Edges(enemy.Tag).Any(e=>Map[e.From].Tag==c.Tag && Map[e.From].Value>=4))
+                    exposure*=1.6;
+            }
             if(edges.Count>0 && edges.All(e=>R(e.To).Fort>=4) && c.VictoryLoss<.04)exposure*=.3;
             if(edges.Count>0 && edges.All(e=>R(e.From).Fort>=4) && c.Doctrine=="筑垒")exposure*=.73;
             if(!theatre.Land && c.Ships>10 && c.Convoys>16 && c.Yards>0 && c.Ships>enemy.Ships*1.1)exposure=.18;
@@ -55,30 +72,63 @@ public sealed partial class Simulation
             // division. Keep a mobile reserve against further landings.
             double lift=BeachCapacity(enemy,theatre.Edges(enemy.Tag));
             double reachable=Math.Min(enemy.Divisions,4+lift*1.65);
+            // A small front can tie down enough troops to contain it, but
+            // it cannot consume the entire army when a second front opens.
+            if(edges.Count>0)reachable=Math.Min(reachable,12+edges.Count*3.0);
             weights[enemy.Tag]=Math.Max(.001,exposure*Math.Pow(2+Math.Min(400,reachable),.74)*(home?1.06:1));
             assigned[enemy.Tag]=0;
         }
+        var free=new List<Army>();
         foreach(var a in c.Armies)
         {
             if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
-                !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1)continue;
-            if(a.Order!="auto" && !a.Executing && a.Theatre=="")continue;
-            if((Posted(a,D) || InAction(a.Id) || a.Order!="auto" ||
-                a.To!=0 || a.Front>0 && a.Theatre!="" && Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre))
-                && assigned.ContainsKey(a.Theatre))
+                !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1 && !crisis)continue;
+            if(a.FieldPlan>0)
+            {
+                if(assigned.ContainsKey(a.Theatre))assigned[a.Theatre]+=a.Divisions;
+                continue;
+            }
+            if(a.Order!="auto" && a.Theatre=="" && !a.Executing)continue;
+            if((a.Order!="auto" || Posted(a,D) || InAction(a.Id) || Pinned(a.At)) &&
+                assigned.ContainsKey(a.Theatre))
             {
                 assigned[a.Theatre]+=a.Divisions;
                 continue;
             }
+            if(a.Order!="auto" && a.Order is not ("front" or "plan"))continue;
+            free.Add(a);
+        }
+        double totalWeight=weights.Values.Sum();
+        // Keep enough men already facing the enemy, starting with troops
+        // deep in a sector. Release over-strength formations closest to home.
+        var relocate=new List<Army>();
+        foreach(var a in free.OrderByDescending(u=>Distance(c.Capital,u.At)))
+        {
+            if(assigned.TryGetValue(a.Theatre,out double committed))
+            {
+                double target=force*weights[a.Theatre]/totalWeight;
+                if(committed+a.Divisions*.45<target*(crisis?1.035:1.14))
+                {
+                    assigned[a.Theatre]+=a.Divisions;
+                    continue;
+                }
+            }
+            relocate.Add(a);
+        }
+        foreach(var a in relocate)
+        {
             string which=weights.MaxBy(pair=>
             {
-                double location=a.Theatre==pair.Key?1.22:1;
-                return pair.Value*location/(assigned[pair.Key]+a.Divisions*.52);
+                int to=axes[pair.Key];
+                double distance=to==0?1:Limit(1.22-Distance(a.At,to)/5200,.53,1.22);
+                double location=(a.Theatre==pair.Key?1.18:1)*distance;
+                double gap=force*pair.Value/totalWeight-assigned[pair.Key];
+                return gap>0?gap*location:gap/location;
             }).Key;
             assigned[which]+=a.Divisions;
             if(a.Theatre!=which && a.Order=="auto")
             {
-                a.Route.Clear();a.To=a.Depart=a.Arrive=0;a.Front=0;
+                a.Route.Clear();a.From=a.To=a.Depart=a.Arrive=0;a.Front=0;
             }
             a.Theatre=which;
         }
@@ -217,7 +267,9 @@ public sealed partial class Simulation
         if(!w.Active)return;
         bool forward=left.Count>0 && Attacking(a,b.Tag);
         bool reverse=right.Count>0 && Attacking(b,a.Tag);
-        if(!forward && !reverse)return;
+        bool answerA=AI(a) && left.Count>0 && left.Any(e=>Map[e.To].Tag==a.Tag || R(e.To).Owner==a.Tag);
+        bool answerB=AI(b) && right.Count>0 && right.Any(e=>Map[e.To].Tag==b.Tag || R(e.To).Owner==b.Tag);
+        if(!forward && !reverse && !answerA && !answerB)return;
         // A fortified western frontier is unattractive even to a superior army.
         double x=forward ? lead*AttackFactor(a,b)/left.Min(e=>Obstacle(a,b,e.To)):0;
         double y=reverse ? AttackFactor(b,a)/lead/right.Min(e=>Obstacle(b,a,e.To)):0;
@@ -227,10 +279,12 @@ public sealed partial class Simulation
         if(w.PlanB.Advancing)y*=1.28;
         if(Ordered(a,b.Tag))x+=3;
         if(Ordered(b,a.Tag))y+=3;
-        if(x>.76 && (x>=y || x>1.05)) Launch(w,a,b,left,x);
-        if(y>.76 && (y>x || y>1.05)) Launch(w,b,a,right,y);
+        if(x>.76 && (x>=y || x>1.05))Launch(w,a,b,left,x);
+        else if(answerA)Launch(w,a,b,left,x,true);
+        if(y>.76 && (y>x || y>1.05))Launch(w,b,a,right,y);
+        else if(answerB)Launch(w,b,a,right,y,true);
     }
-    private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage)
+    private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage,bool counter=false)
     {
         bool manual=Ordered(a,b.Tag);
         int groups=a.Armies.Count(u=>u.Theatre==b.Tag && u.RestUntil<=D);
@@ -240,6 +294,7 @@ public sealed partial class Simulation
         if(a.Posture=="cautious")limit=Math.Max(1,limit-1);
         var plan=w.For(a.Tag);
         if(plan.Advancing && !manual)limit=Math.Min(limit,7);
+        if(counter)limit=Math.Clamp((int)Math.Sqrt(groups)*2/3,1,5);
         var engaged=S.Battles.Where(k=>k.Attacker==a.Tag && k.War==w.Id).ToList();
         if(engaged.Count>=limit)return;
         bool free=AI(a) || a.Decisions.Contains("delegate");
@@ -247,6 +302,19 @@ public sealed partial class Simulation
             u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.Executing && u.Order is "plan" or "attack" or "front") &&
             !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
         var candidates=new List<(Edge edge,double score,Army lead)>();
+        var guards=new Dictionary<int,double>();
+        void Screen(Country defenders)
+        {
+            foreach(var u in defenders.Armies)
+                if(u.Org>.06 && Controller(u.At)==b)
+                    guards[u.At]=guards.GetValueOrDefault(u.At)+UnitWeight(u)*(.8+.2*u.Supply)*(1+.28*u.Dig);
+        }
+        Screen(b);
+        foreach(string other in a.Rivals)
+            if(other!=b.Tag && Allies(C(other),b))Screen(C(other));
+        var power=new Dictionary<int,double>();
+        foreach(var stack in available)
+            power[stack.Key]=stack.Sum(UnitWeight);
         foreach(var e in edges)
         {
             if(!available.Contains(e.From) || !HostileBase(a,b,e.From) ||
@@ -258,14 +326,50 @@ public sealed partial class Simulation
             var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(UnitWeight);
             if(group==null || !MayLead(a,group,b,e.To))continue;
             var p=Map[e.To];
+            bool liberation=p.Tag==a.Tag || R(e.To).Owner==a.Tag;
+            if(counter && !liberation)continue;
             int goal=selected?group.Objective:plan.Advancing?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
+            if(selected && group.FieldPlan>0 && goal>0)
+            {
+                if(e.To!=goal && Map[e.From].Adjacent.Contains(goal))continue;
+                if(closer< -12 && FormationPlan(group)?.Kind=="thrust")continue;
+            }
             int flanks=p.Adjacent.Count(i=>R(i).Control==a.Tag);
             double value=p.Value*1.3+(p.Capital?5:0)+(p.Flags.Contains('o') && a.Consumption>Extraction(a,"oil")?7:0);
             double approach=goal>0?Math.Exp(-Distance(e.To,goal)/410):0;
             double defense=Obstacle(a,b,e.To);
+            double local=0,hold=guards.GetValueOrDefault(e.To);
+            int directions=0;
+            foreach(int near in p.Adjacent)
+            {
+                if(!power.TryGetValue(near,out double support))continue;
+                local+=support*(near==e.From?1:.7);
+                directions++;
+            }
+            double columns=BaseWidth(e.To)*(1+Math.Max(0,directions-1)/3.0)/18;
+            double ourPower=Math.Min(columns*1.15,local)*(.5+.5*group.Supply)*(.75+.45*a.Training);
+            double theirs=Math.Min(columns,hold)*(.72+.48*b.Training)*Math.Sqrt(defense);
+            double odds=ourPower/Math.Max(.12,theirs);
+            if(!selected)
+            {
+                // Staffs can see the next field. They cannot use the whole
+                // theatre's strength to justify an unsupported local assault.
+                double willingness=a.Posture=="rapid"?.54:a.Posture=="cautious"?1.03:.73;
+                if(counter)willingness=1.32;
+                if(e.To==goal && !counter)willingness*=.58;
+                if(theirs>0 && odds<willingness || group.Org<(counter?.52:.26) ||
+                    group.Supply<(liberation?.21:.27) || group.Strength<.17)continue;
+                if(counter && !liberation || counter && flanks<2 && p.Value<3)continue;
+                int exposed=Map[e.From].Adjacent.Count(i=>R(i).Control==b.Tag);
+                if(exposed>=4 && flanks<=1 && !liberation && e.To!=goal && p.Value<4)continue;
+                if(exposed>=3 && Map[e.From].Value>=6 && Map[e.From].Tag==a.Tag && stationed.Count()==1)continue;
+            }
             double score=value+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
                 SupplyAt(a,e.From)*4+Range(0,1.7)+approach*10;
+            score+=Math.Min(2.5,odds)*1.6+Math.Min(3,directions)*1.55;
+            if(theirs>0 && odds<1)score-=5;
+            if(flanks>=3 && liberation)score+=6;
             if(e.To==goal)score+=22;
             if(group.Type is "armor" or "motor" && a.Posture=="rapid")score+=1.4;
             if(plan.Advancing && !selected)
@@ -277,8 +381,9 @@ public sealed partial class Simulation
             }
             if(p.Tag==a.Tag)score+=3;
             if(a.Priority==e.To || selected)score+=100;
+            if(selected && group.FieldPlan>0)score+=Math.Clamp(closer*.20,-16,18);
             if(p.Tag!=b.Tag && p.Tag!=a.Tag && IsOverseas(b,p.Id))score-=6;
-            if(advantage<1.25 && !selected && (R(e.To).Fort>=4 || SupplyAt(a,e.From)<.22))continue;
+            if(advantage<1.25 && !selected && R(e.To).Fort>=4 && hold>0 && odds<1.3)continue;
             candidates.Add((e,score,group));
         }
         while(engaged.Count<limit && candidates.Count>0)
