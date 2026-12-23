@@ -34,12 +34,22 @@ public sealed partial class Simulation
     }
     public static double SlotCost(string item,double amount) => Math.Ceiling(amount/(item=="rubber"?4:8));
 
+    public const double ImportPrice=.018;
+    public static int ContractSlots(Country buyer)=>(int)Math.Max(1,buyer.Factories*.55);
+    public static int FreeContracts(Country buyer)=>Math.Max(0,ContractSlots(buyer)-(int)buyer.TradeSlots);
+    public static int MaxPurchase(Country buyer,Seller exporter,string item,bool ignoreSurplus=false)
+    {
+        if(exporter.Existing || exporter.Efficiency<=0)return 0;
+        int available=FreeContracts(buyer)*(item=="rubber"?4:8);
+        return Math.Min(200,ignoreSurplus?available:Math.Min(available,(int)(exporter.Offered+.01)));
+    }
+
     public Result Buy(Country c,Country seller,string item,double rate)
     {
         if(!Raw.Contains(item) || !double.IsFinite(rate) || rate<=0 || rate>200)return Result.No("每日进口量需在 0 至 200 之间");
         if(seller==c || !seller.Active || Refuses(seller,c))return Result.No("该国目前拒绝这项交易");
         if(!S.FreeDiplomacy && Offered(seller,item)<rate-.01)return Result.No($"供货方可承诺余量 {Math.Max(0,Offered(seller,item)):0.#}");
-        if(c.TradeSlots+SlotCost(item,rate)>Math.Max(1,c.Factories*.55))return Result.No("超过可用民用工厂额度");
+        if(c.TradeSlots+SlotCost(item,rate)>ContractSlots(c))return Result.No("超过可用民用工厂额度");
         var old=S.Agreements.Find(r=>r.Kind=="trade" && r.A==c.Tag && r.B==seller.Tag && r.Goods==item);
         if(old!=null)return Result.No("已有相同合同，请先终止旧合同");
         if(Transport(seller,c).Efficiency==0)return Result.No("当前没有可用的贸易通道");
@@ -89,7 +99,7 @@ public sealed partial class Simulation
             var lane=Transport(from,to);
             r.Route=lane.Route;
             if(lane.Efficiency<=0)amount=0;
-            if(r.Kind=="trade")amount=Math.Min(amount,to.Bank/.018);
+            if(r.Kind=="trade")amount=Math.Min(amount,to.Bank/ImportPrice);
             r.Shipped=amount;
             double delivered=amount*lane.Efficiency;
             r.Average=D-r.Start<=1?delivered:r.Average*.945+delivered*.055;
@@ -98,7 +108,7 @@ public sealed partial class Simulation
             r.Delivered=delivered;
             if(r.Kind=="trade")
             {
-                double payment=Math.Min(to.Bank,.018*delivered);
+                double payment=Math.Min(to.Bank,ImportPrice*delivered);
                 to.Bank-=payment; from.Bank+=payment;
                 from.Exports+=delivered; to.Imports+=delivered;
             }

@@ -99,14 +99,15 @@ public sealed partial class Simulation
         c.Ships+=batch.Ships;c.Convoys+=batch.Convoys;
     }
 
-    private double ContractBalance(Country c,string item)
+    public double ContractBalance(Country c,string item)
     {
         double balance=0;
         foreach(var contract in S.Agreements)
         {
-            if(contract.Kind!="trade" || contract.Goods!=item)continue;
-            if(contract.A==c.Tag)balance+=contract.Delivered;
-            if(contract.B==c.Tag)balance-=contract.Shipped;
+            if(contract.Goods!=item || contract.Kind is not ("trade" or "aid"))continue;
+            string buyer=contract.Kind=="trade"?contract.A:contract.B;
+            if(buyer==c.Tag)balance+=contract.Delivered;
+            else if(contract.A==c.Tag || contract.B==c.Tag)balance-=contract.Shipped;
         }
         return balance;
     }

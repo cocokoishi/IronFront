@@ -204,8 +204,25 @@ public partial class IronFront
             Click(new Vector2(410,664),MouseButton.WheelDown);
         });
         Step("inspect rubber trade",()=>{Check(_shipping==64);Tap("橡胶进口");});
-        Step("return to the draft",()=>{Check(_tab==1 && _goods=="rubber");Tap("生产线");});
+        Step("open domestic balance",()=>{Check(_tab==1 && _goods=="rubber");Tap("查看国内产出");});
+        Step("order fuel",()=>{Check(_tab==3);Tap("采购燃料");});
+        Step("quote a contract",()=>{Check(_tab==1 && _goods=="oil" && _supplier!=null);Tap("填至上限");});
+        Step("confirm the import",()=>
+        {
+            Check(_quantity==Simulation.MaxPurchase(Side,_supplier!,_goods));
+            Tap("从"+Name(_source)+"进口燃料");
+        });
+        Step("read the invoice",()=>
+        {
+            Check(_tab==2 && _agreement is {Kind:"trade",Goods:"oil"} && Side.TradeSlots>0);Tap("终止");
+        });
+        Step("return to the draft",()=>{Check(Side.TradeSlots==0 && _agreement==null);Tap("生产线");});
         Step("apply",()=>{Check(_mix[0]==38 && _mix[3]==19 && _shipping==64);Tap("确认生产配比");});
+        Step("open ordnance",()=>Tap("弹药"));
+        Step("choose allotment",()=>{Check(_tab==4 && Side.Ordnance.Automatic);Tap("弹药 25%");});
+        Step("sign allotment",()=>{Check(_shellDraft==25 && Side.Ordnance.Automatic);Tap("固定为 25%");});
+        Step("delegate replenishment",()=>{Check(Side.Ordnance is {Automatic:false,Share:25});Tap("恢复自动");});
+        Step("view lines again",()=>{Check(Side.Ordnance.Automatic);Tap("生产线");});
         Step("construction",()=>
         {
             Check(Side.Production[0]==38 && Side.Tooling[0]<1 && Side.Tooling[3]==1 && Side.MerchantShare==64);
@@ -887,6 +904,26 @@ public partial class IronFront
         {
             Check(_panel=="army" && _team.Contains(1) && !_team.Contains(2));Game.Validate();
         });
+
+        // Short, independent runs for software rendering and input debugging.
+        // Enter through the real lobby and retain the same mouse events.
+        var part=Opt("smoke-part");
+        if(part=="")return;
+        (string start,string stop)=part switch
+        {
+            "industry"=>("protect aircraft share","add line"),
+            "battle"=>("open a two-axis battle","restore original world"),
+            "coalition"=>("coalition setup",""),
+            _=>throw new ArgumentException("Unknown smoke section "+part)
+        };
+        var all=_testSteps.ToArray();
+        int begin=Array.FindIndex(all,x=>x.Name==start);
+        int end=stop==""?all.Length:Array.FindIndex(all,x=>x.Name==stop);
+        if(begin<4 || end<=begin)throw new InvalidOperationException("Smoke section lost its boundaries");
+        _testSteps=new(all.Take(4));
+        if(part=="industry")Step("open production",()=>{Close();Tap("生产");});
+        foreach(var button in all[begin..end])_testSteps.Enqueue(button);
+        Step("validate section",()=>Game.Validate());
     }
 }
 

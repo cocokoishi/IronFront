@@ -6,7 +6,7 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private bool FactoryOpen=>_screen==Screen.Campaign && _panel=="industry" && _tab==0 && !_atlasOnly;
+    private bool FactoryOpen=>_screen==Screen.Campaign && _panel=="industry" && !_atlasOnly;
     private static readonly string[] EquipmentArt=["automatic","armor","motorpool","fighter"];
     private static readonly string[] LineNames=["步兵装备","装甲车辆","后勤卡车","战斗机"];
     private static readonly Color[] SupplyTint=[new("bbbc79"),new("8fa889"),new("d1a568"),new("80b1c4")];
@@ -16,6 +16,7 @@ public partial class IronFront
     private void ResetProduction(bool clearLocks=true)
     {
         _mix=[..Side.Production];_shipping=Side.MerchantShare;
+        _shellDraft=-1;_shellPage=0;_agreement=null;_supplier=null;
         _lastAdjusted=-1;
         if(clearLocks)Array.Clear(_lockedLine);
     }
@@ -56,19 +57,26 @@ public partial class IronFront
     private void ProductionBoard()
     {
         var c=Side;
-        var plan=Game.PreviewIndustry(c,_mix,_shipping);
         bool changed=!_mix.SequenceEqual(c.Production) || _shipping!=c.MerchantShare;
         Plate(14,104,806,781);
         HitArea(Rect(14,104,806,781),"");
         Casting(22,112,790,54,Iron,true);
         Badge(4,51,139,36);
-        LabelAt(80,121,"军工生产",22,Paper,128,_bold);
+        LabelAt(80,121,_tab switch {1=>"对外贸易",2=>"协定与运输",3=>"物资库存",4=>"弹药调配",_=>"军工生产"},22,Paper,136,_bold);
         LabelAt(222,126,$"{c.Mills} 座军工厂    /    {c.Yards:0} 座船坞",17,Bone,233,_bold);
         Right(680,126,$"生产效率 {c.Efficiency:P0}   完好率 {c.IndustryHealth:P0}",16,c.IndustryHealth<.85?Gold:Muted,_zh,262);
         Flag(c.Tag,696,124,50,31);
         Button(760,122,39,33,"",()=>Panel(""),"关闭生产   F3",glyph:"close");
-        Tabs("生产线","进出口","合同","库存");
-        Small(463,188,"点刻度调配军工，滚动微调 1%，锁定保留比例。",Muted,340);
+        if(_tab!=0)
+        {
+            if(_tab==4){Tabs("生产线","进出口","合同","库存","弹药");AmmunitionBoard(c);}
+            else {IndustryPane();ExchangeDetails(c);}
+            return;
+        }
+        Tabs("生产线","进出口","合同","库存","弹药");
+        Button(462,180,340,37,$"弹药 {c.Ordnance.Share}%    ·    装备产线分配余下 {100-c.Ordnance.Share}%",OpenAmmunition,
+            "打开弹药调配。四条装备产线按剩余军工比例分配，点击刻度或滚动微调。",glyph:"target",size:15);
+        var plan=Game.PreviewIndustry(c,_mix,_shipping);
         for(int i=0;i<4;i++)Workshop(i,222+i*97,plan.Lines[i]);
         DockyardBoard(plan);
         RawCard(29,711,plan.Steel);RawCard(421,711,plan.Rubber);
