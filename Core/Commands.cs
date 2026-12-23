@@ -44,6 +44,7 @@ public sealed partial class Desk
                 return StockDesk(verb);
             switch(verb)
             {
+                case "exercise":return ExerciseDesk();
                 case "new":
                     var fresh=new Simulation(Number(1,int.MinValue,int.MaxValue,1936),Arg(2));
                     Game=fresh;return Summary(Game.Player);

@@ -17,7 +17,8 @@ public partial class IronFront
     partial void Hud()
     {
         CommandBar(Side);
-        TheaterList();
+        if(S.Exercise!=null)Lesson(S.Exercise);
+        else TheaterList();
         CommandStrip();
         MapTools();
         if(_order!="")

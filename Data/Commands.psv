@@ -1,4 +1,5 @@
 # group|usage|summary|example|space separated aliases
+入门|exercise [list/assault/defense/advance/status] [种子]|列出演练、以独立演练替换当前战局或查看任务进展|exercise assault|drill tutorial
 入门|help [命令或分类]|按命令名或别名查语法、作用、示例|help formation|? commands
 入门|catalog [分类]|列出可用命令，JSON 包含每个参数格式和示例|catalog 军事|commandlist
 入门|search [关键词]|搜索用途、参数、命令名和别名|search 补给|findcmd

@@ -455,6 +455,28 @@ public partial class IronFront
         Step("try setup",()=>Tap("新建战局"));
         Step("cancel setup",()=>{Check(_screen==Screen.Setup && S!=world);Press(Key.Escape);});
         Step("resume",()=>{Check(S==world);Tap("返回当前战局    "+Game.Today);});
+        Step("return to training menu",()=>{Check(_screen==Screen.Campaign && _modal=="" && S==world);Title();});
+        Step("select exercise",()=>Tap("战术演练"));
+        Step("start short assault",()=>Tap("开始协同进攻"));
+        Step("select northern column from training hint",()=>
+        {
+            Check(_screen==Screen.Campaign && S.Exercise?.Key=="assault" && _paused);
+            Tap("北平支队进攻 · 右键通县");
+        });
+        Step("attack from northern column",()=>
+        {
+            Check(_order=="attack");
+            Click(_hits.First(h=>h.Tile==S.Exercise!.Goal).Rect.GetCenter());
+        });
+        Step("select the second direction",()=>Tap("南苑支队 · 支援进攻"));
+        Step("support from south",()=>
+        {
+            Check(_order=="support");
+            Click(_hits.First(h=>h.Tile==S.Exercise!.Goal).Rect.GetCenter());
+            Check(Side.Armies.Any(u=>u.Order=="attack") && Side.Armies.Any(u=>u.Order=="support"));
+        });
+        Step("resolve lesson",()=>{Jump(18);Check(S.Exercise is {Passed:true,Bonus:true});});
+        Step("finish lesson",()=>{Check(_modal=="score");Tap("退出演练");});
         Step("final state",()=>{Check(_screen==Screen.Campaign && _modal=="" && S==world);Game.Validate();});
     }
 }

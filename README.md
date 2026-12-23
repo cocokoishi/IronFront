@@ -16,6 +16,14 @@
 
 ![华北防区与中国军官名册](Docs/Screenshots/command-china.png)
 
+## 主分支 · 0.0.3 开发版
+
+点「战术演练」进入协同进攻、守城增援或标绘突破的独立教学局。选军后左键点相邻敌格可先看攻防因素，右键进攻，Ctrl 加右键支援。按 K 查看交战部队、调集增援和检查战报。用 X 画集结线，P 画进攻目标，I 指定突破方向，Enter 执行或暂停计划。
+
+[从选军到战报](Docs/FieldCommand.md) · [完整命令表](Docs/Commands.md)
+
+![作战标绘与编组](Docs/Screenshots/advance.png)
+
 ## [下载 IronFront v0.0.2](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.2)
 
 | 平台 | 发行包 | 解压后运行 |

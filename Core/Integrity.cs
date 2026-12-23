@@ -27,6 +27,10 @@ public sealed partial class Simulation
         Need(S.CoreOverrides.All(p=>Land(p.Key) && p.Value.All(Tag) && p.Value.Distinct().Count()==p.Value.Count),"核心主张");
         Need(S.History.Count>0 && S.History.All(m=>m.Day>=0 && m.Day<=D && m.Powers.All(
             k=>Tag(k.Key) && k.Value!=null)),"月报");
+        if(S.Exercise is {} exercise)
+            Need(Exercises.ContainsKey(exercise.Key) && Tag(exercise.Side) && Tag(exercise.Enemy) &&
+                Land(exercise.Goal) && exercise.Until>0 && exercise.End<=D && exercise.Lead>0 &&
+                exercise.Support>0 && exercise.Reserve>0 && exercise.Result is "" or "success" or "failure","战术演练");
         var plans=new HashSet<int>();
         foreach(var plan in S.FieldPlans)
         {

@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="exercise"){ExerciseTest.Report(args);return;}
 if(args.FirstOrDefault() is "trace" or "time"){DailyTrace.Run(args);return;}
 if(args.FirstOrDefault()=="frontier"){Environment.ExitCode=Frontier.Run(args);return;}
 if(args.FirstOrDefault()=="commands"){Environment.ExitCode=Vocabulary.Run(args);return;}
@@ -13,6 +14,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+ExerciseTest.Verify(Check);
 Plans.Run(Check);
 if(args.FirstOrDefault()=="plans")return;
 Tactics.Run(Check);

@@ -27,9 +27,10 @@ public sealed partial class Simulation
             Decisions();
             ForeignAffairs();
             Operations();
+            if(S.Exercise!=null)JudgeExercise();
             Gazette();
             if(Date.Day==1){foreach(var c in Active)OpinionMonth(c);MonthlyRecord();}
-            if(stopAfter!=null && stopAfter(this))break;
+            if(S.Exercise?.End==D || stopAfter!=null && stopAfter(this))break;
         }
         return D-origin;
     }

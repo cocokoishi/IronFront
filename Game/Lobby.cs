@@ -52,9 +52,10 @@ public partial class IronFront
         MenuEntry(481,"继续推演",cont?_slot.ToUpperInvariant():"CONTINUE","play",cont?()=>LoadSlot(_slot):null);
         MenuEntry(547,"载入存档","LOAD GAME","news",cont?()=>Modal("load"):null);
         MenuEntry(613,"观察世界","OBSERVER","eye",()=>{_desk=new Desk(new Simulation(_seed));StartGame("");});
-        Button(96,697,136,44,"玩法指南",()=>Modal("help"),"快捷键 F1",glyph:"search",size:16);
-        Button(242,697,136,44,"设置",()=>Modal("options"),glyph:"gear",size:16);
-        Button(388,697,116,44,"退出",()=>Modal("exit"),size:16);
+        MenuEntry(679,"战术演练","FIELD SCHOOL","target",()=>Modal("school"));
+        Button(96,752,136,44,"玩法指南",()=>Modal("help"),"快捷键 F1",glyph:"search",size:16);
+        Button(242,752,136,44,"设置",()=>Modal("options"),glyph:"gear",size:16);
+        Button(388,752,116,44,"退出",()=>Modal("exit"),size:16);
         var version=ProjectSettings.GetSetting("application/config/version").AsString();
         Cap(98,830,$"IRONFRONT    /    v{version}    •    GPL-3.0",Op(Paper,.78f),14);
         if(_resume)Button(1175,806,310,52,"返回当前战局    "+Game.Today,()=>{_screen=Screen.Campaign;RequestRedraw();},active:true);

@@ -12,11 +12,16 @@ public partial class IronFront
     ];
     private void Indicator(int x,int w,int badge,string value,string label,string tip,Action click,Color? tint=null)
     {
-        bool over=HitArea(Rect(x,1,w,31),label,click,label+"\n"+tip);
-        if(over)Box(x+1,2,w-3,29,Op(Gold,.14f));
-        Badge(badge,x+16,16,22,over);
-        LabelAt(x+32,5,value,16,tint??Bone,w-34,_mono,HorizontalAlignment.Left,2);
-        Box(x+w-2,5,1,22,Black);Box(x+w-1,5,1,22,Op(Bone,.17f));
+        string text=label switch {
+            "政治点"=>"政治点","稳定度"=>"稳定","战争支持"=>"战意","后备人力"=>"后备人力",
+            "民用 / 军工 / 船坞"=>"民工 军工 船坞","陆军补给"=>"补给","陆军经验"=>"经验",
+            "运输船"=>"运输","现役师"=>"陆军","可用飞机"=>"飞机",_=>label};
+        bool over=HitArea(Rect(x,1,w,40),label,click,label+"\n"+tip);
+        if(over)Box(x+1,2,w-3,39,Op(Gold,.14f));
+        Badge(badge,x+15,21,24,over);
+        LabelAt(x+30,1,text,13,over?Gold:Muted,w-31,_bold,HorizontalAlignment.Left,1);
+        LabelAt(x+30,17,value,16,tint??Bone,w-31,_mono,HorizontalAlignment.Left,2);
+        Box(x+w-2,5,1,32,Black);Box(x+w-1,5,1,32,Op(Bone,.17f));
     }
     private void Standard(Country c)
     {
@@ -33,8 +38,8 @@ public partial class IronFront
     }
     private void CommandBar(Country p)
     {
-        Casting(0,-4,1601,39,new("222726"));
-        HitArea(Rect(0,0,1600,34),"");
+        Casting(0,-4,1601,49,new("1e2527"));
+        HitArea(Rect(0,0,1600,44),"");
         Standard(p);
         Indicator(110,80,0,$"{p.Power:0}","政治点","用于法律、国家任务与外交",()=>TogglePanel("nation"));
         Indicator(190,82,13,$"{p.Stability:0}%","稳定度","关系到生产与社会秩序",()=>TogglePanel("nation"),p.Stability>=50?Green:Red);
@@ -48,25 +53,39 @@ public partial class IronFront
         Indicator(955,79,19,$"{p.CommandPower:0}","指挥点","将领晋升和限时命令，最高 100",()=>OpenStaff(),Gold);
         Indicator(1034,86,5,$"{p.Divisions}","现役师","查看部署与训练",()=>ToggleDesk("military"));
         Indicator(1120,90,7,K(Simulation.ReadyPlanes(p)),"可用飞机",$"飞机总数 {p.Aircraft:N0}   合格机组 {p.Crews:N0}",()=>ToggleDesk("fleet"));
-        Casting(104,32,563,59);
-        HitArea(Rect(105,32,562,60),"");
+        Casting(104,41,606,53);
+        HitArea(Rect(105,41,604,53),"");
         for(int i=0;i<Offices.Length;i++)
         {
             var item=Offices[i];
-            float x=108+i*55.5f;
+            float x=108+i*59.8f;
             bool active=_panel==item.panel && (item.panel!="industry" || _tab==item.tab);
             void Go()
             {
                 if(item.panel=="command"){if(_panel=="command")Panel("");else OpenStaff();return;}
                 if(item.panel=="industry")ToggleDesk(item.panel,item.tab);else TogglePanel(item.panel);
             }
-            bool hot=HitArea(Rect(x,36,55,51),item.title,Go,item.title+"   "+item.key);
-            Bevel(x,36,55,51,active?Bronze:hot?Worn:new("2d322f"),hot || active?Copper:Black,active);
-            Badge(item.image,x+27.5f,52,30,hot || active);
-            CenterText(x+2,66,51,item.title,13,hot || active?White:Bone,_bold);
-            if(active)Box(x+3,84,49,2,Gold);
+            string explain=item.panel switch
+            {
+                "nation"=>"法律、内阁议题、国家任务和政局",
+                "research"=>"选择研究方向、查看前置技术和剩余天数",
+                "diplomacy"=>"改善关系、签约、准备战争理由与宣战",
+                "industry" when item.tab==1=>"进口资源、检查合同和航运",
+                "industry"=>"分配军工产能与检查库存",
+                "build"=>"选择地块、修建铁路与工厂",
+                "military"=>"部队、训练、作战姿态和自动防守",
+                "fleet"=>"分配空军与舰队任务，查看作战记录",
+                "command"=>"任命将领、编组、升职和战场能力",
+                _=>"检索、筛选、收藏与重读前线电讯"
+            };
+            bool hot=HitArea(Rect(x,44,59,47),item.title,Go,item.title+"   "+item.key+"\n"+explain);
+            Bevel(x,44,59,47,active?Bronze:hot?Worn:new("2d322f"),hot || active?Copper:Black,active);
+            Badge(item.image,x+29.5f,57,25,hot || active);
+            CenterText(x+1,67,57,item.title,15,hot || active?White:Bone,_bold);
+            if(active)Box(x+3,88,53,2,Gold);
         }
-        if(Player!=null)Advisories(p);
+        if(S.Exercise is {} m)Button(721,49,262,37,"假想演练 · "+m.Brief.Title,()=>CenterOn(m.Goal),"查看演练目标",active:true,size:15);
+        else if(Player!=null)Advisories(p);
         ClockPanel();
     }
     private void ClockPanel()
@@ -106,26 +125,26 @@ public partial class IronFront
 
     private void Advisories(Country p)
     {
-        float x=676;
+        float x=718;
         void Tag(int image,string title,string hint,Action click,bool urgent=false,int count=0)
         {
             float width=Math.Min(110,Measure(_zh,14,title)+46);
             if(x+width>1202)width=39;
             if(x+width>1207)return;
-            bool hover=HitArea(Rect(x,40,width,36),title,click,title+"\n"+hint);
+            bool hover=HitArea(Rect(x,48,width,36),title,click,title+"\n"+hint);
             var rim=urgent?new Color("b26853"):Copper;
-            Bevel(x,40,width,36,hover?Worn:urgent?new("543931"):new("38372d"),rim);
-            Badge(image,x+17,57,26,hover);
-            if(width>45)CenterText(x+32,47,width-35,title,14,urgent?Red:Gold,_bold);
+            Bevel(x,48,width,36,hover?Worn:urgent?new("543931"):new("38372d"),rim);
+            Badge(image,x+17,65,26,hover);
+            if(width>45)CenterText(x+32,55,width-35,title,14,urgent?Red:Gold,_bold);
             if(count>=2)
             {
-                Dot(x+8,71,9,Black);Dot(x+8,71,8,Rust);
-                CenterText(x-1,62,19,count.ToString(),13,White,_mono);
+                Dot(x+8,79,9,Black);Dot(x+8,79,8,Rust);
+                CenterText(x-1,70,19,count.ToString(),13,White,_mono);
             }
             x+=width+5;
         }
         if(S.Choices.Any(q=>q.Tag==p.Tag))Tag(21,"内阁待议","处理有期限的内阁议题",()=>{_issue=S.Choices.First(q=>q.Tag==p.Tag).Id;Modal("decision");},true);
-        if(p.AtWar && !p.Decisions.Contains("delegate"))Tag(5,"前线待命","目前自动防守，可委托作战或亲自指挥",()=>ToggleDesk("military",3),true);
+        if(p.AtWar && !p.Decisions.Contains("delegate") && !p.Armies.Any(u=>u.Executing))Tag(5,"前线待命","目前自动防守，可委托作战或亲自指挥",()=>ToggleDesk("military",3),true);
         if(p.Fuel<Math.Max(100,p.Consumption*10))Tag(16,"燃料短缺","安排石油进口",()=>ToggleDesk("industry",1),true);
         if(p.Focus=="" && p.Policies.Count<Simulation.Focuses.Count)Tag(21,"国家任务","选择内政或国防计划",()=>ToggleDesk("nation",1));
         int slots=p.ResearchSlots-p.Studies.Count;

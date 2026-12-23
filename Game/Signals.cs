@@ -23,7 +23,7 @@ public partial class IronFront
             RequestInterface();
         }
         bool draw=_modal=="" && !_atlasOnly && _screen==Screen.Campaign &&
-            (_selecting || _drawingLine || _team.Count>0 || _now-_markedAt<.5 ||
+            (_selecting || _drawingLine || S.Exercise is {Finished:false} || _team.Count>0 || _now-_markedAt<.5 ||
             S.Battles.Count>0 || S.FieldPlans.Any(p=>p.Running && p.Tag==S.Player) || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
         if(draw!=_liveSignal || draw && (_now-_lastSignal>=.045 || Recording))
         {
@@ -53,6 +53,17 @@ public partial class IronFront
             string title="选取 "+n+" 师";
             Bevel(rect.End.X+7,rect.End.Y+7,102,27,Ink,Brass);
             CenterText(rect.End.X+9,rect.End.Y+9,98,title,14,Gold,_bold);
+        }
+        if(S.Exercise is {Finished:false} lesson && !S.Battles.Any(b=>b.To==lesson.Goal))
+        {
+            var goal=_map.Project(lesson.Goal);
+            float wave=1+(float)Math.Sin(_now*3.3);
+            if(Full.HasPoint(goal))for(int i=0;i<4;i++)
+            {
+                float angle=i*Mathf.Pi/2+.36f;
+                _pen.DrawArc(goal,24+2*wave,angle,angle+.92f,12,Op(Black,.74f),4.6f,true);
+                _pen.DrawArc(goal,24+2*wave,angle,angle+.92f,12,Gold,2.5f,true);
+            }
         }
         if(_now-_markedAt<.46)
         {

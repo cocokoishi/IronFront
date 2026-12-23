@@ -81,7 +81,8 @@ public partial class IronFront : Control
         _slot=_desk.Saves().FirstOrDefault()??"";
         _pickedTag=Opt("country","GER").ToUpperInvariant();
         if(!Nations.ContainsKey(_pickedTag) || _pickedTag=="SPA")_pickedTag="GER";
-        if(Has("load"))
+        if(Has("exercise"))PracticeStart(Opt("exercise","assault"));
+        else if(Has("load"))
         {
             _desk=new Desk(Simulation.Load(Opt("load")));
             StartGame(S.Player,true);
@@ -202,6 +203,8 @@ public partial class IronFront : Control
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab","0"));}
         _resume=true;
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
+        if(S.Exercise!=null)PracticeMap(S.Exercise);
+        else _former=null;
         if(initial)BeginRecording();
         RequestRedraw();
     }
@@ -287,6 +290,7 @@ public partial class IronFront : Control
     }
     private Reply Send(string command,bool announce=true)
     {
+        var oldWorld=S;
         var before=S.Player;
         var commandName=Desk.Canonical(command.Trim().Split(' ')[0]);
         int priorRevision=S.Revision;
@@ -294,7 +298,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
-            if(commandName is "load" or "new" || S.Player!=before)
+            if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);
                 if(commandName=="load")_slot=_desk.Saves().FirstOrDefault()??"";
@@ -336,12 +340,14 @@ public partial class IronFront : Control
     }
     private void SaveSlot(string name)
     {
+        if(S.Exercise!=null && name=="quick")name="practice";
         var r=_desk.Run("save "+name);
         if(r.Ok){_slot=name;Close();}
         Notify(r.Message,!r.Ok);
     }
     private void LoadSlot(string name)
     {
+        if(S.Exercise!=null && name=="quick")name="practice";
         var r=_desk.Run("load "+name);
         if(r.Ok){_slot=name;StartGame(S.Player,true);Notify("读档完成 · "+Game.Today);}
         else Notify(r.Message,true);
@@ -355,7 +361,11 @@ public partial class IronFront : Control
         if(Player is {Defeated:true} && _modal!=""){RequestRedraw();return;}
         var eventLog=S.News.AsEnumerable().Reverse().TakeWhile(x=>x.Id>_seen).ToArray();
         _seen=S.NextNotice-1;
-        if(S.EndDay>=0 && _pausedDay<S.EndDay || Player is {Defeated:true} && _pausedDay<Player.DefeatedDay)
+        if(S.Exercise is {Finished:true} lesson && lesson.End!=_shownReport)
+        {
+            _shownReport=lesson.End;_paused=true;Modal("score");Sound("wire");
+        }
+        else if(S.EndDay>=0 && _pausedDay<S.EndDay || Player is {Defeated:true} && _pausedDay<Player.DefeatedDay)
         {
             _pausedDay=S.Day;_paused=true;Modal("end");
         }
@@ -364,12 +374,12 @@ public partial class IronFront : Control
             _issue=S.Choices.First(q=>q.Tag==S.Player && q.Id>_issue).Id;
             Modal("decision");Sound("wire");
         }
-        else if(_stopMajor && Player!=null && eventLog.FirstOrDefault(n=>n.Severity>=4 ||
+        else if(S.Exercise==null && _stopMajor && Player!=null && eventLog.FirstOrDefault(n=>n.Severity>=4 ||
                     n.Severity>=3 && (n.Actor==S.Player || n.Other==S.Player)) is {} story)
         {
             OpenArticle(story.Id);Sound("wire");
         }
-        if(_autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save") && !Recording)_desk.Run("save autosave");
+        if(S.Exercise==null && _autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save") && !Recording)_desk.Run("save autosave");
         RequestRedraw();
     }
     private void Refresh()
