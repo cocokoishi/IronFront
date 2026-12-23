@@ -17,6 +17,7 @@ public partial class IronFront
     partial void SidePanel()
     {
         if(_panel is "battle" or "forecast"){BattlePanel();return;}
+        if(_panel=="army"){OrdersPanel();return;}
         if(!Titles.TryGetValue(_panel,out var title))return;
         Plate(14,106,448,779);
         HitArea(Rect(14,106,448,779),"");
@@ -41,7 +42,6 @@ public partial class IronFront
             case "wire":NewsPane();break;
             case "area":RegionPane();break;
             case "military":ArmyPane();break;
-            case "army":UnitPane();break;
             case "diplomacy":DiplomacyPane();break;
             case "fleet":AirNavalPane();break;
             case "waters":OceanPane();break;

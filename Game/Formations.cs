@@ -104,52 +104,42 @@ public partial class IronFront
         string line="order "+ids+" "+instruction+(goal>0?" "+goal:"");
         RunFor(line);_order="";_lineStart=0;
     }
+    private bool DrawsFront=>_order is "line" or "plan" or "thrust";
+    private bool AttackLine=>_order is "plan" or "thrust";
+    private FieldPlan? ActivePlan()
+    {
+        var unit=Unit;
+        if(unit==null || unit.FieldPlan==0 || Chosen.Any(a=>a.FieldPlan!=unit.FieldPlan))return null;
+        return Game.FormationPlan(unit);
+    }
+    private void PlanAction(string action)
+    {
+        var plan=ActivePlan();
+        if(plan==null){Notify("请选择同一计划内的部队",true);return;}
+        var result=Send($"operation {plan.Id} {action}");
+        if(result.Ok){_order="";_lineStart=0;_tab=action=="erase"?0:1;}
+    }
+    private void Mark(string command)
+    {
+        var result=Send(command);
+        if(!result.Ok)return;
+        _lineStart=0;_order="";_tab=1;_page=0;
+    }
     private void LinePoint(int i)
     {
-        if(i<=0 || Player==null || !Game.Friendly(Player,i)){Notify("请在己方可通行的陆地上选点",true);return;}
+        if(i<=0 || Player==null){Notify("请在陆地上标绘",true);return;}
+        if(AttackLine)
+        {
+            if(Game.Allies(Player,Game.Controller(i))){Notify("请将目标标在非盟国的地块上",true);return;}
+            if(_lineStart>0 && Game.Controller(_lineStart)!=Game.Controller(i))
+            {Notify("请在同一个政权内标绘目标线",true);return;}
+        }
+        else if(!Game.Friendly(Player,i)){Notify("请在己方可通行的陆地上标绘",true);return;}
         if(_lineStart==0){_lineStart=i;_area=i;RequestRedraw();return;}
-        if(i==_lineStart)return;
-        if(Send($"line {Ids} {_lineStart} {i}").Ok){_lineStart=0;_order="";}
+        if(!AttackLine && i==_lineStart)return;
+        string command=_order=="plan"?"offensive":_order;
+        Mark($"{command} {Ids} {_lineStart} {i}");
         RequestRedraw();
     }
-    private void GroupPanel()
-    {
-        var corps=Chosen;
-        int sum=corps.Sum(a=>a.Divisions);
-        Section(Left,184,Pane,$"选中 {corps.Length} 支部队   ·   {sum} 师",K(corps.Sum(a=>a.Men))+" MEN");
-        int first=LimitPage(corps.Length,5);
-        for(int i=0;i<5 && first+i<corps.Length;i++)
-        {
-            var army=corps[first+i];float y=228+i*58;
-            bool over=HitArea(Rect(Left,y,Pane,55),army.Name,()=>SelectArmy(army.Id,true),
-                $"{army.Name} · {army.Divisions} 师\n点击单独指挥，右键从选择中移除",()=>SelectForces(_team.Where(id=>id!=army.Id)));
-            Bevel(Left,y,Pane,55,over?Worn:Iron,over?Copper:Line);
-            Box(Left+1,y+2,4,51,Ribbon(army.Leader));
-            Badge(army.Type=="armor"?9:army.Type=="motor"?10:5,Left+28,y+26,32,over);
-            LabelAt(Left+52,y+4,army.Name,16,Bone,218,_bold);
-            LabelAt(Left+52,y+27,AtName(army.At)+"  ·  "+Orders.GetValueOrDefault(army.Order,"待命"),14,Muted,237);
-            Right(End-13,y+4,army.Divisions+" 师",15,Paper,_bold);
-            Meter(End-124,y+30,109,6,army.Org,Green);Meter(End-124,y+40,109,6,army.Strength,Gold);
-        }
-        if(corps.Length>5)
-        {
-            Button(Left,524,43,28,"",first>0?()=>_page--:null,"上一页",glyph:"prev");
-            CenterText(Left+51,525,308,$"{first+1} — {Math.Min(corps.Length,first+5)} / {corps.Length}",14,Muted,_mono);
-            Button(End-43,524,43,28,"",first+5<corps.Length?()=>_page++:null,"下一页",glyph:"next");
-        }
-        Section(Left,562,Pane,"统一下令","OPERATIONS");
-        string[] labels=["移动","进攻","布置防线","进攻计划","两栖登陆","前线集结"];
-        string[] keys=["move","attack","line","plan","land","front"];
-        for(int i=0;i<keys.Length;i++)
-        {
-            string key=keys[i];
-            Button(Left+i%3*139,603+i/3*46,133,40,labels[i],()=>Order(key),active:_order==key,size:16);
-        }
-        Button(Left,700,201,40,"执行或暂停计划",()=>GroupOrder("execute"),glyph:"play",size:16);
-        Button(Left+209,700,201,40,"保持阵地",()=>GroupOrder("hold"),glyph:"shield",size:16);
-        Button(Left,748,201,40,"统一编组",()=>OpenStaff(),"调至同一名将领麾下",active:true,glyph:"person");
-        Button(Left+209,748,201,40,"交还参谋部",()=>GroupOrder("auto"),size:16);
-        Small(Left+1,808,"左键拖框，Shift 增减部队，Ctrl 单选。",Muted,Pane);
-        Small(Left+1,834,"Ctrl + 数字记住选择，Alt + 数字调回。",Muted,Pane);
-    }
+
 }

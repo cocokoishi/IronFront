@@ -205,7 +205,7 @@ public partial class IronFront
         {
             if(UseChart && _hoverIndex>=0 && _hoverIndex<_mapHits.Count)
                 _pen.DrawRect(_mapHits[_hoverIndex].Rect,Gold,false,1.5f);
-            if(UseChart && Unit!=null && _order is not ("" or "line"))Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+            if(UseChart && Unit!=null && _order!="" && !DrawsFront)Arrow(_map.Project(Unit.At),_pointer,Paper,true);
         }
         if(_debugFps && HasMap && !_atlasOnly)
         {

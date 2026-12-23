@@ -133,6 +133,26 @@ public partial class IronFront
             Drag(EmptyPoint(west),EmptyPoint(east));
             Check(Chosen.All(a=>a.Order=="front") && Chosen.Select(a=>a.Front).ToHashSet().SetEquals([west,east]),"Orders did not follow the line");
         });
+        Step("choose a line of advance",()=>
+        {
+            var order=ActivePlan();
+            Check(order?.Kind=="line" && order.Line.Length>=2 && _tab==1);
+            _map.Focus(Find("华沙"),4.7f,new(883,398));
+            Press(Key.P);Check(_order=="plan");
+        });
+        Step("draw the objective",()=>
+        {
+            Click(_hits.First(h=>h.Tile==Find("华沙") && h.Label.StartsWith("地名")).Rect.GetCenter());
+            Check(ActivePlan() is {Kind:"advance",Running:false} && _order=="" && _tab==1);
+        });
+        Step("activate without a declaration",()=>
+        {
+            Press(Key.Enter);
+            Check(ActivePlan() is {Running:true} && !Side.AtWar);
+            Check(Game.Inspect(ActivePlan()!).Phase=="等待开战");
+        });
+        Step("pause drawn order",()=>{Tap("暂停推进");Check(ActivePlan() is {Running:false});});
+        Step("delete drawn order",()=>{Press(Key.Delete);Check(ActivePlan()==null && Chosen.All(a=>a.Order=="hold"));});
         Step("stand down",()=>{Press(Key.H);Check(Chosen.All(a=>a.Order=="hold"));Press(Key.J);});
         Step("field staff",()=>
         {

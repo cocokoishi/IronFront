@@ -1,0 +1,158 @@
+using Godot;
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Game;
+
+public partial class IronFront
+{
+    private static readonly Color PlanGreen=new("78c8a1"),PlanGold=new("efc26f");
+    private bool ShouldShowPlan(FieldPlan plan,Army[] members)
+    {
+        if(members.Length==0 || plan.Finished>=0 && S.Day-plan.Finished>9)return false;
+        if(_map.Mode==5)return true;
+        return plan.Tag==S.Player && (_team.Count==0 || members.Any(u=>_team.Contains(u.Id)));
+    }
+    private void FieldInk()
+    {
+        if(_map.Zoom<.55 || S.FieldPlans.Count==0)return;
+        foreach(var plan in S.FieldPlans)
+        {
+            if(!Game.C(plan.Tag).Active || Player!=null && S.Fog && !Game.Allies(Side,Game.C(plan.Tag)))continue;
+            var members=Game.C(plan.Tag).Armies.Where(a=>a.FieldPlan==plan.Id).ToArray();
+            if(!ShouldShowPlan(plan,members))continue;
+            bool selected=members.Any(a=>_team.Contains(a.Id));
+            var ink=Ribbon(members[0].Leader).Lightened(.21f);
+            float opacity=selected?.96f:.74f;
+            var destination=plan.Running?new Color("e47d53"):PlanGold;
+            int start=plan.Line[plan.Line.Length/2];
+            Trail(plan.Line,Op(ink,opacity),false);
+            if(plan.Offensive && plan.Goals.Length!=0)
+            {
+                int aim=plan.Goals[plan.Goals.Length/2];
+                if(plan.Running)
+                {
+                    var lead=members.MinBy(u=>Distance(u.At,aim))!;
+                    if(Distance(lead.At,aim)<Distance(start,aim))start=lead.At;
+                }
+                var a=_map.Project(start);var b=_map.Project(aim);
+                CampaignArrow(a,b,Op(destination,opacity),plan.Kind=="thrust",selected);
+                Trail(plan.Goals,Op(destination,opacity),true);
+            }
+            if(!selected && _map.Zoom<1.55)continue;
+            var anchor=_map.Project(start);
+            if(!VisibleMap.HasPoint(anchor))continue;
+            var status=Game.Inspect(plan);
+            string caption=$"#{plan.Id}   {status.Phase}   {status.Divisions} 师   {status.Preparation:P0}";
+            float w=Measure(_bold,14,caption)+26;
+            var slot=Slot(anchor,w,29,Vector2.Down,3);
+            if(slot.Size.X==0)continue;
+            MapLeader(anchor,slot,ink);
+            float x=slot.Position.X,y=slot.Position.Y;
+            Bevel(x,y,w,29,Op(Ink,.97f),ink,true);
+            Box(x+2,y+2,4,25,ink);
+            LabelAt(x+12,y+3,caption,14,Bone,w-16,_bold);
+            HitArea(slot,"查看计划 "+plan.Id,()=>
+            {
+                if(_order!=""){Select(start);return;}
+                if(plan.Tag==S.Player)ChoosePlan(status);else CenterOn(start);
+            },$"{status.Mode} · {status.Title}\n{status.Note}",()=>Alternate(start),start);
+        }
+    }
+
+    private void Trail(int[] ids,Color color,bool offensive)
+    {
+        Vector2 left=_map.Project(ids[0]),point=left;
+        for(int n=1;n<ids.Length;n++)
+        {
+            point=_map.Project(ids[n]);
+            if(left.DistanceTo(point)<2000 && (VisibleMap.Grow(140).HasPoint(left) || VisibleMap.Grow(140).HasPoint(point)))
+            {
+                _pen.DrawLine(left,point,Op(Black,.83f),9.5f,true);
+                _pen.DrawLine(left,point,color,6,true);
+                _pen.DrawLine(left,point,Op(White,.54f),1.1f,true);
+                if(!offensive)
+                {
+                    var orth=left.DirectionTo(point).Orthogonal();
+                    int count=(int)Math.Max(1,left.DistanceTo(point)/24);
+                    for(int i=0;i<count;i++)
+                    {
+                        var tick=left.Lerp(point,(i+.5f)/count);
+                        _pen.DrawLine(tick,tick+orth*10,Black,5,true);
+                        _pen.DrawLine(tick,tick+orth*9,color,2.8f,true);
+                    }
+                }
+            }
+            left=point;
+        }
+        foreach(int n in new[]{ids[0],ids[^1]}.Distinct())
+        {
+            var at=_map.Project(n);
+            if(!VisibleMap.HasPoint(at))continue;
+            if(offensive)
+            {
+                Ring(at.X,at.Y,13,Black,5);Ring(at.X,at.Y,13,color,3);
+                for(int t=0;t<4;t++)
+                {
+                    var v=Vector2.Right.Rotated(Mathf.Pi*t/2);
+                    _pen.DrawLine(at+v*8,at+v*19,color,2.3f,true);
+                }
+            }
+            else
+            {
+                Dot(at.X,at.Y,7,Black);Dot(at.X,at.Y,4.4f,color);
+                _pen.DrawLine(at,at+Vector2.Up*22,Paper,2,true);
+                Tri(at+new Vector2(0,-23),at+new Vector2(16,-18),at+new Vector2(0,-12),color);
+            }
+        }
+    }
+    private static Vector2 PlanPoint(Vector2 start,Vector2 end,float t)
+    {
+        var direction=start.DirectionTo(end);
+        float bend=MathF.Min(76,start.DistanceTo(end)*.135f);
+        return start.Lerp(end,t)+direction.Orthogonal()*Mathf.Sin(t*Mathf.Pi)*bend;
+    }
+    private void CampaignArrow(Vector2 start,Vector2 end,Color color,bool thrust,bool selected)
+    {
+        float length=start.DistanceTo(end);
+        if(length<34 || length>2600)return;
+        float weight=Math.Clamp(length*.105f,6,thrust?12:19);
+        if(!selected)weight*=.75f;
+        var d=PlanPoint(start,end,.90f).DirectionTo(end);
+        var perpendicular=d.Orthogonal();
+        var head=end-d*10;
+        var knee=head-d*Math.Min(length*.22f,weight*1.73f);
+        Vector2[] ribbon=new Vector2[25];
+        for(int n=0;n<ribbon.Length;n++)ribbon[n]=PlanPoint(start,knee,n/(ribbon.Length-1f));
+        _pen.DrawPolyline(ribbon,Op(Black,.86f),weight+5,true);
+        _pen.DrawPolyline(ribbon,Op(color,color.A*.8f),weight,true);
+        _pen.DrawPolyline(ribbon,Op(White,.44f),1.4f,true);
+        Tri(head+d*3,knee-d*3+perpendicular*(weight+4),knee-d*3-perpendicular*(weight+4),Op(Black,.88f));
+        Tri(head,knee+perpendicular*weight,knee-perpendicular*weight,color);
+    }
+    private void MovingArrows(float seconds)
+    {
+        if(_map.Zoom<.55f || S.FieldPlans.Count==0 || Player==null)return;
+        foreach(var p in S.FieldPlans)
+        {
+            if(p.Tag!=S.Player || !p.Running || p.Goals.Length==0 || !Player.Hostile(p.Enemy))continue;
+            var members=Side.Armies.Where(a=>a.FieldPlan==p.Id).ToArray();
+            if(!ShouldShowPlan(p,members))continue;
+            int goal=p.Goals[p.Goals.Length/2],start=p.Line[p.Line.Length/2];
+            var lead=members.MinBy(u=>Distance(u.At,goal))!;
+            if(Distance(lead.At,goal)<Distance(start,goal))start=lead.At;
+            var a=_map.Project(start);var b=_map.Project(goal);
+            float length=a.DistanceTo(b);
+            if(length<66 || length>2600)continue;
+            for(float t=Mathf.PosMod(seconds*40,37)+13;t<length-38;t+=37)
+            {
+                var pt=PlanPoint(a,b,t/length);
+                if(!Full.HasPoint(pt))continue;
+                var dir=pt.DirectionTo(PlanPoint(a,b,(t+6)/length));
+                var wing=dir.Orthogonal()*4;
+                _pen.DrawLine(pt-dir*5+wing,pt,Paper,2.4f,true);
+                _pen.DrawLine(pt-dir*5-wing,pt,Paper,2.4f,true);
+            }
+        }
+    }
+}

@@ -90,11 +90,26 @@ public sealed partial class Simulation
 
     // Cover a connected stretch. Pick a near end and a far end across this
     // component, keeping a stable along-front order for station assignment.
-    private int[] AutoLine(Country c,Country b,List<int> front,int axis,int columns,bool thrust)
+    private int[] AutoLine(Country c,Country b,List<int> front,int axis,Army[] columns,bool thrust)
     {
         if(front.Count==0)return [];
-        int root=front.MinBy(i=>Distance(i,axis));
-        int limit=thrust?Math.Max(1,columns/3):Math.Max(3,columns*2+1);
+        // Avoid gathering a mainland army in an isolated enclave solely
+        // because that enclave is a few kilometres closer to the objective.
+        int size=columns.Sum(u=>u.Divisions);
+        double Price(int target)
+        {
+            double transport=0;
+            foreach(var unit in columns)
+            {
+                double gap=Distance(unit.At,target);
+                if(!Connected(unit.At,target) && Controller(target)==c && Controller(unit.At)==c)
+                    gap+=c.Convoys<4?20000:1240;
+                transport+=gap*unit.Divisions;
+            }
+            return Distance(target,axis)+.44*transport/size-R(target).Rail*4;
+        }
+        int root=front.MinBy(Price);
+        int limit=thrust?Math.Max(1,columns.Length/3):Math.Max(3,columns.Length*2+1);
         var selected=new HashSet<int>{root};
         var open=new PriorityQueue<int,(double,int)>();
         open.Enqueue(root,(0,root));
@@ -158,7 +173,7 @@ public sealed partial class Simulation
             else
             {
                 int axis=draft.Offensive?draft.Goals[draft.Goals.Length/2]:start;
-                draft.Line=AutoLine(c,other,fronts,axis,group.Length,kind=="thrust");
+                draft.Line=AutoLine(c,other,fronts,axis,group,kind=="thrust");
             }
             if(draft.Line.Length==0)return Result.No("无法沿接触线部署");
             if(draft.Goals.Length>1 && Distance(draft.Line[0],draft.Goals[0])+Distance(draft.Line[^1],draft.Goals[^1])>

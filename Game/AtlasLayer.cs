@@ -52,6 +52,7 @@ public partial class IronFront
         {
             DrawOrders();
             PlanMarkers();
+            FieldInk();
         }
         if(_map.Zoom>.36f && _showNames)
         {
@@ -254,10 +255,10 @@ public partial class IronFront
         if(Player==null)return;
         foreach(var a in Player.Armies.Where(u=>u.Order!="auto" || u.Id==_army))
         {
-            if(a.Objective>0 && a.Route.Count==0 && a.Objective!=a.To && a.Order!="front" && Game.Encounter(a.Id)==null)
+            if(a.FieldPlan==0 && a.Objective>0 && a.Route.Count==0 && a.Objective!=a.To && a.Order!="front" && Game.Encounter(a.Id)==null)
                 Arrow(_map.Project(a.At),_map.Project(a.Objective),a.Executing?Green:Gold,true);
         }
-        if(!UseChart && Unit!=null && _order is not ("" or "line"))Arrow(_map.Project(Unit.At),_pointer,Paper,true);
+        if(!UseChart && Unit!=null && _order!="" && !DrawsFront)Arrow(_map.Project(Unit.At),_pointer,Paper,true);
     }
 }
 

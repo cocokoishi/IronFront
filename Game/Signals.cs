@@ -13,7 +13,7 @@ public partial class IronFront
     private int _lineRevision=-1;
     private GameState? _lineWorld;
     private List<int> _preview=[];
-    private bool _liveSignal;
+    private bool _liveSignal,_objectivePreview;
     private float Slide=>_rise<0?1:Mathf.SmoothStep(0,.18f,(float)(_now-_rise));
     private void AnimateUi()
     {
@@ -24,7 +24,7 @@ public partial class IronFront
         }
         bool draw=_modal=="" && !_atlasOnly && _screen==Screen.Campaign &&
             (_selecting || _drawingLine || _team.Count>0 || _now-_markedAt<.5 ||
-            S.Battles.Count>0 || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
+            S.Battles.Count>0 || S.FieldPlans.Any(p=>p.Running && p.Tag==S.Player) || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
         if(draw!=_liveSignal || draw && (_now-_lastSignal>=.045 || Recording))
         {
             _lastSignal=_now;_liveSignal=draw;
@@ -61,7 +61,8 @@ public partial class IronFront
         }
         if(Player!=null)
         {
-            if(_order=="line" && _lineStart>0)LinePreview();
+            if(DrawsFront && _lineStart>0)LinePreview();
+            MovingArrows(t);
             var battalions=Chosen;
             foreach(var unit in Player.Armies)
             {
@@ -96,7 +97,7 @@ public partial class IronFront
                     advance-=length;point=next;previous=id;
                 }
             }
-            var front=battalions.Where(a=>a.Order is "front" or "plan" && a.Front>0).ToArray();
+            var front=battalions.Where(a=>a.FieldPlan==0 && a.Order is "front" or "plan" && a.Front>0).ToArray();
             if(front.Length>=2 && _order!="line")DrawDeployment(front);
         }
         if(_map.Zoom>.57f && _map.Mode!=WarTable.NavalMode)
@@ -140,9 +141,11 @@ public partial class IronFront
     }
     private void LinePreview()
     {
-        int end=_map.Pick(_pointer);
+        int entry=HitAt(_pointer);
+        int end=entry>=0?_hits[entry].Tile:_map.Pick(_pointer);
         var start=_map.Project(_lineStart);
-        if(end<=0 || end==_lineStart || !Game.Friendly(Player!,end))
+        if(AttackLine && Unit!=null)CampaignArrow(_map.Project(Unit.Front>0?Unit.Front:Unit.At),start,PlanGold,true,true);
+        if(end<=0 || end==_lineStart || (AttackLine?Game.Controller(end)!=Game.Controller(_lineStart):!Game.Friendly(Player!,end)))
         {
             _pen.DrawDashedLine(start,_pointer,end==_lineStart?Gold:Red,2,7,true,true);return;
         }
@@ -150,9 +153,10 @@ public partial class IronFront
     }
     private void RenderLine(int start,int end,bool drafting)
     {
-        if(_lineFrom!=start || _lineTo!=end || _lineWorld!=S || _lineRevision!=S.Revision)
+        if(_lineFrom!=start || _lineTo!=end || _lineWorld!=S || _lineRevision!=S.Revision || _objectivePreview!=AttackLine)
         {
-            _preview=Game.DefensiveLine(Player!,start,end);
+            _objectivePreview=AttackLine;
+            _preview=AttackLine?Game.ObjectiveLine(start,end):Game.DefensiveLine(Player!,start,end);
             _lineFrom=start;_lineTo=end;_lineRevision=S.Revision;_lineWorld=S;
         }
         if(_preview.Count<2)return;

@@ -119,26 +119,35 @@ public partial class IronFront
     }
     private void OperationBar(float center)
     {
-        string[] labels=["移动","防线","进攻计划","登陆","驻守","执行","编组"];
-        string[] keys=["move","line","plan","land","hold","execute","command"];
-        int[] stamps=[10,13,14,6,5,19,12];
-        float left=center-245;
-        Casting(left,745,490,42);
-        HitArea(Rect(left,745,490,42),"");
+        var plan=ActivePlan();
+        string[] labels=["边界","防线","进攻线","突破","登陆","驻守","编组",plan?.Running==true?"暂停":"执行"];
+        string[] keys=["border","line","plan","thrust","land","hold","command","execute"];
+        string[] hints=["点击邻国，自动沿共同边界分配位置","在友方陆地拖出集结线   X",
+            "点选目标或拖出一条进攻线   P","将兵力集中到一个狭窄的突破口   I","从己方港口发起登陆",
+            "解除当前任务，就地驻守   H","查看将领和指挥关系   J",
+            plan==null?"先在地图上标绘进攻线":plan.Running?"暂停当前攻势   Enter":"执行当前战役计划   Enter"];
+        int[] stamps=[2,13,14,9,6,5,12,19];
+        float left=center-308;
+        Casting(left,728,616,57,Iron);
+        HitArea(Rect(left,728,616,57),"");
         for(int i=0;i<keys.Length;i++)
         {
             string key=keys[i];
             void Click()
             {
                 if(key=="command")OpenStaff();
-                else if(key is "hold" or "execute")GroupOrder(key);
+                else if(key=="hold")GroupOrder(key);
+                else if(key=="execute")PlanAction("toggle");
                 else Order(key);
             }
-            float x=left+5+i*68.8f;
-            bool over=HitArea(Rect(x,749,67,34),labels[i]+"指令",Click,key=="line"?"按住左键拖出防线，或依次点选两个端点   X":labels[i]);
-            Bevel(x,749,67,34,_order==key?Bronze:over?Worn:Iron,_order==key?Gold:Black);
-            Badge(stamps[i],x+14,766,22,over);
-            CenterText(x+26,756,40,key=="plan"?"计划":labels[i],14,Bone,_bold);
+            bool enabled=key!="execute" || plan is {Offensive:true,Finished:<0};
+            float x=left+5+i*76;
+            bool over=HitArea(Rect(x,732,74,48),labels[i]+"指令",enabled?Click:null,hints[i]);
+            bool active=_order==key || key=="execute" && plan?.Running==true;
+            Bevel(x,732,74,48,!enabled?Inset:active?Bronze:over?Worn:key=="execute"?Olive:Iron,active?Gold:Black);
+            if(key=="execute")Icon(plan?.Running==true?"pause":"play",x+37,745,18,enabled?Gold:Dim);
+            else Badge(stamps[i],x+37,745,22,over);
+            CenterText(x+1,757,72,labels[i],15,!enabled?Dim:active?Gold:Bone,_bold);
         }
     }
 }

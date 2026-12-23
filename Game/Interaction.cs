@@ -46,7 +46,7 @@ public partial class IronFront
     }
     private void Select(int i)
     {
-        if(_order=="line" && Unit!=null){LinePoint(i);return;}
+        if(DrawsFront && Unit!=null){LinePoint(i);return;}
         if(i==0)
         {
             if(_screen==Screen.Campaign && (_order=="navy" || _order=="" && _map.Mode==WarTable.NavalMode))
@@ -63,6 +63,7 @@ public partial class IronFront
         if(_order!="")
         {
             var pending=_order;
+            if(pending=="border" && Unit!=null){Mark($"borderplan {Ids} {country}");return;}
             if(pending=="build")RunFor($"build {_build} {i}");
             else if(pending=="air")RunFor($"air {Side.AirMission} {i}");
             else if(pending=="navy")RunFor($"navy {Side.SeaMission} {i}");
@@ -88,6 +89,7 @@ public partial class IronFront
                 if(Player==null || !Game.Friendly(Player,i)){Notify("瞬移要求友方地块",true);return;}
                 foreach(var a in Chosen)RunFor($"tp {a.Id} {i}");
             }
+            else if(_extend)RunFor($"waypoint {Ids} {i}");
             else if(_singleClick && Side.Hostile(Game.R(i).Control))GroupOrder("support",i);
             else GroupOrder("move",i);
             if(_panel=="forecast")Panel("army");
@@ -173,6 +175,10 @@ public partial class IronFront
                 case Key.T:ToggleDesk("industry",1);break;
                 case Key.V:TogglePanel("fleet");break;
                 case Key.X:if(Unit!=null)Order("line");break;
+                case Key.P:if(Unit!=null)Order("plan");break;
+                case Key.I:if(Unit!=null)Order("thrust");break;
+                case Key.Enter:if(Unit!=null && _panel=="army")PlanAction("toggle");break;
+                case Key.Delete:if(Unit!=null && _panel=="army")PlanAction("erase");break;
                 case Key.B:TogglePanel("build");break;
                 case Key.N:if(S.News.Count>0)OpenArticle(S.News.Last().Id);break;
             }
@@ -218,7 +224,7 @@ public partial class IronFront
             _drawingLine=false;int link=HitAt(m.Position);
             if(link>=0 && _hits[link].Tile==0){MapChanged();return;}
             int id=link>=0?_hits[link].Tile:_map.Pick(m.Position);
-            if(id!=_lineStart && _lineStart!=0)LinePoint(id);
+            if(_lineStart!=0 && (id!=_lineStart || AttackLine))LinePoint(id);
             MapChanged();return;
         }
         if(!m.Pressed)
@@ -274,7 +280,7 @@ public partial class IronFront
             }
             if(m.ButtonIndex==MouseButton.Left && Player!=null && !_atlasOnly)
             {
-                if(_order=="line" && Unit!=null)
+                if(DrawsFront && Unit!=null)
                 {
                     bool first=_lineStart==0;
                     LinePoint(marker?.Tile??_map.Pick(m.Position));

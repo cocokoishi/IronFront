@@ -194,6 +194,11 @@ public partial class IronFront : Control
         if(initial && Has("article"))OpenArticle(S.News.Last().Id);
         if(initial && Has("cmd"))
             foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
+        if(initial && Has("select") && Player!=null)
+        {
+            var selection=Opt("select").Split(',').Select(value=>int.TryParse(value,out int n)?n:0);
+            SelectForces(selection);_tab=Math.Clamp(int.Parse(Opt("tab","0")),0,2);
+        }
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab","0"));}
         _resume=true;
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}

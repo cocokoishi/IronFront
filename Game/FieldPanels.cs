@@ -184,49 +184,6 @@ public partial class IronFront
         Button(End-60,734,60,40,"",()=>_batches=Math.Min(24,_batches+1),glyph:"plus");
         Button(Left,802,Pane,52,"开始训练",()=>RunFor($"train {_recruit} {_batches}"),active:true,glyph:"army");
     }
-    private void UnitPane()
-    {
-        if(_team.Count>1){GroupPanel();return;}
-        if(Unit is not {} a){Small(Left,260,"该部队已不在编制内。");Button(Left,320,Pane,47,"查看陆军",()=>Panel("military"));return;}
-        var c=Side;
-        if(Simulation.Commander(c,a) is {} captain)
-        {
-            Portrait(captain,Rect(Left,182,61,74));
-            RankPips(Left+30,247,captain.Rank);
-        }
-        else Badge(5,Left+31,214,40);
-        HitArea(Rect(Left,182,65,75),"军官档案",()=>OpenStaff(a.Leader),"查看军官、调整隶属、下达限时命令");
-        LabelAt(Left+76,187,a.Name,21,Paper,236,_bold);
-        Right(End,195,"#"+a.Id,17,Brass,_mono,88);
-        Small(Left+76,225,$"{a.Divisions} 师    {K(a.Men)} 人  ·  "+Map[a.At].Name,White,Pane-76);
-        void Bar(int top,string name,double value)
-        {
-            Small(Left,top,name,Muted);
-            Meter(Left+85,top+7,228,9,value,value>.5?Green:Red);
-            Right(End,top,value.ToString("P0"),15,White,_mono,86);
-        }
-        Bar(274,"兵力",a.Strength);Bar(305,"组织度",a.Org);Bar(336,"补给",a.Supply);Bar(367,"经验",a.Experience);
-        Section(Left,420,Pane,"行动命令",a.Theatre);
-        LabelAt(Left,459,Orders.GetValueOrDefault(a.Order,"待命")+(a.Objective>0?"  →  "+AtName(a.Objective):""),17,Gold,Pane,_bold);
-        Small(Left,492,a.To>0?"下一站 "+AtName(a.To)+" · 预计 "+Format(a.Arrive):
-            a.RestUntil>S.Day?"休整至 "+Format(a.RestUntil):"右键友方地区移动，右键相邻敌占区进攻。",Muted,Pane);
-        string[] orderKeys=["move","attack","front","plan","land","priority"];
-        string[] words=["移动","进攻","前线集结","进攻计划","两栖登陆","主攻方向"];
-        for(int i=0;i<orderKeys.Length;i++)
-        {
-            string key=orderKeys[i];
-            Button(Left+(i%3)*139,537+i/3*48,132,42,words[i],()=>Order(key),"点击后在地图上指定目标",_order==key,size:16);
-        }
-        Button(Left,654,Pane,46,a.Executing?"暂停计划":"执行计划",a.Order is "plan" or "front"?()=>RunFor("execute "+a.Id):null,"前线与进攻计划需要确认执行",a.Executing,"play");
-        Button(Left,718,132,39,"保持阵地",()=>RunFor("hold "+a.Id),"停止行动   H",size:16);
-        Button(Left+139,718,132,39,"自动调度",()=>RunFor("auto "+a.Id),"恢复参谋部的调度",size:16);
-        Button(Left+278,718,132,39,"拆分",a.Divisions>1?()=>RunFor("split "+a.Id):null,size:16);
-        var merge=c.Armies.FirstOrDefault(x=>x!=a && x.At==a.At && x.Type==a.Type && a.Divisions+x.Divisions<=24);
-        Button(Left,765,Pane,36,"合并同地同类部队",merge==null?null:()=>RunFor($"merge {a.Id} {merge.Id}"),size:16);
-        Button(Left,819,200,38,"定位",()=>CenterOn(a.At),glyph:"target",size:16);
-        Button(Left+210,819,200,38,"返回陆军",()=>Panel("military"),glyph:"prev",size:16);
-    }
-
     private void AirNavalPane()
     {
         var c=Side;

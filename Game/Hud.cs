@@ -24,7 +24,14 @@ public partial class IronFront
         {
             Bevel(570,669,500,36,Op(Ink,.97f),Gold);
             Badge(19,592,687,22);
-            string text=_order=="line"?_lineStart==0?"点选防线起点":"点选防线终点":"点击地图指定目标";
+            string text=_order switch {
+                "line"=>_lineStart==0?"按住左键，在己方陆地拖出防线":"松开鼠标或点选防线终点",
+                "border"=>"点击要防备的邻国，沿边界布防",
+                "plan"=>"点选目标城市，或拖出进攻目标线",
+                "thrust"=>"点选纵深目标，部队将集中突破",
+                "land"=>"点击敌方港口，准备两栖登陆",
+                "support"=>"选择相邻敌格，进攻时提供火力支援",
+                _=>"点击地图指定目标"};
             CenterText(610,674,448,text+"     ·     Esc 取消",16,Paper);
         }
     }
