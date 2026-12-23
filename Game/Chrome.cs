@@ -242,6 +242,9 @@ public partial class IronFront
             case "flag":L(4,2,4,23,2.5f);B(6,3,10,10);B(13,6,9,10);break;
             case "gear":
                 O(12,12,7.3f);O(12,12,2.65f);for(int i=0;i<8;i++){var r=Vector2.Right.Rotated(i*Mathf.Pi/4);_pen.DrawLine(new Vector2(x,y)+r*7*s,new Vector2(x,y)+r*11*s,c,3*s);}break;
+            case "list":
+                for(int n=0;n<3;n++){B(2,4+6*n,3,3);B(8,4+6*n,14-4*n,2);}
+                break;
             case "target":O(12,12,7.5f);O(12,12,2.5f);L(12,0,12,6);L(12,18,12,24);L(0,12,6,12);L(18,12,24,12);break;
             case "plus":B(3,10,18,3);B(10,3,3,18);break;
             case "minus":B(3,10,18,3);break;

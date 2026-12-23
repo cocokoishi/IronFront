@@ -173,6 +173,8 @@ public partial class IronFront : Control
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
         _returnAfterContact=[];
         _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
+        _showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
+        _batches=1;_recruit="infantry";_armyView=null;
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
         _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
@@ -284,6 +286,7 @@ public partial class IronFront : Control
         if(name!="" && _screen!=Screen.Campaign)return;
         if(name!="" && _atlasOnly)ToggleAtlas();
         if(_panel!=name && name!="")_rise=_now;
+        FitArmyMap(name);
         if(_panel=="battle" && name!="battle")_returnAfterContact=[];
         if(_panel=="supply" && name!="supply")
         {

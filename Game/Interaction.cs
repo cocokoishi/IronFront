@@ -76,6 +76,11 @@ public partial class IronFront
             if(pending=="border" && Unit!=null){Mark($"borderplan {Ids} {country}");return;}
             if(pending is "wingbase" or "airgoal" or "rebasewing"){AviationPoint(i);return;}
             if(pending=="relief"){ReliefTarget(i);return;}
+            if(pending=="rallypoint")
+            {
+                if(country!=Side.Tag){Notify("请选择本国控制的陆地",true);return;}
+                _depotTile=i;_order="";_map.Selected=i;_map.Dirty=true;RequestRedraw();return;
+            }
             if(pending=="build")RunFor($"build {_build} {i}");
             else if(pending=="air")RunFor($"air {Side.AirMission} {i}");
             else if(pending=="navy")RunFor($"navy {Side.SeaMission} {i}");
@@ -281,7 +286,7 @@ public partial class IronFront
             {
                 _modalPage=Math.Max(0,_modalPage+(up?-1:1));RequestRedraw();
             }
-            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(_panel=="build"?693:_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
+            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(ArmyOpen?821:_panel=="build"?693:_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
             {
                 _page=Math.Max(0,_page+(up?-1:1));RequestRedraw();
             }

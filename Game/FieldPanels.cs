@@ -114,7 +114,7 @@ public partial class IronFront
                 Bevel(Left,y,Pane,75,Gun,Line);
                 LabelAt(Left+12,y+7,$"{r.Design?.Name??Simulation.UnitName(r.Kind)} × {r.Count} 师  /  {AtName(r.At)}",17,White,280,_bold);
                 Small(Left+12,y+35,$"余 {r.Days} 天",Muted,270);
-                Meter(Left+12,y+61,268,7,1-(double)r.Days/Simulation.Divisions[r.Kind].Days,Green);
+                Meter(Left+12,y+61,268,7,1-(double)r.Days/(r.Design?.Model??Simulation.Divisions[r.Kind]).Days,Green);
                 Button(End-102,y+19,90,35,"取消",()=>RunFor("cancel train "+(n+1)),"退还预留人力和装备");
             }
             if(items.Count==0)Small(Left,312,"没有部队正在训练。");
@@ -147,22 +147,7 @@ public partial class IronFront
             Small(Left,815,$"当前最大登陆航程 {Simulation.AmphibiousRange(c):N0} 千米",Muted,Pane);
             return;
         }
-        Section(Left,245,Pane,$"现役 {c.Divisions} 师   /   {K(c.Fielded)} 人",c.Armies.Count+" ARMIES");
-        int start=LimitPage(c.Armies.Count,7);
-        for(int i=0;i<7 && start+i<c.Armies.Count;i++)
-        {
-            var a=c.Armies[start+i];
-            int y=290+i*74;
-            bool hot=HitArea(Rect(Left,y,Pane,67),a.Name,()=>SelectArmy(a.Id,true),"点击选中并聚焦\n右键仅定位",()=>CenterOn(a.At));
-            Bevel(Left,y,Pane,67,hot?Steel:Gun,hot?Gold:Line);
-            Icon(a.Type=="armor"?"tank":"army",Left+22,y+26,20,Brass);
-            LabelAt(Left+44,y+5,a.Name,17,White,238,_bold);
-            Right(End-11,y+6,a.Divisions+" 师",16,Paper);
-            Small(Left+43,y+32,Map[a.At].Name+"  /  "+Orders.GetValueOrDefault(a.Order,a.Order),Muted,220);
-            Right(End-11,y+31,$"补给 {a.Supply:P0}",14,a.Supply<.5?Red:Green);
-            Meter(Left+8,y+57,Pane-16,5,a.Strength,Olive.Lightened(.15f));
-        }
-        PageControls(c.Armies.Count,7);
+        ArmyIndex(c);
     }
 
     private void RecruitPane()
@@ -174,7 +159,9 @@ public partial class IronFront
         Selector(241,labels,text=>_recruit=Simulation.UnitKinds[Array.IndexOf(labels,text)],custom==null?Simulation.UnitName(_recruit):"",3,40);
         Button(Left+276,286,134,40,"师编制设计",()=>OpenDesigner(false,_recruit),"设计新方案或载入自定义部队",custom!=null,"policy",15);
         var spec=custom?.Model??Simulation.Divisions[_recruit];
-        Picture(_recruit=="marines"?4:2,Rect(Left,344,Pane,133));
+        bool east=Map[c.Capital].Longitude is >98 and <128 && Map[c.Capital].Latitude is >18 and <53;
+        int photo=(custom?.Type??_recruit) switch {"armor"=>2,"marines"=>4,"motor"=>24,"militia"=>6,_=>east?28:24};
+        Picture(photo,Rect(Left,344,Pane,133));
         if(custom!=null)
         {
             Box(Left,424,Pane,53,Op(Black,.84f));
@@ -187,11 +174,19 @@ public partial class IronFront
         Stock(571,"步兵装备",spec.Guns,c.Guns);Stock(605,"坦克",spec.Tanks,c.Tanks);
         Stock(639,"卡车",spec.Trucks,c.Trucks);
         if(spec.Requires!="" && !c.Has(spec.Requires))Small(Left,688,"需要  "+Simulation.Techs[spec.Requires].Name,Red);
-        else Small(Left,688,"训练完成后部署到 "+Map[c.Capital].Name,Muted);
-        Button(Left,734,60,40,"",()=>_batches=Math.Max(1,_batches-1),glyph:"minus");
-        CenterText(Left+65,739,280,_batches+" 个师",20,White,_bold);
-        Button(End-60,734,60,40,"",()=>_batches=Math.Min(24,_batches+1),glyph:"plus");
-        Button(Left,802,Pane,52,"开始训练",()=>RunFor($"train {_recruit} {_batches}"),active:true,glyph:"army");
+        else Small(Left,681,$"预计 {Format(S.Day+spec.Days)} 结业   ·   在 {AtName(DraftSite)} 部署",Muted,Pane);
+        Button(Left,708,226,34,_order=="rallypoint"?"单击己方部署地块":"部署地  ·  "+AtName(DraftSite),
+            ()=>{Order("rallypoint");CenterOn(DraftSite);},"点击后从地图选择部署地点",active:_order=="rallypoint",glyph:"target",size:15);
+        Button(Left+233,708,177,34,"回到首都",()=>{_depotTile=0;_order="";CenterOn(c.Capital);},size:15);
+        Button(Left,752,60,40,"",()=>_batches=Math.Max(1,_batches-1),glyph:"minus");
+        CenterText(Left+65,757,280,_batches+" 个师",20,White,_bold);
+        Button(End-60,752,60,40,"",()=>_batches=Math.Min(24,_batches+1),glyph:"plus");
+        Button(Left,802,Pane,52,"开始训练",()=>
+        {
+            if(Player==null){Notify("请先接管政权",true);return;}
+            if(!Send($"train {_recruit} {_batches} {DraftSite}").Ok)return;
+            _tab=2;_page=(Side.Recruits.Count-1)/6;_order="";
+        },active:true,glyph:"army");
     }
     private void AirNavalPane()
     {

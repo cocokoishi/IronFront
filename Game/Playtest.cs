@@ -221,9 +221,13 @@ public partial class IronFront
         Step("choose a custom rail yard",()=>{Check(_tab==2);Tap("手动选择地点");});
         Step("inspect depot costs",()=>{Check(_build=="depot");Tap("施工队列");});
         Step("land command",()=>Tap("陆军"));
-        Step("enlist",()=>Tap("组建"));
-        Step("schedule",()=>Tap("开始训练"));
-        Step("select service",()=>{Check(Side.Recruits.Count==1);Tap("海空");});
+        Step("sort the army by readiness",()=>{Check(ArmyOpen);Tap("按军号");});
+        Step("filter needs",()=>{Check(_rosterSort==1);Tap("整补");});
+        Step("enlist",()=>{Check(_rosterFilter==3);Tap("组建");});
+        Step("choose a deployment area",()=>TapHint("从地图选择部署地点"));
+        Step("set Dresden",()=>{Check(_order=="rallypoint");Select(Find("德累斯顿"));});
+        Step("schedule",()=>{Check(DraftSite==Find("德累斯顿"));Tap("开始训练");});
+        Step("select service",()=>{Check(_tab==2 && Side.Recruits.Count==1 && Side.Recruits[0].At==Find("德累斯顿"));Tap("海空");});
         Step("air mission",()=>Tap("争夺制空"));
         Step("fleet orders",()=>{Check(Side.AirMission=="superiority");Tap("舰队任务");});
         Step("naval mission",()=>Tap("护航"));

@@ -19,6 +19,7 @@ public partial class IronFront
         if(_panel is "battle" or "forecast"){BattlePanel();return;}
         if(_panel=="army"){OrdersPanel();return;}
         if(FactoryOpen){ProductionBoard();return;}
+        if(ArmyOpen){ArmyBoard();return;}
         if(_panel=="build"){WorksBoard();return;}
         if(!Titles.TryGetValue(_panel,out var title))return;
         Plate(14,106,448,779);
@@ -56,7 +57,7 @@ public partial class IronFront
         for(int n=0;n<names.Length;n++)
         {
             int i=n;
-            Button(Left+n*width,179,width-5,38,names[n],()=>{_tab=i;_page=_offset=0;_category="";},active:n==_tab,size:16);
+            Button(Left+n*width,179,width-5,38,names[n],()=>{_tab=i;_page=_offset=0;_category="";if(_order=="rallypoint")_order="";},active:n==_tab,size:16);
         }
     }
     private void KeyValue(float y,string label,string text,Color? color=null,float valueWidth=225)
