@@ -182,5 +182,6 @@ internal static class ExpeditionReserveTest
     {
         Garrison(check);FuelDuty(check);FuelImports(check);CompetingObjective(check);BeachChoices(check);
         OverseasReliefTest.Run(check);
+        ConvoyWithdrawalTest.Run(check);
     }
 }

@@ -141,6 +141,18 @@ public sealed partial class Simulation
                     break;
                 }
             }
+            if(cover.Length==0 && target==null && AI(c) && c!=Player && c.SeaMission!="reserve" &&
+                c.AtWar && c.Armies.Any(u=>u.Duty=="evacuating"))
+            {
+                var column=TroopPassages(c).Where(p=>p.Route.Length>0 && p.Route.All(z=>reach[z]<=radius) &&
+                    c.Armies.Any(u=>u.Id==p.Id && u.Duty=="evacuating"))
+                    .MaxBy(p=>p.Divisions*(.25+p.Danger)*(p.AtSea?2:1));
+                if(column!=null)
+                {
+                    cover=column.Route;
+                    transfer=Limit(.11+Math.Sqrt(column.Ships)*.035+column.Danger*.11,.15,.36);
+                }
+            }
             for(int i=0;i<n;i++)missions[i]=missions[i]/sum*(1-transfer);
             if(cover.Length>0)
             {

@@ -41,6 +41,7 @@ public sealed partial class Simulation
         private double Free(Country owner,int coast)
         {
             if(_room.TryGetValue(coast,out double available))return available;
+            if(!assault && sim.PauseDelivery(side,coast))return _room[coast]=0;
             if(_source<0)_source=sim.HomeTerminal(side);
             double total=0,booked=0,work=0;
             if(_source<=0)return _room[coast]=0;

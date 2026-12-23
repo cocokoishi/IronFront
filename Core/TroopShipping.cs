@@ -93,6 +93,9 @@ public sealed partial class Simulation
             !valid?"港口不可用":track.Length==0?"海峡关闭":
             a.At!=from?"向出发港集结":(!evacuating && Pinned(from)) || Pinned(to)?"港口交战":
             c.Convoys+1e-6<ships?$"还需 {Math.Ceiling(ships-c.Convoys):0} 艘运输船":
+            !evacuating && a.Duty is "returning" or "evacuating" && c.Convoys-MilitaryConvoys(c)<ships?"等待军需船只回港":
+            !evacuating && a.Duty=="evacuating" && Map[from].Adjacent.Any(i=>c.Hostile(R(i).Control)) &&
+                !c.Armies.Any(u=>u!=a && Stationed(u,from))?"等待港口接防":
             c.Fuel<fuel?$"还需 {Math.Ceiling(fuel-c.Fuel):0} 燃料":c.SeaAccess<.18?"封锁未解除":
             danger>=.83?"航线遇袭风险过高":"";
         return new(a.Id,a.Name,a.Divisions,from,to,goal>0?goal:to,ships,fuel,days,track,weakest,danger,
@@ -137,8 +140,13 @@ public sealed partial class Simulation
     {
         if(a.Duty=="returning" && !ReliefDepartureSafe(c,a))return false;
         var lift=InspectPassage(c,a,a.At,to);
+        if(UnsafeReinforcement(c,a,lift))
+        {
+            ResetOrder(a);
+            return false;
+        }
         if(lift.Issue!="")return false;
-        BoardShips(c,a,lift,false);
+        BoardShips(c,a,lift,a.Duty=="evacuating");
         if(a.Duty=="returning")CancelPost(a);
         return true;
     }
@@ -218,6 +226,7 @@ public sealed partial class Simulation
             ResetOrder(a);
             if(!AI(c))a.Order="hold";
         }
+        if(a.Duty=="evacuating")a.Duty="reserve";
         a.RestUntil=Math.Max(a.RestUntil,D+2);
         a.Issued=Issue(c,a);
         a.Supply=ReadyRations(a,a.Issued);

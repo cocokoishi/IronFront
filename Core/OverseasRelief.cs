@@ -8,6 +8,7 @@ public sealed partial class Simulation
     // takes priority over repatriation.
     private void ReviewOverseasRelief()
     {
+        ReviewThreatenedCoasts();
         var districts=new Dictionary<Country,HashSet<int>>();
         foreach(var war in S.Wars)
         {
