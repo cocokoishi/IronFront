@@ -197,7 +197,8 @@ public sealed partial class Simulation
             var force=stacks[at].Where(u=>u.Order=="auto" && u.To==0 && !InAction(u.Id) &&
                 u.RestUntil<=D && u.Duty!="fallback").OrderByDescending(u=>u.Org*u.Strength*u.Usable).ToArray();
             if(force.Length==0)continue;
-            bool screen=home || !critical && !drained || force.Length>1 && risk.Depth<=2 && !gateUnderFire;
+            bool screen=home || CoverJunction(c,risk) || !critical && !drained ||
+                force.Length>1 && risk.Depth<=2 && !gateUnderFire;
             bool guarded=stacks[at].Any(u=>u.Order=="hold" || Posted(u,D) && u.Duty=="guard");
             foreach(var unit in force)
             {

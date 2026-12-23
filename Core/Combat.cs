@@ -171,6 +171,7 @@ public sealed partial class Simulation
             unit.Prepared=Limit(unit.Prepared-.15);
             Rebase(a,unit,id,e.Landing?"landing":"advance");unit.Theatre=b.Tag;
         }
+        SecureAdvance(a,b,id);
         if(e.Landing)EndCrossing(w,a,e,true);
         if(capital)b.CapitalLostDay=D;
         if(p.Value>=6 || capital || back || liberating || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))

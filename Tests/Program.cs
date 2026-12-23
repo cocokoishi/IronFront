@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="consolidate"){ConsolidationTest.Run(Check);return;}
 if(args.FirstOrDefault()=="forces"){ForceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="rotation"){RotationTest.Run(Check);return;}
 if(args.FirstOrDefault()=="methods"){MethodTest.Run(Check);return;}
@@ -21,6 +22,7 @@ if(args.FirstOrDefault()=="evacuate"){CivilDefenceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="coalitions"){Coalitions.Run(Check);return;}
 if(args.FirstOrDefault()=="exercise"){ExerciseTest.Report(args);return;}
 if(args.FirstOrDefault() is "trace" or "time"){DailyTrace.Run(args);return;}
+if(args.FirstOrDefault()=="contest"){Environment.ExitCode=Contest.Run(args);return;}
 if(args.FirstOrDefault()=="frontier"){Environment.ExitCode=Frontier.Run(args);return;}
 if(args.FirstOrDefault()=="commands"){Environment.ExitCode=Vocabulary.Run(args);return;}
 if(args.FirstOrDefault()=="replay"){ Replay.DamagedSaves();Replay.CampaignReplay(args.Length>1?int.Parse(args[1]):1936);return; }
@@ -31,6 +33,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+ConsolidationTest.Run(Check);
 ForceTest.Run(Check);
 RotationTest.Run(Check);
 MethodTest.Run(Check);

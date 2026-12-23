@@ -354,7 +354,8 @@ public sealed partial class Simulation
                 if(sortie && (group.Issued<.51 && group.Stocks<2 || R(e.To).Fort>=4 && hold>0))continue;
                 int exposed=Map[e.From].Adjacent.Count(i=>R(i).Control==b.Tag);
                 if(exposed>=4 && flanks<=1 && !liberation && e.To!=goal && p.Value<4)continue;
-                if(exposed>=3 && Map[e.From].Value>=6 && Map[e.From].Tag==a.Tag && stationed.Count()==1)continue;
+                if(exposed>=2 && ValuablePost(e.From) && !LocalScreen(a,e.From,group) &&
+                    !(e.To==goal && flanks>=3 && hold==0))continue;
             }
             double score=value+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
                 SupplyAt(a,e.From)*4+Range(0,1.7)+approach*10;
