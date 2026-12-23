@@ -85,11 +85,20 @@ public sealed partial class Simulation
                 if(km>275)continue;
                 divisions+=u.Divisions*(1-km/300)*u.Supply;
             }
-            double cost=Distance(field,target.Capital)+(1-SupplyAt(actor,field))*275-
+            double approach=double.PositiveInfinity;
+            int entry=0;
+            foreach(int tile in Map[field].Adjacent)
+            {
+                if(Controller(tile)!=target)continue;
+                double resistance=BreachCost(field,tile)+Distance(tile,target.Capital);
+                if(resistance>=approach)continue;
+                approach=resistance;entry=tile;
+            }
+            double cost=approach+(1-SupplyAt(actor,field))*275-
                 Math.Min(38,divisions)*5-R(field).Rail*6;
             if(cost>=best)continue;
             best=cost;start=field;
-            next=edges.Where(e=>e.From==field).MinBy(e=>Distance(e.To,target.Capital)).To;
+            next=entry;
         }
         if(start==0)return Stop("现有边境集结地均已断供");
         TraceAxis(target,start,3800,target.Capital);

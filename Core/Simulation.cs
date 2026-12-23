@@ -62,11 +62,11 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail=SurveyRail(p),
-            Fort=(p.Flags.Contains('f')?4:0)+(p.Capital?1:0),
+            Fort=InitialFortLevel(p.Id),
             Port=p.Port?Math.Clamp(p.Value,2,8):0,
             Airfield=p.Capital?4:p.Value>=5?2:0
         }).ToArray();
@@ -309,6 +309,7 @@ public sealed partial class Simulation
         foreach(var e in s.Battles.Where(e=>e.Id==0))e.Id=s.NextBattle++;
         ValidateReferences();
         Reindex();
+        RestoreBelts();
         if(!s.CoalLedger)RestoreCoalSurvey();
         if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();
         foreach(var c in Active.Where(c=>c.Crews<0))

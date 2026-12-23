@@ -139,7 +139,13 @@ public partial class IronFront
         string place=b.Ground==""?Map[b.To].Terrain:b.Ground;
         if(b.Urban)place+=" · 城区";
         if(b.River)place+=" · 渡河";
-        if(b.Fort>0)place+=" · 要塞 "+b.Fort;
+        if(b.Fort>0)
+        {
+            place+=$" · 工事 {b.Works:0.#}/{b.Fort}";
+            string name=Simulation.FortLine(b.To);
+            HitArea(Rect(31,162,289,23),name==""?"固定工事":name,null,
+                $"本次进攻有效防护 {b.Works:0.0}  /  现有工事 {b.Fort} 级\n按设施损毁程度和各进攻方向投入兵力折算。"+(name==""?"":"从防线后方进攻可避开主要射界。"));
+        }
         LabelAt(32,165,place+"  /  "+b.Weather,15,Muted,292);
         Right(534,165,preview?"按当前部署估算":Format(b.Begin)+"   第 "+((b.Active?S.Day:b.Finish)-b.Begin+1)+" 天",15,Paper,_zh,202);
         WingHeader(b,true,31);WingHeader(b,false,287);

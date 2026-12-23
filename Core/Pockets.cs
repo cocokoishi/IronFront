@@ -87,7 +87,7 @@ public sealed partial class Simulation
             foreach(int j in Map[i].Adjacent)
             {
                 if(_holder[j]!=c || !double.IsFinite(network[j]) || Pinned(j))continue;
-                double cost=Obstacle(c,_holder[i],i)*180+Distance(at,i)+network[j]*.32-R(i).Rail*7;
+                double cost=ApproachObstacle(c,_holder[i],at,i)*180+Distance(at,i)+network[j]*.32-R(i).Rail*7;
                 if(cost>=least)continue;
                 least=cost;gate=i;
             }

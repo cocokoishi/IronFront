@@ -49,6 +49,7 @@ public sealed record EngagementDay(int Day,double Advance,double Attack,double D
 public sealed partial class Engagement
 {
     public List<EngagementDay> DailyLog=[];
+    public double Works;
     public int Id,Width,Directions,Finish=-1,Prisoners,Withdrawal,Fort,Embarked,Hulls;
     public bool River,Urban;
     public string Outcome="",Reason="",Ground="";
@@ -196,7 +197,7 @@ public sealed partial class Simulation
         e.Directions=_axes.Count;
         int basic=BaseWidth(e.To);
         e.Width=e.Landing?Math.Min(54,basic):basic+Math.Min(3,e.Directions-1)*basic/3;
-        e.Ground=Map[e.To].Terrain;e.Urban=Map[e.To].Value>=7;e.River=Map[e.To].River;e.Fort=R(e.To).Fort;
+        e.Ground=Map[e.To].Terrain;e.Urban=Map[e.To].Value>=7;e.River=Map[e.To].River;e.Fort=R(e.To).Fort;e.Works=EngagedWorks(e);
         e.Weather=Weather(e.To);
     }
 
@@ -345,7 +346,7 @@ public sealed partial class Simulation
         if(xWing.CutOff)xWing.Encirclement=.66;
         if(yWing.CutOff)yWing.Encirclement=.61;
         e.Supply=xWing.Supply;
-        e.Terrain=Obstacle(a,b,e.To)*(1+R(e.To).Entrenchment*.25);
+        e.Terrain=Obstacle(a,b,e.To,e.Works)*(1+R(e.To).Entrenchment*.25);
         Maneuvers(e);
         Exchange(xWing,yWing,1);
         Exchange(yWing,xWing,Math.Sqrt(e.Terrain));

@@ -83,8 +83,8 @@ public sealed partial class Simulation
                 if(theatre.Edges(enemy.Tag).Any(e=>Map[e.From].Tag==c.Tag && Map[e.From].Value>=4))
                     exposure*=1.6;
             }
-            if(edges.Count>0 && edges.All(e=>R(e.To).Fort>=4) && c.VictoryLoss<.04)exposure*=.3;
-            if(edges.Count>0 && edges.All(e=>R(e.From).Fort>=4) && c.Doctrine=="筑垒")exposure*=.73;
+            if(edges.Count>0 && edges.All(e=>FortCover(e.From,e.To)>=4) && c.VictoryLoss<.04)exposure*=.3;
+            if(edges.Count>0 && edges.All(e=>FortCover(e.To,e.From)>=4) && c.Doctrine=="筑垒")exposure*=.73;
             if(!theatre.Land && c.Ships>10 && c.Convoys>16 && c.Yards>0 && c.Ships>StaffEstimate(c,enemy).Fleet.Estimate*1.1)exposure=.18;
             if(c.Priority>0 && R(c.Priority).Control==enemy.Tag)exposure*=2.8;
             if(c.AirTarget>0 && R(c.AirTarget).Control==enemy.Tag)exposure*=1.22;
@@ -221,7 +221,7 @@ public sealed partial class Simulation
         }
         // Armies committed to an entrenched line need time to turn if
         // a neighboring buffer collapses and exposes an unfortified flank.
-        if(c.Doctrine=="筑垒" && inHome && edges.Any(e=>R(e.From).Fort<3 && Map[e.To].Tag!=opponent.Tag &&
+        if(c.Doctrine=="筑垒" && inHome && edges.Any(e=>FortCover(e.To,e.From)<3 && Map[e.To].Tag!=opponent.Tag &&
             Map[e.To].Tag!=c.Tag && D-R(e.To).LastChange<145))
             reorganization*=.56;
         if(inHome && c.Doctrine=="筑垒" && c.VictoryLoss>.12)reorganization*=.76;
@@ -247,11 +247,12 @@ public sealed partial class Simulation
         return fixedWorks*posture*guerrilla*(1+R(at).Entrenchment*.44);
     }
 
-    public double Obstacle(Country a,Country b,int target)
+    public double Obstacle(Country a,Country b,int target)=>ApproachObstacle(a,b,0,target);
+    private static double Obstacle(Country a,Country b,int target,double cover)
     {
-        var place=Map[target];var r=R(target);
+        var place=Map[target];
         double river=place.River?(a.Has("engineer")?1.035:1.15):1;
-        double fort=1+r.Fort*(a.Has("engineer")?.165:.24)*(1-r.Damage*.55);
+        double fort=1+cover*(a.Has("engineer")?.165:.24)*(1+Math.Max(0,cover-4)*.17);
         double urban=place.Value>=9?1.42:place.Value>=6?1.12:1;
         if(place.Capital && b.Capital==target)urban*=1.13;
         if(b.Doctrine=="纵深" && place.Tag==b.Tag && place.Value>=8)
@@ -307,10 +308,10 @@ public sealed partial class Simulation
         if(!forward && !reverse && !answerA && !answerB && !probeA && !probeB)return;
         // Both staffs can attempt a thrust if both think local conditions
         // permit one. Neither gets to see the other's strength return.
-        double x=forward ? estimateA*AttackFactor(a)/left.Min(e=>Obstacle(a,b,e.To)):0;
-        double y=reverse ? estimateB*AttackFactor(b)/right.Min(e=>Obstacle(b,a,e.To)):0;
-        if(forward && left.All(e=>R(e.To).Fort>=4) && x<2.45)x=0;
-        if(reverse && right.All(e=>R(e.To).Fort>=4) && y<2.45)y=0;
+        double x=forward ? estimateA*AttackFactor(a)/left.Min(e=>ApproachObstacle(a,b,e.From,e.To)):0;
+        double y=reverse ? estimateB*AttackFactor(b)/right.Min(e=>ApproachObstacle(b,a,e.From,e.To)):0;
+        if(forward && left.All(e=>FortCover(e.From,e.To)>=4) && x<2.45)x=0;
+        if(reverse && right.All(e=>FortCover(e.From,e.To)>=4) && y<2.45)y=0;
         if(w.PlanA.Advancing)x*=1.28;
         if(w.PlanB.Advancing)y*=1.28;
         if(Ordered(a,b.Tag))x+=3;
@@ -392,7 +393,7 @@ public sealed partial class Simulation
             int flanks=p.Adjacent.Count(i=>R(i).Control==a.Tag);
             double value=p.Value*1.3+(p.Capital?5:0)+(p.Flags.Contains('o') && a.Consumption>Extraction(a,"oil")?7:0);
             double approach=goal>0?Math.Exp(-Distance(e.To,goal)/410):0;
-            double defense=Obstacle(a,b,e.To);
+            double defense=ApproachObstacle(a,b,e.From,e.To);
             double local=0,hold=guards.GetValueOrDefault(e.To);
             int directions=0;
             foreach(int near in p.Adjacent)
@@ -419,7 +420,7 @@ public sealed partial class Simulation
                 if(theirs>0 && odds<willingness || group.Org<(counter?.52:.26) ||
                     group.Supply<(liberation?.21:.27) || group.Strength<.17)continue;
                 if(counter && flanks<2 && p.Value<3 && (!sortie || hold>0 || stationed.Count()<2))continue;
-                if(sortie && (group.Issued<.51 && group.Stocks<2 || R(e.To).Fort>=4 && hold>0))continue;
+                if(sortie && (group.Issued<.51 && group.Stocks<2 || FortCover(e.From,e.To)>=4 && hold>0))continue;
                 prospect=InspectAdvance(a,b,e,group,plan,posts,guards);
                 if(!Supportable(a,e,group,prospect,liberation,counter,goal,
                     reverses.Contains(e.To),plan,out position))continue;
@@ -464,7 +465,7 @@ public sealed partial class Simulation
             if(a.Priority==e.To || selected)score+=100;
             if(selected && group.FieldPlan>0)score+=Math.Clamp(closer*.20,-16,18);
             if(p.Tag!=b.Tag && p.Tag!=a.Tag && IsOverseas(b,p.Id))score-=6;
-            if(advantage<1.25 && !selected && R(e.To).Fort>=4 && hold>0 && odds<1.3)continue;
+            if(advantage<1.25 && !selected && FortCover(e.From,e.To)>=4 && hold>0 && odds<1.3)continue;
             candidates.Add((e,score,group));
         }
         var committed=new HashSet<int>();

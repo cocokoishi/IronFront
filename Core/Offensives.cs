@@ -184,7 +184,10 @@ public sealed partial class Simulation
                 double gain=anchor>0?Math.Max(0,Distance(anchor,plan.Goal)-Distance(field,plan.Goal)):0;
                 double turn=anchor>0?Math.Min(305,.87*Math.Max(0,Distance(field,anchor)-gain)):0;
                 if(field==anchor && anchor!=plan.Staging)turn-=68;
-                return Distance(field,plan.Goal)+185*(1-SupplyAt(a,field))+army+turn;
+                double works=double.PositiveInfinity;
+                foreach(int tile in Map[field].Adjacent)
+                    if(Controller(tile)==b)works=Math.Min(works,BreachCost(field,tile));
+                return Distance(field,plan.Goal)+works+185*(1-SupplyAt(a,field))+army+turn;
             }
             int staging=edges.Where(e=>Connected(e.To,plan.Goal)).Select(e=>e.From).Distinct().MinByOrDefault(Price);
             if(staging==0){Finish(plan,a,"通往目标的陆路已经中断");return;}

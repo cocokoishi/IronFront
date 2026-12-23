@@ -45,7 +45,7 @@ public sealed partial class Simulation
             {
                 int next=link.To;
                 if(_holder[next]!=enemy || costs[next]<=cost)continue;
-                double km=cost+RoadCost(link);
+                double km=cost+RoadCost(link)+BreachCost(at,next);
                 if(km>limit || km>=costs[next])continue;
                 costs[next]=km;_trail[next]=at;
                 queue.Enqueue(next,km);
