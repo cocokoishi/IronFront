@@ -7,11 +7,12 @@ uniform int style=0;
 void fragment(){
     float k=abs(UV.x);
     float close=smoothstep(1.45,5.8,zoom);
-    float edge=smoothstep(.48,.93,k);
-    vec3 water=mix(vec3(.215,.377,.425),vec3(.103,.223,.268),edge);
-    float shine=1.-smoothstep(0.,.23,abs(UV.x+.46));
-    ALBEDO=water+vec3(.33,.32,.25)*shine*close;
-    float level=smoothstep(1.25+.36*UV.y,3.9+.40*UV.y,zoom);
+    float edge=smoothstep(.43,.91,k);
+    float trunk=1.-smoothstep(1.,5.,UV.y);
+    vec3 water=mix(vec3(.235,.399,.448),vec3(.126,.223,.248),edge);
+    float shine=1.-smoothstep(.0,.21,abs(UV.x+.52));
+    ALBEDO=water+vec3(.24,.23,.184)*shine*close;
+    float level=smoothstep(.91+.33*UV.y,3.3+.44*UV.y,zoom);
     if(style==8)level*=.2;
-    ALPHA=(.26+.68*level)*(1.-smoothstep(.77,1.,k))*smoothstep(1.05,2.3,zoom);
+    ALPHA=(.32+.58*level+.082*trunk)*(1.-smoothstep(.69,1.,k))*smoothstep(.9,2.26,zoom);
 }
