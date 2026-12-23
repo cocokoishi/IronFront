@@ -81,6 +81,7 @@ public sealed class WarTable
     private bool _movingRaster;
     private Vector2 _sampledCenter;
     private float _sampledZoom,_sampledTilt,_sampledYaw;
+    private (Vector2 World,Vector2 Pixel)? _viewPin;
     private Vector2I StillSize=>Quality switch {0=>new Vector2I(1184,666),1=>new Vector2I(1600,900),_=>new Vector2I(2048,1152)};
     public void MotionSampling(bool preserve)
     {
@@ -97,6 +98,14 @@ public sealed class WarTable
         bool useSmall=_capturedZoom>0 && !pan && (_movingRaster?_stableCalls<3:movement);
         if(useSmall==_movingRaster)return;
         _movingRaster=useSmall;
+        // Keep the picked spot fixed when the mesh returns to full detail.
+        // Terrain, settlements, camera projection and ray picking all use
+        // this one spacing for the entire frame.
+        if(Stride!=MeshSpacing)
+        {
+            if(_viewPin is {} pin)FramePoint(pin.World,pin.Pixel,Zoom,Tilt,Yaw);
+            else Stride=MeshSpacing;
+        }
         View.Size=useSmall?Quality switch {0=>new Vector2I(528,297),1=>new Vector2I(672,378),_=>new Vector2I(960,540)}:StillSize;
         _terrain.SetShaderParameter("in_motion",useSmall);
         Invalidate();
@@ -220,8 +229,11 @@ public sealed class WarTable
         return World(new(v.X*(1-(z*_cos+height*_sin)*_inverseDistance),z));
     }
 
+    private int MeshSpacing=>(Zoom switch { <.29f=>64,<.58f=>32,<1.15f=>16,<2.35f=>8,<4.6f=>4,_=>2 })*
+        (Quality==0 || _movingRaster && Zoom>=2.35f?2:1);
     public void Orient()
     {
+        _viewPin=null;
         Zoom=Math.Clamp(Zoom,.197f,16f);
         Tilt=Math.Clamp(Tilt,30,89);
         Yaw=Mathf.Wrap(Yaw,-180,180);
@@ -231,7 +243,7 @@ public sealed class WarTable
         _heading=Mathf.Cos(Mathf.DegToRad(Yaw));
         float f=Flat?0:.312f*Mathf.SmoothStep(2.4f,5.8f,Zoom);
         _inverseDistance=f<.008f?0:f*Zoom/450;
-        Stride=(Zoom switch { <.29f=>64,<.58f=>32,<1.15f=>16,<2.35f=>8,<4.6f=>4,_=>2 })*(Quality==0?2:1);
+        Stride=MeshSpacing;
         var bounds=Coverage(1);
         Vector2 lower=-bounds.Position,upper=new Vector2(Width,Height)-bounds.End;
         Center=new(lower.X<upper.X?Math.Clamp(Center.X,lower.X,upper.X):Width*.5f,
@@ -270,7 +282,7 @@ public sealed class WarTable
     {
         Zoom=zoom;Tilt=tilt;Yaw=yaw;Orient();
         Center=focus-Relative(cursor,Ground(focus.X,focus.Y));
-        Orient();
+        Orient();_viewPin=(focus,cursor);
     }
 
     public void Pan(Vector2 screenDelta)
@@ -285,7 +297,7 @@ public sealed class WarTable
         if(!Perspective){Pan(end-start);return;}
         var anchor=Unproject(start);
         Center=anchor-Relative(end,Ground(anchor.X,anchor.Y));
-        Orient();
+        Orient();_viewPin=(anchor,end);
     }
 
     public void ScaleAt(Vector2 cursor,float multiplier)
