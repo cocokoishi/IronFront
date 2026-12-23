@@ -44,6 +44,7 @@ public sealed partial class Simulation
         if(CentralIssue(t.Key)){CentralSettlement(t,n);return;}
         if(BalticIssue(t.Key)){BalticSettlement(t,n);return;}
         if(NordicIssue(t.Key)){NordicSettlement(t,n);return;}
+        if(AdriaticIssue(t.Key)){AdriaticSettlement(t,n);return;}
         switch(t.Key)
         {
             case "armistice":PartitionFrance();break;
@@ -115,10 +116,12 @@ public sealed partial class Simulation
         var ger=C("GER");var ita=C("ITA");var sov=C("SOV");
         void Prepare(Country side,Country target,string bill,double share)
         {
-            if(!AI(side) || Settled(bill) || Note(bill) is {Pending:false} || !MayFight(side,target) ||
+            bool relief=bill is "backa" or "ljubljana";
+            if(!AI(side) || Settled(bill) || Note(bill) is {Pending:false} || !MayFight(side,target) && !relief ||
                side.VictoryLoss>.15 || side.Fatigue>=60 || !Mark("assembly/"+bill,21))return;
             var line=ContactLine(side,target).Where(e=>double.IsFinite(TransitKm(side,e.From))).ToList();
             var (inPlace,minimum)=OnApproach(side,target);
+            if(relief)minimum=PartnerQuota(side);
             if(inPlace>=minimum)
             {
                 S.Timers["reserved/"+side.Tag+"/"+target.Tag]=D;
@@ -140,6 +143,8 @@ public sealed partial class Simulation
         if(Declined("athens") && AlbanianFoothold())Prepare(ita,C("GRE"),"epirus",.34);
         if(Declined("bessarabia") && !sov.Hostile("GER"))Prepare(sov,C("ROM"),"sovpressure",.14);
         if(SouthAlarm())Prepare(ger,C("YUG"),"danube",.26);
+        if(SouthernIntervention(ita))Prepare(ita,C("YUG"),"ljubljana",.14);
+        if(SouthernIntervention(C("HUN")))Prepare(C("HUN"),C("YUG"),"backa",.26);
         if(GreekFront() && SouthernAccess() && (!SouthAlarm() || Settled("danube")))
             Prepare(ger,C("GRE"),"marita",.19);
     }

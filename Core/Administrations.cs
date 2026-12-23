@@ -70,14 +70,16 @@ public sealed partial class Simulation
         var ger=C("GER");var yug=C("YUG");var cro=C("CRO");
         int[] HeldByGermany(params int[] hubs)=>Origins["YUG"].Where(i=>Controller(i)==ger &&
             R(i).Owner=="YUG" && hubs.Contains(Map[i].Hub)).ToArray();
-        var lands=HeldByGermany(990,991,994);
+        bool italy=C("ITA").Active && Allies(ger,C("ITA")) &&
+            S.Wars.Any(w=>w.Involves("ITA") && w.Involves("YUG"));
+        var lands=HeldByGermany(990,991,994).Where(i=>!italy || !ItalianAdriaticDistrict(Map[i])).ToArray();
         Constitute(cro,yug,ger,990,lands,.35,true,"GER");
-        if(Signed("budapest") && Allies(ger,C("HUN")) && HasStation(ger,C("HUN")))
+        if(Signed("budapest") && !Declined("backa") && HungarianPledge()==null && Allies(ger,C("HUN")) && HasStation(ger,C("HUN")))
             OccupationSector(ger,C("HUN"),HeldByGermany(997));
         if(Signed("sofia") && LaunchRight(ger,C("BUL"),yug))
             OccupationSector(ger,C("BUL"),HeldByGermany(993));
-        if(Conflict("ITA","YUG")==null && S.Wars.Any(w=>w.Involves("ITA") && w.Involves("YUG")) &&
-            Allies(ger,C("ITA")))OccupationSector(ger,C("ITA"),HeldByGermany(996));
+        if(italy)OccupationSector(ger,C("ITA"),HeldByGermany(992,994,996)
+            .Where(i=>ItalianAdriaticDistrict(Map[i])).ToArray());
         Report("zagreb",cro.Tag,ger.Tag,990,"贝尔格莱德周边仍按战场控制线管理。",lands.Length.ToString());
     }
 }

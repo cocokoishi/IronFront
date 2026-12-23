@@ -40,6 +40,49 @@ internal static class BalkanTest
         g.Validate();
     }
 
+    private static void CheckAdriatic(Simulation g,Action<bool,string> check)
+    {
+        var ger=g.C("GER");var it=g.C("ITA");var hu=g.C("HUN");
+        var yug=g.C("YUG");var gre=g.C("GRE");
+        Answer(g,"friendship");
+        check(!g.LaunchRight(ger,hu,yug) && !g.MayFight(hu,yug) && !g.Conference("backa").Available,
+            "The Hungarian pledge closes a German launch corridor without cancelling access for ordinary traffic");
+        Require(g.Declare(ger,yug,true));
+        foreach(var u in it.Armies.Take(3))Require(g.MoveNow(it,u,462));
+        foreach(var u in hu.Armies)Require(g.MoveNow(hu,u,973));
+        check(!g.Conference("backa").Available && g.Conference("ljubljana").Available && !it.Hostile("YUG"),
+            "Italy may consider the Adriatic front before any breach of the bilateral Hungarian pledge");
+        Require(g.Reassign(ger,[992],false));
+        var stay=Simulation.Deserialize(g.Serialize());
+        Answer(stay,"backa",false);Answer(stay,"ljubljana",false);
+        Require(stay.Annex(stay.C("GER"),stay.C("YUG"),"defeat"));Answer(stay,"zagreb");
+        check(stay.Controller(997).Tag=="GER" && stay.Controller(996).Tag!="ITA",
+            "A refusal to intervene does not award the disputed occupied territory afterwards");
+        var outside=Simulation.Deserialize(g.Serialize());
+        outside.S.Agreements.Add(new Relation{A="HUN",B="YUG",Kind="truce",Start=g.D,Until=g.D+84});
+        check(!outside.Conference("backa").Available,"The regional vote cannot break a separate ceasefire");
+        double stability=hu.Stability;
+        Answer(g,"backa");Answer(g,"ljubljana");
+        check(hu.Hostile(yug.Tag) && it.Hostile(yug.Tag) && !g.Agreement("HUN","YUG","pact") &&
+            hu.Stability<=stability-14 && g.Controller(997)==yug && g.Controller(994)==yug,
+            "The cabinet pays a domestic cost for breaking the pledge and still has to fight for the land");
+        Require(g.Annex(ger,yug,"defeat"));Answer(g,"zagreb");
+        check(g.Controller(997)==hu && g.Controller(994)==it && g.Controller(996)==it &&
+            g.R(994).Owner=="YUG" && g.R(996).Resistance>=19 && g.Controller(991).Tag=="CRO",
+            "A participating Italy administers the Adriatic coast separately from the Zagreb hinterland");
+        Require(g.Declare(it,gre,true));Require(g.Declare(ger,gre,true));
+        Require(g.Reassign(it,[998],false));Require(g.Reassign(g.C("ENG"),[1000],false));
+        Require(g.Annex(ger,gre,"defeat"));
+        var refuse=Simulation.Deserialize(g.Serialize());Answer(refuse,"hellas",false);
+        check(refuse.Controller(998).Tag=="ITA" && refuse.Controller(1001).Tag=="GER",
+            "Rome can retain the actual line of control after mainland Greece falls");
+        Answer(g,"hellas");
+        check(g.Controller(998)==ger && g.Controller(999)==ger && g.Controller(1001)==it &&
+            g.R(1001).Owner=="GRE" && g.R(998).Owner=="GRE" && g.Controller(1000).Tag=="ENG",
+            "The accepted occupation agreement exchanges rear districts but leaves British Crete untouched");
+        g.ValidateNewsroom();g.Validate();
+    }
+
     private static void CheckExpedition(Simulation g,Action<bool,string> check)
     {
         var local=g.C("GRE");var ally=g.C("ENG");var invader=g.C("ITA");
@@ -139,6 +182,7 @@ internal static class BalkanTest
         Answer(g,"budapest");Answer(g,"bucharest");
         check(g.Allies(ger,rom) && g.Allies(ger,g.C("HUN")) && !rom.Hostile("FRA") && !g.C("HUN").Hostile("FRA"),
             "Romania and Hungary can join separately and retain war powers");
+        CheckAdriatic(Simulation.Deserialize(g.Serialize()),check);
         Answer(g,"athens",false);
         var ita=g.C("ITA");var gre=g.C("GRE");
         Require(g.MoveNow(ita,ita.Armies[0],1006));

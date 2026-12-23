@@ -104,6 +104,7 @@ public sealed partial class Simulation
         if(CentralIssue(t.Key))return CentralTerms(t);
         if(BalticIssue(t.Key))return BalticTerms(t);
         if(NordicIssue(t.Key))return NordicTerms(t);
+        if(AdriaticIssue(t.Key))return AdriaticTerms(t);
         switch(t.Key)
         {
             case "armistice":case "levies":case "anton":return WesternTerms(t);
@@ -205,7 +206,7 @@ public sealed partial class Simulation
                     "南斯拉夫仍在抵抗，或萨格勒布并非德军占领区","萨格勒布及其周边的驻军急需新的行政安排。",990);
             case "thrace":
             {
-                var tiles=Origins["GRE"].Where(i=>Map[i].Hub==1004 && Controller(i)==ger && R(i).Owner=="GRE").ToArray();
+                var tiles=Origins["GRE"].Where(i=>ThracianDistrict(Map[i]) && Controller(i)==ger && R(i).Owner=="GRE" && !Pinned(i)).ToArray();
                 return When(Signed("sofia") && Allies(a,ger) && !gre.Active && gre.Occupied && tiles.Length>0,
                     "需要由德军控制的希腊占领区及有效的借道协定","当地将继续保留原主权与抵抗力量。",tiles.FirstOrDefault(),tiles);
             }
