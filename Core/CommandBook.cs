@@ -68,7 +68,7 @@ public sealed partial class Desk
         IEnumerable<string> ids=c?.Armies.Select(u=>u.Id.ToString())??[];
         IEnumerable<string> officers=c?.Officers.Select(o=>o.Id.ToString())??[];
         var tags=Game.Active.Select(k=>k.Tag).ToArray();
-        string[] goods=["guns","tanks","trucks","planes","ships","convoys","fuel","steel","rubber"];
+        string[] goods=["guns","tanks","trucks","planes","ships","convoys","fuel","steel","rubber","coal"];
         string[] orders=["move","attack","front","plan","line","land","hold","execute","auto"];
         string[] party=["democratic","communism","fascism","neutrality"];
         IEnumerable<string> options=(verb,n) switch

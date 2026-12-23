@@ -401,8 +401,9 @@ public sealed class WarTable
             case 7:
                 var raw=sim.Accessible(i);
                 var site=new Color("8e8567");
-                double level=Math.Max(raw.Rubber*2,Math.Max(raw.Steel*.5,raw.Oil));
-                var shade=level==raw.Oil?new Color("241d37"):level==raw.Rubber*2?new Color("1a8b58"):new Color("629cc7");
+                double level=Math.Max(Math.Max(raw.Coal*.7,raw.Rubber*2),Math.Max(raw.Steel*.5,raw.Oil));
+                var shade=level==raw.Oil?new Color("241d37"):level==raw.Rubber*2?new Color("1a8b58"):
+                    level==raw.Coal*.7?new Color("493b2e"):new Color("629cc7");
                 tint=site.Lerp(shade,(float)Math.Clamp(Math.Log(1+level)/3.0,0,1));break;
         }
         return tint;

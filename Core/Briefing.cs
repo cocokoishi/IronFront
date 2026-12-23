@@ -71,7 +71,7 @@ public sealed partial class Desk
         readiness=Math.Round(c.Readiness,3),supply=Math.Round(c.Supply,3),casualtyFatigue=Math.Round(c.Fatigue,2),
         c.Economy,c.Conscription,c.Factories,c.Mills,yards=I(c.Yards),c.Production,efficiency=Math.Round(c.Efficiency,3),
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),
-            ships=I(c.Ships),convoys=I(c.Convoys),steel=I(c.Steel),rubber=I(c.Rubber)},
+            ships=I(c.Ships),convoys=I(c.Convoys),steel=I(c.Steel),rubber=I(c.Rubber),coal=I(c.Coal)},
         output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,c.Wings,readyPlanes=Simulation.ReadyPlanes(c),airCapacity=Simulation.AirCapacity(c),c.Crews,c.SeaMission,c.SeaTarget,c.Blockade,c.SeaAccess,c.MaritimeStress,c.Occupation,c.SecurityNeed,c.SecurityFraction,c.OccupiedPopulation,
         c.ResearchSlots,c.Studies,c.ResearchTargets,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
         c.VictoryLoss,breakPoint=Game.BreakingPoint(c),c.Decisions };
@@ -128,7 +128,7 @@ public sealed partial class Desk
         string lines=string.Join("\n",plan.Lines.Select(line=>
             $"{Simulation.Goods(line.Item)}  {line.Share}%  熟练 {line.Tooling:P0}  日产 {line.Daily:0.00}  "+
             $"30 天 {line.Month:0.#}  存量 {line.Stock:0}  待补 {line.Missing:0}"));
-        return Reply.Yes($"{lines}\n{yard}\n{Material(plan.Steel)}  {Material(plan.Rubber)}\n按当前厂况、法令和上次到货量试算",plan);
+        return Reply.Yes($"{lines}\n{yard}\n{Material(plan.Steel)}  {Material(plan.Rubber)}  {Material(plan.Coal)}\n按当前厂况、法令和上次到货量试算",plan);
     }
     private Reply Industry()
     {
@@ -136,7 +136,7 @@ public sealed partial class Desk
         return Reply.Yes($"建设产能 {Game.CivilCapacity(c):0.0} · 工程 {c.Building.Count} · 训练 {c.Recruits.Count}",new
         {
             c.Factories,c.Mills,c.Yards,construction=Game.CivilCapacity(c),schedule=Game.ConstructionSchedule(c),c.Building,c.Recruits,c.Production,
-            output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),ammo=Simulation.Munitions(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
+            output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),ammo=Simulation.Munitions(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Refineries,c.CoalSupply,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
             resources=Simulation.Raw.Select(x=>new {id=x,stock=c.Stock(x),supply=Simulation.Extraction(c,x),source=Simulation.SourceOutput(c,x),demand=Simulation.Demand(c,x)}),
             buildings=Simulation.Buildings.Values,templates=Simulation.Divisions
         });
@@ -242,7 +242,7 @@ public sealed partial class Desk
                 return Reply.Yes(string.Join("\n",lines.Select(p=>
                     $"{p.Tag} {p.Name} · {Game.At(p.Source)} → {string.Join(" → ",p.Hubs.Select(Game.At))} · {Simulation.Goods(p.Goods)} {p.Gross*p.efficiency:0.#}/{p.Gross:0.#}")),lines);
             case "suppliers":
-                var suppliers=Game.Suppliers(Me,One(1,"oil","steel","rubber")).ToArray();
+                var suppliers=Game.Suppliers(Me,One(1,Simulation.Raw)).ToArray();
                 return Reply.Yes(string.Join("\n",suppliers.Select(t=>
                     $"{t.Tag} {t.Name} · {t.Route} {t.Efficiency:P0} 可供 {t.Offered:0.0}"+(t.Existing?" · 合同中":""))),suppliers);
             case "deals":

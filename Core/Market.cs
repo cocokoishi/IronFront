@@ -3,10 +3,10 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    public static readonly string[] Raw = ["oil","steel","rubber"];
+    public static readonly string[] Raw = ["oil","steel","rubber","coal"];
     public static string Goods(string g) => g switch
     {
-        "oil" or "fuel"=>"燃料","steel"=>"钢铁","rubber"=>"橡胶","guns"=>"步兵装备","trucks"=>"卡车",
+        "oil" or "fuel"=>"燃料","steel"=>"钢铁","rubber"=>"橡胶","coal" or "basecoal"=>"煤炭","guns"=>"步兵装备","trucks"=>"卡车",
         "tanks"=>"坦克","planes"=>"战机","ships"=>"军舰","convoys"=>"运输船",_=>g
     };
     private bool Refuses(Country exporter,Country buyer) =>

@@ -135,7 +135,7 @@ public sealed class Nation(string[] row)
     public readonly double Population = double.Parse(row[8], CultureInfo.InvariantCulture);
     public readonly int Civil = int.Parse(row[9]), Arms = int.Parse(row[10]), Docks = int.Parse(row[11]),
         Divisions = int.Parse(row[12]), Air = int.Parse(row[13]), Fleet = int.Parse(row[14]),
-        Oil = int.Parse(row[15]), Steel = int.Parse(row[16]), Rubber = int.Parse(row[17]);
+        Oil = int.Parse(row[15]), Steel = int.Parse(row[16]), Rubber = int.Parse(row[17]), Coal = int.Parse(row[19]);
     public bool GreatPower => Tag is "GER" or "SOV" or "FRA" or "ITA" or "JAP" or "CHI" or "USA" or "ENG";
     public bool Expansionist => Tag is "GER" or "ITA" or "JAP" or "SPA";
 }

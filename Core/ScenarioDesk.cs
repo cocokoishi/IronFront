@@ -133,6 +133,7 @@ public sealed partial class Simulation
         switch(key)
         {
             case "crew":c.Crews=Math.Max(0,c.Crews+change);break;
+            case "basecoal":c.BaseCoal=Math.Max(0,checked(c.BaseCoal+change));break;
             case "baseoil":c.BaseOil=Math.Max(0,checked(c.BaseOil+change));break;
             case "basesteel":c.BaseSteel=Math.Max(0,checked(c.BaseSteel+change));break;
             case "baserubber":c.BaseRubber=Math.Max(0,checked(c.BaseRubber+change));break;
@@ -208,7 +209,7 @@ public sealed partial class Desk
     {
         if(verb=="stock")return Game.AdjustStock(NationAt(3,Game.Player),EquipmentCode(Key(1)),Number(2,-100000000,100000000));
         var target=verb switch {
-            "add_oil"=>"baseoil","add_steel"=>"basesteel","add_rubber"=>"baserubber",
+            "add_oil"=>"baseoil","add_coal"=>"basecoal","add_steel"=>"basesteel","add_rubber"=>"baserubber",
             "add_aircraft"=>"planes","set_political_power"=>"pp","war_exhaustion"=>"fatigue",_=>verb[4..]};
         return Game.AdjustStock(Me,target,Number(1,-1000000,1000000));
     }

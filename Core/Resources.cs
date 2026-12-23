@@ -4,12 +4,12 @@ namespace IronFront.Core;
 
 // Gross daily output in game units. Geography is immutable. Access, damage,
 // imports, processing and the occupation penalty are applied by the simulation.
-public readonly record struct Yield(double Oil, double Steel, double Rubber)
+public readonly record struct Yield(double Oil, double Steel, double Rubber,double Coal=0)
 {
-    public static Yield operator *(Yield y, double n) => new(y.Oil*n,y.Steel*n,y.Rubber*n);
-    public static Yield operator +(Yield a, Yield b) => new(a.Oil+b.Oil,a.Steel+b.Steel,a.Rubber+b.Rubber);
-    public string Summary => $"油 {Oil:0.#}   钢 {Steel:0.#}   胶 {Rubber:0.#}";
-    public double Get(string item) => item switch { "oil"=>Oil, "steel"=>Steel, "rubber"=>Rubber, _=>0 };
+    public static Yield operator *(Yield y, double n) => new(y.Oil*n,y.Steel*n,y.Rubber*n,y.Coal*n);
+    public static Yield operator +(Yield a, Yield b) => new(a.Oil+b.Oil,a.Steel+b.Steel,a.Rubber+b.Rubber,a.Coal+b.Coal);
+    public string Summary => $"油 {Oil:0.#}  钢 {Steel:0.#}  胶 {Rubber:0.#}"+(Coal>.05?$"  煤 {Coal:0.#}":"");
+    public double Get(string item) => item switch { "oil"=>Oil, "steel"=>Steel, "rubber"=>Rubber, "coal"=>Coal, _=>0 };
 }
 
 // Local production plus only what operating refineries and existing
@@ -32,6 +32,7 @@ internal static class ResourceMap
             Allocate("oil",n.Oil,'o');
             Allocate("steel",n.Steel,'s');
             Allocate("rubber",n.Rubber,'r');
+            Allocate("coal",n.Coal,'i');
 
             void Allocate(string item,int total,char flag)
             {
@@ -64,7 +65,8 @@ internal static class ResourceMap
                     double amount=total*(share*weights.GetValueOrDefault(i)/concentrated+
                         (1-share)*(Math.Sqrt(Map[i].Value)+.6)/diffuse);
                     sites[i]+=item switch {
-                        "oil"=>new Yield(amount,0,0), "steel"=>new Yield(0,amount,0), _=>new Yield(0,0,amount)
+                        "oil"=>new Yield(amount,0,0), "steel"=>new Yield(0,amount,0),
+                        "coal"=>new Yield(0,0,0,amount),_=>new Yield(0,0,amount)
                     };
                 }
             }
@@ -92,7 +94,10 @@ public sealed partial class Simulation
                 break;
             case "rubber":
                 fields=Math.Max(0,c.BaseRubber+c.RubberDelta);
-                if(c.Has("synthetic"))plants=c.RailStock;
+                if(c.Has("synthetic"))plants=c.Refineries*c.CoalSupply;
+                break;
+            case "coal":
+                fields=Math.Max(0,c.BaseCoal+c.CoalDelta);
                 break;
             default:return default;
         }

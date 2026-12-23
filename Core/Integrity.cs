@@ -168,7 +168,8 @@ public sealed partial class Simulation
             Need(c.Occupation is "standard" or "local" or "guard" && c.Posture is "rapid" or "balanced" or "hold" or "cautious" &&
                 Fraction(c.SecurityFraction) && Fraction(c.FuelFulfilled),"指挥设置");
             Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
-                Useful(c.Rubber) && Useful(c.Steel),"物资数量");
+                Useful(c.Rubber) && Useful(c.Steel) && Useful(c.Coal) && Fraction(c.CoalSupply) &&
+                Useful(c.Refineries) && c.BaseCoal>=0 && double.IsFinite(c.CoalDelta),"物资数量");
             Need(c.Popularity.Length==4 && c.Popularity.All(v=>v>=0 && v<=100.0001) &&
                 Math.Abs(c.Popularity.Sum()-100)<.001 && c.Autonomy is >=0 and <=100,"国内政治");
             Need(c.Officers.Count==12 && c.CommandPower is >=0 and <=100 &&

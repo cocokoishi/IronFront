@@ -88,10 +88,10 @@ public sealed partial class Simulation
         // Fixed-cost state programs should not turn tiny economies into great
         // powers. Reinvestment eventually runs out of labor and suitable land.
         int cap=(int)(c.Def.Civil+c.Def.Arms+14+Math.Sqrt(c.Population/1e6)*17);
+        int fuelWorks=FuelPlantGap(c);
         while(c.Building.Count<parallel)
         {
-            string kind=total>=cap?"rail": c.Supply<.62 && c.AtWar?"rail":
-                (Extraction(c,"oil")<c.Consumption*.65 && c.Fuel<1200)?"refinery":
+            string kind=c.Supply<.62 && c.AtWar?"rail":fuelWorks>0?"refinery":total>=cap?"rail":
                 (!c.AtWar && c.Factories<Math.Max(3,c.Mills*.82) && !c.Def.Expansionist) ||
                 (!c.AtWar && D<730 && RollingShare(c,.42))?"civil":"arms";
             if(c.Doctrine=="筑垒" && !c.AtWar && RollingShare(c,.27))kind="fort";
@@ -104,6 +104,7 @@ public sealed partial class Simulation
                     (kind=="rail" && c.Armies.Any(a=>a.At==i)?9:0))
                 .FirstOrDefault();
             if(place==0 || !Construct(c,kind,place).Ok)break;
+            if(kind=="refinery")fuelWorks--;
         }
     }
     private bool RollingShare(Country c,double rate) => ((D+Shift(c.Tag)+c.Building.Count*37)%100)<rate*100;

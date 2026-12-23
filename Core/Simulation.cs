@@ -62,7 +62,7 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { LocalResources=true,FiniteAmmo=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail= p.Id==0 ? 0 : Math.Clamp((p.Value>=4?3:1)+(p.Flags.Contains('a')?2:0)+(p.Flags.Contains('i')?1:0)
@@ -127,12 +127,12 @@ public sealed partial class Simulation
             Government=n.Government, Bloc=n.Bloc, Doctrine=n.Doctrine,
             Overlord=n.Tag switch { "MAN" or "EHB"=>"JAP", "RAJ" or "MAL"=>"ENG","INS"=>"HOL","PHI"=>"USA",_=>"" },
             Population=n.Population*1e6, IndustryBase=n.Civil, ArmsBase=n.Arms, Yards=n.Docks,
-            Steel=n.Steel*32+240, Rubber=n.Rubber*25+n.Arms*15+70,
+            Steel=n.Steel*32+240, Rubber=n.Rubber*25+n.Arms*15+70,Coal=n.Coal*17,
             Fuel=n.Oil*110+n.Arms*155+n.Fleet*12+350, Guns=n.Divisions*(poor?230:585)+500,
             Tanks=n.Tag switch { "SOV"=>5400,"FRA"=>2150,"GER"=>1180,"ENG"=>710,"JAP"=>530, _=>n.Arms*22 },
             Trucks=n.Divisions*(poor?12:75)+n.Civil*11,
-            Aircraft=n.Air, Crews=n.Air*1.08, Ships=n.Fleet, Convoys=15+n.Docks*10+n.Fleet*.45,
-            BaseOil=n.Oil, BaseSteel=n.Steel, BaseRubber=n.Rubber,
+            Aircraft=n.Air, Crews=n.Air*1.08, Ships=n.Fleet, Convoys=Origins[n.Tag].Any(i=>Map[i].Port)?15+n.Docks*10+n.Fleet*.45:0,
+            BaseOil=n.Oil, BaseSteel=n.Steel, BaseRubber=n.Rubber,BaseCoal=n.Coal,
             Stability=n.Tag switch { "SPR"=>36,"GER"=>73,"CHI"=>42,"FRA"=>51,"USA"=>64, _=>Range(53,79) },
             Support=n.Tag switch { "USA"=>14,"FRA"=>30,"ENG"=>27,"CHI"=>58,"ETH"=>87,"SOV"=>45, _=>n.Expansionist?69:Range(27,45) },
             Power=120,Experience=n.Tag is "ITA" or "JAP" or "CHI" ? 21:5,
@@ -310,6 +310,7 @@ public sealed partial class Simulation
         foreach(var e in s.Battles.Where(e=>e.Id==0))e.Id=s.NextBattle++;
         ValidateReferences();
         Reindex();
+        if(!s.CoalLedger)RestoreCoalSurvey();
         if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();
         foreach(var c in Active.Where(c=>c.Crews<0))
         {

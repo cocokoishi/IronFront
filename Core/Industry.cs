@@ -11,7 +11,7 @@ public sealed partial class Simulation
         new("rail","铁路",820,10,"提高本地与过境补给"),
         new("depot","补给仓库",1280,1,"增加装卸能力。铁路 3 级且接通总仓后可发货"),
         new("fort","陆上要塞",990,10,"提高防御，阻滞敌军"),
-        new("refinery","炼油厂",2640,5,"每日增加燃料，合成橡胶需要技术"),
+        new("refinery","燃料厂",2640,5,"每日耗煤 8 产油 3。技术改进后产油 6、橡胶 1"),
         new("airfield","空军基地",890,10,"延长空中任务的有效航程"),
         new("port","港口",1640,10,"提高登陆、护航与海外运输能力"),
         new("radar","雷达站",1470,5,"增加探测和防空效率"),
@@ -214,8 +214,8 @@ public sealed partial class Simulation
         c.OilDelta=Math.Round(output.Oil-c.Def.Oil,6);
         c.SteelDelta=Math.Round(output.Steel-c.Def.Steel,6);
         c.RubberDelta=Math.Round(output.Rubber-c.Def.Rubber,6);
-        c.StoredOil=refineries*(c.Has("synthetic")?6:3);
-        c.RailStock=refineries;
+        c.CoalDelta=Math.Round(output.Coal-c.Def.Coal,6);
+        c.Refineries=refineries;
     }
     private void Supplies(Country c)
     {
@@ -263,6 +263,7 @@ public sealed partial class Simulation
     public static double Demand(Country c,string item) => item switch {
         "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production,c.Ordnance.Share),
         "rubber"=>RubberNeed(MillRate(c),c.Production,c.Ordnance.Share),
+        "coal"=>c.Refineries*CoalPerPlant,
         _=>0 };
     public static double Extraction(Country c,string item)=>SourceOutput(c,item).Net;
 
@@ -300,6 +301,7 @@ public sealed partial class Simulation
         PrepareAir(c);
         c.Consumption=Burn(c);
         if(c.RationDays>0)c.RationDays--;
+        SupplyPlants(c);
         c.OilFlow=Extraction(c,"oil")-c.Consumption;
         c.FuelFulfilled=c.Consumption<=0?1:Limit((c.Fuel+Extraction(c,"oil"))/c.Consumption);
         c.Fuel=Limit(c.Fuel+c.OilFlow,0,3600+c.TotalFactories*105+c.BaseOil*160);

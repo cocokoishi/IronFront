@@ -6,7 +6,7 @@ namespace IronFront.Core;
 // and the random stream. A save resumes at a day boundary, never mid-update.
 public sealed class GameState
 {
-    public bool LocalResources,FiniteAmmo;
+    public bool LocalResources,FiniteAmmo,CoalLedger;
     public int Schema = 2, Seed, Day, NextArmy = 1, NextNotice = 1, NextWar = 1;
     public ulong RandomState;
     public string Player = "";
@@ -63,11 +63,15 @@ public sealed class Country
     public double Stability, Support, Power, Experience, Unity, Fatigue, Training, Readiness,
         Population, Reserves, IndustryBase, ArmsBase, Yards, CivBonus, ArmsBonus,
         Efficiency = .65, IndustryHealth = 1, SeaAccess = 1, RubberSupply = 1, SteelSupply = 1,
-        Fuel, Steel, Rubber, Guns, Tanks, Trucks, Aircraft, Ships, Convoys, StoredOil,
-        RailStock, AidGuns, AidFuel, OilFlow, FactoryFlow, Mobilized, Losses,
+        Fuel, Steel, Rubber, Coal, Guns, Tanks, Trucks, Aircraft, Ships, Convoys,
+        AidGuns, AidFuel, OilFlow, FactoryFlow, Mobilized, Losses,
         NavalLosses, AirLosses, Displaced, Consumption, Supply, Imports, Exports, TradeSlots,
         VictoryLoss, Recovered, Blockade, Bank, Criticality, WeatherTraining, Pressure;
-    public int BaseOil, BaseSteel, BaseRubber;
+    public int BaseOil, BaseSteel, BaseRubber, BaseCoal;
+    public double CoalDelta,CoalSupply=1;
+    // Previous saves serialized effective plant capacity under this name.
+    [JsonPropertyName("railStock")] public double Refineries;
+    [JsonIgnore] public double StoredOil=>Refineries*CoalSupply*(Has("synthetic")?6:3);
     public AmmunitionDepot Ordnance=new();
     public int RationDays;
     public double DraftBalance,DraftBatch,Reporting;
@@ -124,7 +128,7 @@ public sealed class Country
     public bool Hostile(string side) => Rivals.Contains(side);
     public double Opinion(string side) => Trust.GetValueOrDefault(side);
     public double Stock(string name) => name switch {
-        "oil" or "fuel"=>Fuel, "steel"=>Steel, "rubber"=>Rubber, "guns"=>Guns, "tanks"=>Tanks,
+        "oil" or "fuel"=>Fuel, "steel"=>Steel, "rubber"=>Rubber, "coal"=>Coal, "guns"=>Guns, "tanks"=>Tanks,
         "trucks"=>Trucks,"planes"=>Aircraft, "ships"=>Ships, "convoys"=>Convoys, _=>0 };
     public void AddStock(string name, double amount)
     {
@@ -132,6 +136,7 @@ public sealed class Country
         {
             case "oil": case "fuel": Fuel+=amount; break;
             case "steel": Steel+=amount; break;
+            case "coal": Coal+=amount; break;
             case "rubber": Rubber+=amount; break;
             case "guns": Guns+=amount; break;
             case "trucks": Trucks+=amount; break;

@@ -34,7 +34,7 @@ public partial class IronFront
         FreightRow(266,"上日净到货",trading.ToString("+0.0;-0.0;0"));
         FreightRow(300,"原日结余",net.ToString("+0.0;-0.0;0"),net>=0?Green:Red);
         FreightRow(334,"可用民厂额度",$"{slots}  /  {Simulation.ContractSlots(c)}",slots>0?White:Red);
-        HitArea(Rect(476,223,325,142),"贸易收支",null,"每日结余按本土可用产出、昨日进出口和援助、当前需求计算。\n贸易最多使用约 55% 的民用工厂，每座可签 8 单位燃料、钢铁或 4 单位橡胶。");
+        HitArea(Rect(476,223,325,142),"贸易收支",null,"每日结余按本土可用产出、昨日进出口和援助、当前需求计算。\n贸易最多使用约 55% 的民用工厂，每座可签 8 单位燃料、钢铁、煤炭或 4 单位橡胶。");
         if(_supplier is not {} s)
         {
             Para(479,435,318,"暂无通道。可检查本国港口、运输船、外交关系，或切换其他物资。",16,Muted,4);
@@ -120,28 +120,32 @@ public partial class IronFront
         int index=0;
         foreach(string item in Simulation.Raw)
         {
-            float y=227+index++*170;
+            float y=227+index++*131;
             var source=Simulation.SourceOutput(c,item);
             double trade=Game.ContractBalance(c,item),need=Simulation.Demand(c,item);
             double net=source.Net+trade-need;
             double days=net<-.001?c.Stock(item)/-net:double.PositiveInfinity;
             string left=net>=-.001?"无缺口":days>=999?"可用 999+ 天":$"可用 {days:0.#} 天";
             var color=net>=-.001?Green:days<14?Red:Gold;
-            bool hover=HitArea(Rect(476,y,325,161),"采购"+Simulation.Goods(item),()=>{
+            bool hover=HitArea(Rect(476,y,325,124),"采购"+Simulation.Goods(item),()=>{
                 _goods=item;_page=0;_source="";_tab=1;_quantity=Math.Clamp((int)Math.Ceiling(-net),1,200);
-            },$"本地资源 {source.Fields:N2}   工厂产出 {source.Plants:N2}\n技术加工增产 {source.Processing:N2}\n进出口与援助按上日实际收发量计算。点击安排进口。");
-            Bevel(476,y,325,161,hover?Steel:Gun,hover?Brass:Line);
+            },$"本地资源 {source.Fields:N2}   工厂产出 {source.Plants:N2}\n技术加工增产 {source.Processing:N2}\n"+
+                (item=="coal"?$"每座燃料厂每日需煤 {Simulation.CoalPerPlant}。供煤不足会降低合成油和合成橡胶产出。\n":"")+
+                "进出口与援助按上日实际收发量计算。点击安排进口。");
+            Bevel(476,y,325,124,hover?Steel:Gun,hover?Brass:Line);
             LabelAt(489,y+9,Simulation.Goods(item),18,Paper,77,_bold);
             Right(708,y+10,left,15,color,_zh,142);
             Right(788,y+9,"进口 ›",16,Gold,_bold,75);
-            Small(488,y+45,"本地 / 净到货",Muted,129);
-            Right(787,y+44,$"{source.Net:N1} / {trade:+0.0;-0.0;0}",16,Bone,_bold,167);
-            Small(488,y+75,"需求 / 日结余",Muted,129);
-            Right(787,y+74,$"{need:N1} / {net:+0.0;-0.0;0}",16,color,_bold,167);
-            Meter(490,y+107,297,7,need>0?(source.Net+trade)/need:1,color);
-            Small(488,y+125,$"工厂产出 {source.Plants:N1}    加工增产 {source.Processing:N1}",Muted,301);
+            Small(488,y+41,"本地 / 净到货",Muted,129);
+            Right(787,y+40,$"{source.Net:N1} / {trade:+0.0;-0.0;0}",16,Bone,_bold,167);
+            Small(488,y+70,"需求 / 日结余",Muted,129);
+            Right(787,y+69,$"{need:N1} / {net:+0.0;-0.0;0}",16,color,_bold,167);
+            Meter(490,y+103,297,7,need>0?(source.Net+trade)/need:1,color);
         }
-        Small(478,748,"悬停查看产地与工厂分项，点击卡片采购。",Muted,324);
+        var coal=Game.PreviewIndustry(c).Coal;
+        string warning=coal.FirstShortage>0?$"预计第 {coal.FirstShortage} 天缺煤，燃料厂将减产。":
+            c.Refineries>0?$"燃料厂日产油 {c.StoredOil:0.#}，耗煤 {coal.Demand*c.CoalSupply:0.#}。":"悬停查看产地与工厂分项，点击卡片采购。";
+        Small(478,758,warning,coal.FirstShortage>0?Red:Muted,324);
         Button(476,801,325,50,$"弹药库    {c.Ordnance.Stock:N1} 份",OpenAmmunition,glyph:"target");
     }
 }

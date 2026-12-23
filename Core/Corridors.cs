@@ -48,7 +48,7 @@ public sealed partial class Simulation
 
     private Yield RouteLoss(int id)
     {
-        double oil=0,steel=0,rubber=0;
+        double oil=0,steel=0,rubber=0,coal=0;
         foreach(var path in Departures[id])
         {
             double amount=path.Gross*(1-Throughput(path));
@@ -57,14 +57,15 @@ public sealed partial class Simulation
                 case "oil":oil+=amount;break;
                 case "steel":steel+=amount;break;
                 case "rubber":rubber+=amount;break;
+                case "coal":coal+=amount;break;
             }
         }
-        return new(oil,steel,rubber);
+        return new(oil,steel,rubber,coal);
     }
 
     public Yield Passing(int id)
     {
-        double oil=0,steel=0,rubber=0;
+        double oil=0,steel=0,rubber=0,coal=0;
         foreach(var path in Junctions[id])
         {
             double amount=path.Gross*Throughput(path);
@@ -73,8 +74,9 @@ public sealed partial class Simulation
                 case "oil":oil+=amount;break;
                 case "steel":steel+=amount;break;
                 case "rubber":rubber+=amount;break;
+                case "coal":coal+=amount;break;
             }
         }
-        return new(oil,steel,rubber);
+        return new(oil,steel,rubber,coal);
     }
 }

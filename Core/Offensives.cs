@@ -44,22 +44,25 @@ public sealed partial class Simulation
             var place=Map[i];
             var raw=Accessible(i);
             var transit=Passing(i);
-            if(place.Value<4 && transit.Oil+raw.Oil<8)continue;
+            if(place.Value<4 && transit.Oil+raw.Oil<8 && transit.Coal+raw.Coal<16)continue;
             double km=edges.Where(e=>Connected(e.To,i)).Select(e=>Distance(e.From,i)).DefaultIfEmpty(double.PositiveInfinity).Min();
             if(km>SupplyReach(a)*.85)continue;
             double oil=transit.Oil+raw.Oil*.64;
             double industry=transit.Steel+raw.Steel*.55;
             double rubber=transit.Rubber+raw.Rubber*.6;
-            if(oil+industry*.4+rubber<4 || !Ready("detour/"+a.Tag+"/"+i,360))continue;
+            double coal=transit.Coal+raw.Coal*.48;
+            if(oil+industry*.4+rubber+coal*.27<4 || !Ready("detour/"+a.Tag+"/"+i,360))continue;
             double rail=R(i).Rail;
             double weight=place.Value*.88+(place.Flags.Contains('i')?4:0)+(place.River?1:0)+rail*.23;
             double fuel=Math.Sqrt(oil)*(.85+3.8*risk);
             double steel=Math.Sqrt(industry)*(.4+.32*(1-a.SteelSupply));
             double latex=Math.Sqrt(rubber)*(.47+.7*(1-a.RubberSupply));
+            double energy=Math.Sqrt(coal)*(.23+.62*(1-a.CoalSupply));
             double penalty=Obstacle(a,b,i)*.65+km/170+R(i).Damage*3;
-            double score=weight+fuel+steel+latex-penalty;
+            double score=weight+fuel+steel+latex+energy-penalty;
             string motive=fuel>=Math.Max(steel,latex)?"油料":steel>latex?"钢材":"橡胶";
             double throughput=fuel>=Math.Max(steel,latex)?transit.Oil:steel>latex?transit.Steel:transit.Rubber;
+            if(energy>Math.Max(fuel,Math.Max(steel,latex))){motive="煤炭";throughput=transit.Coal;}
             string purpose=throughput>1?$"日转运{motive} {throughput:0.0} 单位":motive+"产地";
             if(place.Tag==a.Tag){score+=6;purpose="收复本土"+purpose;}
             yield return new Objective(i,place.Name,Math.Round(score,2),Math.Round(km),

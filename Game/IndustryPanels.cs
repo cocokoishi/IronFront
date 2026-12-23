@@ -18,12 +18,13 @@ public partial class IronFront
         {
             Section(Left,239,Pane,"军需仓库","STOCKPILES");
             int row=0;
-            foreach(string g in new[]{"guns","tanks","trucks","planes","ships","convoys","oil","steel","rubber"})
-                KeyValue(287+row++*35,Simulation.Goods(g),K(c.Stock(g)));
+            foreach(string g in new[]{"guns","tanks","trucks","planes","ships","convoys","oil","steel","rubber","coal"})
+                KeyValue(283+row++*33,Simulation.Goods(g),K(c.Stock(g)));
             Section(Left,625,Pane,"生产约束","RESOURCES");
-            KeyValue(676,"钢铁到位率",c.SteelSupply.ToString("P0"),c.SteelSupply>.8?Green:Red);
-            KeyValue(713,"橡胶到位率",c.RubberSupply.ToString("P0"),c.RubberSupply>.8?Green:Red);
-            KeyValue(750,"燃料每日消耗",c.Consumption.ToString("0.0"));
+            KeyValue(666,"钢铁到位率",c.SteelSupply.ToString("P0"),c.SteelSupply>.8?Green:Red);
+            KeyValue(699,"橡胶到位率",c.RubberSupply.ToString("P0"),c.RubberSupply>.8?Green:Red);
+            KeyValue(732,"燃料厂供煤率",c.Refineries<=0?"无在产工厂":c.CoalSupply.ToString("P0"),c.Refineries<=0?Muted:c.CoalSupply>.8?Green:Red);
+            KeyValue(765,"燃料每日消耗",c.Consumption.ToString("0.0"));
             Button(Left,806,Pane,47,"安排进口",()=>{_tab=1;_page=0;},active:true,glyph:"trade");
             return;
         }

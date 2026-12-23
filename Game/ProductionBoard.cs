@@ -79,7 +79,11 @@ public partial class IronFront
         var plan=Game.PreviewIndustry(c,_mix,_shipping);
         for(int i=0;i<4;i++)Workshop(i,222+i*97,plan.Lines[i]);
         DockyardBoard(plan);
-        RawCard(29,711,plan.Steel);RawCard(421,711,plan.Rubber);
+        if(plan.Coal.Demand>0)
+        {
+            RawCard(29,711,plan.Steel,true);RawCard(290,711,plan.Rubber,true);RawCard(551,711,plan.Coal,true);
+        }
+        else {RawCard(29,711,plan.Steel);RawCard(421,711,plan.Rubber);}
 
         string info=changed?"尚未下达。原有工人保留熟练度，转入的工人需要磨合。":"已生效。预计产量按当前厂况、贸易到货和工人熟练度计算。";
         LabelAt(34,802,changed?"调整草案":"执行中",18,changed?Gold:Green,139,_bold);
@@ -193,16 +197,25 @@ public partial class IronFront
         Right(791,648,K(c.Convoys),17,White,_mono,100);
         Right(791,675,K(c.Ships),17,White,_mono,100);
     }
-    private void RawCard(float x,float y,MaterialFlow flow)
+    private void RawCard(float x,float y,MaterialFlow flow,bool compact=false)
     {
         bool risk=flow.FirstShortage>0;
         string goods=Simulation.Goods(flow.Item);
-        bool hot=HitArea(Rect(x,y,384,75),goods+"进口",()=>
+        float width=compact?254:384;
+        bool hot=HitArea(Rect(x,y,width,75),goods+"进口",()=>
         {
             _tab=1;_page=0;_source="";_goods=flow.Item;
             _quantity=Math.Clamp((int)Math.Ceiling(flow.Demand-flow.Domestic-flow.Trade),1,200);
         },$"{goods}  ·  现有 {flow.Stock:0.0}    30 天后 {flow.AfterMonth:0.0}\n国内每日 {flow.Domestic:0.0}    净进口 {flow.Trade:+0.0;-0.0;0}    需求 {flow.Demand:0.0}\n点击安排进口，返回生产线继续当前草案。");
-        Bevel(x,y,384,75,hot?Steel:Inset,risk?Rust:Line);
+        Bevel(x,y,width,75,hot?Steel:Inset,risk?Rust:Line);
+        if(compact)
+        {
+            LabelAt(x+13,y+9,goods,18,Paper,52,_bold);
+            LabelAt(x+66,y+11,risk?$"第 {flow.FirstShortage} 天短缺":"30 天内充足",15,risk?Red:Green,123,_zh);
+            Right(x+241,y+10,"进口 ›",15,hot?White:Gold,_bold,55);
+            Small(x+13,y+40,$"余 {K(flow.Stock)}    日需 {flow.Demand:0.0}",Muted,230);
+            return;
+        }
         ProjectArt(flow.Item=="steel"?"metallurgy":"synthetic",Rect(x+9,y+9,57,57));
         LabelAt(x+77,y+9,goods,18,Paper,57,_bold);
         LabelAt(x+134,y+10,risk?$"第 {flow.FirstShortage} 天短缺":"30 天内充足",16,risk?Red:Green,150,_zh);

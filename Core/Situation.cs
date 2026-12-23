@@ -104,7 +104,7 @@ public sealed partial class Simulation
         {
             int repair=Lands(c.Tag).Where(i=>R(i).Damage>.24 && Map[i].IsHub)
                 .OrderByDescending(i=>Map[i].Value*R(i).Damage).FirstOrDefault();
-            string kind=repair>0?"repair":c.AtWar && c.Factories>=4?"arms":"civil";
+            string kind=repair>0?"repair":FuelPlantGap(c)>0?"refinery":c.AtWar && c.Factories>=4?"arms":"civil";
             int site=repair>0?repair:Map[c.Capital].Tag==c.Tag && CanBuild(c,kind,c.Capital).Ok?c.Capital:
                 Lands(c.Tag).Where(i=>Map[i].IsHub && CanBuild(c,kind,i).Ok).OrderByDescending(i=>Map[i].Value).FirstOrDefault();
             if(site>0 && CanBuild(c,kind,site).Ok)

@@ -41,7 +41,7 @@ internal static class Maritime
         demo.Declare(usa,japan,true);
         usa.Ships=1500;usa.Fuel=100000;usa.Convoys=1200;
         demo.Reassign(usa,[Find("大阪")],false);
-        japan.Yards=0;japan.Ships=0;japan.Fuel=0;japan.StoredOil=0;
+        japan.Yards=0;japan.Ships=0;japan.Fuel=0;japan.Refineries=0;
         double initial=japan.IndustryHealth;
         demo.SetNavalTask(usa,"raid",0);
         demo.Advance(60);

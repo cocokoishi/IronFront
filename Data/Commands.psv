@@ -253,6 +253,7 @@
 沙盒|cheats|列出当前启用的快速规则|cheats|rules
 物资|stock 物资 数量 [TAG]|指定政权增减物资，支持负数和上下限|stock guns 500 CHI|give
 物资|add_oil 数量|增加或减少每日基础石油供给|add_oil 10|
+物资|add_coal 数量|增加或减少每日基础煤炭供给|add_coal 8|
 物资|add_steel 数量|增加或减少每日基础钢铁供给|add_steel 12|
 物资|add_rubber 数量|增加或减少每日基础橡胶供给|add_rubber 5|
 物资|add_aircraft 数量|增减飞机库存，仍需机组与场站|add_aircraft 500|planes

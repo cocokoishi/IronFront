@@ -45,7 +45,7 @@ public partial class IronFront
             var sighting=!visible?Game.LastSighting(Side,i):null;
             KeyValue(544,sighting!=null?"航报驻军":"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":
                 sighting!=null?$"{sighting.Divisions} 师  ·  {Format(sighting.Day)}":"情报不足",sighting==null?Paper:Gold);
-            KeyValue(578,"新建民工 / 军工 / 炼油",$"{r.Industry} / {r.Arsenal} / {r.Refinery}");
+            KeyValue(578,"新建民工 / 军工 / 燃料",$"{r.Industry} / {r.Arsenal} / {r.Refinery}");
             KeyValue(612,"日产原料",Game.Accessible(i).Summary);
             Para(Left,656,Pane,string.Join("  ·  ",p.Adjacent.Select(AtName)),15,Muted,3,6);
         }

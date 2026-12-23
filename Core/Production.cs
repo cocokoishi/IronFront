@@ -7,7 +7,7 @@ public sealed record ProductionLine(string Item,int Share,double Mills,double To
 public sealed record MaterialFlow(string Item,double Stock,double Domestic,double Trade,double Demand,
     double Fulfilled,double AfterMonth,int FirstShortage);
 public sealed record ProductionPreview(ProductionLine[] Lines,int MerchantShare,double Ships,double Convoys,
-    double MonthShips,double MonthConvoys,MaterialFlow Steel,MaterialFlow Rubber,double BaseEfficiency);
+    double MonthShips,double MonthConvoys,MaterialFlow Steel,MaterialFlow Rubber,double BaseEfficiency,MaterialFlow Coal);
 
 public sealed partial class Simulation
 {
@@ -121,20 +121,28 @@ public sealed partial class Simulation
         int share=merchant??c.MerchantShare;
         double[] start=Retool(c,mix),trained=[..start],current=Output(c),month=new double[4];
         double growth=LineRecovery(c);
-        double steel=c.Steel,rubber=c.Rubber;
+        double steel=c.Steel,rubber=c.Rubber,coal=c.Coal;
+        double coalSource=Extraction(c,"coal"),foreignCoal=ContractBalance(c,"coal");
+        double needCoal=Demand(c,"coal"),maxCoal=CoalStorage(c),firstCoal=1;
+        var rubberFields=SourceOutput(c,"rubber").Fields;
+        double latex=c.Has("synthetic")?c.Refineries:0;
         double steelSource=Extraction(c,"steel"),rubberSource=Extraction(c,"rubber");
         double foreignSteel=ContractBalance(c,"steel"),foreignRubber=ContractBalance(c,"rubber");
         double rate=MillRate(c);
         double needSteel=SteelNeed(rate,c.Yards,mix,c.Ordnance.Share),needRubber=RubberNeed(rate,mix,c.Ordnance.Share);
         double maxSteel=SteelStorage(c),maxRubber=RubberStorage(c);
         double firstSteel=1,firstRubber=1,ships=0,convoys=0;
-        int lowSteel=0,lowRubber=0;
+        int lowSteel=0,lowRubber=0,lowCoal=0;
         Batch first=default;
         for(int day=1;day<=30;day++)
         {
             TrainShifts(mix,trained,growth);
             steel=Math.Max(0,steel+foreignSteel)+steelSource;
-            rubber=Math.Max(0,rubber+foreignRubber)+rubberSource;
+            coal=Math.Max(0,coal+foreignCoal)+coalSource;
+            double supply=TakeMaterial(ref coal,needCoal,maxCoal);
+            if(day==1){firstCoal=supply;rubberSource=rubberFields+latex*supply;}
+            if(supply<1 && lowCoal==0)lowCoal=day;
+            rubber=Math.Max(0,rubber+foreignRubber)+rubberFields+latex*supply;
             double s=TakeMaterial(ref steel,needSteel,maxSteel),r=TakeMaterial(ref rubber,needRubber,maxRubber);
             var batch=RunShifts(c,rate,mix,trained,share,s,r);
             if(day==1){first=batch;firstSteel=s;firstRubber=r;}
@@ -151,6 +159,7 @@ public sealed partial class Simulation
             current[i],daily[i],month[i],c.Stock(Products[i]),missing[i],mix[i]>0?(int)Math.Ceiling((1-start[i])/growth):0);
         return new(rows,share,first.Ships,first.Convoys,ships,convoys,
             new("steel",c.Steel,steelSource,foreignSteel,needSteel,firstSteel,steel,lowSteel),
-            new("rubber",c.Rubber,rubberSource,foreignRubber,needRubber,firstRubber,rubber,lowRubber),c.Efficiency);
+            new("rubber",c.Rubber,rubberSource,foreignRubber,needRubber,firstRubber,rubber,lowRubber),c.Efficiency,
+            new("coal",c.Coal,coalSource,foreignCoal,needCoal,firstCoal,coal,lowCoal));
     }
 }

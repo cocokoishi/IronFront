@@ -6,7 +6,7 @@ public sealed record Candidate(string Command,string Topic,string Reason);
 public sealed record TripLeg(int From,int To,string Name,double Km,int Days,string Travel,double Supply,bool Enemy);
 public sealed partial class Desk
 {
-    private static readonly string[] Stores=["guns","tanks","trucks","planes","ships","convoys","fuel","steel","rubber"];
+    private static readonly string[] Stores=["guns","tanks","trucks","planes","ships","convoys","fuel","steel","rubber","coal"];
     private Reply Forecast(Army unit,int goal)
     {
         var c=Me;

@@ -12,6 +12,12 @@
 
 Data/Nations.psv 中人口、工厂、部队和资源是为模拟设定的初值与抽象单位，不是统计年鉴。地区的可操作性不代表对其主权或政权的认可。殖民地和交战各方的民众代价在推演里单独记录。
 
+### 资源与煤炭
+
+煤炭供应的相对规模参考[英国下议院 1937 年公布的欧美产量表](https://api.parliament.uk/historic-hansard/commons/1937/jul/05/coal-production-europe-and-america)和[耶鲁大学 Cowles Foundation 收录的国际煤炭生产资料](https://cowles.yale.edu/sites/default/files/2022-08/specpupb-schurr-marschak.pdf#page=89)。各国在 `Data/Nations.psv` 中的数值表示可供燃料合成与贸易使用的游戏单位。没有按实际吨数线性换算。焦炭、居民用煤与常规工厂消耗已在初始可用量中简化处理。
+
+`Data/Sites.psv` 按地图上可操作的矿区、工业中心或集散地分配资源。地名标记代表一个供应区。个别地区使用邻近的铁路枢纽汇总产出。`Data/Corridors.psv` 给出对指定节点有依赖的份额。分区权重、通道份额、仓储容量和转化率都是游戏参数。
+
 ### Assets/Art/Valley.png
 
 Use case: historical-scene
