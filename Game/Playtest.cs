@@ -515,12 +515,18 @@ public partial class IronFront
         Step("naval log",()=>{Check(_tab==2);Press(Key.Escape);});
         Step("land map",()=>Tap("政区"));
         Step("console",()=>Press(Key.Quoteleft));
-        Step("browse command library",()=>{Check(_modal=="console");Tap("研判");});
+        Step("check minimal console",()=>
+        {
+            Check(_modal=="console" && !_library && !_hits.Any(h=>h.Label=="研判"));
+            EditLine("tag CH");Press(Key.Asciitilde);Check(_modal=="");
+            Press(Key.Quoteleft);Check(_input.Text=="tag CH");EditLine("");Press(Key.F1);
+        });
+        Step("browse command library",()=>{Check(_modal=="console" && _library);Tap("研判");});
         Step("click a suggestion",()=>
         {
             Tap("补全 forecast");
             Check(_input.Text=="forecast ");
-            EditLine("tag CH");Press(Key.Tab);
+            Press(Key.F1);Check(!_library);EditLine("tag CH");Press(Key.Tab);
             Check(_input.Text=="tag CHI","First candidate");
         });
         Step("cycle command parameters",()=>

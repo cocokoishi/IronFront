@@ -11,7 +11,15 @@ public partial class IronFront
     private int _scrollback,_indexTop,_cycle=-1;
     private string[] _completions=[];
     private string _topic="入门",_typed="",_lastCandidate="";
-    private bool _debugFps,_instantMove;
+    private bool _debugFps,_instantMove,_library;
+    private string _draft="";
+    private const int ConsoleRows=11;
+    private static bool ConsoleToggle(InputEventKey key)=>key.Keycode is Key.Quoteleft or Key.Asciitilde ||
+        key.PhysicalKeycode==Key.Quoteleft || key.Unicode is 96 or 126;
+    private void OpenLibrary()
+    {
+        _library=!_library;_indexTop=0;_input.GrabFocus();RequestInterface();
+    }
     private static readonly CommandInfo[] LensCommands=[
         new("goto","视角","goto 地块","定位城市、首都或地块","goto 卢沟桥",["center_on"]),
         new("mapmode","视角","mapmode 编号或名称","切换图层，0 至 8","mapmode 补给",["mode"]),
@@ -65,19 +73,9 @@ public partial class IronFront
     }
     private void Welcome()
     {
-        if(_transcript.Count!=0)return;
-        AddTranscript("IRONFRONT    /    作战指令台\n"+
-            $"游戏和终端共用 {Desk.Book.Length} 条命令、{Desk.Words.Count-Desk.Book.Length} 个别名。\n"+
-            "右侧点一项填入命令，右键填入示例。按 Tab 循环补全。\n\n"+
-            "  help tp                 查询语法、别名和用途\n"+
-            "  search 补给             按用途检索命令\n"+
-            "  actions                 列出当前可用的行动建议\n"+
-            "  tag CHI                 接管中国\n"+
-            "  district 河北           查询控制权与据点\n"+
-            "  armies                  查看军号与位置\n"+
-            "  rununtil decision 90    等到下一个待决议题\n"+
-            "  observe                 交还指挥权\n\n"+
-            "强制编辑会直接生效。先用 preview 试算，或 save 保存。");
+        _library=false;
+        if(_transcript.Count==0 && _history.Count==0)
+            AddTranscript("help 查询命令    ·    ↑ ↓ 历史    ·    Tab 补全    ·    F1 目录");
     }
     private string[] Picks(string input)
     {
@@ -90,7 +88,9 @@ public partial class IronFront
     }
     private bool ConsoleKey(InputEventKey e)
     {
-        if(e.Keycode==Key.Quoteleft && !e.Echo){Close();return true;}
+        if(ConsoleToggle(e)){if(!e.Echo)Close();return true;}
+        if(e.Keycode==Key.F1){if(!e.Echo)OpenLibrary();return true;}
+        if(e.Keycode==Key.Escape && _library){OpenLibrary();return true;}
         if(e.Keycode==Key.Tab)
         {
             if(_cycle<0 || _input.Text!=_lastCandidate)
@@ -112,7 +112,7 @@ public partial class IronFront
         }
         if(e.Keycode is Key.Pageup or Key.Pagedown)
         {
-            _scrollback+=e.Keycode==Key.Pageup?15:-15;
+            _scrollback+=e.Keycode==Key.Pageup?ConsoleRows-1:1-ConsoleRows;
             RequestInterface();return true;
         }
         if(e.CtrlPressed && e.Keycode==Key.L){_transcript.Clear();RequestInterface();return true;}
@@ -168,53 +168,81 @@ public partial class IronFront
     private void RunLine(string text)
     {
         string line=text.Trim();
-        if(line=="")return;
+        if(line==""){_input.GrabFocus();return;}
+        _draft="";
         if(_history.Count==0 || _history[^1]!=line)_history.Add(line);
         if(_history.Count>200)_history.RemoveAt(0);
         _past=_history.Count;_typed="";
         var result=ClientCommand(line)??Send(line,false);
         if(_modal=="")Modal("console");
+        if(line=="help" || line=="?")_library=true;
         if(result.Message!="")AddTranscript("› "+line+"\n"+(result.Ok?"":"! ")+result.Message);
         if(_modal=="console")EditLine("");
         RequestRedraw();
     }
     private void ConsoleView()
     {
-        const float x=18,y=106,w=1018,h=659;
-        Casting(x,y,w,h,new Color("1a2021f9"),true);
-        Bevel(x+8,y+8,w-16,45,Gun,Black);
-        Badge(23,51,136,33);
-        LabelAt(78,119,"作战指令台",22,Paper,190,_bold);
-        Cap(247,127,S.Player==""?"OBS":S.Player,Green,16);
-        Cap(306,127,Game.Today,Muted,15);
-        Button(483,121,68,31,"清屏",()=>{_transcript.Clear();_input.GrabFocus();},"清空输出   Ctrl + L",size:14);
-        Button(557,121,68,31,"帮助",()=>RunLine("help"),"列出所有分类",size:14);
-        LabelAt(657,123,$"{Desk.Book.Length} 条通用   ·   {LensCommands.Length} 条窗口",16,Gold,280,_bold);
-        Button(986,120,33,32,"",Back,"关闭   Esc",glyph:"close");
-        Box(33,171,600,453,new Color("0c1517f5"));
-        Frame(33,171,600,453,Copper);
-        int height=17,rows=_transcript.Count;
-        _scrollback=Math.Clamp(_scrollback,0,Math.Max(0,rows-height));
-        int first=Math.Max(0,rows-height-_scrollback);
-        for(int i=0;i<height && first+i<rows;i++)
+        // A single transparent history with an always-focused prompt.
+        // The searchable library is an optional flyout, never a gate.
+        const int x=15,y=105,w=615,h=340;
+        Box(x+3,y+4,w,h,Op(Black,.24f));
+        Box(x,y,w,h,new Color("0b0f12dd"));
+        Frame(x,y,w,h,new Color("6a7373"));
+        Box(x+1,y+1,w-2,31,new Color("1a2226e8"));
+        string tag=S.Player==""?"OBS":S.Player;
+        LabelAt(x+14,y+5,tag,15,Gold,61,_mono);
+        LabelAt(x+67,y+5,Game.Today,15,Muted,155,_mono);
+        Button(x+w-107,y+3,68,25,"F1 目录",OpenLibrary,"查看命令和示例    F1",active:_library,size:13);
+        Button(x+w-33,y+3,27,25,"",Back,"关闭控制台    ~ / Esc",glyph:"close");
+        int rows=_transcript.Count;
+        _scrollback=Math.Clamp(_scrollback,0,Math.Max(0,rows-ConsoleRows));
+        int first=Math.Max(0,rows-ConsoleRows-_scrollback);
+        for(int i=0;i<ConsoleRows && first+i<rows;i++)
         {
             string text=_transcript[first+i];
-            Color tint=text.StartsWith('›')?Gold:text.StartsWith('!')?Red:text.StartsWith("IRONFRONT")?Brass:White;
-            LabelAt(47,182+i*25,text,16,tint,568);
+            Color tone=text.StartsWith('›')?Gold:text.StartsWith('!')?Red:
+                text.StartsWith("help 查询")?Muted:new Color("e5e9e7");
+            LabelAt(x+14,y+38+i*21,text,16,tone,583);
         }
-        if(rows>height)
+        if(rows>ConsoleRows)
         {
-            float track=399;
-            Box(623,192,4,track,Steel);
-            float span=track*height/rows;
-            Box(622,192+track*first/rows,6,span,Brass);
+            const int track=225;
+            Box(x+w-8,y+40,3,track,Op(Steel,.66f));
+            Box(x+w-9,y+40+track*(float)first/rows,4,Math.Max(5,track*(float)ConsoleRows/rows),Brass);
         }
-        LabelAt(40,634,"上 / 下 历史    ·    PageUp / PageDown 滚屏    ·    Tab 补全",14,Muted,486);
-        Right(628,634,$"{Math.Min(rows,first+height)} / {rows}",13,Gold,_mono,100);
-        ConsoleIndex();
-        Bevel(33,675,986,70,Inset,Copper);
-        LabelAt(45,687,"›",32,Gold,19,_bold);
-        Button(907,688,100,43,"执行",()=>RunLine(_input.Text),"执行输入框中的一条命令   Enter",active:true,glyph:"play");
+        string typed=_input.Text.TrimStart();
+        if(typed!="")
+        {
+            string verb=ConsoleWords(typed).FirstOrDefault()?.ToLowerInvariant()??"";
+            var card=Desk.Lookup(verb)??LocalCommand(verb);
+            string hint=card!=null?card.Usage+"    ·    "+card.Summary:"";
+            if(typed.Contains(' ') || card==null)
+            {
+                var matches=Picks(typed).Take(5).ToArray();
+                if(matches.Length>0)
+                {
+                    string Short(string command)
+                    {
+                        string last=command.Split(' ')[^1];
+                        return S.Countries.TryGetValue(last,out var nation)?last+" "+nation.Name:last;
+                    }
+                    hint="Tab   "+string.Join("     ",matches.Select(Short));
+                }
+            }
+            LabelAt(x+14,y+270,hint,14,Brass,w-25,_zh);
+        }
+        else if(_scrollback>0)Right(x+w-15,y+270,$"上方历史    {_scrollback} 行",14,Muted,_zh,270);
+        Box(x+1,y+295,w-2,44,new Color("050809ab"));
+        Box(x+1,y+294,w-2,1,Op(Brass,.72f));
+        LabelAt(x+12,y+299,"›",26,Gold,22,_bold);
+        HitArea(Rect(x,y+32,w,h-32),"输入命令",()=>_input.GrabFocus());
+        if(_library)
+        {
+            Casting(639,105,393,576,new Color("172024fa"),true);
+            LabelAt(655,120,"命令目录",18,Paper,190,_bold);
+            Right(1005,121,"左键填入   右键示例",14,Muted,_zh,225);
+            ConsoleIndex();
+        }
     }
 
     private void ConsoleIndex()

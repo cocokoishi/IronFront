@@ -264,10 +264,17 @@ public partial class IronFront : Control
         if(_input!=null){_input.MaxLength=320;_input.Visible=false;}
         if(name is "console" or "search" or "archive" or "countries")
         {
-            _input!.Position=name=="console"?new Vector2(70,688):new Vector2(522,266);
-            _input.Size=name=="console"?new Vector2(820,43):new Vector2(560,41);
+            _input!.Position=name=="console"?new Vector2(47,402):new Vector2(522,266);
+            _input.Size=name=="console"?new Vector2(572,40):new Vector2(560,41);
+            if(name=="console")
+            {
+                _input.AddThemeStyleboxOverride("normal",new StyleBoxEmpty());
+                _input.AddThemeStyleboxOverride("focus",new StyleBoxEmpty());
+                _input.ClearButtonEnabled=false;
+            }
+            else ResetPrompt();
             if(name=="console"){Welcome();_cycle=-1;_indexTop=0;_typed="";}
-            _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令或中文关键词，Tab 补全，Enter 执行":"输入城市名、政权代号或地块编号";
+            _input.Text=name=="console"?_draft:""; _input.PlaceholderText=name=="console"?"输入命令，按 Enter 执行":"输入城市名、政权代号或地块编号";
             if(name=="countries")
             {
                 _regionFilter=_navigated=0;
@@ -291,8 +298,15 @@ public partial class IronFront : Control
         }
         RequestRedraw();
     }
+    private void ResetPrompt()
+    {
+        _input.RemoveThemeStyleboxOverride("normal");
+        _input.RemoveThemeStyleboxOverride("focus");
+        _input.ClearButtonEnabled=true;
+    }
     private void Close()
     {
+        if(_modal=="console" && _input!=null){_draft=_input.Text;ResetPrompt();}
         _modal="";
         if(_input!=null){_input.ReleaseFocus();_input.Visible=false;}
         RequestRedraw();

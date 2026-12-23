@@ -133,7 +133,16 @@ public partial class IronFront
         if(_closing || _screen==Screen.Preparing)return;
         if(ev is InputEventKey {Pressed:true} key)
         {
-            if(key.Keycode==Key.Escape && !key.Echo){Back();GetViewport().SetInputAsHandled();return;}
+            if(key.Keycode==Key.Escape && !key.Echo)
+            {
+                if(_modal=="console" && _library)OpenLibrary();else Back();
+                GetViewport().SetInputAsHandled();return;
+            }
+            if(_modal=="" && _screen==Screen.Campaign && ConsoleToggle(key))
+            {
+                if(!key.Echo)Modal("console");
+                GetViewport().SetInputAsHandled();return;
+            }
             if(_modal=="countries")
             {
                 int shift=key.Keycode switch
@@ -219,7 +228,7 @@ public partial class IronFront
                 case Key.F9:LoadSlot("quick");break;
                 case Key.F10:ToggleAtlas();break;
                 case Key.L:_englishMap=!_englishMap;SettingsChanged();break;
-                case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
+                case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
                 case Key.H:if(Unit!=null)GroupOrder("hold");break;
                 case Key.K:if(_panel=="battle")LeaveContact();else BattleView();break;
                 case Key.Y:CyclePieces();break;
@@ -319,7 +328,7 @@ public partial class IronFront
             }
             if(_modal=="console")
             {
-                if(m.Position.X>=645 && m.Position.X<1036)_indexTop+=up?-3:3;
+                if(_library && m.Position.X>=645 && m.Position.X<1036)_indexTop+=up?-3:3;
                 else _scrollback+=up?3:-3;
                 RequestInterface();GetViewport().SetInputAsHandled();return;
             }
