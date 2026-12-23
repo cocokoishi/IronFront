@@ -19,7 +19,7 @@ public partial class IronFront
             }
             _deskView=null;
         }
-        if(to is not ("military" or "diplomacy") || WideDesk)return;
+        if(to is not ("military" or "diplomacy" or "nation") || WideDesk)return;
         _flight=null;
         var anchor=_map.Unproject(WarTable.ScreenMid);
         var center=_map.Center;

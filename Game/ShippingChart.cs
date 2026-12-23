@@ -88,7 +88,7 @@ public partial class IronFront
             _pen.DrawArc(pos,r,theta,theta+.57f,12,Gold,2.4f,true);
         }
         float x=Math.Clamp(pos.X-105,471,1162);
-        float y=pos.Y-r-65;
+        float y=pos.Y-r-(close?125:65);
         if(y<116)y=pos.Y+r+9;
         Bevel(x,y,210,51,Op(Ink,.96f),Brass);
         Flag(Side.Tag,x+10,y+11,46,28);

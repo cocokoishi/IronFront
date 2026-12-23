@@ -6,7 +6,7 @@ namespace IronFront.Game;
 public partial class IronFront
 {
     private int _buildCount=1;
-    private bool WideDesk=>FactoryOpen || ArmyOpen || ForeignOpen || _panel=="build";
+    private bool WideDesk=>FactoryOpen || ArmyOpen || ForeignOpen || NationOpen || _panel=="build";
     private static readonly string[] WorksTabs=["新建工程","施工队列","仓库选址"];
     private (Country? Actor,int Day,int Revision) _yardStamp;
     private Simulation.WarehouseSite[] _estimates=[];

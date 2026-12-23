@@ -805,7 +805,34 @@ public partial class IronFront
             Tap("航线全览");
         });
         Step("return from the sea chart",()=>{Check(!_followVessel && _map.Zoom<1);Tap("返回舰队");});
-        Step("final state",()=>{Check(_tab==1 && _panel=="fleet" && !PassageOpen);Game.Validate();});
+        Step("end the sea inspection",()=>
+        {
+            Check(_tab==1 && _panel=="fleet" && !PassageOpen);Game.Validate();
+            Check(Send("new 1936 GER",false).Ok);Close();Press(Key.F2);
+        });
+        Step("inspect party support",()=>{Check(NationOpen);Tap("议会派");});
+        Step("launch a political campaign",()=>Tap("争取支持    ·    22 政治点"));
+        Step("jump to laws",()=>
+        {
+            Check(S.Timers.ContainsKey("canvass/"+Side.Tag) && _partyIndex==0);
+            Tap("后备人力");
+        });
+        Step("read service restrictions",()=>{Check(_tab==2);Tap("全民动员");});
+        Step("preview service law",()=>
+        {
+            Check(_hits.Any(h=>h.Label=="签署全民动员" && h.Left==null));Tap("战时征召");
+        });
+        Step("sign the selected law",()=>{Check(Side.Conscription==2 && _billLevel==3);Tap("签署战时征召");});
+        Step("wait for recruits",()=>
+        {
+            Check(Side.DraftBalance>0 && Side.Conscription==3 && Send("step 35",false).Ok);Close();
+        });
+        Step("mobilization and cabinet reports",()=>
+        {
+            Check(Side.Reporting>0 && Side.DraftBalance<Side.DraftBatch);Tap("内阁");
+        });
+        Step("inspect a monthly series",()=>{Check(_tab==3);Tap("燃料");});
+        Step("final state",()=>{Check(_ledgerMeasure==3 && _panel=="nation");Game.Validate();});
     }
 }
 

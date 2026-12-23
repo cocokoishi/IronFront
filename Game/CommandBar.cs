@@ -44,7 +44,7 @@ public partial class IronFront
         Indicator(110,80,0,$"{p.Power:0}","政治点","用于法律、国家任务与外交",()=>TogglePanel("nation"));
         Indicator(190,82,13,$"{p.Stability:0}%","稳定度","关系到生产与社会秩序",()=>TogglePanel("nation"),p.Stability>=50?Green:Red);
         Indicator(272,82,14,$"{p.Support:0}%","战争支持","影响动员、指挥点恢复与抵抗意志",()=>TogglePanel("nation"),p.Support>=50?Bone:Red);
-        Indicator(354,111,15,K(p.Reserves),"后备人力",$"现役 {p.Fielded:N0} 人，共 {p.Divisions} 师\n训练中 {p.Recruits.Sum(t=>t.Count)} 师",()=>TogglePanel("military"));
+        Indicator(354,111,15,K(p.Reserves),"后备人力",$"现役 {p.Fielded:N0} 人，共 {p.Divisions} 师\n训练中 {p.Recruits.Sum(t=>t.Count)} 师，待报到 {Math.Max(0,p.DraftBalance):N0} 人\n点击查看征召进度与法案",()=>ToggleDesk("nation",2));
         Indicator(465,125,4,$"{p.Factories}/{p.Mills}/{p.Yards:0}","民用 / 军工 / 船坞",$"可用民用产能 {Game.CivilCapacity(p):0.0}",()=>TogglePanel("industry"));
         Indicator(590,106,16,K(p.Fuel),"燃料",$"本土生产减消耗 {p.OilFlow:+0.0;-0.0;0} / 日\n另计贸易与援助",()=>ToggleDesk("industry",1),p.Fuel<Math.Max(200,p.Consumption*18)?Red:Bone);
         Indicator(696,86,17,$"{p.Supply*100:0}%","陆军补给","含随军储备的全军补给率。点击追查运输线路和拥堵",()=>{if(_panel=="supply")Panel("");else OpenSupplies();},p.Supply>.7?Green:Red);

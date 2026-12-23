@@ -18,6 +18,7 @@ public partial class IronFront
     {
         if(_panel is "battle" or "forecast"){BattlePanel();return;}
         if(_panel=="army"){OrdersPanel();return;}
+        if(NationOpen){NationalBoard();return;}
         if(FactoryOpen){ProductionBoard();return;}
         if(ArmyOpen){ArmyBoard();return;}
         if(ForeignOpen){ForeignBoard();return;}
@@ -123,7 +124,7 @@ public partial class IronFront
         LabelAt(Left+138,295,c.Government+"  /  "+(c.Bloc==""?"未结盟":c.Bloc),17,Paper,257,_zh,outline:3);
         KeyValue(374,"政府所在地",Map[c.GovernmentAt].Name);
         KeyValue(408,"人口",K(c.Population));
-        KeyValue(442,"国土控制",Game.Lands(c.Tag).Count+" 个地区");
+        KeyValue(442,"国土控制",Game.Lands(c.Tag).Count+" 个地块");
         KeyValue(476,"现行学说",c.Doctrine);
         KeyValue(510,"稳定度 / 战争支持",$"{c.Stability:0}%   /   {c.Support:0}%",Green);
         KeyValue(544,"战时疲劳",$"{c.Fatigue:0.0}%");
@@ -140,29 +141,6 @@ public partial class IronFront
         Button(Left,760,Pane,49,c.Focus!=""?"查看国家任务":"制定国家任务",()=>{_tab=1;_page=0;},active:true,glyph:"policy");
         Button(Left,820,Pane,41,"查看世界排名与战争",()=>Modal("world"),glyph:"globe");
     }
-    private void LawPanel()
-    {
-        var c=Side;
-        void Law(int y,bool draft)
-        {
-            var labels=draft?Simulation.DraftNames:Simulation.EconomyNames;
-            int current=draft?c.Conscription:c.Economy;
-            Section(Left,y,Pane,draft?"兵役制度":"经济动员",draft?"SERVICE":"ECONOMY");
-            for(int i=0;i<labels.Length;i++)
-            {
-                int level=i;int top=y+38+i*39;
-                bool legal=level==current;
-                float cost=35+Math.Abs(level-current)*15;
-                LabelAt(Left+4,top+4,labels[i],16,legal?Gold:White,150,legal?_bold:_zh);
-                var text=draft?$"{Simulation.DraftRates[i]*100:0.#}% 人口":$"军工 ×{.61+i*.17:0.00}";
-                LabelAt(Left+158,top+6,text,14,Muted,137);
-                Button(End-103,top,103,32,legal?"现行":cost+" 点",legal?null:()=>RunFor($"law {(draft?"draft":"economy")} {level}"),"调整幅度越大，政治点消耗越高",legal,size:15);
-            }
-        }
-        Law(239,true);Law(530,false);
-        Para(Left,789,Pane,"深度动员会降低稳定度并挤占民用劳力。战时经济需要至少 65% 战争支持或已参战。",15,Muted,3,6);
-    }
-
     private void ProgramsPane(bool focus)
     {
         var c=Side;

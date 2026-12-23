@@ -175,6 +175,7 @@ public partial class IronFront : Control
         _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
         _showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
         _batches=1;_recruit="infantry";_deskView=null;
+        _billLevel=_partyIndex=-1;_levy=true;_ledgerMeasure=0;
         _fileKey=default;_photo=null;_studyPath=false;_countrySet=0;
         _tripStamp=default;_beforeConvoys=0;_tripUnit=0;_trip=null;_course=null;
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
@@ -202,6 +203,11 @@ public partial class IronFront : Control
             if(_panel=="army" && Side.Armies.Count>0){_army=Side.Armies[0].Id;_team.Add(_army);}
             _tab=int.Parse(Opt("tab",_tab.ToString()));
             if(_panel=="build" && _tab==2)FrameYards(0);
+            if(_panel=="nation" && _tab==2 && Has("bill"))
+            {
+                _levy=!Has("economy");
+                _billLevel=Math.Clamp(int.Parse(Opt("bill","0")),0,_levy?5:4);
+            }
             if(ForeignOpen && Has("approach"))
             {
                 ForeignBook();

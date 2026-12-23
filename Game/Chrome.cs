@@ -132,6 +132,33 @@ public partial class IronFront
     private void Cap(float x,float y,string text,Color? col=null,int size=14,float width=0)
         =>LabelAt(x,y,text,size,col??Brass,width,_mono);
     private void Small(float x,float y,string s,Color? c=null,float w=0)=>LabelAt(x,y,s,15,c??Muted,w);
+    // Keep dates, percentages and number groups together at a Chinese
+    // line break. A single long token may still span two lines.
+    private static int WordBoundary(string source,int length)
+    {
+        static bool Numeric(char c)=>char.IsAsciiDigit(c) || c is '-' or '.' or ',' or '+' or '%';
+        if(length<2 || length>=source.Length)return length;
+        int n=length;
+        if(char.IsLowSurrogate(source[n]))n--;
+        if(n>1 && "，。；、！？）”%：」】".Contains(source[n]))n--;
+        if(n>1 && "《「（【“".Contains(source[n-1]))n--;
+        if(n<=1)return length;
+        if(Numeric(source[n]) && Numeric(source[n-1]) || "万人艘座辆点师天个架年".Contains(source[n]) &&
+            char.IsAsciiDigit(source[n-1]))
+        {
+            int start=n;
+            while(start>0 && Numeric(source[start-1]))start--;
+            if(start>0 && start>=length/3)return start;
+        }
+        if(char.IsAsciiLetter(source[n]) && char.IsAsciiLetter(source[n-1]))
+        {
+            int start=n;
+            while(start>0 && char.IsAsciiLetter(source[start-1]))start--;
+            if(start>0 && start>=length/2)return start;
+        }
+        return n;
+    }
+
     private float Para(float x,float y,float width,string source,int fs,Color color,int lines=5,int extra=7,Font? font=null)
     {
         var f=font??_zh;
@@ -144,7 +171,7 @@ public partial class IronFront
                 int n=Math.Min(remain.Length,(int)(width/fs)+2);
                 while(n<remain.Length && n<200 && Measure(f,fs,remain[..(n+1)])<width)n++;
                 while(n>1 && Measure(f,fs,remain[..n])>width)n--;
-                if(n>1 && n<remain.Length && "，。；、！？）”%".Contains(remain[n]))n--;
+                n=WordBoundary(remain,n);
                 string text=count==lines-1 && n<remain.Length?remain[..Math.Max(1,n-1)]+"…":remain[..n];
                 LabelAt(x,y,text,fs,color,width,f);
                 y+=fs+extra;

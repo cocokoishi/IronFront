@@ -286,7 +286,7 @@ public partial class IronFront
             {
                 _modalPage=Math.Max(0,_modalPage+(up?-1:1));RequestRedraw();
             }
-            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(ArmyOpen || ForeignOpen?821:_panel=="build"?693:_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
+            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(ArmyOpen || ForeignOpen || NationOpen?821:_panel=="build"?693:_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
             {
                 _page=Math.Max(0,_page+(up?-1:1));RequestRedraw();
             }
