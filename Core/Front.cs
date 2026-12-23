@@ -136,8 +136,9 @@ public sealed partial class Simulation
         foreach(var t in fronts)
         {
             var edges=t.Edges(c.Tag);
-            if(edges.Count==0)continue;
             var other=t.War.Other(c.Tag);
+            if(SupportCoast(c,C(other),edges))continue;
+            if(edges.Count==0)continue;
             Distribute(c,C(other),edges,c.Armies.Where(a=>a.Order=="auto" && !Posted(a,D) && a.Theatre==other),false);
         }
     }

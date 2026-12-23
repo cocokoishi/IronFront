@@ -86,6 +86,7 @@ public sealed partial class Simulation
         var cells=edges.Select(e=>e.From).Distinct().ToArray();
         var used=new Dictionary<int,int>();
         var waiting=new List<Army>();
+        Reception? berths=null;
         // Keep a fresh garrison in each position first. After a relief
         // column arrives the tired unit can be rotated out on the next pass.
         foreach(var u in units.OrderByDescending(x=>x.Org*x.Strength*(.5+.5*x.Supply)))
@@ -184,6 +185,12 @@ public sealed partial class Simulation
             {
                 var path=Route(side,army.At,pick);
                 if(path.Count==0){estimate.Add(army.At,army);continue;}
+                if(!Connected(army.At,pick) && !(berths??=new Reception(this,side)).Approve(army,path))
+                {
+                    // A full wharf must not stop a valid overland redeployment.
+                    if(Distance(army.At,pick)>3700 || (path=Route(side,army.At,pick,false,false)).Count==0)
+                    {estimate.Add(army.At,army);continue;}
+                }
                 army.Route=path;
             }
             estimate.Add(pick,army);

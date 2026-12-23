@@ -43,6 +43,7 @@ public sealed partial class Simulation
     private bool KeepPost(Country c,Army u)
     {
         if(u.Post==0)return false;
+        if(u.Duty=="expedition" && !InTransit(u)){CancelPost(u);return false;}
         bool pending=u.At==u.Post || u.Route.LastOrDefault()==u.Post;
         if(u.Order=="auto" && c.Hostile(u.Theatre) && Friendly(c,u.Post) && pending && u.Until>=D)
             return true;
@@ -51,6 +52,7 @@ public sealed partial class Simulation
     }
     private bool PostUnit(Country c,Army a,string enemy,int tile,string duty,int days)
     {
+        if(a.Afloat)return false;
         if(a.At!=tile && a.Route.LastOrDefault()!=tile)
         {
             if(a.To!=0)return false;

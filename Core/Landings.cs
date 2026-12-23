@@ -133,7 +133,7 @@ public sealed partial class Simulation
             bool serious=enemy.Def.GreatPower;
             double air=ReadyPlanes(side)/Math.Max(1,ReadyPlanes(enemy)+500);
             if(!side.Has("landing") && serious && air<1.55)continue;
-            bool valid=p.From>0 && p.To>0 && Controller(p.To)==enemy && Controller(p.From)==side &&
+            bool valid=p.From>0 && p.To>0 && Controller(p.To)==enemy && HostileBase(side,enemy,p.From) &&
                 R(p.To).Port>0 && R(p.From).Port>0 && SailingKm(side,p.From,p.To)<=AmphibiousRange(side);
             if(!valid || p.Review<=D && p.Unit==0)
             {
@@ -170,7 +170,7 @@ public sealed partial class Simulation
                     .OrderByDescending(u=>UnitWeight(u)*(u.Type=="marines"?2:1)/(1+Distance(u.At,p.From)/2500)))
                 {
                     var path=Route(side,candidate.At,p.From);
-                    if(candidate.At!=p.From && path.Count==0)continue;
+                    if(candidate.At!=p.From && (path.Count==0 || !HasLift(side,candidate,path)))continue;
                     unit=candidate;unit.Route=path;unit.Post=p.From;unit.Duty="landing";
                     unit.Front=p.From;unit.Until=D+240;p.Unit=unit.Id;break;
                 }
@@ -182,6 +182,7 @@ public sealed partial class Simulation
                 unit.Route=Route(side,unit.At,p.From);
                 if(unit.Route.Count==0){p.Status="集结道路受阻";p.Unit=0;CancelPost(unit);continue;}
             }
+            if(unit.Afloat){p.Status="运往前进基地";continue;}
             var control=SeaControl(side,p.From,p.To);
             string blocked=LandingCheck(side,unit,p.From,p.To,control.control);
             if(blocked!="")
@@ -199,7 +200,9 @@ public sealed partial class Simulation
 
     private bool SelectBeach(Country side,Country enemy,InvasionLanding plan)
     {
-        var ports=Harbors(side).Where(i=>R(i).Port>0).ToArray();
+        var ports=Harbors(side).Concat(CoBelligerents(side,enemy)
+            .Where(t=>t.SeaAccess>=.3).SelectMany(Harbors)).Where(i=>R(i).Port>0 && !Pinned(i) &&
+                (Controller(i)==side || D-R(i).LastChange>14)).ToArray();
         double best=double.NegativeInfinity;
         int port=0,target=0;
         foreach(int dest in Harbors(enemy))
@@ -228,6 +231,7 @@ public sealed partial class Simulation
             plan.Preparation*=.72;plan.Unit=0;
         }
         plan.To=target;plan.From=port;plan.Review=D+98;
+        if(target==0)plan.Status="没有航程内的安全出发港与目标";
         return target>0;
     }
 }

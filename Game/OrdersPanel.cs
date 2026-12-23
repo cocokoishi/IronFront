@@ -104,6 +104,8 @@ public partial class IronFront
     }
     private static string UnitTask(Army a)
     {
+        if(a.Convoy is {} sea)return "海运 · "+Oceans.Waters[sea.Zone].Name;
+        if(a.Order=="auto" && a.Duty=="expedition")return "增援盟军战线";
         if(a.Order=="auto" && a.Duty=="recover")return "轮换休整";
         if(a.Order=="auto" && a.Duty=="reserve")return "二线待命";
         if(a.Order=="auto" && a.Duty=="guard")return "守卫要地";

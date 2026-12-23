@@ -164,16 +164,12 @@ public sealed partial class Simulation
             v.Lost+=sunk;
             double losses=a.Men*fraction*.57;
             v.Casualties+=losses;
-            c.Losses+=losses;
             a.Strength*=1-fraction*.57;
             a.Rifles*=1-fraction*.38;
             a.MotorPool*=1-fraction*.59;
             a.ArmorFleet*=1-fraction*.61;
             a.Org=Limit(a.Org-fraction*1.45,.04,1);
-            if(Conflict(c.Tag,foe.Tag) is {} war)
-            {
-                if(war.A==c.Tag)war.LossA+=losses;else war.LossB+=losses;
-            }
+            if(Conflict(c.Tag,foe.Tag) is {} war)BookLoss(war,c,losses);
         }
         if(a.Arrive>D)return;
         if(Pinned(port))

@@ -14,6 +14,50 @@ internal static class ShippingTest
         c.Convoys=400;c.Yards=0;
         return s;
     }
+    private static Simulation WesternTheatre(string partner)
+    {
+        var s=new Simulation(227);
+        foreach(var c in s.Active)c.Auto=false;
+        var source=s.C("USA");var allies=s.C(partner);var enemy=s.C("GER");
+        source.Auto=true;source.Fuel=78000;source.Ships=410;source.Convoys=750;
+        enemy.Ships=0;
+        source.Technologies.Add("landing");
+        if(!s.Allies(source,allies))s.Ally(source,allies,true);
+        s.Declare(enemy,allies,true);
+        if(!source.Hostile(enemy.Tag))s.Declare(source,enemy,true);
+        foreach(var army in source.Armies)
+        {
+            s.MoveNow(source,army,Find("纽约"));
+            Simulation.ResetOrder(army);
+        }
+        return s;
+    }
+    private static void Staff(Action<bool,string> check)
+    {
+        var west=WesternTheatre("FRA");var usa=west.C("USA");
+        int home=usa.Divisions;
+        west.Advance(12);
+        var outbound=west.TroopPassages(usa).ToArray();
+        check(outbound.Length>0 && outbound.All(r=>west.Controller(r.To).Tag=="FRA" && usa.Armies.Any(a=>a.Id==r.Id && a.Theatre=="GER")),
+            "An autonomous overseas ally sails toward an accessible common front");
+        var resume=Simulation.Deserialize(west.Serialize());
+        west.Advance(84);resume.Advance(84);
+        check(west.Serialize()==resume.Serialize(),"Coalition assignments, common piers and landings replay exactly");
+        int abroad=usa.Armies.Where(a=>a.Afloat || Map[a.At].Tag!="USA").Sum(a=>a.Divisions);
+        check(abroad>0 && abroad<=Math.Ceiling(usa.Divisions*.72) &&
+            usa.Armies.Any(a=>!a.Afloat && Map[a.At].Tag=="FRA" && a.Supply>.27) &&
+            usa.Armies.Where(a=>!a.Afloat && Map[a.At].Tag=="USA").Sum(a=>a.Divisions)>=home*.2,
+            "The expedition both lands on the continent and leaves a home reserve");
+        var navy=WesternTheatre("ENG");var america=navy.C("USA");var enemy=navy.C("GER");
+        navy.Advance(12);
+        var plan=navy.Conflict(america.Tag,enemy.Tag)!.Crossing(america.Tag);
+        check(plan.To>0 && navy.Controller(plan.From)!=america && navy.Allies(america,navy.Controller(plan.From)) &&
+            navy.Controller(plan.From).Hostile(enemy.Tag) &&
+            navy.SailingKm(america,plan.From,plan.To)<=Simulation.AmphibiousRange(america),
+            "Without a joint front an overseas ally may stage a landing from a co-belligerent port");
+        west.Validate();navy.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
         int ny=Find("纽约"),liverpool=Find("利物浦"),dover=Find("多佛");
@@ -97,5 +141,6 @@ internal static class ShippingTest
         check(helpers.At==actor.Capital && !helpers.Afloat && helpers.Order=="hold",
             "Recall disembarks and completes the inland segment without repatriation");
         joint.Validate();
+        Staff(check);
     }
 }
