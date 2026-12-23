@@ -38,6 +38,24 @@ public sealed partial class Simulation
         var weights=new Dictionary<string,double>();
         var assigned=new Dictionary<string,double>();
         var axes=new Dictionary<string,int>();
+        // Several expeditionary forces can share the very same host line.
+        // They increase the threat along that line. They do not give the
+        // defender a path to attack a distant overseas homeland.
+        var visiting=new Dictionary<string,int>();
+        var hosted=new HashSet<string>();
+        foreach(var front in fronts)
+        {
+            var visitor=C(front.War.Other(c.Tag));
+            foreach(var u in visitor.Armies)
+            {
+                if(u.Afloat)continue;
+                var host=_holder[u.At];
+                if(host==visitor || !c.Hostile(host.Tag) || !Allies(host,visitor) || !Contact(c,host))continue;
+                if(!Map[u.At].Adjacent.Any(n=>_holder[n]==c))continue;
+                visiting[host.Tag]=visiting.GetValueOrDefault(host.Tag)+u.Divisions;
+                hosted.Add(visitor.Tag);
+            }
+        }
         bool crisis=false;
         double force=c.Divisions;
         foreach(var theatre in fronts)
@@ -46,7 +64,9 @@ public sealed partial class Simulation
             var enemy=C(w.Other(c.Tag));
             var edges=theatre.Edges(c.Tag);
             bool home=edges.Any(e=>Map[e.From].Tag==c.Tag && !IsOverseas(c,e.From));
-            double exposure=theatre.Land?1:.018;
+            bool delegated=edges.Count==0 && hosted.Contains(enemy.Tag);
+            bool ground=theatre.Land && !delegated;
+            double exposure=ground?1:.018;
             int center=edges.Count==0?0:edges.MinBy(e=>Distance(c.Capital,e.From)).From;
             axes[enemy.Tag]=center;
             if(center>0)
@@ -67,15 +87,15 @@ public sealed partial class Simulation
             if(!theatre.Land && c.Ships>10 && c.Convoys>16 && c.Yards>0 && c.Ships>enemy.Ships*1.1)exposure=.18;
             if(c.Priority>0 && R(c.Priority).Control==enemy.Tag)exposure*=2.8;
             if(c.AirTarget>0 && R(c.AirTarget).Control==enemy.Tag)exposure*=1.22;
-            if(w.A==c.Tag && theatre.Land && w.Start+100>D)exposure*=1.45;
-            if(!theatre.Land && all.Any(t=>t.Land && t.War.Involves(c.Tag)))exposure*=.17;
+            if(w.A==c.Tag && ground && w.Start+100>D)exposure*=1.45;
+            if(!ground && fronts.Any(t=>t.Edges(c.Tag).Count>0))exposure*=.17;
             // A new beachhead cannot immediately receive every opposing
             // division. Keep a mobile reserve against further landings.
             double lift=BeachCapacity(enemy,theatre.Edges(enemy.Tag));
-            double reachable=Math.Min(enemy.Divisions,4+lift*1.65);
+            double reachable=Math.Min(enemy.Divisions,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
             // A small front can tie down enough troops to contain it, but
             // it cannot consume the entire army when a second front opens.
-            if(edges.Count>0)reachable=Math.Min(reachable,12+edges.Count*3.0);
+            if(edges.Count>0)reachable=Math.Min(reachable,12+edges.Count*3.0+Math.Min(3*edges.Count,visiting.GetValueOrDefault(enemy.Tag)));
             weights[enemy.Tag]=Math.Max(.001,exposure*Math.Pow(2+Math.Min(400,reachable),.74)*(home?1.06:1));
             assigned[enemy.Tag]=0;
         }
@@ -164,7 +184,11 @@ public sealed partial class Simulation
         double operational=0;int groups=0;
         foreach(var a in c.Armies)
         {
-            if(a.Afloat || a.Theatre!=opponent.Tag)continue;
+            if(a.Afloat)continue;
+            // The other formation can be defending its host's border while
+            // officially posted against the host. Count it at the place of
+            // contact, without assigning it across the ocean.
+            if(a.Theatre!=opponent.Tag && (edges.Count==0 || !edges.Any(e=>e.From==a.At && _holder[e.To]!=opponent)))continue;
             double distance=edges.Count==0?0:edges.Min(e=>Distance(a.At,e.From));
             double local=edges.Count==0?1:Limit(1-distance/4400,.34,1);
             operational+=FieldWeight(c,a)*local;

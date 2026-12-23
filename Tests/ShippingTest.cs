@@ -34,6 +34,16 @@ internal static class ShippingTest
     }
     private static void Staff(Action<bool,string> check)
     {
+        var faced=WesternTheatre("FRA");
+        var garrison=faced.C("GER");var visitors=faced.C("USA");
+        garrison.Auto=true;garrison.Posture="hold";visitors.Auto=false;faced.S.InvasionAI=false;
+        int gate=Origins["FRA"].First(i=>Map[i].Adjacent.Any(j=>faced.Controller(j)==garrison));
+        foreach(var u in visitors.Armies)faced.MoveNow(visitors,u,gate);
+        foreach(var army in garrison.Armies){army.Theatre="USA";army.Order="auto";}
+        faced.Advance(12);
+        int stranded=garrison.Armies.Where(u=>u.Theatre=="USA" && u.Order=="auto").Sum(u=>u.Divisions);
+        check(faced.Controller(gate).Tag=="FRA" && stranded==0 && garrison.Armies.Any(u=>u.Theatre=="FRA" && u.Front>0),
+            $"Visiting armies at a host border draw a screen at the host front, with {stranded} divisions chasing an inaccessible axis");
         var west=WesternTheatre("FRA");var usa=west.C("USA");
         int home=usa.Divisions;
         west.Advance(12);
