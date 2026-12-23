@@ -9,7 +9,7 @@ public partial class IronFront
         ("先做三件事",[
             "开局暂停。先选一项国家任务，再把科研席位排满，最后在本土开工。顶栏下方的金色提醒可以直达相应面板。",
             "点左上国旗查看内阁。政治点用于修改征兵法、动员经济和展开外交。民用工厂负责建设与进口，军工厂按比例生产。",
-            "空格开始或暂停，数字 1 至 5 改变速度，句号单步一天。重大电讯和内阁议题出现时，时钟暂时停止。观察员可连续推演。",
+            "空格开始或暂停，数字 1 至 5 改变速度，句号单步一天。按 U 看战区态势，左右箭头切换战争。手动进攻首日默认暂停，可在设置关闭。",
             "战争的胜负取决于本土关键地区、抵抗意志和军队存续。点击右侧战事横幅查看全局。主战结束后仍可继续。"]),
         ("地图与视角",[
             "左键选择或框选，Shift 加选，Ctrl 单选。中键或 Alt + 左键拖动地图，WASD 平移，滚轮缩放。",
@@ -95,10 +95,11 @@ public partial class IronFront
             int y=267+78*i;
             bool over=HitArea(Rect(258,y,1084,70),w.Reason,()=>
             {
+                if(w.Active){OpenWarBriefing(w);return;}
                 Close();
-                int at=S.Battles.FirstOrDefault(e=>e.War==w.Id)?.To??Game.C(w.B).Capital;
+                int at=S.BattleReports.LastOrDefault(e=>e.War==w.Id)?.To??Game.C(w.B).Capital;
                 if(at>0){CenterOn(at);Select(at);}
-            },"定位战场");
+            },w.Active?"打开战区态势   U":"定位最近交战地块");
             Bevel(258,y,1084,70,over?Steel:Ink,Steel);
             Flag(w.A,274,y+18,53,33);Flag(w.B,335,y+18,53,33);
             LabelAt(407,y+7,Name(w.A)+"  —  "+Name(w.B),18,White,318,_bold);

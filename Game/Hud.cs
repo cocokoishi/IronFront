@@ -94,7 +94,7 @@ public partial class IronFront
         if(Game.Fighting.Any())
         {
             var current=Game.Fighting.FirstOrDefault(f=>f.Involves(Side.Tag))??Game.Fighting.Last();
-            bool hot=HitArea(Rect(x,y,w,34),"战争总览",()=>Modal("world"),"世界战事、损失与实力对比");
+            bool hot=HitArea(Rect(x,y,w,34),"战争总览",()=>OpenWarBriefing(current),"打开战区态势   U\n右键总览世界战事、损失与实力对比",()=>{_yearIndex=0;Modal("world");});
             Casting(x,y,w,34,hot?Bronze:new Color("39322b"));
             Badge(5,x+19,y+16,24,hot);
             LabelAt(x+38,y+5,Name(current.A)+"  —  "+Name(current.B),14,Bone,181,_bold);

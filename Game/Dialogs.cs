@@ -75,6 +75,7 @@ public partial class IronFront
             case "pause":PauseView();break;
             case "end":SummaryView();break;
             case "world":WorldView();break;
+            case "war":WarReport();break;
             case "exit":
                 Window(554,290,492,273,"离开 IronFront","EXIT");
                 Para(588,389,418,_resume?"要退出游戏吗？尚未保存的进度将会丢失。":"要退出游戏吗？",18,Paper,2);

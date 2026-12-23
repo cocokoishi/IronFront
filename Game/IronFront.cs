@@ -94,6 +94,11 @@ public partial class IronFront : Control
             else StartGame(Has("observe")?"":_pickedTag);
         }
         if(Has("overlay"))Modal(Opt("overlay"));
+        if(Has("war") && HasMap)
+        {
+            var tags=Opt("war").ToUpperInvariant().Split(':');
+            OpenWarBriefing(tags.Length==2?Game.Conflict(tags[0],tags[1]):null);
+        }
         GD.Print($"IronFront · {Game.Active.Count()} polities · {Map.Length-1} regions · {RenderingServer.GetVideoAdapterName()}");
         RequestRedraw();
     }

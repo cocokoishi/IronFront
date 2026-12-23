@@ -437,6 +437,17 @@ public partial class IronFront
             Check(_panel=="army" && _team.SetEquals([64]),"Contact inspection lost the previous selection");
             Press(Key.Escape);RequestRedraw();
         });
+        Step("open war room",()=>Press(Key.U));
+        Step("active theatre map",()=>
+        {
+            Check(_modal=="war" && _mappedWar?.Involves("EHB")==true && _contactAreas.Contains(Find("通县")));
+            Tap("战区战报 通县");
+        });
+        Step("war room contact drilldown",()=>
+        {
+            Check(_modal=="" && _panel=="battle" && CurrentContact?.To==Find("通县"));
+            Press(Key.Escape);
+        });
         Step("battle ticker",()=>Tap("交战 通县"));
         Step("assault panel",()=>
         {

@@ -127,6 +127,7 @@ public partial class IronFront
             if(_modal!="")
             {
                 if(_modal=="programs")TreeKey(key.Keycode);
+                if(_modal=="war" && key.Keycode is Key.Left or Key.Right)ChangeTheatre(key.Keycode==Key.Left?-1:1);
                 if(key.Keycode is Key.Space or Key.Enter && _modal=="article")Back();
                 if(key.Keycode is Key.Left or Key.Right && _modal=="article")TurnEdition(key.Keycode==Key.Left?-1:1);
                 return;
@@ -180,6 +181,7 @@ public partial class IronFront
                 case Key.H:if(Unit!=null)GroupOrder("hold");break;
                 case Key.K:if(_panel=="battle")LeaveContact();else BattleView();break;
                 case Key.M:_showMini=!_showMini;break;
+                case Key.U:OpenWarBriefing();break;
                 case Key.J:if(_panel=="command")Panel("");else OpenStaff();break;
                 case Key.T:ToggleDesk("industry",1);break;
                 case Key.V:TogglePanel("fleet");break;
