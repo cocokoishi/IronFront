@@ -29,7 +29,7 @@ public partial class IronFront
     private readonly List<Hit> _chartHits=[];
     private const int ChartWidth=2048,ChartHeight=1152;
     private static readonly Vector2 ChartMargin=new(224,126);
-    private bool UseChart=>Buffered && _paused && !Has("direct-chart");
+    private bool UseChart=>Buffered && _paused && !_map.Perspective && !Has("direct-chart");
 
     private void CreateCanvas()
     {

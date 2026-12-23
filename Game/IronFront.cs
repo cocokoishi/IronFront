@@ -399,6 +399,7 @@ public partial class IronFront : Control
             _regionRevision=S.Revision;_renderDay=S.Day;_lastRefresh=_now;
             _map.Recolor(Game);
         }
+        _map.MotionSampling(Recording || Has("capture") || Has("fixed-raster"));
         bool dirty=_map.Dirty;
         if(dirty)
         {
@@ -507,7 +508,7 @@ public partial class IronFront : Control
             }
             if(_frame==130)
             {
-                GD.Print($"Bench stationary {40000/_timer.Elapsed.TotalMilliseconds:0.0} fps");
+                GD.Print($"Bench stationary {40000/_timer.Elapsed.TotalMilliseconds:0.0} fps · {_map.View.Size}");
                 Shutdown();
             }
         }

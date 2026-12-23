@@ -6,6 +6,8 @@ uniform sampler2D atlas : filter_linear, repeat_disable;
 uniform sampler2D frontiers : filter_nearest, repeat_disable;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform sampler2D ink : filter_nearest, repeat_disable;
+uniform sampler2D farmland : filter_linear_mipmap, repeat_enable;
+uniform bool in_motion=false;
 uniform float magnification = 1.0;
 uniform float selected = -1.0;
 uniform float season = 0.0;
@@ -17,6 +19,26 @@ vec4 plane(float area,int page) {
     return texelFetch(ink,ivec2(cell%1024,cell/1024+page*32),0);
 }
 vec4 lookup(float area) { return plane(area,0); }
+// A near border is shared by two controllers, even where the nearest
+// tactical edge changes in the middle of a cell. Give all four corners
+// the *same* reference side before interpolation to avoid a jagged seam.
+float border_sample(ivec2 at,float controller) {
+    at=clamp(at,ivec2(0),ivec2(map_size)-1);
+    vec4 cell=round(texelFetch(atlas,at,0)*255.);
+    vec4 nearby=round(texelFetch(frontiers,at,0)*255.);
+    float own=lookup(cell.x+256.*cell.y).a;
+    float one=lookup(nearby.r+256.*nearby.g).a;
+    float two=lookup(nearby.b+256.*nearby.a).a;
+    float d=one!=own ? abs(cell.b-128.)/16. : (two!=own ? cell.a/32. : 7.75);
+    return (own==controller?1.:-1.)*min(2.75,d);
+}
+float border_line(vec2 pixel,float controller) {
+    ivec2 p=ivec2(floor(pixel-.5));
+    vec2 t=fract(pixel-.5);
+    float a=mix(border_sample(p,controller),border_sample(p+ivec2(1,0),controller),t.x);
+    float b=mix(border_sample(p+ivec2(0,1),controller),border_sample(p+ivec2(1,1),controller),t.x);
+    return abs(mix(a,b,t.y));
+}
 float speckle(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a,a.yzx + 33.33);
@@ -35,7 +57,7 @@ void fragment(){
     vec2 contour=texture(atlas,UV).ba*255.;
     float center_d=abs(region.b-128.)/16.;
     vec2 d=vec2(abs(contour.x-128.)/16.,contour.y/32.);
-    if(center_d>.72 && d.x<center_d-.71)d.x=center_d;
+    d.x=max(d.x,center_d-.57);
     float zoom=clamp(magnification,.38,3.45);
     float fine=smoothstep(.4,1.6,magnification);
     vec3 result;
@@ -43,8 +65,15 @@ void fragment(){
         float depth=clamp((local.r-.34)*1.42,.0,1.);
         float shelf=local.g*local.g;
         vec3 sea=mix(vec3(.054,.134,.282),vec3(.086,.219,.431),depth);
-        result=sea*(1.-.21*shelf-.24*shelf*shelf);
+        float approach=smoothstep(1.6,6.,magnification);
+        sea=mix(sea,vec3(.115,.30,.385),approach*(.33+.5*shelf));
+        result=sea*(1.-.2*shelf-.19*shelf*shelf);
         result+=noise*.009;
+        if(approach>.01){
+            float foam=smoothstep(.7,1.,shelf)*(1.-smoothstep(1.4,3.2,d.x));
+            float ripples=sin(pixel.x*3.+pixel.y*17.+noise*1.2)*.006;
+            result+=vec3(.55,.91,1.)*approach*(.14*foam+ripples);
+        }
         vec2 zone_tex=texture(sea_zones,UV).rg;
         float edge=zone_tex.g*12.;
         float border=1.-smoothstep(.05,1.30,edge*min(zoom,1.8));
@@ -56,7 +85,9 @@ void fragment(){
         }else{
             result*=1.-.33*border;
         }
-        float shore=1.-smoothstep(.0,1.6,d.x*zoom);
+        float coastline=d.x;
+        if(!in_motion && magnification>3.45 && center_d<1.5)coastline=border_line(pixel,0.);
+        float shore=1.-smoothstep(.0,1.6,coastline*zoom);
         result=mix(result,vec3(.034,.045,.103),shore);
     }else{
         vec4 paint=lookup(id);
@@ -64,29 +95,54 @@ void fragment(){
         float shade=(local.r-.502)*1.27+(COLOR.r-.5)*.5;
         float aridity=local.g;
         float cold=smoothstep(43.,68.,abs(84.-pixel.y/32.))*.20+smoothstep(.3,.97,COLOR.g)*.38;
-        float closeup=smoothstep(2.,6.5,magnification);
+        float closeup=smoothstep(2.28,8.4,magnification);
+        bool landscape=map_style==0 || map_style==1;
+        float detail_level=map_style==1?smoothstep(.52,3.4,magnification):closeup;
+        float grain=0.;
+        vec3 land=mix(vec3(.30,.395,.276),vec3(.538,.55,.381),smoothstep(.05,.64,aridity));
+        land=mix(land,vec3(.765,.61,.41),smoothstep(.56,.94,aridity));
+        float stone=smoothstep(.13,.45,COLOR.g);
+        if(landscape && detail_level>.001){
+            // Mirrored textures and a rotated, lower-frequency second scale
+            // keep the patchwork continuous across mesh and political seams.
+            vec2 parcel=pixel*vec2(.0074,.00625);
+            vec2 cut=1.-abs(fract(parcel*.5)*2.-1.);
+            vec3 crop=texture(farmland,cut).rgb;
+            vec2 alternate=mat2(vec2(.32,-.51),vec2(.51,.32))*parcel;
+            vec2 fold=1.-abs(fract(alternate*.5)*2.-1.);
+            vec3 brush=in_motion?crop: texture(farmland,fold).rgb;
+            float arid=smoothstep(.55,.78,aridity);
+            float soil=(1.-arid)*(1.-stone);
+            float scrub=dot(brush,vec3(.35,.5,.15))-.396;
+            grain=(dot(crop,vec3(.36,.53,.11))-.422)*.65+scrub*.53;
+            land=mix(land,crop*vec3(1.,1.13,1.17),soil*.58);
+            vec3 forest=vec3(.20,.303,.214)+brush*.27;
+            land=mix(land,forest,(1.-smoothstep(-.09,.03,scrub))*.68*(1.-arid));
+            land+=grain*.245;
+        }
+        land=mix(land,vec3(.506,.473,.402)+grain*.54,stone);
+        land=mix(land,vec3(.876,.867,.802),smoothstep(.53,.91,COLOR.g));
+        float sunlight=clamp(shade,-.37,.44);
+        float frost=smoothstep(.1,.61,cold)*season;
         if(map_style==1){
-            vec3 land=mix(vec3(.265,.357,.264),vec3(.553,.554,.37),smoothstep(.05,.68,aridity));
-            land=mix(land,vec3(.745,.594,.39),smoothstep(.61,.99,aridity));
-            land=mix(land,vec3(.60,.55,.48),smoothstep(.16,.53,COLOR.g));
-            land=mix(land,vec3(.90,.89,.82),smoothstep(.52,.91,COLOR.g));
-            result=mix(land,paint.rgb,.05);
-            result=mix(result,vec3(.825,.858,.839),cold*season);
-            result*=1.+clamp(shade,-.51,.43);
-            result+=noise*.039+(aridity-.44)*.023;
-            if(local.r<.09)result=mix(result,vec3(.17,.32,.39),.82);
+            result=mix(land,paint.rgb,.045);
+            result=mix(result,vec3(.818,.846,.831)+grain*.3,frost*.86);
+            result*=1.+sunlight*.9;
+            result+=noise*.031;
         }else{
-            // Keep the national field readable at strategic scale. Raking
-            // light and winter cover emerge on approach to the 3D surface.
-            float relief=map_style==0?.145+.54*closeup:.30+.40*closeup;
-            result=mix(paint.rgb,vec3(.89,.915,.968),cold*season*(.10+.5*closeup));
-            result*=1.+clamp(shade,-.50,.48)*relief;
-            result+=noise*.018+(aridity-.48)*.014;
-            if(detail.a>.6){
-                float stripe=smoothstep(.38,.49,abs(fract((pixel.x+pixel.y)*.120)-.5));
-                result=mix(result,detail.rgb,.08+stripe*.25);
+            float relief=map_style==0?.19+.64*closeup:.28+.43*closeup;
+            vec3 local_ink=paint.rgb;
+            if(map_style==0){
+                local_ink=mix(paint.rgb,land,.57*closeup);
+                local_ink+=grain*.18*closeup;
             }
-            if(local.r<.09)result=mix(result,vec3(.13,.25,.47),.48*closeup);
+            result=mix(local_ink,vec3(.85,.883,.903)+grain*.21,frost*(.073+.45*closeup));
+            result*=1.+sunlight*relief;
+            result+=noise*.019+(aridity-.48)*.012;
+            if(detail.a>.6){
+                float stripe=smoothstep(.31,.47,abs(fract((pixel.x+pixel.y)*.115)-.5));
+                result=mix(result,detail.rgb,.065+stripe*.21);
+            }
         }
         if(id==selected)result=mix(result,vec3(1.,.80,.36),.33);
         if(d.x<7.3){
@@ -97,6 +153,8 @@ void fragment(){
             bool first=lookup(near_id.x).a!=paint.a;
             bool second=lookup(near_id.y).a!=paint.a;
             float national=first?d.x:(second?d.y:20.);
+            float texel=first?center_d:(second?region.a/32.:20.);
+            if(!in_motion && magnification>3.45 && texel<2.75)national=border_line(pixel,paint.a);
             float edge=first?near_id.x:near_id.y;
             bool ocean=edge<.5;
             // There are three independent scales of information: the
@@ -106,19 +164,23 @@ void fragment(){
             if(map_style==3 || map_style==5)amount=max(amount,.67);
             vec4 current=plane(id,2);
             vec4 adjacent=plane(near_id.x,2);
-            float field=1.-smoothstep(.07,1.06,d.x*zoom);
+            float field=1.-smoothstep(.06,1.06,d.x*mix(zoom,magnification,closeup*.41));
             float subregion=any(notEqual(current.ba,adjacent.ba))?.19:0.;
             float weight=any(notEqual(current.rg,adjacent.rg))?.51*fine:max(amount*.39,subregion*fine);
             result=mix(result,vec3(.026,.030,.089),field*weight);
-            float thickness=clamp(1.35+zoom*1.72,1.6,6.1);
+            float thickness=clamp(1.15+zoom*1.35,1.48,4.9);
             if(map_style!=0)thickness*=.76;
-            float line=national*zoom;
+            float line=national*mix(zoom,magnification,closeup*.58);
             float rim=1.-smoothstep(thickness-.52,thickness+.72,line);
             float stain=1.-smoothstep(thickness,thickness+1.4,line);
             float core=1.-smoothstep(.12*thickness,.12*thickness+1.26,line);
             vec3 dark=vec3(.033,.040,.104);
             result=mix(result,dark,.09*stain+.33*rim);
-            result=mix(result,dark,(ocean?.64:.86)*core);
+            result=mix(result,dark,(ocean?.55:.84)*core);
+            if(map_style==0 && !ocean && closeup>0.) {
+                float inner=1.-smoothstep(.16,1.25,abs(line-thickness*.63));
+                result=mix(result,paint.rgb,.45*inner*closeup);
+            }
             float marked=selected==id?d.x:(near_id.x==selected?d.x:(near_id.y==selected?d.y:20.));
             result=mix(result,vec3(1.,.84,.45),1.-smoothstep(.35,2.15,marked*zoom));
         }

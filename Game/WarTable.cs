@@ -16,6 +16,7 @@ public sealed class WarTable
     public readonly Camera3D Camera;
     public readonly Node3D Board;
     private readonly ShaderMaterial _terrain;
+    private readonly Watercourses _rivers=new();
     private readonly byte[] _ids,_height;
     private readonly ImageTexture _palette;
     private readonly ImageTexture _waters;
@@ -37,7 +38,9 @@ public sealed class WarTable
     private int _capturedSelection;
     private bool _repaint;
     private Vector2 _panDirection;
-    private const float Apron=1.28f;
+    // Perspective must be reprojected on every movement. No extra pixels
+    // outside the frame are needed there, preserving the full near-view detail.
+    private float Apron=>Perspective?1f:1.28f;
     // Parallel camera motion is an exact translation for an orthographic lens.
     // Keep extra terrain around the viewport and only re-render when it runs out.
     public Rect2 Source
@@ -61,7 +64,7 @@ public sealed class WarTable
             Zoom/_capturedZoom>1.22f || Zoom/_capturedZoom<.83f;
     }
     public void Invalidate(){Dirty=_repaint=true;}
-    private const int Cell=512;
+    private static int Span(int stride)=>Math.Min(512,stride*64);
     private const int HeightW=4097;
     public Vector2 Center=new(4370,1114);
     public float Zoom=1.44f,Tilt=59;
@@ -71,6 +74,22 @@ public sealed class WarTable
     public int VisibleTiles=>_visible.Count;
     public int DrawCount {get;private set;}
     public int Quality;
+    private int _stableCalls;
+    private bool _movingRaster;
+    private Vector2I StillSize=>Quality switch {0=>new Vector2I(1184,666),1=>new Vector2I(1600,900),_=>new Vector2I(2048,1152)};
+    public void MotionSampling(bool preserve)
+    {
+        if(!Software || preserve)return;
+        bool movement=Dirty && (_capturedCenter!=Center || _capturedZoom!=Zoom || _capturedYaw!=Yaw || _capturedTilt!=Tilt);
+        if(movement)_stableCalls=0;
+        else if(_stableCalls<5)_stableCalls++;
+        bool useSmall=Perspective && _capturedZoom>0 && (_movingRaster?_stableCalls<3:movement);
+        if(useSmall==_movingRaster)return;
+        _movingRaster=useSmall;
+        View.Size=useSmall?Quality switch {0=>new Vector2I(656,369),1=>new Vector2I(832,468),_=>new Vector2I(1184,666)}:StillSize;
+        _terrain.SetShaderParameter("in_motion",useSmall);
+        Invalidate();
+    }
     public Texture2D Texture=>View.GetTexture();
     private static byte[] Bytes(string name,int length)
     {
@@ -85,6 +104,20 @@ public sealed class WarTable
     {
         using var raw=Image.CreateFromData(w,h,false,Image.Format.Rg8,bytes);
         return ImageTexture.CreateFromImage(raw);
+    }
+
+    // Original survey data encodes a vector-water marker as relief value
+    // 3. Suppress that code before linear sampling to avoid dark block edges.
+    private static ImageTexture SurveySurface()
+    {
+        var data=Bytes("Surface",Width*Height*2);
+        for(int i=2;i<data.Length-2;i+=2)
+        {
+            if(data[i]!=3)continue;
+            int previous=data[i-2],next=data[i+2];
+            data[i]=(byte)(next==3 || next>175?Math.Clamp(previous,98,146):Math.Clamp((previous+next)/2,84,170));
+        }
+        return DataTexture(Width,Height,data);
     }
 
     private const int PaletteWidth=1024,PaletteRows=32,SeaStart=32640;
@@ -143,7 +176,8 @@ public sealed class WarTable
         _terrain=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/Terrain.gdshader")};
         var boundaries=Bytes("Boundaries",Width*Height*4);
         _terrain.SetShaderParameter("atlas",AtlasTexture(_ids,boundaries));
-        _terrain.SetShaderParameter("surface_data",DataTexture(Width,Height,Bytes("Surface",Width*Height*2)));
+        _terrain.SetShaderParameter("surface_data",SurveySurface());
+        _terrain.SetShaderParameter("farmland",GD.Load<Texture2D>("res://Assets/Art/Acreage.png"));
         // Two 16-bit neighbors per texel. No territory geometry is baked
         // into the political colors.
         using var edges=Image.CreateFromData(Width,Height,false,Image.Format.Rgba8,boundaries);
@@ -157,7 +191,8 @@ public sealed class WarTable
     public void SetQuality(int level)
     {
         Quality=Math.Clamp(level,0,2);
-        View.Size=Quality switch {0=>new Vector2I(1184,666),1=>new Vector2I(1600,900),_=>new Vector2I(2048,1152)};
+        _movingRaster=false;_terrain.SetShaderParameter("in_motion",false);
+        View.Size=StillSize;
         Orient();Invalidate();
     }
     private Vector2 Relative(Vector2 screen,float height)
@@ -418,7 +453,8 @@ public sealed class WarTable
 
     private MeshInstance3D Tile(int tx,int ty,int stride)
     {
-        int count=Cell/stride, width=count+1;
+        int cell=Span(stride);
+        int count=cell/stride, width=count+1;
         int n=width*width;
         var vertices=new Vector3[n];
         var uv=new Vector2[n];
@@ -429,7 +465,7 @@ public sealed class WarTable
         for(int x=0;x<=count;x++)
         {
             int i=z*width+x;
-            int wx=x*stride+Cell*tx,wy=z*stride+Cell*ty;
+            int wx=x*stride+cell*tx,wy=z*stride+cell*ty;
             float h=Elevation(wx,wy);
             float slope=(Elevation(wx+stride,wy+stride)-Elevation(wx-stride,wy-stride))*.54f/stride;
             vertices[i]=new Vector3(wx,h,wy);
@@ -439,7 +475,7 @@ public sealed class WarTable
             indices[k++]=i;indices[k++]=i+1;indices[k++]=i+width;
             indices[k++]=i+1;indices[k++]=i+width+1;indices[k++]=i+width;
         }
-        var arrays=new Godot.Collections.Array();
+        using var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex]=vertices;
         arrays[(int)Mesh.ArrayType.TexUV]=uv;
@@ -450,6 +486,7 @@ public sealed class WarTable
         var piece=new MeshInstance3D{Mesh=mesh,MaterialOverride=_terrain,
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,Name=$"Tile_{tx}_{ty}_{stride}"};
         Board.AddChild(piece);
+        _rivers.AddRivers(this,piece,tx,ty,stride);
         return piece;
     }
 
@@ -470,13 +507,15 @@ public sealed class WarTable
         _capturedYaw=Yaw;_capturedPerspective=Perspective;
         _capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
         _terrain.SetShaderParameter("magnification",Zoom);
+        _rivers.Update(Zoom,Mode);
         _terrain.SetShaderParameter("selected",(float)Selected);
         int stride=Stride;
-        var footprint=Coverage(Apron).Grow(66);
-        int tx0=Math.Max(0,(int)Math.Floor((_capturedCenter.X+footprint.Position.X)/Cell));
-        int tx1=Math.Min(15,(int)Math.Floor((_capturedCenter.X+footprint.End.X)/Cell));
-        int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y+footprint.Position.Y)/Cell));
-        int ty1=Math.Min(8,(int)Math.Floor((_capturedCenter.Y+footprint.End.Y)/Cell));
+        int cell=Span(stride);
+        var footprint=Coverage(Apron).Grow(Perspective?32:66);
+        int tx0=Math.Max(0,(int)Math.Floor((_capturedCenter.X+footprint.Position.X)/cell));
+        int tx1=Math.Min(Width/cell-1,(int)Math.Floor((_capturedCenter.X+footprint.End.X)/cell));
+        int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y+footprint.Position.Y)/cell));
+        int ty1=Math.Min(Height/cell-1,(int)Math.Floor((_capturedCenter.Y+footprint.End.Y)/cell));
         foreach(var key in _visible)
         {
             var (x,y,d)=key;
