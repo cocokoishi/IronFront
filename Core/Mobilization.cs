@@ -36,7 +36,7 @@ public sealed partial class Simulation
     {
         double admin=(.49+.0037*stability+.0023*c.Support)*(.62+.38*c.IndustryHealth);
         double districts=Limit(1-c.VictoryLoss*.84,.22,1);
-        double staffing=admin*districts*(c.Has("service")?1.18:1)*(c.Has("staff")?1.09:1);
+        double staffing=admin*districts;
         return Math.Max(8,Math.Floor(c.Population*(c.AtWar?.000215:.000136)*staffing));
     }
 

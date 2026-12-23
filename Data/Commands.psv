@@ -34,7 +34,7 @@
 地图|path 起点 终点|按通行权、道路、港口计算路线|path 上海 南京|route
 内政|agenda|列出内阁待决事项和期限|agenda|decisions
 内政|decide 编号 a/b|选择处理内阁议题的方案|decide 1 a|decision
-内政|focus [编号或 cancel]|查看、立项或取消国家任务|focus works|national_focus
+内政|cabinet|根据当前兵力、原料、航运与民生找出难题和实际可行的选项|cabinet|
 内政|tech|列出研究状态和科技编号|tech|technologies
 内政|research [编号或 all]|安排研究项目，all 直接解锁全部科技|research logistics|
 内政|mobilization [TAG]|查看后备、在训、待报到、超额服役和三十天人力估计|mobilization GER|muster mobilisation
@@ -60,7 +60,7 @@
 贸易|trade TAG 原料 数量|使用民用产能换取每日进口|trade ROM oil 3|buy
 贸易|aid TAG 物资 数量|安排持续的装备或燃料援助|aid CHI guns 50|lendlease
 贸易|deals|查询条约和物资交付记录|deals|agreements
-内政|roadmap research/focus [preview/add/first/remove/clear] [项目]|查看、预览、追加、优先或移除长期目标，自动排入前置项目|roadmap research add jets|programqueue
+内政|roadmap research [preview/add/first/remove/clear] [项目]|查看、预览、追加、优先或移除科研目标，自动排入所需技术|roadmap research add jets|programqueue
 内政|refuges [TAG]|列出可选战时驻地、行程、车队位置和设备接收地|refuges CHI|seats
 内政|evacuate [地块]|战争时花费 20 政治点向后方转移政府和部分设备|evacuate 重庆|relocate
 外交|coordinate 共同对手|协调中央与地方防务，在外部入侵时加入统一战线|coordinate JAP|unitedfront
@@ -152,7 +152,7 @@
 沙盒|setowner TAG 地块|改变单一地块的归属和控制权|setowner CHI 通县|
 沙盒|whitepeace TAG [TAG]|强制签署停战，可指定两个交战方|whitepeace ITA ETH|wp
 沙盒|allowdiplo [on/off]|放宽外交请求和战争理由限制|allowdiplo on|ad nocb yesman
-沙盒|instantconstruction [on/off]|加速本国建设、训练、科研与国家任务|instantconstruction on|ic
+沙盒|instantconstruction [on/off]|加速本国建设、训练与科研|instantconstruction on|ic
 沙盒|fow [on/off]|切换军事情报限制|fow off|fog
 沙盒|godmode [on/off]|切换玩家陆上交战伤亡豁免，off 同时清除快速模式|godmode off|god
 物资|add_equipment 数量 物资|增加指定库存，支持枪、坦克、卡车、飞机、舰艇等|ae 500 infantry_equipment_1|ae
@@ -167,7 +167,7 @@
 研判|brief [TAG]|综合兵力、军备瓶颈、待办、接壤方与威胁|brief CHI|briefing
 研判|actions [分类]|依据当前局势给出可执行指令、用途与理由|actions|suggest recommendations
 研判|preview 命令 参数...|在隔离的同一战局副本上试算一条命令|preview move 1 马格德堡|dryrun
-研判|rununtil 条件 [天数]|推演至内阁决策、战斗、开战、停战、科研或国家任务完成|rununtil decision 90|autoplay
+研判|rununtil 条件 [天数]|推演至内阁决策、战斗、开战、停战、科研完成|rununtil decision 90|autoplay
 研判|forecast 军号 地块|预览通行路线、里程、抵达和补给风险|forecast 1 马格德堡|eta
 研判|fronts [TAG]|列出活跃陆地前线、接触长度和损失|fronts ITA|
 研判|odds 军号列表 地块|按当前地形和实际兵力试算局部战斗，显示火力份额和投入宽度|odds 1 但泽|estimate
@@ -245,9 +245,6 @@
 政局|giveguarantee 保证国 受保障国|直接建立有效的独立保证|giveguarantee ENG POL|
 沙盒|instanttraining [on/off]|加速玩家的训练队列|instanttraining on|it
 沙盒|research_on_icon_click [on/off]|在窗口点选或命令选择科技时立即掌握|research_on_icon_click on|roic
-沙盒|focus.autocomplete [on/off]|立即完成所选国家任务|focus.autocomplete on|fa focusautocomplete
-沙盒|focus.nochecks [on/off]|忽略国家任务前置条件|focus.nochecks on|fnc focus.ignoreprerequisites
-沙盒|complete_focus [编号]|完成当前任务或指定一项未完成的任务|complete_focus works|finish_focus
 沙盒|unlock 科技编号|直接解锁指定科技并终止其研究队列|unlock synthetic|unlock_tech
 沙盒|ai_invasion [on/off]|切换 AI 主动登陆|ai_invasion off|
 沙盒|forced_ai TAG [on/off]|单独设置指定国家的决策权|forced_ai GER on|country_ai

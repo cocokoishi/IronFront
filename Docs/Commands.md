@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 269 条共享命令和 194 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 266 条共享命令和 188 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -62,7 +62,7 @@
 | --- | --- | --- | --- |
 | `agenda` | 列出内阁待决事项和期限 | `agenda` | `decisions` |
 | `decide 编号 a/b` | 选择处理内阁议题的方案 | `decide 1 a` | `decision` |
-| `focus [编号或 cancel]` | 查看、立项或取消国家任务 | `focus works` | `national_focus` |
+| `cabinet` | 根据当前兵力、原料、航运与民生找出难题和实际可行的选项 | `cabinet` |  |
 | `tech` | 列出研究状态和科技编号 | `tech` | `technologies` |
 | `research [编号或 all]` | 安排研究项目，all 直接解锁全部科技 | `research logistics` |  |
 | `mobilization [TAG]` | 查看后备、在训、待报到、超额服役和三十天人力估计 | `mobilization GER` | `muster`  `mobilisation` |
@@ -83,7 +83,7 @@
 | `prioritize 序号` | 将施工队列中的项目移到队首 | `prioritize 2` |  |
 | `train 编制 [师数] [地块]` | 扣留人力和装备，开训新部队 | `train infantry 1 南京` | `recruit` |
 | `occupation [local/standard/guard]` | 查询或调整后方占领政策 | `occupation guard` |  |
-| `roadmap research/focus [preview/add/first/remove/clear] [项目]` | 查看、预览、追加、优先或移除长期目标，自动排入前置项目 | `roadmap research add jets` | `programqueue` |
+| `roadmap research [preview/add/first/remove/clear] [项目]` | 查看、预览、追加、优先或移除科研目标，自动排入所需技术 | `roadmap research add jets` | `programqueue` |
 | `refuges [TAG]` | 列出可选战时驻地、行程、车队位置和设备接收地 | `refuges CHI` | `seats` |
 | `evacuate [地块]` | 战争时花费 20 政治点向后方转移政府和部分设备 | `evacuate 重庆` | `relocate` |
 
@@ -215,14 +215,11 @@
 | `setowner TAG 地块` | 改变单一地块的归属和控制权 | `setowner CHI 通县` |  |
 | `whitepeace TAG [TAG]` | 强制签署停战，可指定两个交战方 | `whitepeace ITA ETH` | `wp` |
 | `allowdiplo [on/off]` | 放宽外交请求和战争理由限制 | `allowdiplo on` | `ad`  `nocb`  `yesman` |
-| `instantconstruction [on/off]` | 加速本国建设、训练、科研与国家任务 | `instantconstruction on` | `ic` |
+| `instantconstruction [on/off]` | 加速本国建设、训练与科研 | `instantconstruction on` | `ic` |
 | `fow [on/off]` | 切换军事情报限制 | `fow off` | `fog` |
 | `godmode [on/off]` | 切换玩家陆上交战伤亡豁免，off 同时清除快速模式 | `godmode off` | `god` |
 | `instanttraining [on/off]` | 加速玩家的训练队列 | `instanttraining on` | `it` |
 | `research_on_icon_click [on/off]` | 在窗口点选或命令选择科技时立即掌握 | `research_on_icon_click on` | `roic` |
-| `focus.autocomplete [on/off]` | 立即完成所选国家任务 | `focus.autocomplete on` | `fa`  `focusautocomplete` |
-| `focus.nochecks [on/off]` | 忽略国家任务前置条件 | `focus.nochecks on` | `fnc`  `focus.ignoreprerequisites` |
-| `complete_focus [编号]` | 完成当前任务或指定一项未完成的任务 | `complete_focus works` | `finish_focus` |
 | `unlock 科技编号` | 直接解锁指定科技并终止其研究队列 | `unlock synthetic` | `unlock_tech` |
 | `ai_invasion [on/off]` | 切换 AI 主动登陆 | `ai_invasion off` |  |
 | `forced_ai TAG [on/off]` | 单独设置指定国家的决策权 | `forced_ai GER on` | `country_ai` |
@@ -263,7 +260,7 @@
 | `brief [TAG]` | 综合兵力、军备瓶颈、待办、接壤方与威胁 | `brief CHI` | `briefing` |
 | `actions [分类]` | 依据当前局势给出可执行指令、用途与理由 | `actions` | `suggest`  `recommendations` |
 | `preview 命令 参数...` | 在隔离的同一战局副本上试算一条命令 | `preview move 1 马格德堡` | `dryrun` |
-| `rununtil 条件 [天数]` | 推演至内阁决策、战斗、开战、停战、科研或国家任务完成 | `rununtil decision 90` | `autoplay` |
+| `rununtil 条件 [天数]` | 推演至内阁决策、战斗、开战、停战、科研完成 | `rununtil decision 90` | `autoplay` |
 | `forecast 军号 地块` | 预览通行路线、里程、抵达和补给风险 | `forecast 1 马格德堡` | `eta` |
 | `fronts [TAG]` | 列出活跃陆地前线、接触长度和损失 | `fronts ITA` |  |
 | `odds 军号列表 地块` | 按当前地形和实际兵力试算局部战斗，显示火力份额和投入宽度 | `odds 1 但泽` | `estimate` |

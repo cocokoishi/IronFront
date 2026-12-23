@@ -25,7 +25,7 @@ public sealed partial class Army
 
 public sealed record OrdnanceReport(string Tag,bool Automatic,int Share,int Suggested,double Stock,
     double Daily,double Sent,double Used,double Average,double Carried,double FullDay,int Short,int Total,
-    double Output,double ExpectedSteel,double Rate,double Balance,int Horizon)
+    double Output,double ExpectedSteel,int ProposedShare,double Balance,int Horizon)
 {
     [JsonIgnore] public string Summary=>$"{Tag}   军工占比 {Share}%   建议 {Suggested}%   中央库存 {Stock:N1} 份\n"+
         $"过去一天入库 {Daily:N1}    发往部队 {Sent:N1}    实际开火 {Used:N1}\n"+
@@ -49,7 +49,7 @@ public sealed partial class Simulation
     }
 
     private static double ShellRate(Country side,double rate,int share,double steel)=>
-        rate*share*.01*(.24+.76*steel)*(side.Has("standard")?2.75:2.4);
+        rate*share*.01*(.24+.76*steel)*(side.Has("tooling")?2.75:2.4);
 
     // The same procurement officer is available to a human and the AI.
     // Keep a rolling reserve for new attacks. Do not build the stockpile
@@ -109,6 +109,9 @@ public sealed partial class Simulation
     {
         var o=c.Ordnance;
         o.Tempo=.916*o.Tempo+.084*o.Expended;
+        if(c.AtWar && o.Issued+.01<o.Requested*.65 && (c.Tag==S.Player || c.Def.GreatPower) &&
+            Mark("ammunition/"+c.Tag,90))
+            Report("shell_gap",c.Tag,note:$"各部队昨日申请 {o.Requested:N1} 份，实际发出 {o.Issued:N1} 份。");
         if(o.Automatic && (D%35==0 || c.WarDays==1 || c.AtWar && D%7==0))
             o.Share=SuggestAmmo(c);
         o.Requested=o.Produced=o.Issued=o.Expended=0;

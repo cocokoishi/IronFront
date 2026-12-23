@@ -11,7 +11,7 @@ public sealed class GameState
     public ulong RandomState;
     public string Player = "";
     public bool GlobalAI=true,InstantBuild,FreeDiplomacy,IndustrialRush,Fog=true;
-    public bool FastTraining,FreeFocus,FastFocus,InstantResearch,ProtectGround,InvasionAI=true,DebugMap;
+    public bool FastTraining,InstantResearch,ProtectGround,InvasionAI=true,DebugMap;
     public Dictionary<int,List<string>> CoreOverrides=[];
     public double Tension = 7, Polarization = 18;
     public int WorldWarDay = -1, EndDay = -1, LastMajor = -1;
@@ -80,19 +80,24 @@ public sealed class Country
     public string Occupation="standard";
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",
         AirMission = "support", SeaMission = "escort", Posture = "balanced",
-        Focus = "", Aim = "", AidTarget = "";
+        Aim = "", AidTarget = "";
     public int AirTarget, SeaTarget, Priority, ResearchSlots = 1, Patrol=-1;
     public double[] FleetShare=[];
     public double MaritimeStress;
     public List<SeaApproach> Approaches=[];
-    public double FocusProgress, Planning, FocusSpeed = 1, AidQuantity;
+    public double Planning, AidQuantity;
     public int[] Production = [45,15,20,20];
     public double[] Tooling=[1,1,1,1];
     public int MerchantShare=50;
     public Dictionary<int,Haulage> Columns=[];
-    public List<string> Technologies = [], Policies = [], Decisions = [], Rivals = [];
+    public List<string> Technologies = [], Decisions = [], Rivals = [];
     public List<Study> Studies = [];
-    public List<string> ResearchTargets=[],NationalTargets=[];
+    public List<string> ResearchTargets=[];
+    // Read v0.0.2 ledgers during migration. Never emit the retired policy queue.
+    [JsonPropertyName("policies"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? PreviousProgrammes { get; set; }
+    [JsonPropertyName("focus"),JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? PreviousOrder { get; set; }
     public List<Build> Building = [];
     public List<Recruit> Recruits = [];
     public List<Army> Armies = [];
@@ -115,7 +120,7 @@ public sealed class Country
     [JsonIgnore] public bool AtWar => Rivals.Count>0;
     [JsonIgnore] public double DraftFraction => Simulation.DraftRates[Conscription];
     [JsonIgnore] public double TotalFactories => Factories + Mills + Yards;
-    public bool Has(string key) => Technologies.Contains(key) || Policies.Contains(key);
+    public bool Has(string key) => Technologies.Contains(key);
     public bool Hostile(string side) => Rivals.Contains(side);
     public double Opinion(string side) => Trust.GetValueOrDefault(side);
     public double Stock(string name) => name switch {

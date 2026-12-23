@@ -136,7 +136,7 @@ public sealed partial class Simulation
         "opinion"=>c.Support>68, "short"=>c.Supply<.7, "exhausted"=>c.Fatigue>23,
         "refugee"=>c.Displaced>5000,"shortoil"=>c.Consumption>5 && c.Fuel<c.Consumption*40,
         "blockade"=>c.SeaAccess<.72 && c.AtWar && c.Convoys>0,"recovery"=>c.PeaceDays>5 && c.FirstWar>=0,
-        "relief"=>c.Has("relief") || c.Has("medic"),"electronics"=>c.Has("radio"),
+        "relief"=>c.Has("medic"),"electronics"=>c.Has("radio"),
         "curfew"=>c.AtWar && c.Rivals.Any(t=>C(t).Aircraft>100),
         "reserve"=>c.Aircraft>=100 && ReadyPlanes(c)<c.Aircraft*.8,
         "highway"=>c.Trucks>800,"tanks"=>c.Tanks>600,"science"=>c.Technologies.Count>=4,

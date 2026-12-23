@@ -58,7 +58,9 @@ JSONL
 
 可以先读 `catalog` 获取语法，再用 `complete tag CH` 查询补全项。`actions` 提供按当前局势筛过的候选行动，各条建议以当前状态独立生成。做出一项消耗资源的选择后，请重新读取候选列表。
 
-`rununtil` 的条件有 `decision`、`event`、`battle`、`war`、`peace`、`tech`、`focus`、`end`。遇到需要玩家决定的议题、战败或主要战事结束时也会停下。读取 `data.stopped`，若有待决议题则通过 `agenda` 读取方案，用 `decide 编号 a` 或 `decide 编号 b` 提交。普通 `step` 则按给定天数连续推进，超时议题走默认选项。
+`cabinet` 返回按局势排序的建议。`command` 非空时可通过 `preview` 检查或作为普通命令执行。请签约后等待首次交付，再评估是否追加订货。`roadmap research` 只管理科研。旧的 `focus` 系列命令已退役。
+
+`rununtil` 的条件有 `decision`、`event`、`battle`、`war`、`peace`、`tech`、`end`。遇到需要玩家决定的议题、战败或主要战事结束时也会停下。读取 `data.stopped`，若有待决议题则通过 `agenda` 读取方案，用 `decide 编号 a` 或 `decide 编号 b` 提交。普通 `step` 则按给定天数连续推进，超时议题走默认选项。
 
 ```sh
 python3 Tools/agent.py --tag CHI --seed 1936 --months 24 --save /tmp/china.save.json

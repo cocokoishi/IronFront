@@ -274,11 +274,18 @@ public sealed partial class Simulation
             // retain manual base edits and all existing stocks.
             foreach(var side in s.Countries.Values)
             {
-                if(side.Policies.Contains("heavy"))side.BaseSteel=Math.Max(0,side.BaseSteel-12);
-                if(side.Policies.Contains("oilfields"))side.BaseOil=Math.Max(0,side.BaseOil-5);
-                if(side.Policies.Contains("investment"))side.BaseRubber=Math.Max(0,side.BaseRubber-6);
+                if(side.PreviousProgrammes?.Contains("heavy")==true)side.BaseSteel=Math.Max(0,side.BaseSteel-12);
+                if(side.PreviousProgrammes?.Contains("oilfields")==true)side.BaseOil=Math.Max(0,side.BaseOil-5);
+                if(side.PreviousProgrammes?.Contains("investment")==true)side.BaseRubber=Math.Max(0,side.BaseRubber-6);
             }
             s.LocalResources=true;
+        }
+        // Keep completed construction, manpower and inventories. The former
+        // national queue charged 10 points up front for the active order.
+        foreach(var side in s.Countries.Values)
+        {
+            if(!string.IsNullOrEmpty(side.PreviousOrder))side.Power=Math.Min(600,side.Power+10);
+            side.PreviousOrder=null;side.PreviousProgrammes=null;
         }
         // AZOV was appended to the chart. Existing patrol fractions keep
         // their original indices and the new district starts unassigned.

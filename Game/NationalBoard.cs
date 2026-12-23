@@ -28,7 +28,7 @@ public partial class IronFront
         switch(_tab)
         {
             case 0:Assembly(c);break;
-            case 1:NationalCalendar(c);break;
+            case 1:CouncilDetail(c);break;
             case 2:BillDetails(c);break;
             case 3:CabinetReports(c);break;
             case 4:DomesticFront(c);break;

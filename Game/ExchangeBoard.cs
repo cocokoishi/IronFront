@@ -129,7 +129,7 @@ public partial class IronFront
             var color=net>=-.001?Green:days<14?Red:Gold;
             bool hover=HitArea(Rect(476,y,325,161),"采购"+Simulation.Goods(item),()=>{
                 _goods=item;_page=0;_source="";_tab=1;_quantity=Math.Clamp((int)Math.Ceiling(-net),1,200);
-            },$"本地资源 {source.Fields:N2}   工厂产出 {source.Plants:N2}\n国家项目 {source.Projects:N2}   加工增产 {source.Processing:N2}\n进出口与援助按上日实际收发量计算。点击安排进口。");
+            },$"本地资源 {source.Fields:N2}   工厂产出 {source.Plants:N2}\n技术加工增产 {source.Processing:N2}\n进出口与援助按上日实际收发量计算。点击安排进口。");
             Bevel(476,y,325,161,hover?Steel:Gun,hover?Brass:Line);
             LabelAt(489,y+9,Simulation.Goods(item),18,Paper,77,_bold);
             Right(708,y+10,left,15,color,_zh,142);
@@ -139,7 +139,7 @@ public partial class IronFront
             Small(488,y+75,"需求 / 日结余",Muted,129);
             Right(787,y+74,$"{need:N1} / {net:+0.0;-0.0;0}",16,color,_bold,167);
             Meter(490,y+107,297,7,need>0?(source.Net+trade)/need:1,color);
-            Small(488,y+125,$"项目增产 {source.Projects:N1}    加工增产 {source.Processing:N1}",Muted,301);
+            Small(488,y+125,$"工厂产出 {source.Plants:N1}    加工增产 {source.Processing:N1}",Muted,301);
         }
         Small(478,748,"悬停查看产地与工厂分项，点击卡片采购。",Muted,324);
         Button(476,801,325,50,$"弹药库    {c.Ordnance.Stock:N1} 份",OpenAmmunition,glyph:"target");

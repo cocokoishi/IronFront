@@ -27,7 +27,7 @@ public sealed partial class Simulation
 
     public static double CrewIntake(Country c)
     {
-        double instruction=(c.Has("aviation")?1.22:1)*(.61+.47*c.Training);
+        double instruction=(.61+.47*c.Training);
         double funding=.018*c.Factories+.063*c.Mills+.034*c.AirStations;
         double demand=Limit((AirCapacity(c)*1.35-c.Crews)/Math.Max(60,funding*90));
         return demand*funding*instruction*(.56+.44*FuelReadiness(c));

@@ -41,7 +41,7 @@ public partial class IronFront
         Casting(0,-4,1601,49,new("1e2527"));
         HitArea(Rect(0,0,1600,44),"");
         Standard(p);
-        Indicator(110,80,0,$"{p.Power:0}","政治点","用于法律、国家任务与外交",()=>TogglePanel("nation"));
+        Indicator(110,80,0,$"{p.Power:0}","政治点","用于法律、国内政治与外交",()=>TogglePanel("nation"));
         Indicator(190,82,13,$"{p.Stability:0}%","稳定度","关系到生产与社会秩序",()=>TogglePanel("nation"),p.Stability>=50?Green:Red);
         Indicator(272,82,14,$"{p.Support:0}%","战争支持","影响动员、指挥点恢复与抵抗意志",()=>TogglePanel("nation"),p.Support>=50?Bone:Red);
         Indicator(354,111,15,K(p.Reserves),"后备人力",$"现役 {p.Fielded:N0} 人，共 {p.Divisions} 师\n训练中 {p.Recruits.Sum(t=>t.Count)} 师，待报到 {Math.Max(0,p.DraftBalance):N0} 人\n点击查看征召进度与法案",()=>ToggleDesk("nation",2));
@@ -67,7 +67,7 @@ public partial class IronFront
             }
             string explain=item.panel switch
             {
-                "nation"=>"法律、内阁议题、国家任务和政局",
+                "nation"=>"国内局势、法令、内阁议题与政党",
                 "research"=>"选择研究方向、查看前置技术和剩余天数",
                 "diplomacy"=>"改善关系、签约、准备战争理由与宣战",
                 "industry" when item.tab==1=>"进口资源、检查合同和航运",
@@ -151,7 +151,6 @@ public partial class IronFront
         }
         if(p.AtWar && !p.Decisions.Contains("delegate") && !p.Armies.Any(u=>u.Executing))Tag(5,"前线待命","目前自动防守，可委托作战或亲自指挥",()=>ToggleDesk("military",3),true);
         if(p.Fuel<Math.Max(100,p.Consumption*10))Tag(16,"燃料短缺","安排石油进口",()=>ToggleDesk("industry",1),true);
-        if(p.Focus=="" && p.Policies.Count<Simulation.Focuses.Count)Tag(21,"国家任务","选择内政或国防计划",()=>ToggleDesk("nation",1));
         int slots=p.ResearchSlots-p.Studies.Count;
         if(slots>0 && p.Technologies.Count<Simulation.Techs.Count)Tag(1,"空闲科研","研究席位尚未利用",()=>Panel("research"),count:slots);
         if(p.Building.Count==0)Tag(3,"工厂空闲","在本国领土安排建设",()=>Panel("build"));

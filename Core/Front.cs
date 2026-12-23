@@ -229,7 +229,7 @@ public sealed partial class Simulation
     }
     private double DefendFactor(Country b,int at)
     {
-        double fixedWorks=(b.Doctrine=="筑垒"?1.14:1)*(b.Has("defense")?1.12:1);
+        double fixedWorks=(b.Doctrine=="筑垒"?1.14:1);
         double guerrilla=b.Doctrine=="游击" && Map[at].Tag==b.Tag?1.21:1;
         double posture=b.Posture switch {"hold"=>1.09,"rapid"=>.95,_=>1};
         return fixedWorks*posture*guerrilla*(1+R(at).Entrenchment*.44);

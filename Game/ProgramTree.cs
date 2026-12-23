@@ -24,34 +24,27 @@ public partial class IronFront
         ["interceptor"]=new(1,1,21),["closeair"]=new(1,4,22),["bomber"]=new(1,7,23),
         ["jets"]=new(2,1,24),["sonar"]=new(0,1,25),["submarine"]=new(0,4,26),
         ["carrier"]=new(1,7,27),["landing"]=new(1,4,28),["shipyard"]=new(0,7,4),["escorts"]=new(1,1,29),
-        ["works"]=new(0,4,4),["electrify"]=new(1,1,3),["heavy"]=new(2,1,6),
-        ["reserve"]=new(1,6,34),["oilfields"]=new(2,5,5),["conservation"]=new(2,7,16),
-        ["arsenal"]=new(0,2,34),["standard"]=new(1,0,2),["armored"]=new(2,0,15),
-        ["airforce"]=new(1,2,20),["shipbuilding"]=new(1,4,29),["staff"]=new(0,7,35),
-        ["border"]=new(1,6,36),["depots"]=new(1,8,16),["rails"]=new(2,8,17),
-        ["aviation"]=new(2,2,21),["mobilize"]=new(2,4,1),
-        ["institute"]=new(0,1,31),["university"]=new(1,1,32),["housing"]=new(0,5,38),
-        ["health"]=new(1,4,10),["unity"]=new(1,6,33),["service"]=new(2,4,12),["defense"]=new(2,6,36),
-        ["contacts"]=new(0,4,37),["concert"]=new(1,2,30),["relief"]=new(2,2,39),["investment"]=new(1,6,38)
     };
     private static readonly Dictionary<string,string> Fields=new()
     {
         ["工业"]="生产设备与工业分散",["电子"]="通信、侦察与计算",["陆军"]="步兵、炮兵与救护",
         ["装甲"]="机动与装甲作战",["后勤"]="补给及环境适应",["空军"]="制空与对地支援",["海军"]="舰队与远洋行动",
-        ["经济"]="建设产能与保障原料",["军备"]="武装、军官与战备",["社会"]="教育、民生与动员",["外交"]="贸易与区域合作"
     };
     private Texture2D[] _technical=[];
-    private bool _focusTree;
     private string _treeBranch="",_project="";
     private bool _seeSchedule;
-    private Dictionary<string,ProgramSpec> Programs=>_focusTree?Simulation.Focuses:Simulation.Techs;
+    private static Dictionary<string,ProgramSpec> Programs=>Simulation.Techs;
     private static readonly string[] TechGroups=["工业","电子","陆军","装甲","后勤","空军","海军"];
-    private static readonly string[] PolicyGroups=["经济","军备","社会","外交"];
-    private string[] Branches=>_focusTree?PolicyGroups:TechGroups;
-    private string ProjectOrder=>"roadmap "+(_focusTree?"focus ":"research ");
+    private static string[] Branches=>TechGroups;
+    private const string ProjectOrder="roadmap research ";
     private void ProjectArt(string id,Rect2 card,bool locked=false)
     {
-        int index=Tiles[id].Art;
+        int index=Tiles.TryGetValue(id,out var tile)?tile.Art:id switch
+        {
+            "staff"=>35,"defense"=>36,"depots"=>16,"arsenal"=>34,"shipbuilding"=>29,"aviation"=>21,
+            "service"=>12,"border"=>36,"reserve"=>34,"relief"=>39,"contacts"=>37,"housing"=>38,
+            _=>4
+        };
         var atlas=_technical[index/20];
         float w=atlas.GetWidth()/5f,h=atlas.GetHeight()/4f;
         _pen.DrawTextureRectRegion(atlas,card,Rect(index%5*w+2,index%20/5*h+2,w-4,h-4),
@@ -65,42 +58,40 @@ public partial class IronFront
     private void Branch(string topic)
     {
         var matches=Programs.Values.Where(t=>t.Group==topic).ToArray();
-        var chosen=matches.FirstOrDefault(t=>Simulation.Working(Side,_focusTree,t.Id)) ??
+        var chosen=matches.FirstOrDefault(t=>Simulation.Working(Side,t.Id)) ??
             matches.FirstOrDefault(t=>t.Available(Side))??matches.FirstOrDefault(t=>!Side.Has(t.Id))??matches[0];
         InspectProject(chosen.Id);
     }
-    private void OpenTree(bool focus,string id="",bool schedule=false)
+    private void OpenTree(string id="",bool schedule=false)
     {
-        _focusTree=focus;
         var c=Side;
-        if(id=="")id=Simulation.Targets(c,focus).FirstOrDefault()??
-            (focus?c.Focus:c.Studies.FirstOrDefault()?.Id??"");
+        if(id=="")id=c.ResearchTargets.FirstOrDefault()??
+            c.Studies.FirstOrDefault()?.Id??"";
         if(Programs.ContainsKey(id))InspectProject(id);
-        else Branch(focus?"军备":"工业");
+        else Branch("工业");
         _seeSchedule=schedule;
         Modal("programs");
     }
-    private static string StateOf(Country c,ProgramSpec t,bool focus)
+    private static string StateOf(Country c,ProgramSpec t)
     {
         if(c.Has(t.Id))return "已完成";
-        if(Simulation.Working(c,focus,t.Id))return focus?"执行中":"研究中";
-        if(Simulation.Targets(c,focus).Contains(t.Id))return "已规划";
+        if(Simulation.Working(c,t.Id))return "研究中";
+        if(c.ResearchTargets.Contains(t.Id))return "已规划";
         if(t.Needs.Any(id=>!c.Has(id)))return "待解锁";
-        return focus?"可执行":"可研究";
+        return "可研究";
     }
 
     private void ProgramChart()
     {
-        bool focus=_focusTree;
         var c=Side;var lib=Programs;
         if(!lib.ContainsKey(_project))Branch(Branches[0]);
-        string summary=focus?$"政治点 {c.Power:0}    /    每项 10":$"科研席位 {c.Studies.Count} / {c.ResearchSlots}    ·    效率 {Simulation.ResearchSpeed(c):P0}";
-        Window(32,22,1536,856,focus?"国家任务树":"科技树");
+        string summary=$"科研席位 {c.Studies.Count} / {c.ResearchSlots}    ·    效率 {Simulation.ResearchSpeed(c):P0}";
+        Window(32,22,1536,856,"科技树");
         Flag(c.Tag,241,41,54,34);
         LabelAt(315,44,c.Name+"    /    "+summary,17,Paper,626,_bold);
-        Button(1035,39,234,40,_seeSchedule?"返回项目路线":"查看排期  ·  "+Simulation.Targets(c,focus).Count,
+        Button(1035,39,234,40,_seeSchedule?"返回项目路线":"查看排期  ·  "+c.ResearchTargets.Count,
             ()=>{_seeSchedule=!_seeSchedule;_modalPage=0;},"查看正在执行的项目和长期目标",_seeSchedule,"policy",16);
-        Button(1282,39,203,40,focus?"查看科技树":"国家任务树",()=>OpenTree(!focus),"切换规划内容",glyph:focus?"science":"flag",size:16);
+        Button(1282,39,203,40,"科研总览",()=>{Close();Panel("research");},"查看研究席位与可选课题",glyph:"science",size:16);
         string[] groups=Branches;
         float width=1494f/groups.Length;
         for(int k=0;k<groups.Length;k++)
@@ -108,12 +99,12 @@ public partial class IronFront
             string group=groups[k];
             int done=lib.Values.Count(p=>p.Group==group && c.Has(p.Id));
             int size=lib.Values.Count(p=>p.Group==group);
-            int active=lib.Values.Count(p=>p.Group==group && Simulation.Working(c,focus,p.Id));
+            int active=lib.Values.Count(p=>p.Group==group && Simulation.Working(c,p.Id));
             Button(55+k*width,105,width-6,48,$"{group}    {done} / {size}",()=>Branch(group),
                 Fields[group],!_seeSchedule && _treeBranch==group,size:18);
             if(active>0)Dot(55+(k+1)*width-25,129,4,Green);
         }
-        var jobs=Game.Schedule(c,focus);
+        var jobs=Game.Schedule(c);
         if(_seeSchedule)ProjectCalendar(jobs);
         else ProjectGraph(c,lib,jobs);
         ProjectInfo(c,lib[_project],jobs);
@@ -121,8 +112,7 @@ public partial class IronFront
 
     private void ProjectGraph(Country c,Dictionary<string,ProgramSpec> lib,List<ProgramJob> jobs)
     {
-        bool focus=_focusTree;
-        var path=Simulation.Requirements(c,focus,[_project]).Select(p=>p.Id).ToHashSet();
+        var path=Simulation.Requirements(c,[_project]).Select(p=>p.Id).ToHashSet();
         path.Add(_project);
         var members=lib.Values.Where(p=>p.Group==_treeBranch).ToList();
         var outline=new Color("394a4c");
@@ -160,10 +150,10 @@ public partial class IronFront
         {
             var loc=Spot(p.Id);
             float x=loc.X,y=loc.Y;
-            bool done=c.Has(p.Id),active=Simulation.Working(c,focus,p.Id);
+            bool done=c.Has(p.Id),active=Simulation.Working(c,p.Id);
             bool selected=_project==p.Id,queued=!active && jobs.Any(job=>job.Id==p.Id);
-            bool available=Game.AvailableProgram(c,p,focus);
-            string status=queued?"计划中":StateOf(c,p,focus);
+            bool available=Game.AvailableProgram(c,p);
+            string status=queued?"计划中":StateOf(c,p);
             bool hot=HitArea(Rect(x,y,cw,ch),p.Name,()=>InspectProject(p.Id),p.Name+"   ·   "+status+"\n"+p.Effect,
                 done || active || queued || Player==null?null:()=>{InspectProject(p.Id);RunFor(ProjectOrder+"add "+p.Id);});
             var accent=active?new Color("70c8c0"):done?Green:queued?PlanGold:available?Brass:Muted;
@@ -177,11 +167,11 @@ public partial class IronFront
             LabelAt(x+92,y+12,p.Name,18,done?PlanGreen:Paper,cw-103,_bold);
             LabelAt(x+92,y+48,status,15,accent,89,_zh);
             if(done)Icon("check",x+cw-22,y+56,20,Green);
-            else Right(x+cw-13,y+47,$"{(active?"余 ":"")}{Simulation.Remaining(c,focus,p)} 天",15,active?White:Muted,_mono,95);
-            if(active)Meter(x+92,y+73,cw-105,6,Simulation.Completion(c,focus,p),PlanGreen);
+            else Right(x+cw-13,y+47,$"{(active?"余 ":"")}{Simulation.Remaining(c,p)} 天",15,active?White:Muted,_mono,95);
+            if(active)Meter(x+92,y+73,cw-105,6,Simulation.Completion(c,p),PlanGreen);
         }
         Rule(73,792,1023);
-        string[] words=["已完成",focus?"可执行":"可研究",focus?"执行中":"研究中","计划中","待解锁"];
+        string[] words=["已完成","可研究","研究中","计划中","待解锁"];
         Color[] marks=[Green,Brass,new Color("70c8c0"),PlanGold,Muted];
         for(int i=0;i<words.Length;i++)
         {
@@ -194,18 +184,17 @@ public partial class IronFront
     private void ProjectInfo(Country c,ProgramSpec p,List<ProgramJob> scheduled)
     {
         const float x=1132,w=412,inner=x+17,span=w-34;
-        bool focus=_focusTree;
         Bevel(x,168,w,687,Gun,Line);
-        bool active=Simulation.Working(c,focus,p.Id),done=c.Has(p.Id);
-        var goals=Simulation.Targets(c,focus);
+        bool active=Simulation.Working(c,p.Id),done=c.Has(p.Id);
+        var goals=c.ResearchTargets;
         bool goal=goals.Contains(p.Id);
-        bool can=Game.AvailableProgram(c,p,focus);
-        string name=focus?"国家任务":"科研课题";
+        bool can=Game.AvailableProgram(c,p);
+        string name="科研课题";
         ProjectArt(p.Id,Rect(inner,187,101,101));
         _pen.DrawRect(Rect(inner-1,186,103,103),Bronze,false,1.5f);
         Small(inner+118,186,p.Group+"   /   "+name,Gold,245);
         LabelAt(inner+118,215,p.Name,22,Paper,253,_bold);
-        LabelAt(inner+118,258,StateOf(c,p,focus)+"   ·   基础 "+p.Days+" 天",16,done?Green:White,254);
+        LabelAt(inner+118,258,StateOf(c,p)+"   ·   基础 "+p.Days+" 天",16,done?Green:White,254);
         Rule(inner,305,span);
         Para(inner,320,span,p.Effect,18,White,3);
         Section(inner,412,span,"直接前置",p.Needs.Length==0?"可独立立项":$"{p.Needs.Count(c.Has)} / {p.Needs.Length}");
@@ -218,14 +207,13 @@ public partial class IronFront
         }
         if(p.Needs.Length==0)Small(inner,462,"本项目没有前置要求。",Muted,span);
         var plan=scheduled.FirstOrDefault(job=>job.Id==p.Id);
-        var trial=plan==null && !done?Game.Schedule(c,focus,p.Id).FirstOrDefault(item=>item.Id==p.Id):plan;
+        var trial=plan==null && !done?Game.Schedule(c,p.Id).FirstOrDefault(item=>item.Id==p.Id):plan;
         string estimate=done?"已应用":trial==null?"—":Format(trial.Finish);
         Section(inner,555,span,plan!=null?"预计完成":"若现在规划，预计完成",estimate);
-        string chain=done?"效果已经生效。":active?$"进度 {Simulation.Completion(c,focus,p):P0}   ·   尚需 {Simulation.Remaining(c,focus,p)} 天":
-            $"尚需 {Simulation.Requirements(c,focus,[p.Id]).Count} 项工作   ·   按当前速度估算";
+        string chain=done?"效果已经生效。":active?$"进度 {Simulation.Completion(c,p):P0}   ·   尚需 {Simulation.Remaining(c,p)} 天":
+            $"尚需 {Simulation.Requirements(c,[p.Id]).Count} 项工作   ·   按当前速度估算";
         Small(inner,594,chain,Muted,span);
-        if(active)Meter(inner,625,span,8,Simulation.Completion(c,focus,p),PlanGreen);
-        else if(focus && !done)Small(inner,622,"每项开工时花费 10 政治点。余额不足将等待。",Gold,span);
+        if(active)Meter(inner,625,span,8,Simulation.Completion(c,p),PlanGreen);
         if(done)
         {
             var next=Programs.Values.Where(t=>t.Needs.Contains(p.Id) && !c.Has(t.Id)).ToArray();
@@ -241,8 +229,8 @@ public partial class IronFront
         if(active)
         {
             Button(inner,667,span,48,"查看排期",()=>{_seeSchedule=true;_modalPage=0;},active:true,glyph:"policy");
-            Button(inner,730,span,43,"取消当前项目",Player==null?null:()=>RunFor(focus?"focus cancel":"cancel research "+p.Id),
-                "已投入的时间和政治点不返还，同时移除依赖它的目标",size:16);
+            Button(inner,730,span,43,"取消当前项目",Player==null?null:()=>RunFor("cancel research "+p.Id),
+                "已投入的时间不返还，同时移除依赖它的目标",size:16);
             Para(inner,788,span,"取消将清除已投入进度和依赖它的目标。",15,Muted,2);
             return;
         }
@@ -254,13 +242,11 @@ public partial class IronFront
             Small(inner,793,"更改计划不会丢失已经投入的进度。",Muted,span);
             return;
         }
-        bool busy=focus?c.Focus!="":c.Studies.Count>=c.ResearchSlots;
-        bool funds=!focus || c.Power>=10;
-        bool direct=can && !busy && funds;
-        string directText=!can?"需完成前置项目":busy?focus?"已有进行中的任务":"研究席位已满":!funds?"政治点不足":
-            focus?"立即执行    10 政治点":"立即研究";
+        bool busy=c.Studies.Count>=c.ResearchSlots;
+        bool direct=can && !busy;
+        string directText=!can?"需完成前置项目":busy?"研究席位已满":"立即研究";
         Button(inner,665,span,48,directText,direct && Player!=null?
-            ()=>RunFor((focus?"focus ":"research ")+p.Id):null,"立即开始，保留其他排期",direct,focus?"flag":"science");
+            ()=>RunFor("research "+p.Id):null,"立即开始，保留其他排期",direct,"science");
         Button(inner,728,span,48,"规划至此",Player!=null?()=>RunFor(ProjectOrder+"add "+p.Id):null,
             "安排全部前置项目，席位空出时自动开始",!direct,"next");
         Small(inner,795,"规划会自动加入所缺前置项目，空闲时开工。",Muted,span);

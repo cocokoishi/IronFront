@@ -8,7 +8,7 @@ public sealed partial class Simulation
         if(!AI(c) || D<c.NextPlan)return;
         c.NextPlan=D+21+Random(8);
         if(Lands(c.Tag).Count==0)return;
-        PlanPrograms(c);
+        AssignLaboratories(c);
         bool threatened=Alarm(c);
         int economy=c.AtWar && c.Fatigue<57 ? (c.Def.GreatPower && c.WarDays>135?4:3) :
             threatened || c.Def.Expansionist || c.Tag=="SOV"?2:c.Tag=="USA" && S.Tension<25?0:1;

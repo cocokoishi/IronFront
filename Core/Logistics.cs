@@ -40,7 +40,7 @@ public sealed partial class Simulation
     {
         double motor=Limit((c.Trucks+MotorFleet(c))/(Math.Max(1,c.Divisions)*70));
         return (565+340*motor+Math.Min(230,c.TotalFactories*1.6))*
-            (1+(c.Has("logistics")?.14:0)+(c.Has("motorpool")?.16:0)+(c.Has("rails")?.12:0)+(c.Has("operations")?.06:0));
+            (1+(c.Has("logistics")?.14:0)+(c.Has("motorpool")?.16:0)+(c.Has("operations")?.06:0));
     }
 
     private readonly Dictionary<string,double[]> _networks=[];
@@ -124,7 +124,7 @@ public sealed partial class Simulation
     {
         var r=R(id);
         double trunk=Distance(c.Capital,id);
-        double traction=(c.Has("rails")?.32:.38)+Math.Max(0,5-level)*.033;
+        double traction=(.38-.006*Math.Max(0,level-5))+Math.Max(0,5-level)*.033;
         double conversion=NeedsConversion(id,c)?c.Has("gauge")?42:115:0;
         double unloading=128+conversion+r.Damage*380+r.Resistance*5;
         double price=unloading+trunk*traction;

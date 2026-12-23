@@ -256,7 +256,7 @@ public sealed partial class Simulation
     public static double MillRate(Country c)=>MillRate(c,c.Economy,c.Conscription,c.Stability);
     private static double MillRate(Country c,int economy,int levy,double stability)
     {
-        double technology=1+(c.Has("machine")?.09:0)+(c.Has("assembly")?.12:0)+(c.Has("tooling")?.12:0)+(c.Has("mobilize")?.1:0);
+        double technology=1+(c.Has("machine")?.09:0)+(c.Has("assembly")?.12:0)+(c.Has("tooling")?.12:0);
         return c.Mills*c.Efficiency*c.IndustryHealth*technology*(.61+economy*.17)*
             (.71+.004*stability)*(1-.04*Math.Max(0,levy-2))*(1-c.Fatigue*.0025);
     }
@@ -274,7 +274,7 @@ public sealed partial class Simulation
     private void EconomyDay(Country c)
     {
         if(Every(c,10) || D==1)UpdateIndustry(c);
-        c.Power=Limit(c.Power+.65+c.Stability*.004-(c.Focus!=""?.25:0)-(c.AtWar?.06:0),0,600);
+        c.Power=Limit(c.Power+.65+c.Stability*.004-(c.AtWar?.06:0),0,600);
         c.Bank=Limit(c.Bank+.07*c.Factories-.015*c.Mills,0,20000);
         c.Training=Limit(c.Training+.000033,.18,1);
         c.Efficiency=Limit(c.Efficiency+.00066,.35,.98);
@@ -294,7 +294,7 @@ public sealed partial class Simulation
         }
         c.Stability=Limit(c.Stability+(.0034-c.Fatigue*.000135-.0012*Math.Max(c.Conscription-2,0))
             +(c.AtWar?-.0025:.003),5,96);
-        double readinessTarget=(c.AtWar?.98:c.Def.Expansionist?.92:.45+S.Tension*.0036)+(c.Has("staff")?.03:0);
+        double readinessTarget=(c.AtWar?.98:c.Def.Expansionist?.92:.45+S.Tension*.0036);
         c.Readiness=Limit(c.Readiness+(readinessTarget-c.Readiness)*(c.AtWar?.005:.00136),.08,1);
         c.Planning=Limit(c.Planning+(c.Has("radio")?.0042:.003));
         PrepareAir(c);
@@ -308,7 +308,7 @@ public sealed partial class Simulation
         if(c.Fuel<c.Consumption*20 && (c.Tag==S.Player||c.Def.GreatPower) && Mark("fuel/"+c.Tag,270))Report("fuel",c.Tag);
         if((c.SteelSupply<.6 || c.RubberSupply<.6) && c.Tag==S.Player && Mark("short/"+c.Tag,150))
             Report("shortage",c.Tag,note:$"钢材到位率 {c.SteelSupply:P0}，橡胶到位率 {c.RubberSupply:P0}。");
-        Programs(c);
+        ResearchDay(c);
         Construction(c);
         for(int j=c.Recruits.Count-1;j>=0;j--)
         {

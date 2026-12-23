@@ -157,7 +157,7 @@ public sealed partial class Simulation
         r.Damage=Limit(r.Damage+.13);
         r.Fort=Math.Max(0,r.Fort-2);r.Rail=Math.Max(1,r.Rail-1);
         double population=sovereign.Population*p.Value/Math.Max(1,Origins[sovereign.Tag].Sum(i=>Map[i].Value));
-        long displaced=(long)(population*Range(.012,.051)*(b.Has("relief")?.64:1));
+        long displaced=(long)(population*Range(.012,.051));
         S.Displaced+=displaced;sovereign.Displaced+=displaced;
         w.LastAdvance=D;
         if(p.IsHub)w.Milestones.TryAdd("take/"+At(id),D);

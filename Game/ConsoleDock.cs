@@ -254,7 +254,6 @@ public partial class IronFront
                 string last=value.Split(' ')[^1];
                 if(S.Countries.TryGetValue(last,out var nation))detail=nation.Name+"  ·  "+nation.Government;
                 else if(verb=="research" && Simulation.Techs.TryGetValue(last,out var tech))detail=tech.Name+" · "+tech.Effect;
-                else if(verb=="focus" && Simulation.Focuses.TryGetValue(last,out var goal))detail=goal.Name+" · "+goal.Effect;
                 else if(verb=="help" && Desk.Lookup(last) is {} item)detail=item.Summary;
             }
             string command=parameters?value:info.Name+(info.Usage.Contains(' ')?" ":"");

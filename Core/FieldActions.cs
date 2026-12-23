@@ -112,7 +112,7 @@ public sealed partial class Simulation
             if(unit.Stance=="cautious")loss*=.85;
             if(commander?.Trait=="scout")loss*=.95;
             if(push)loss*=1.24;
-            double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1)*(side.Has("health")?.93:1);
+            double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1);
             // A low-level strike can disorganize a column even behind
             // effective ground cover. Armour, earthworks and dispersion
             // reduce exposure. The reserve is away from the target area.

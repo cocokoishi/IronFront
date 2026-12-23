@@ -74,7 +74,7 @@ public sealed partial class Simulation
                 branch/=Math.Sqrt(Math.Max(1,Map[id].Difficulty));
                 if(Map[id].River && r.Rail<4)branch*=.85;
             }
-            throughput=branch*(r.Owner==c.Tag?1:.70+.25*recovery)*(c.Has("rails")?1.12:1);
+            throughput=branch*(r.Owner==c.Tag?1:.70+.25*recovery);
         }
         if(r.Depot>0 && parent!=BySea && _holder[id]==c && r.Rail>=3)
             throughput+=14+1.7*r.Rail;

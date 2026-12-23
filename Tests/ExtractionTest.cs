@@ -8,22 +8,21 @@ internal static class ExtractionTest
         var sim=new Simulation(337,"LUX");
         var small=sim.Player!;
         sim.S.GlobalAI=false;
-        double demand=Simulation.Extraction(small,"steel");
-        check(sim.GrantFocus(small,"oilfields").Ok && sim.GrantFocus(small,"investment").Ok &&
-            sim.GrantFocus(small,"heavy").Ok && Simulation.Extraction(small,"oil")==0 &&
+        check(Simulation.Extraction(small,"oil")==0 &&
             Simulation.Extraction(small,"rubber")==0 && sim.Offers(small,"oil")==0 &&
-            Math.Abs(Simulation.Extraction(small,"steel")-demand*1.12)<1e-5,
-            "Industrial projects depend on actual fields and cannot turn a zero endowment into exports");
+            Math.Abs(Simulation.Extraction(small,"steel")-small.Def.Steel)<1e-5,
+            "Production without local fields or operating plants cannot turn zero endowment into exports");
         var intact=sim.Serialize();
         small.BaseOil+=5;small.BaseSteel+=12;small.BaseRubber+=6;
+        small.PreviousProgrammes=["oilfields","investment","heavy"];
         sim.S.LocalResources=false;
         var restored=Simulation.Deserialize(sim.Serialize());
         check(restored.Serialize()==intact && Simulation.Deserialize(restored.Serialize()).Serialize()==intact,
             "Legacy fixed increments migrate once, without touching inventories or double-crediting projects");
         var sov=restored.C("SOV");
         int source=Find("巴库");
-        check(restored.GrantFocus(sov,"oilfields").Ok && Simulation.SourceOutput(sov,"oil").Projects<=5,
-            "Prospecting yields are bounded for major producing countries");
+        check(restored.Unlock(sov,"refining").Ok && Simulation.SourceOutput(sov,"oil").Processing>0,
+            "Raw fuel gains depend on available fields and refining technology");
         var before=Simulation.SourceOutput(sov,"oil");
         var other=restored.C("GER");
         check(restored.Reassign(other,[source],false).Ok &&
@@ -36,9 +35,9 @@ internal static class ExtractionTest
         restored.Reassign(small,[home],false);
         restored.Advance(14);
         var processed=Simulation.SourceOutput(small,"oil");
-        check(processed.Plants>0 && processed.Fields==0 && Math.Abs(processed.Projects-.10*processed.Plants)<1e-6 &&
+        check(processed.Plants>0 && processed.Fields==0 && processed.Processing==0 &&
             Math.Abs(Simulation.Extraction(small,"oil")-processed.Net)<1e-6,
-            "A country without oil still gains a processing bonus after it builds a working refinery");
+            "A working refinery contributes the physical plant yield without a policy bonus");
         restored.Validate();
     }
 }

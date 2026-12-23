@@ -12,6 +12,7 @@ public partial class IronFront : Control
     private Screen _screen=Screen.Title;
     private string _modal="",_panel="",_foreign="POL",_pickedTag="GER",_order="",_category="",_build="arms",_recruit="infantry";
     private string _archiveQuery="";
+    private bool _classicKeys=true;
     private string _goods="oil",_source="ROM",_slot="",_notice="",_returnTo="";
     private int _frame,_seed=1936,_era,_area,_army,_article,_issue,_tab,_page,_offset,_countryPage,_modalPage,_clockSpeed=2;
     private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
@@ -172,7 +173,7 @@ public partial class IronFront : Control
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
         _returnAfterContact=[];
-        _seatKey=default;_surveyKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
+        _seatKey=default;_surveyKey=default;_councilStamp=default;_councilKey="";_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
         _unitFilter=-1;_showSupport=_showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
         _batches=1;_recruit="infantry";_deskView=null;
         _billLevel=_partyIndex=-1;_levy=true;_ledgerMeasure=0;
@@ -236,7 +237,7 @@ public partial class IronFront : Control
         if(initial && Has("airbase"))OpenAirDesk(Find(Opt("airbase")));
         if(initial && Has("photos"))PhotoDesk();
         if(initial && Has("voyages"))ShippingDesk(int.TryParse(Opt("voyages"),out int shipId)?shipId:0,Has("aboard"));
-        if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
+        if(initial && Has("tree"))OpenTree(Opt("project"),Has("schedule"));
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab",_tab.ToString()));}
         _resume=true;
         if(initial && Has("lineup") && CurrentContact is {} contact)InspectLine(contact);
@@ -359,7 +360,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
-            _fileKey=default;_pocketStamp=default;_yardStamp=default;_tripStamp=default;
+            _fileKey=default;_pocketStamp=default;_yardStamp=default;_tripStamp=default;_councilStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);

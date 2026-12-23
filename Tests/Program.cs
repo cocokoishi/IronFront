@@ -158,10 +158,10 @@ Check(safety.Run("puppet GER AUS").Ok && !safety.Run("puppet AUS GER").Ok && saf
     safety.Game.C("AUS").Overlord=="","Subject status cannot form a control cycle");
 Check(safety.Run("add_popularity democratic 100").Ok && safety.Run("add_popularity f 23").Ok &&
     Math.Abs(safety.Game.Player!.Popularity.Sum()-100)<.0001,"Political support remains normalized through a zero-share minority");
-Check(safety.Run("focus.nochecks on").Ok && safety.Run("fa on").Ok && safety.Run("focus heavy").Ok &&
-    safety.Game.Player!.Policies.Contains("heavy") && safety.Run("roic on").Ok && safety.Run("research tooling").Ok &&
-    safety.Game.Player.Technologies.Contains("tooling") && safety.Run("godmode off").Ok && !safety.Game.S.FreeFocus,
-    "Immediate research and focus modes execute the real effects and can be reset");
+Check(!safety.Run("focus heavy").Ok && !safety.Run("complete_focus works").Ok &&
+    safety.Run("roic on").Ok && safety.Run("research tooling").Ok &&
+    safety.Game.Player!.Technologies.Contains("tooling") && safety.Run("godmode off").Ok && !safety.Game.S.InstantResearch,
+    "Retired national orders cannot grant assets and immediate research can still be reset");
 var localMap=new Desk(baseline);
 Check(new[]{"district 河北","tiles 江苏","neighbors 卢沟桥","border CHI EHB","distance 南京 上海","tile 通县"}
     .All(c=>localMap.Run(c).Ok),"Political and tactical queries share the map");
@@ -174,8 +174,8 @@ Check(baseline.C("SOV").Divisions==124, "Starting order of battle");
 var restored=Simulation.Deserialize(baseline.Serialize());
 Check(restored.Serialize()==baseline.Serialize(),"Stable save / load");
 Check(baseline.Roll()==restored.Roll(), "Random stream restored");
-foreach(var library in new[]{Simulation.Focuses,Simulation.Techs})
 {
+    var library=Simulation.Techs;
     Check(library.Values.All(x=>x.Needs.All(library.ContainsKey)), "Valid prerequisites "+library.Count);
     HashSet<string> unlocked=[];
     while(true)
@@ -184,7 +184,7 @@ foreach(var library in new[]{Simulation.Focuses,Simulation.Techs})
         foreach(var p in library.Values.Where(p=>p.Needs.All(unlocked.Contains)))unlocked.Add(p.Id);
         if(before==unlocked.Count)break;
     }
-    Check(unlocked.Count==library.Count,"Acyclic program tree");
+    Check(unlocked.Count==library.Count,"Acyclic research dependencies");
 }
 baseline.ValidateNewsroom();
 Check(Simulation.Wire.Count+Simulation.Press.Length>=322,"Validate template syntax, editorial criteria and photo references");

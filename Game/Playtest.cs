@@ -188,9 +188,10 @@ public partial class IronFront
         });
         Step("research",()=>Tap("铁路运输处"));
         Step("cabinet",()=>{Check(Side.Studies.Any(t=>t.Id=="logistics"));Tap("内阁");});
-        Step("projects",()=>Tap("国家任务"));
-        Step("choose program",()=>Tap("重整军备"));
-        Step("industry",()=>{Check(Side.Focus=="arsenal");Tap("生产");});
+        Step("domestic assessment",()=>Tap("局势"));
+        Step("select a real department",()=>{Check(CouncilNotes(Side).Any(n=>n.Key=="works"));Tap("选择 施工队空闲");});
+        Step("check suggested works",()=>{Check(_councilKey=="works");Tap("另选建设地点");});
+        Step("industry",()=>{Check(_panel=="build" && Side.Building.Count==0);Tap("生产");});
         Step("protect aircraft share",()=>Tap("锁定"));
         Step("redistribute",()=>{Check(_lockedLine[3]);TapHint("增加 5 个百分点");});
         Step("adjust civilian shipping",()=>
@@ -673,15 +674,15 @@ public partial class IronFront
         Step("move wartime government",()=>Tap("转往"+AtName(_selectedSeat)));
         Step("check convoy",()=>{Check(Side.Column?.Goal==_selectedSeat && Side.Column.At==Side.Capital);Tap("科研");});
         Step("open technology chart",()=>Tap("打开科技树"));
-        Step("change research branch",()=>{Check(_modal=="programs" && !_focusTree);Press(Key.Right);});
+        Step("change research branch",()=>{Check(_modal=="programs");Press(Key.Right);});
         Step("inspect dependency",()=>{Check(_treeBranch=="电子");Tap("机电计算装置");});
         Step("queue a research route",()=>{Check(_project=="computing");Tap("规划至此");});
         Step("research calendar",()=>{Check(Side.ResearchTargets.Contains("computing"));Press(Key.Tab);});
         Step("calendar entry",()=>{Check(_seeSchedule);Tap("排期 机电计算装置");});
-        Step("open national objectives",()=>Tap("国家任务树"));
-        Step("plan across policy branches",()=>{Check(_focusTree && !_seeSchedule);Tap("后方总动员");});
-        Step("queue national projects",()=>Tap("规划至此"));
-        Step("close planning table",()=>{Check(Side.Focus=="works" && Side.NationalTargets.Contains("mobilize"));Press(Key.Escape);});
+        Step("back to laboratories",()=>Tap("科研总览"));
+        Step("open live advice",()=>{Check(_panel=="research");Tap("内阁");});
+        Step("inspect priorities",()=>Tap("局势"));
+        Step("check cabinet facts",()=>{Check(CouncilNotes(Side).Length>0 && _tab==1);Press(Key.Escape);});
         Step("choose air branch",()=>{Check(_modal=="");Tap("海空");});
         Step("open airbase desk",()=>Tap("管理航空联队   ·   0"));
         Step("inspect airport",()=>

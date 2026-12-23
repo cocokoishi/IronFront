@@ -77,8 +77,9 @@ public sealed partial class Desk
             ("catalog",1)=>Topics.Keys,
             ("research",1)=>Simulation.Techs.Keys.Prepend("all"),
             ("unlock",1)=>Simulation.Techs.Keys,
-            ("focus",1)=>Simulation.Focuses.Keys.Prepend("cancel"),
-            ("complete_focus",1)=>Simulation.Focuses.Keys,
+            ("roadmap",1)=>["research"],
+            ("roadmap",2)=>["show","preview","add","first","remove","clear"],
+            ("roadmap",3)=>Simulation.Techs.Keys,
             ("build" or "setbuilding",1)=>Simulation.Buildings.Keys,
             ("fallback",1) when c!=null=>Game.Pockets(c).Select(p=>p.At.ToString()),
             ("motorize",2)=>["1","2","3","0"],
@@ -93,7 +94,7 @@ public sealed partial class Desk
             ("trade",2) or ("suppliers",1)=>Simulation.Raw,
             ("delegate",1) or ("instantconstruction",1) or ("instanttraining",1) or
             ("ai_invasion",1) or ("fow",1) or ("tdebug",1) or ("research_on_icon_click",1) or
-            ("focus.autocomplete",1) or ("focus.nochecks",1) or ("godmode",1) or ("allowdiplo",1) or
+            ("godmode",1) or ("allowdiplo",1) or
             ("ai" or "forced_ai",2)=>["on","off"],
             ("posture",1)=>["rapid","balanced","cautious","hold"],
             ("lineup" or "tactic" or "tactics",1)=>Game.S.Battles.Select(e=>Map[e.To].Name),
@@ -120,7 +121,7 @@ public sealed partial class Desk
             ("seas",1) or ("searoute",1 or 2) or ("navy",2)=>Oceans.Waters.Select(w=>w.Code),
             ("load" or "save",1)=>Saves(),
             ("campaign" or "reform" or "add_party_popularity" or "set_ruling_party",1)=>party,
-            ("rununtil",1)=>["decision","battle","war","peace","tech","focus","event","end"],
+            ("rununtil",1)=>["decision","battle","war","peace","tech","event","end"],
             ("rank",1)=>["divisions","industry","fuel","ships","aircraft","losses"],
             ("district" or "tiles",1)=>Districts.Values.Select(t=>Map[t[0]].DistrictName),
             ("clip" or "article",1)=>S.News.AsEnumerable().Reverse().Select(e=>e.Id.ToString()),

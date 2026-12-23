@@ -95,14 +95,12 @@ def imports(sim, status):
 def cabinet(sim):
     status = sim.act("status")
     wartime = bool(status["rivals"])
-    if not status["focus"] and status["pp"] >= 10:
-        aims = ["arsenal", "standard", "staff", "depots", "rails", "service"] if wartime else [
-            "works", "electrify", "heavy", "institute", "university", "arsenal"]
-        if status["stability"] < 42:
-            aims.insert(0, "housing")
-        options = ranked(sim.act("focus"), aims)
-        if options:
-            sim.act("focus " + options[0])
+    # Read current constraints before changing commitments. Any recommended
+    # order uses the same resources and department validation as a manual one.
+    alerts = sim.act("cabinet")
+    urgent = next((row for row in alerts if row["key"] == "ammunition" and row["command"]), None)
+    if urgent:
+        sim.act(urgent["command"])
     busy = {p["id"] for p in status["studies"]}
     order = (["infantry", "artillery", "logistics", "medic"] if wartime
              else ["machine", "construction", "assembly", "radio"])

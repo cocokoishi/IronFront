@@ -104,17 +104,14 @@ public sealed partial class Desk
                         $"#{p.At} {p.Place}  {p.Companies} 连  {p.Trucks} 辆  {p.Stage}  {p.Days} 天  运力 +{p.Capacity:0.0}  油耗 {p.Fuel:0.00}")),posts);
                 case "roadmap":return ProgramDesk();
                 case "tech" or "research":
-                    if(Arg(1)=="")return ProgramsView(false);
+                    if(Arg(1)=="")return ProgramsView();
                     if(Key(1)=="all")
                     {
                         Me.Studies.Clear();Me.ResearchTargets.Clear();Me.Technologies=[..Simulation.Techs.Keys];
                         return Reply.Yes("全部科技已解锁");
                     }
                     return Game.Research(Me,Key(1));
-                case "focus":
-                    if(Arg(1)=="")return ProgramsView(true);
-                    if(Key(1)=="cancel")return Game.CancelProject(Me,true,Me.Focus);
-                    return Game.StartFocus(Me,Key(1));
+                case "cabinet":return CabinetDesk();
                 case "mobilization":
                     var roster=Game.Personnel(NationAt(1,Game.Player));return Reply.Yes(roster.Summary,roster);
                 case "law":return Game.ChangeLaw(Me,One(1,"draft","economy")=="draft",Number(2,0,5));
@@ -253,13 +250,10 @@ public sealed partial class Desk
                 case "fow":S.Fog=Toggle(1,S.Fog);return Reply.Yes("地图情报限制 "+S.Fog);
                 case "godmode":
                     S.ProtectGround=Toggle(1,S.ProtectGround);
-                    if(!S.ProtectGround)S.FreeDiplomacy=S.InstantBuild=S.FastFocus=S.FastTraining=S.FreeFocus=S.InstantResearch=false;
+                    if(!S.ProtectGround)S.FreeDiplomacy=S.InstantBuild=S.FastTraining=S.InstantResearch=false;
                     return Reply.Yes("本国陆上交战伤亡豁免 "+S.ProtectGround);
                 case "instanttraining":S.FastTraining=Toggle(1,S.FastTraining);return Reply.Yes("本国快速训练 "+S.FastTraining);
                 case "research_on_icon_click":S.InstantResearch=Toggle(1,S.InstantResearch);return Reply.Yes("点选即研究 "+S.InstantResearch);
-                case "focus.autocomplete":S.FastFocus=Toggle(1,S.FastFocus);return Reply.Yes("快速国家任务 "+S.FastFocus);
-                case "focus.nochecks":S.FreeFocus=Toggle(1,S.FreeFocus);return Reply.Yes("跳过前置任务 "+S.FreeFocus);
-                case "complete_focus":return Game.GrantFocus(Me,Arg(1)==""?Me.Focus:Key(1));
                 case "unlock":return Game.Unlock(Me,Key(1));
                 case "ai_invasion":S.InvasionAI=Toggle(1,S.InvasionAI);return Reply.Yes("自动登陆 "+S.InvasionAI);
                 case "forced_ai":
@@ -268,8 +262,8 @@ public sealed partial class Desk
                 case "tdebug":S.DebugMap=Toggle(1,S.DebugMap);return Reply.Yes("地图调试 "+S.DebugMap);
                 case "cheats":
                     var switches=new Dictionary<string,bool> { ["allowdiplo"]=S.FreeDiplomacy,["instantconstruction"]=S.InstantBuild,
-                        ["instanttraining"]=S.FastTraining,["research_on_icon_click"]=S.InstantResearch,["focus.autocomplete"]=S.FastFocus,
-                        ["focus.nochecks"]=S.FreeFocus,["godmode"]=S.ProtectGround,["tdebug"]=S.DebugMap,
+                        ["instanttraining"]=S.FastTraining,["research_on_icon_click"]=S.InstantResearch,
+                        ["godmode"]=S.ProtectGround,["tdebug"]=S.DebugMap,
                         ["ai_invasion"]=S.InvasionAI,["ai"]=S.GlobalAI,["fow"]=S.Fog };
                     return Reply.Yes(string.Join("\n",switches.Select(p=>p.Key+"   "+(p.Value?"on":"off"))),switches);
                 case "add_equipment" or "ae":
@@ -303,7 +297,7 @@ public sealed partial class Desk
         switch(Key(1))
         {
             case "train":return Game.CancelRecruit(c,Number(2,1)-1);
-            case "research":return Game.CancelProject(c,false,Key(2));
+            case "research":return Game.CancelProject(c,Key(2));
             case "build":c.Building.RemoveAt(Number(2,1,c.Building.Count)-1);break;
             case "justify":
                 var country=NationAt(2);

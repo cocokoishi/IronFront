@@ -93,7 +93,7 @@ public sealed partial class Simulation
         {
             Soft=eq.Soft*infantry*auto*artillery*combined,
             Hard=(eq.Hard+(at?7:0))*artillery*(medium?1.16:1),
-            Guard=eq.Guard*(c.Has("defense")?1.12:1),
+            Guard=eq.Guard,
             Breakthrough=eq.Breakthrough*(medium?1.16:1)*combined,
             Armor=eq.Armor+(medium?15:0),
             Piercing=eq.Piercing+(at?32:0)+(medium?14:0)

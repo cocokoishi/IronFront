@@ -70,7 +70,6 @@ internal sealed class FreightGraph
         if(!canShip)return new Delivery("中断",0);
         double safety=Math.Min(from.SeaAccess,to.SeaAccess);
         safety*=Math.Min(1,(from.Convoys+to.Convoys)/(15+distance*.002));
-        if(to.Has("contacts"))safety=Math.Min(1,safety*1.08);
         return new Delivery("海运",safety);
     }
 }

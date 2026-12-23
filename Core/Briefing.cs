@@ -65,7 +65,7 @@ public sealed partial class Desk
 
     public object Facts(Country c) => new {
         c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Popularity,c.Autonomy,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
-        capitalName=Map[c.Capital].Name,c.GovernmentAt,seatName=Map[c.GovernmentAt].Name,c.Column,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Policies,c.Technologies,
+        capitalName=Map[c.Capital].Name,c.GovernmentAt,seatName=Map[c.GovernmentAt].Name,c.Column,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Technologies,
         territories=Game.Lands(c.Tag).Count,stability=I(c.Stability),support=I(c.Support),pp=I(c.Power),
         cp=I(c.CommandPower),xp=I(c.Experience),manpower=I(c.Reserves),pending=I(Math.Max(0,c.DraftBalance)),overQuota=I(Math.Max(0,-c.DraftBalance)),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
         readiness=Math.Round(c.Readiness,3),supply=Math.Round(c.Supply,3),casualtyFatigue=Math.Round(c.Fatigue,2),
@@ -73,7 +73,7 @@ public sealed partial class Desk
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),
             ships=I(c.Ships),convoys=I(c.Convoys),steel=I(c.Steel),rubber=I(c.Rubber)},
         output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,c.Wings,readyPlanes=Simulation.ReadyPlanes(c),airCapacity=Simulation.AirCapacity(c),c.Crews,c.SeaMission,c.SeaTarget,c.Blockade,c.SeaAccess,c.MaritimeStress,c.Occupation,c.SecurityNeed,c.SecurityFraction,c.OccupiedPopulation,
-        c.Focus,c.FocusProgress,c.ResearchSlots,c.Studies,c.ResearchTargets,c.NationalTargets,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
+        c.ResearchSlots,c.Studies,c.ResearchTargets,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
         c.VictoryLoss,breakPoint=Game.BreakingPoint(c),c.Decisions };
     private Reply Summary(Country? c)
     {
@@ -99,14 +99,14 @@ public sealed partial class Desk
         var r=Game.R(i);var p=Map[i];
         return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
-    private Reply ProgramsView(bool focus)
+    private Reply ProgramsView()
     {
         var c=Me;
-        var lib=focus?Simulation.Focuses:Simulation.Techs;
+        var lib=Simulation.Techs;
         var entries=lib.Values.Select(p=>new {p.Id,p.Name,p.Group,p.Days,p.Needs,p.Effect,
-            queued=Simulation.Targets(c,focus).Contains(p.Id),active=Simulation.Working(c,focus,p.Id),
-            unlocked=c.Has(p.Id),available=Game.AvailableProgram(c,p,focus),
-            progress=focus?(c.Focus==p.Id?c.FocusProgress:0):c.Studies.Find(t=>t.Id==p.Id)?.Progress??0}).ToArray();
+            queued=c.ResearchTargets.Contains(p.Id),active=Simulation.Working(c,p.Id),
+            unlocked=c.Has(p.Id),available=Game.AvailableProgram(c,p),
+            progress=c.Studies.Find(t=>t.Id==p.Id)?.Progress??0}).ToArray();
         return Reply.Yes(string.Join("  ",entries.Where(t=>t.available).Select(t=>t.Id+" "+t.Name)),entries);
     }
     private Reply FactoryDesk(string verb)

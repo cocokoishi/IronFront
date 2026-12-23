@@ -54,13 +54,13 @@ public sealed partial class Desk
     }
     private Reply ToCondition()
     {
-        string reason=One(1,"decision","battle","war","peace","tech","focus","event","end");
+        string reason=One(1,"decision","battle","war","peace","tech","event","end");
         int max=Number(2,1,36525,365);
         var player=Game.Player;
         bool local=player!=null;
-        if(!local && reason is "decision" or "focus" or "tech")return Reply.No("这个条件需要先接管政权");
+        if(!local && reason is "decision" or "tech")return Reply.No("这个条件需要先接管政权");
         bool Involved(War w)=>player==null || w.Involves(player.Tag);
-        int first=S.NextNotice,tech=player?.Technologies.Count??0,focus=player?.Policies.Count??0;
+        int first=S.NextNotice,tech=player?.Technologies.Count??0;
         int ended=S.Wars.Count(w=>!w.Active && Involved(w)),wars=S.NextWar;
         bool Trigger(Simulation game)=>reason switch
         {
@@ -69,7 +69,6 @@ public sealed partial class Desk
             "war"=>S.Wars.Any(w=>w.Id>=wars && Involved(w)),
             "peace"=>S.Wars.Count(w=>!w.Active && Involved(w))>ended,
             "tech"=>player!.Technologies.Count>tech,
-            "focus"=>player!.Policies.Count>focus,
             "event"=>S.News.Any(n=>n.Id>=first && n.Severity>=3 && (!local || n.Actor==S.Player || n.Other==S.Player || n.Severity==4)),
             _=>S.EndDay>=0
         };
@@ -95,9 +94,6 @@ public sealed partial class Desk
             yield return new($"decide {choice.Id} a","内政",d.First);
             yield return new($"decide {choice.Id} b","内政",d.Second);
         }
-        if(c.Focus=="" && c.Power>=10)
-            foreach(var f in Simulation.Focuses.Values.Where(t=>t.Available(c)))
-                yield return new("focus "+f.Id,"内政",f.Name+" · "+f.Effect);
         if(c.Studies.Count<c.ResearchSlots)
             foreach(var t in Simulation.Techs.Values.Where(t=>t.Available(c) && !c.Studies.Any(p=>p.Id==t.Id)))
                 yield return new("research "+t.Id,"内政",t.Name+" · "+t.Effect);

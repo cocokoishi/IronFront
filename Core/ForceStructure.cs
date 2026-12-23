@@ -45,12 +45,11 @@ public sealed partial class Simulation
         double air=(.18*ready+.82*flying)*.0022*(c.AtWar?1.06:.27);
         double patrol=c.SeaMission switch { "reserve"=>.28,"supremacy"=>1.21,"raid"=>1.12,_=>1 };
         double fleet=c.Ships*.089*patrol*(c.AtWar?1.1:.31);
-        double save=c.Has("conservation")?.85:1;
         double civilian=(c.Factories*.035+c.Population*.000000023)*c.IndustryHealth;
         if(c.RationDays>0)civilian*=.35;
-        return new(ground*save,air*save,fleet*save,TransportFuel(c),civilian,tanks,trucks);
+        return new(ground,air,fleet,TransportFuel(c),civilian,tanks,trucks);
     }
-    private static double FlightFuelRate(Country c)=>.82*.0022*(c.AtWar?1.06:.27)*(c.Has("conservation")?.85:1);
+    private static double FlightFuelRate(Country c)=>.82*.0022*(c.AtWar?1.06:.27);
     public static double Burn(Country c)=>FuelUse(c).Total;
 
     private bool Alarm(Country c)=>c.AtWar || S.Tension>34 && c.Def.GreatPower ||

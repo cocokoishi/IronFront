@@ -223,7 +223,7 @@ public sealed partial class Simulation
                 if(c.AirMission=="support")support+=deck;
             }
         }
-        double tech=(c.Has("fighter")?1.2:1)*(c.Has("interceptor")?1.22:1)*(c.Has("jets")?1.35:1)*(c.Has("aviation")?1.12:1);
+        double tech=(c.Has("fighter")?1.2:1)*(c.Has("interceptor")?1.22:1)*(c.Has("jets")?1.35:1);
         return new LocalAir(aircraft*readiness,power*tech*readiness,support*readiness,bombers*readiness);
     }
 

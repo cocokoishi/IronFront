@@ -5,35 +5,6 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private void NationalCalendar(Country c)
-    {
-        var jobs=Game.Schedule(c,true);
-        Section(476,183,325,"任务日程",jobs.Count+" 项");
-        if(jobs.Count==0)
-        {
-            Picture(0,Rect(477,231,323,134));
-            Para(478,393,319,"点左侧任务可立即执行。想提前安排几项任务时，打开国家任务树，点选目标，再点「规划至此」。",17,White,5);
-        }
-        int limit=Math.Min(5,jobs.Count);
-        for(int n=0;n<limit;n++)
-        {
-            var item=jobs[n];int y=225+n*77;
-            bool hot=HitArea(Rect(476,y,325,70),"计划 "+item.Name,()=>OpenTree(true,item.Id),
-                $"{Format(item.Start)} 开始   {Format(item.Finish)} 预计完成\n"+Simulation.Focuses[item.Id].Effect);
-            Bevel(476,y,325,70,hot?Steel:item.Active?Olive:Gun,item.Active?Brass:Black);
-            ProjectArt(item.Id,Rect(481,y+7,56,56));
-            LabelAt(549,y+7,item.Name,16,Paper,170,_bold);
-            Right(790,y+9,item.Active?"进行中":item.Goal?"目标":"前置",14,item.Active?Gold:Muted,_zh,68);
-            Small(549,y+37,Format(item.Start)+" → "+Format(item.Finish),Muted,248);
-        }
-        if(jobs.Count>limit)Small(479,608,$"另有 {jobs.Count-limit} 项，完整顺序见排期。",Gold,318);
-        Section(476,653,325,"排期所需政治点","");
-        int total=jobs.Count(j=>!j.Active)*10;
-        Small(478,702,$"后续需要 {total} 点    当前 {Math.Floor(c.Power):N0} 点",total>c.Power?Red:Green,322);
-        Para(478,738,319,"日期按当前速度估计。政治点不足时，下一项会等待。",15,Muted,3,3);
-        Button(477,810,323,47,"查看完整日程",()=>OpenTree(true,schedule:true),glyph:"policy",size:16);
-    }
-
     private void CabinetReports(Country c)
     {
         string[] names=["产能","现役","稳定","燃料"];
