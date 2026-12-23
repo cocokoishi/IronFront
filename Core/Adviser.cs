@@ -282,7 +282,7 @@ public sealed partial class Desk
                 return activeBattle==null?Reply.No("该地块没有正在进行的战斗"):Game.OrderTactic(Me,activeBattle,Key(2));
             case "battle":
                 int tile=Loc(1);
-                var at=S.Battles.Where(b=>b.To==tile || b.From==tile).ToArray();
+                var at=S.Battles.Where(b=>(b.To==tile || b.From==tile) && Game.GroundBattleVisible(b)).ToArray();
                 return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(BattleText)),at);
             case "depots":
                 var railOwner=Arg(1)==""?Me:NationAt(1);

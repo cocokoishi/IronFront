@@ -10,6 +10,7 @@ if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="muster"){MusterTest.Run(Check);return;}
+if(args.FirstOrDefault()=="visibility"){AtlasVisibilityTest.Run(Check);return;}
 if(args.FirstOrDefault()=="intel"){IntelligenceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="readiness"){ReadinessTest.Run(Check);return;}
 if(args.FirstOrDefault()=="consolidate"){ConsolidationTest.Run(Check);return;}
@@ -52,6 +53,7 @@ FieldMaintenanceTest.Run(Check);
 CloseSupportTest.Run(Check);
 MusterTest.Run(Check);
 IntelligenceTest.Run(Check);
+AtlasVisibilityTest.Run(Check);
 ReadinessTest.Run(Check);
 ConsolidationTest.Run(Check);
 ForceTest.Run(Check);

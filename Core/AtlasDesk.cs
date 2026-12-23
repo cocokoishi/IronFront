@@ -7,11 +7,14 @@ public sealed partial class Desk
     private object FieldSummary(int id)
     {
         var p=Map[id];var r=Game.R(id);
+        var contact=Game.ReportedGround(id);
         return new {
             id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Terrain,p.Value,p.Adjacent,
-            r.Owner,r.Control,r.Rail,r.Fort,r.Airfield,r.Port,p.River,p.Coastal,
+            r.Owner,r.Control,contact,rail=contact.Shared?(int?)r.Rail:null,fort=contact.Shared?(int?)r.Fort:null,
+            airfield=contact.Shared?(int?)r.Airfield:null,port=contact.Shared?(int?)r.Port:null,
+            harbor=p.Port,p.River,p.Coastal,
             latitude=Math.Round(p.Latitude,4),longitude=Math.Round(p.Longitude,4),
-            activeBattle=S.Battles.Any(b=>b.To==id)
+            activeBattle=S.Battles.Any(b=>b.To==id && Game.GroundBattleVisible(b))
         };
     }
     private int RegionOf(int arg)
@@ -33,8 +36,9 @@ public sealed partial class Desk
         foreach(int id in ids.Take(55))
         {
             var p=Map[id];var r=Game.R(id);
+            bool shared=Game.SharesGround(Game.Controller(id));
             line+=$"\n#{id} {p.Name}  {r.Control}  {p.Terrain}"+
-                (r.Port>0?$" 港{r.Port}":"")+(r.Fort>0?$" 堡{r.Fort}":"")+(p.Value>0?$" 胜利点{p.Value}":"");
+                (shared && r.Port>0?$" 港{r.Port}":p.Port?" 港口":"")+(shared && r.Fort>0?$" 堡{r.Fort}":"")+(p.Value>0?$" 胜利点{p.Value}":"");
         }
         if(ids.Length>55)line+="\n更多地块可用 --json 获取";
         return Reply.Yes(line,ids.Select(FieldSummary).ToArray());
@@ -66,12 +70,14 @@ public sealed partial class Desk
                 var first=Map[cells[0]];
                 var holdings=cells.GroupBy(i=>Game.R(i).Control).Select(g=>new{
                     tag=g.Key,tiles=g.Count(),land=g.Sum(i=>Map[i].Area),
-                    rail=Math.Round(g.Average(i=>Game.R(i).Rail),1),victory=g.Sum(i=>Map[i].Value),
-                    factories=g.Sum(i=>Game.R(i).Industry+Game.R(i).Arsenal),ports=g.Sum(i=>Game.R(i).Port)
+                    rail=Game.SharesGround(Game.C(g.Key))?(double?)Math.Round(g.Average(i=>Game.R(i).Rail),1):null,
+                    victory=g.Sum(i=>Map[i].Value),harbors=g.Count(i=>Map[i].Port),
+                    factories=Game.SharesGround(Game.C(g.Key))?(int?)g.Sum(i=>Game.R(i).Industry+Game.R(i).Arsenal):null,
+                    ports=Game.SharesGround(Game.C(g.Key))?(int?)g.Sum(i=>Game.R(i).Port):null
                 }).OrderByDescending(x=>x.tiles).ToArray();
                 var keyPoints=cells.Where(i=>Map[i].IsHub).OrderByDescending(i=>Map[i].Value).ToArray();
                 return Reply.Yes($"{first.DistrictName}  #{area} · {cells.Length} 个地块，{keyPoints.Length} 处据点\n"+
-                    string.Join("\n",holdings.Select(g=>$"{Name(g.tag)} {g.tiles} 格  胜利点{g.victory}  铁路均值{g.rail:0.0}"))+
+                    string.Join("\n",holdings.Select(g=>$"{Name(g.tag)} {g.tiles} 格  胜利点{g.victory}"+(g.rail!=null?$"  铁路均值{g.rail:0.0}":"  铁路状况未明")))+
                     "\n"+string.Join(" · ",keyPoints.Take(15).Select(AtName)),
                     new {id=area,name=first.DistrictName,holdings,centers=keyPoints,tiles=cells});
             case "neighbors" or "adjacent":
@@ -95,6 +101,8 @@ public sealed partial class Desk
                     other==""?Game.R(j).Control!=home.Tag:Game.R(j).Control==other)));
             case "ports":
                 var fleet=NationAt(1,Game.Player);
+                if(!Game.SharesGround(fleet))return ReadFields($"{fleet.Name}公开港址",
+                    Game.Lands(fleet.Tag).Where(i=>Map[i].Port).OrderBy(i=>i));
                 return ReadFields($"{fleet.Name}港口",Game.Lands(fleet.Tag).Where(i=>Game.R(i).Port>0)
                     .OrderByDescending(i=>Game.R(i).Port));
             default:return Reply.No("未知的地图查询");

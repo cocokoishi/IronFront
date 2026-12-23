@@ -65,8 +65,7 @@ public sealed partial class Simulation
         S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
-            Rail= p.Id==0 ? 0 : Math.Clamp((p.Value>=4?3:1)+(p.Flags.Contains('a')?2:0)+(p.Flags.Contains('i')?1:0)
-                +(Nations[p.Tag].Civil>=14 && p.Terrain!="沙漠"?1:0) - (p.Difficulty>1.3?1:0),1,10),
+            Rail=SurveyRail(p),
             Fort=(p.Flags.Contains('f')?4:0)+(p.Capital?1:0),
             Port=p.Port?Math.Clamp(p.Value,2,8):0,
             Airfield=p.Capital?4:p.Value>=5?2:0

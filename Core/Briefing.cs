@@ -86,7 +86,15 @@ public sealed partial class Desk
     public object Area(int id)
     {
         var p=Map[id];var r=Game.R(id);var c=Game.Controller(id);
-        return new {id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
+        var contact=Game.ReportedGround(id);
+        if(!contact.Shared)
+            return new {id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,
+                p.Terrain,p.Value,p.Port,p.River,p.Adjacent,p.Longitude,p.Latitude,contact,
+                resources=Deposits[id],weather=Game.Weather(id),
+                corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
+                orders=c.Armies.Where(a=>contact.Visible && !a.Afloat && a.At==id).Select(a=>new{a.Divisions,a.Type}),
+                battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(b=>new{b.Attacker,b.Defender,b.To,b.Begin})};
+        return new {contact,id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
             p.Longitude,p.Latitude,r.Rail,warehouse=r.Depot,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
@@ -97,6 +105,14 @@ public sealed partial class Desk
     private Reply Province(int i)
     {
         var r=Game.R(i);var p=Map[i];
+        var contact=Game.ReportedGround(i);
+        if(!contact.Shared)
+        {
+            var report=contact.Visible?$"目视 {contact.Divisions} 师":"守军未明";
+            if(contact.Sighting is {} sighting)report+=$" · {Format(sighting.Day)} 航报 {sighting.Divisions} 师，铁路 {sighting.Rail}，要塞 {sighting.Fort}";
+            return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · "+
+                $"{report} · 资源分布 {Deposits[i].Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
+        }
         return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
     private Reply ProgramsView()
@@ -219,6 +235,12 @@ public sealed partial class Desk
                 return Reply.Yes(c.Plan+" · "+c.PlanReason,new{c.Plan,c.Aim,c.PlanReason,c.Pressure,c.LastAction,operations=Game.OperationsOf(c),alternatives=Game.Assess(c)});
             case "armies" or "army":
                 var units=(side??Me).Armies;
+                if(side!=null && !Game.SharesGround(side))
+                {
+                    var seen=units.Where(a=>!a.Afloat && Game.GroundContact(side,a.At)).Select(a=>new{a.At,a.Divisions,a.Type}).ToArray();
+                    return Reply.Yes(seen.Length==0?"未发现该国军队，使用 intel 查询估计兵力":
+                        string.Join("  ",seen.Select(a=>$"{Map[a.At].Name}  {a.Divisions} 个{Simulation.UnitName(a.Type)}师")),seen);
+                }
                 return Reply.Yes(string.Join("  ",units.Select(a=>$"#{a.Id} {a.Divisions}师 {Map[a.At].Name}")),units);
             case "relations":
                 var diplomat=side??Me;
@@ -241,14 +263,15 @@ public sealed partial class Desk
                 var wars=Key(1)=="all"?S.Wars:Game.Fighting.ToList();
                 return Reply.Yes(string.Join("  ",wars.Select(w=>$"#{w.Id} {w.A}—{w.B}")),wars);
             case "battles":
-                return Reply.Yes(string.Join("  ",S.Battles.Select(b=>$"{b.Attacker} → {Map[b.To].Name} {b.Progress:P0}")),S.Battles);
+                var known=S.Battles.Where(Game.GroundBattleVisible).ToArray();
+                return Reply.Yes(string.Join("  ",known.Select(b=>$"{b.Attacker} → {Map[b.To].Name} {b.Progress:P0}")),known);
             case "corridors":
                 string filter=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;
                 var lines=Corridors.Where(p=>filter=="" || filter==p.Tag).Select(p=>new {
-                    p.Name,p.Tag,p.Source,p.Hubs,p.Goods,p.Gross,efficiency=Game.Throughput(p)
+                    p.Name,p.Tag,p.Source,p.Hubs,p.Goods,p.Gross,efficiency=Game.ReportedThroughput(p)
                 }).ToArray();
                 return Reply.Yes(string.Join("\n",lines.Select(p=>
-                    $"{p.Tag} {p.Name} · {Game.At(p.Source)} → {string.Join(" → ",p.Hubs.Select(Game.At))} · {Simulation.Goods(p.Goods)} {p.Gross*p.efficiency:0.#}/{p.Gross:0.#}")),lines);
+                    $"{p.Tag} {p.Name} · {Game.At(p.Source)} → {string.Join(" → ",p.Hubs.Select(Game.At))} · {Simulation.Goods(p.Goods)} "+(p.efficiency==null?"运量未明":$"{p.Gross*p.efficiency:0.#}/{p.Gross:0.#}"))),lines);
             case "suppliers":
                 var suppliers=Game.Suppliers(Me,One(1,Simulation.Raw)).ToArray();
                 return Reply.Yes(string.Join("\n",suppliers.Select(t=>
