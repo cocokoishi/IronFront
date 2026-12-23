@@ -108,32 +108,111 @@ public sealed partial class FieldStage
                 if(!InView(p))continue;
                 var heading=(float)at.Bearing;
                 float size=Math.Clamp(14.3f/Mathf.Pow(_map.Zoom,.66f),2.1f,9.8f);
+                // Keep the fleet in proportion to an inshore leg. The
+                // convoy should not span both coasts at the same time.
+                float length=(float)v.Course(army).Length;
+                if(v.Track.Length==1)size=Math.Min(size,Math.Max(.98f,Mathf.Sqrt(length/48)));
+                // The route follows navigable cells but a decorative model
+                // can be wider than the actual channel. Keep the flagship in
+                // view by fitting it to the available water at the same station.
+                // Only fit escort and wingmen when their whole hulls fit.
+                float yaw=heading;
+                if(!Pilot(p,yaw,ref size,out var captain))continue;
+                ShipAt(captain,yaw,size,army.Id,true);
                 int detail=_map.Zoom<1.15?1:Math.Min(3,1+v.Hulls/4);
-                for(int i=0;i<detail;i++)
+                if(detail>1)
                 {
-                    Vector2 offset=i==0?Vector2.Zero:new Vector2(i==1?-9.8f:-5.7f,i==1?4.1f:-7.6f);
-                    var boat=p+offset.Rotated(heading)*size;
-                    if(!AtWater(boat,heading,size))continue;
-                    ShipAt(boat,heading+.02f*Mathf.Sin(_time+i),size,army.Id+i*11,true);
-                }
-                if(detail>1 && game.LocalPower(nation,v.Zone)>.35)
-                {
-                    var escort=p+new Vector2(7.8f,6.9f).Rotated(heading)*size;
-                    if(AtWater(escort,heading,size*.8f))ShipAt(escort,heading,size*.8f,army.Id+15,false);
+                    Companion(captain,heading,size,army.Id+11,true,-7.5f,4.5f);
+                    if(detail>2)Companion(captain,heading,size,army.Id+22,true,-5.3f,-6.8f);
+                    if(game.LocalPower(nation,v.Zone)>.35)
+                        Companion(captain,heading,size,army.Id+15,false,5.21f,7.34f);
                 }
                 if(++n>=9)return;
             }
         }
     }
+    private void Companion(Vector2 origin,float angle,float scale,int seed,bool cargo,float ahead,float across)
+    {
+        float size=scale*(cargo?.91f:.75f);
+        var offset=new Vector2(ahead,across).Rotated(angle);
+        var location=origin+offset*scale;
+        if(!AtWater(location,angle,size))
+        {
+            // Slide a ship to the next open lane rather than blinking in
+            // and out as a lateral slot touches a sandbank.
+            if(!Pilot(location,angle,ref size,out location) || size<scale*.65f)return;
+        }
+        if(origin.DistanceTo(location)>scale*5)ShipAt(location,angle,size,seed,cargo);
+    }
+
+    private bool Pilot(Vector2 station,float angle,ref float size,out Vector2 at)
+    {
+        at=station;
+        if(AtWater(at,angle,size))return true;
+        // The chart is coarser than the political raster. At a coastal
+        // junction a track can graze an individual dry pixel. Keep all
+        // corrections within one maritime grid cell. This is a model fitting
+        // operation only: arrival, map markers and risks use the actual route.
+        var side=new Vector2(-Mathf.Sin(angle),Mathf.Cos(angle));
+        float original=size;
+        for(float fit=size;fit>=.20f;fit*=.84f)
+        {
+            if(fit<original && AtWater(at,angle,fit)){size=fit;return true;}
+            for(float offset=.65f;offset<=2.65f;offset+=.65f)
+            {
+                var delta=side*offset;
+                if(AtWater(station+delta,angle,fit)){at=station+delta;size=fit;return true;}
+                if(AtWater(station-delta,angle,fit)){at=station-delta;size=fit;return true;}
+            }
+        }
+        // A quay can lie right at the end of a channel. Position a smaller
+        // inshore vessel just clear of the pier in that case.
+        float best=0;
+        for(int i=0;i<12;i++)
+        {
+            var delta=Vector2.Right.Rotated(Mathf.Tau*i/12);
+            for(float d=1;d<=3;d++)
+            {
+                var test=station+delta*d;
+                for(float fit=Math.Min(size,1.4f);fit>Math.Max(.18f,best);fit*=.8f)
+                {
+                    if(!AtWater(test,angle,fit))continue;
+                    best=fit;at=test;break;
+                }
+            }
+        }
+        size=best;
+        return best>0;
+    }
+
+    private bool OnWater(Vector2 p)=>p.X>=0 && p.X<Width && p.Y>=0 && p.Y<Height && _map.Id((int)p.X,(int)p.Y)==0;
+
     private bool AtWater(Vector2 at,float yaw,float size)
     {
-        var axis=new Vector2(Mathf.Cos(yaw),Mathf.Sin(yaw))*3.5f*size;
-        for(int n=-1;n<=1;n++)
+        var axis=new Vector2(Mathf.Cos(yaw),Mathf.Sin(yaw))*size;
+        if(!OnWater(at) || !OnWater(at-axis*3.52f) || !OnWater(at+axis*3.56f))return false;
+        var beam=axis.Orthogonal()*.63f;
+        int stations=Math.Clamp((int)Math.Ceiling(size*8),6,64);
+        for(int n=1;n<stations;n++)
         {
-            var p=at+axis*n;
-            if(p.X<0 || p.X>=Width || p.Y<0 || p.Y>=Height || _map.Id((int)p.X,(int)p.Y)!=0)return false;
+            float x=7f*n/stations-3.5f;
+            var p=at+axis*x;
+            var width=beam*(1-.64f*Mathf.SmoothStep(2.26f,3.5f,Math.Abs(x)));
+            if(!OnWater(p) || !OnWater(p-width) || !OnWater(p+width))return false;
         }
         return true;
+    }
+
+    private float WashLength(Vector2 at,float angle,float scale)
+    {
+        var axis=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*scale;
+        for(float d=3.7f;d<9.9f;d+=.42f)
+        {
+            var v=at-axis*d;
+            var beam=axis.Orthogonal()*(.28f+(3.08f+d)*.15f);
+            if(!OnWater(v) || !OnWater(v+beam) || !OnWater(v-beam))return d-.43f;
+        }
+        return 9.7f;
     }
 
     private void ShipAt(Vector2 at,float angle,float size,float seed,bool cargo)
@@ -142,7 +221,9 @@ public sealed partial class FieldStage
         Ships++;
         var tilt=Place(default,1,0,.052f*Mathf.Sin(1.45f*_time+seed),.021f*Mathf.Sin(1.86f*_time+seed*.57f));
         Show(_shadow,hull*Stretch(default,3.33f,1,.69f));
-        Show(_wash,hull*Stretch(default,1+.036f*Mathf.Sin(seed+_time*3.1f),1,1));
+        float wake=Math.Clamp((WashLength(at,angle,size)+3.08f)/12.78f,.30f,1);
+        wake*=.985f+.015f*Mathf.Sin(seed+_time*3.1f);
+        Show(_wash,hull*Stretch(new(3.08f*(1-wake),0,0),wake,1,wake));
         Show(cargo?_freighter:_ship,hull*tilt);
         for(int j=0;j<6;j++)
         {
@@ -150,8 +231,8 @@ public sealed partial class FieldStage
             float sizeNow=.16f+.29f*Mathf.Sin(Mathf.Pi*u);
             var smoke=new Vector3((cargo?-.69f:-.53f)-u*3.61f,(cargo?2.04f:1.96f)+u*1.19f,.13f*u*Mathf.Sin(8*u+seed+_time));
             Show(_smoke,hull*tilt*Place(smoke,sizeNow,1.7f*u));
-            float z=(.4f+u*1.72f)*(j%2==0?-1:1);
-            Show(_foam,hull*Stretch(new(2.41f-u*11,.064f,z),.68f,1,.093f+.13f*u,.13f*Math.Sign(z)));
+            float z=(.4f+u*1.72f)*wake*(j%2==0?-1:1);
+            Show(_foam,hull*Stretch(new(2.41f-u*11*wake,.064f,z),.68f*wake,1,.093f+.13f*u,.13f*Math.Sign(z)));
         }
     }
 }

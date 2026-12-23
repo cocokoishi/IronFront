@@ -64,7 +64,11 @@ public partial class IronFront
         if(follow || dx>Width*.61)
         {
             var current=_aboard?.Convoy?.Position(_aboard,S.Day+_ticks)??_course.Position(.02);
-            _map.FramePoint(new((float)current.X,(float)current.Y),new(901,447),follow?5.75f:1.2f,follow?40:68,follow?-18:0);
+            // Fit the convoy, not an entire sea, when tracking a short
+            // channel crossing. Its models are scaled to the local fairway.
+            float coast=1-Mathf.SmoothStep(120,640,(float)_course.Length);
+            float zoom=follow?Mathf.Lerp(5.75f,14.7f,coast):1.2f;
+            _map.FramePoint(new((float)current.X,(float)current.Y),new(901,447),zoom,follow?40:68,follow?-18:0);
         }
         else
         {

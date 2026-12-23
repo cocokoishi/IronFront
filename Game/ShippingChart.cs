@@ -30,6 +30,9 @@ public partial class IronFront
             }
             else _pen.DrawLine(p,q,past?Green:ink,3.1f,true);
         }
+        bool following=_followVessel && _map.Zoom>3 && trip.AtSea;
+        var spot=_aboard?.Convoy?.Position(_aboard,S.Day+Math.Min(.999,_ticks));
+        var focus=spot is {} vessel?_map.Project((float)vessel.X,(float)vessel.Y,0):Vector2.Zero;
         foreach(bool end in new[]{false,true})
         {
             int id=end?trip.To:trip.From;
@@ -42,10 +45,28 @@ public partial class IronFront
                 _pen.DrawDashedLine(town,dock,Paper,1.5f,6,true,true);
             int dy=end?29:-85;
             float x=Math.Clamp(dock.X-86,471,1197),y=Math.Clamp(dock.Y+dy,116,705);
+            if(following && Math.Abs(dock.X-focus.X)<350 && Math.Abs(dock.Y-focus.Y)<190)
+            {
+                // Leave a clear area for the vessel, escort and wake. Both
+                // piers are often in the frame during a channel crossing.
+                float offset=dock.X>=focus.X?1:-1;
+                x=Math.Clamp(focus.X+offset*Math.Max(Math.Abs(dock.X-focus.X),106)-86,471,1197);
+                y=Math.Clamp(focus.Y+Math.Max(119,dock.Y-focus.Y+41),116,705);
+            }
             var hit=Rect(x,y,172,54);
             var hue=end?Gold:Green;
             _labels.Add(hit);
-            Dot(dock.X,dock.Y,11,Ink);Ring(dock.X,dock.Y,10,hue,2);Icon("navy",dock.X,dock.Y,15,hue);
+            bool clear=!following || Math.Abs(dock.X-focus.X)>105 || Math.Abs(dock.Y-focus.Y)>75;
+            if(clear)
+            {
+                var foot=dock.Clamp(hit.Position,hit.End);
+                if(dock.DistanceTo(foot)>24)
+                {
+                    _pen.DrawLine(dock,foot,Op(Black,.72f),3.1f,true);
+                    _pen.DrawLine(dock,foot,Op(hue,.9f),1.2f,true);
+                }
+                Dot(dock.X,dock.Y,11,Ink);Ring(dock.X,dock.Y,10,hue,2);Icon("navy",dock.X,dock.Y,15,hue);
+            }
             bool hot=HitArea(hit,(end?"到达港 ":"出发港 ")+AtName(id),()=>CenterOn(id),"查看所在港口与周边海面");
             Bevel(x,y,172,54,hot?Worn:Op(Ink,.95f),hue);
             Flag(Game.Controller(id).Tag,x+9,y+9,38,23);
