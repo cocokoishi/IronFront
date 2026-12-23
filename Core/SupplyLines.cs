@@ -297,6 +297,7 @@ public sealed partial class Simulation
         int next=tree.Parent[id];
         string name=next==BySea?"海运接卸":next>0 && !tree.Depots.ContainsKey(id)?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
         if(next==BySea && _holder[id]!=c)name="盟港接卸";
+        if(next is >0 and <BySea && ThroughTrains(c,next,id))name="干线直运";
         if(r.Depot>0 && next!=BySea && _holder[id]==c)
             name=ActiveRelay(tree,id)?"港口铁路接力":next==0?"补给仓库":"中转仓库";
         return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next))

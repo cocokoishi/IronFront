@@ -62,7 +62,7 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,AdriaticPorts=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,AdriaticPorts=true,SurveyedTrunks=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail=SurveyRail(p),
@@ -313,6 +313,7 @@ public sealed partial class Simulation
         ValidateReferences();
         Reindex();
         RestoreBelts();
+        RestoreTrunks();
         if(!S.AdriaticPorts)
         {
             foreach(int i in Origins["ALB"])

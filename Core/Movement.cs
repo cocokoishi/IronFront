@@ -6,9 +6,9 @@ public sealed partial class Simulation
     public bool Friendly(Country c,int at) => at>0 && (R(at).Control==c.Tag || Allies(c,Controller(at)) ||
         Agreement(c.Tag,R(at).Control,"access") || HasStation(c,Controller(at)));
 
-    private readonly record struct Link(int To,double Base);
+    private readonly record struct Link(int To,double Base,bool Trunk);
     private static readonly Link[][] Roads=Map.Select(p=>p.Adjacent.Select(to=>
-        new Link(to,Math.Max(28,p.Distance(Map[to]))*Map[to].Difficulty)).ToArray()).ToArray();
+        new Link(to,Math.Max(28,p.Distance(Map[to]))*Map[to].Difficulty,TrunkLines.Joins(p.Id,to))).ToArray()).ToArray();
     private readonly PriorityQueue<int,double> _marchQueue=new();
     private readonly double[] _roadDistance=new double[Map.Length];
     private readonly int[] _trail=new int[Map.Length];

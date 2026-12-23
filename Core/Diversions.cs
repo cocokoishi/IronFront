@@ -114,9 +114,10 @@ public sealed partial class Simulation
                 {
                     int there=link.To;
                     bool trunk=tree.Feeders.Count>0 && tree.Feeders.GetValueOrDefault(there)==here;
-                    if(_quote[there]<=toll+(trunk?16:link.Base*.56) || !double.IsFinite(km[there]))continue;
+                    if(_quote[there]<=toll+(trunk || link.Trunk?16:link.Base*.56) || !double.IsFinite(km[there]))continue;
                     double arc=SupplyCost(c,link,serial,gauge);
                     if(trunk)arc=RailFreight(arc,R(there).Rail);
+                    else if(link.Trunk)arc=RailArc(c,here,link,arc);
                     double total=toll+arc+_delay[there];
                     if(total>=_quote[there])continue;
                     _via[there]=(ushort)here;_quote[there]=total;

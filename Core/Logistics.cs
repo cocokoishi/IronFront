@@ -240,11 +240,12 @@ public sealed partial class Simulation
             foreach(var link in Roads[id])
             {
                 int j=link.To;
-                if(km[j]<=price+(feeders?15:link.Base*.56) || !_access[_holder[j].Index])continue;
+                if(km[j]<=price+(feeders || link.Trunk?15:link.Base*.56) || !_access[_holder[j].Index])continue;
                 // All incoming arcs share the same rail, damage and gauge
                 // adjustment. Build it once on first visit in this search.
                 double arc=SupplyCost(c,link,serial,gauge);
                 if(feeders && routes.Feeders.GetValueOrDefault(j)==id)arc=RailFreight(arc,R(j).Rail);
+                else if(link.Trunk)arc=RailArc(c,id,link,arc);
                 double total=price+arc;
                 if(total>=km[j])continue;
                 km[j]=total;routes.Parent[j]=(ushort)id;q.Enqueue(j,total);

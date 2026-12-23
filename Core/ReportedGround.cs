@@ -11,7 +11,8 @@ public sealed partial class Simulation
 {
     // Use the same public 1936 survey when initializing the scenario and
     // drawing railway connections in terrain beyond the player's reports.
-    public static int SurveyRail(Place p)=>p.Id==0?0:
+    public static int SurveyRail(Place p)=>TrunkLines.At(p.Id)==""?LocalRail(p):Math.Max(3,LocalRail(p));
+    private static int LocalRail(Place p)=>p.Id==0?0:
         Math.Clamp((p.Value>=4?3:1)+(p.Flags.Contains('a')?2:0)+(p.Flags.Contains('i')?1:0)
             +(Nations[p.Tag].Civil>=14 && p.Terrain!="沙漠"?1:0)-(p.Difficulty>1.3?1:0),1,10);
 
