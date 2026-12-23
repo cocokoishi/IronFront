@@ -134,7 +134,8 @@ public sealed partial class Simulation
             }
             // A stalled march at the end of a single road is particularly
             // hard to reinforce. Wait for an adjacent column to move up.
-            if(salient && (!thrust || !supported && p.Roads<3))return false;
+            if(salient && (!thrust || !supported && p.Roads<3) &&
+                !(counter && liberation && !lost && CoveredCounter(side,edge,group,p)))return false;
             if(!supported && p.Open>=3 && !FreshColumn(group))return false;
             if(!Sustained(group) && (p.Open>=2 || !liberation))return false;
             if(group.Org<(counter?.52:salient?.58:.38) || group.Strength<.29 || group.Usable<.35)return false;

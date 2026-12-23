@@ -205,6 +205,7 @@ public sealed partial class Simulation
             }
         }
         GuardCoast(c,conflicts,max-locked);
+        ReviewLineRotation(c,conflicts);
     }
 
     // A threatened coast gets a small share of the existing infantry.

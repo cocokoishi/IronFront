@@ -191,5 +191,6 @@ internal static class OperationsAITest
         CoastalShortcut(check);
         LimitedLanding(check);
         CoastOperationsTest.Run(check);
+        LineRotationTest.Run(check);
     }
 }
