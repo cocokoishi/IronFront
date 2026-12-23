@@ -305,7 +305,7 @@ public sealed partial class Simulation
         "FRA" or "VIC" when c.Jurisdiction.Length!=0 && !MetropolitanFrance(c.OriginalCapital)=>
             Distance(i,c.OriginalCapital)>2100,
         "FRA" or "VIC"=>!MetropolitanFrance(i),
-        "ITA"=>Map[i].Latitude<35,
+        "ITA"=>Map[i].Latitude<35 || Map[i].Hub==1003,
         "ENG" or "BEL" or "HOL" or "POR" or "SPR"=>Distance(i,c.OriginalCapital)>1300,
         "JAP"=>Map[Map[i].Hub].Name is "京城" or "釜山" or "平壤" or "大连" or "台北" or "高雄" or
             "丰原" or "塞班" or "特鲁克" or "帕劳" or "夸贾林" or "硫磺岛" || Distance(i,c.OriginalCapital)>1900,

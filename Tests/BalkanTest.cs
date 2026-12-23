@@ -82,6 +82,10 @@ internal static class BalkanTest
         check(early.Lands("ALB").Count(i=>early.R(i).Port>0 && Oceans.Harbor[i]>=0)==3 &&
             Find("都拉斯")==Find("地拉那") && Find("弗洛勒")>0 && early.R(Find("萨兰达")).Port>0,
             "Albania has usable approaches at Durres, Vlore and Sarande without changing old tile IDs");
+        check(early.ControlOf("罗得")=="ITA" && early.ControlOf("阿斯蒂帕莱阿")=="ITA" &&
+            early.ControlOf("阿莫尔戈斯")=="GRE" && Simulation.IsOverseas(early.C("ITA"),1003) &&
+            early.R(1003).Port>0 && Oceans.Harbor[1003]>=0 && early.R(1000).Owner=="GRE",
+            "Rhodes has a usable Italian harbour in 1936 and remains distinct from Greek Amorgos and Crete");
         early.ValidateNewsroom();
         var g=Europe();var before=g.C("ITA").Power;
         var q=Send(g,"tirana");int id=q.Id;

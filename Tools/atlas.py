@@ -383,4 +383,15 @@ for node in nodes:
         node.update(Name='弗洛勒', X=4540, Y=1394)
     if node['Name'] in ('地拉那', '萨兰达', '弗洛勒') and 'p' not in node['Flags']:
         node['Flags'] += 'p'
+# Distinguish the Italian Dodecanese from the Greek Cyclades on the
+# original numbered cells. Amorgos kept a Rhodes catchment in the survey.
+for node in nodes:
+    if node['Name'] == '罗得·西' and node['X'] == 4688:
+        node.update(Name='阿莫尔戈斯', Hub=998, Terrain='丘陵')
+    elif node.get('Hub') == 1003:
+        node['Tag'] = 'ITA'
+        if node['Name'] == '罗得·西2':
+            node.update(Name='阿斯蒂帕莱阿', Terrain='丘陵')
+        if node['Name'] == '罗得' and 'p' not in node['Flags']:
+            node['Flags'] += 'p'
 Path('Data/Atlas.json').write_text('[\n'+',\n'.join(json.dumps(n,ensure_ascii=False,separators=(',',':')) for n in nodes)+'\n]\n')
