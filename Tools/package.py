@@ -54,8 +54,11 @@ def add_docs(dst, windows):
     (dst / "开始游戏.txt").write_text(f"""IRONFRONT · 铁锋
 
 完整解压后，启动 {gui}。请保留同目录下的 .pck 文件和 data_IronFront 目录。
-进入游戏后，F1 查看操作，空格暂停，F5 快存，F9 快读，Esc 返回上一级。
-L 切换中英文国名，F10 显示纯地图，Q 和 E 俯仰三维相机。
+第一次游玩可以从主菜单的「战术演练」开始。进入地图后按 F12 查看操作。
+空格暂停，滚轮缩放，中键拖动，左键点选或框选军队，右键行军或进攻。
+Z 标绘前线，X 标绘进攻，Shift + X 指定突破方向，Enter 执行，H 停止。
+Q 打开内阁，K 查看战斗，Ctrl + I 打开补给线。F1 恢复政区图。
+Ctrl + F5 快存，Ctrl + L 快读，Esc 返回上一级。Alt + L 切换中英文国名。
 若需要强制指定静音驱动，可在终端启动 {gui} --audio-driver Dummy
 直接接管中国可使用 {gui} -- --country CHI
 无独立显卡时可降低画质。Linux 桌面可尝试 LIBGL_ALWAYS_SOFTWARE=1 ./IronFront -- --quality 0
@@ -63,7 +66,7 @@ L 切换中英文国名，F10 显示纯地图，Q 和 E 俯仰三维相机。
 独立命令行不需要图形桌面。
 {cli} --country CHI
 {cli} --observe -c "until 1941-06-01" -c "wars"
-{cli} --json
+{cli} --jsonl
 在命令行输入 help 查询更多指令。
 
 Source / 源码与手册

@@ -1,0 +1,126 @@
+name: Release IronFront
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ironfront-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+  PYTHONUTF8: '1'
+
+jobs:
+  simulation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: python3 Tools/command_reference.py --check
+      - run: dotnet run --project Tests -c Release
+      - run: dotnet run --project Tests -c Release --no-build -- commands
+
+  export:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        rid: [linux-x64, linux-arm64, win-x64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Install verified Godot 4.8 Mono editor and export templates
+        run: bash Tools/ci_godot.sh
+      - name: Export client and self-contained CLI
+        run: python3 Tools/package.py ${{ matrix.rid }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: game-${{ matrix.rid }}
+          path: dist/IronFront-*.zip*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+
+  verify:
+    needs: export
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {rid: linux-x64, runner: ubuntu-24.04}
+          - {rid: linux-arm64, runner: ubuntu-24.04-arm}
+          - {rid: win-x64, runner: windows-2025}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: game-${{ matrix.rid }}
+          path: dist
+      - name: Check Linux package with Mesa
+        if: runner.os == 'Linux'
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0
+          xvfb-run -a -s '-screen 0 1600x900x24' python3 Tools/check_package.py ${{ matrix.rid }} "$GITHUB_REF_NAME" "$GITHUB_SHA"
+      - name: Check Windows package
+        if: runner.os == 'Windows'
+        run: python Tools/check_package.py win-x64 "$env:GITHUB_REF_NAME" "$env:GITHUB_SHA"
+
+  publish:
+    needs: [simulation, verify]
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: game-*
+          path: dist
+          merge-multiple: true
+      - name: Publish all three verified packages together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          notes="Docs/Releases/$tag.md"
+          test -s "$notes"
+          (cd dist && sha256sum -c IronFront-*.zip.sha256)
+          test "$(find dist -name '*.zip' | wc -l)" = 3
+          if gh release view "$tag" --json isDraft > "$RUNNER_TEMP/release.json"; then
+            jq -e '.isDraft == true' "$RUNNER_TEMP/release.json"
+          else
+            gh release create "$tag" --draft --verify-tag --title "IronFront $tag · 铁锋" --notes-file "$notes"
+          fi
+          gh release upload "$tag" dist/IronFront-*.zip dist/IronFront-*.zip.sha256 --clobber
+          gh release edit "$tag" --draft=false --latest
