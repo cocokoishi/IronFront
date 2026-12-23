@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 270 条共享命令和 192 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 271 条共享命令和 194 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -96,6 +96,7 @@
 | `corridors [TAG或 all]` | 查看原料通道、转运量和损失 | `corridors GER` |  |
 | `trade TAG 原料 数量` | 使用民用产能换取每日进口 | `trade ROM oil 3` | `buy` |
 | `aid TAG 物资 数量` | 安排持续的装备或燃料援助 | `aid CHI guns 50` | `lendlease` |
+| `freight [序号或 TAG 原料 数量]` | 核对货单、出入港、过境站、周转船只与预计瓶颈 | `freight` | `waybill`  `shipments` |
 | `deals` | 查询条约和物资交付记录 | `deals` | `agreements` |
 
 ## 外交

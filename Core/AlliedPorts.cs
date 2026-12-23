@@ -96,7 +96,7 @@ public sealed partial class Simulation
         // cargo slot covers ten ship-days including four days alongside.
         // Charge the crossing to the hull pool. Only transfer delays and
         // a smaller sea loss enter the subsequent inland delivery curve.
-        cycles=Math.Max(1,(4+2*km/355)/10);
+        cycles=VoyageCycles(km);
         double handling=80+km*.011+215*(1-access)+210*region.Damage;
         if(host!=c)handling+=73;
         if(region.Owner!=host.Tag)

@@ -60,6 +60,7 @@
 贸易|corridors [TAG或 all]|查看原料通道、转运量和损失|corridors GER|
 贸易|trade TAG 原料 数量|使用民用产能换取每日进口|trade ROM oil 3|buy
 贸易|aid TAG 物资 数量|安排持续的装备或燃料援助|aid CHI guns 50|lendlease
+贸易|freight [序号或 TAG 原料 数量]|核对货单、出入港、过境站、周转船只与预计瓶颈|freight|waybill shipments
 贸易|deals|查询条约和物资交付记录|deals|agreements
 内政|roadmap research [preview/add/first/remove/clear] [项目]|查看、预览、追加、优先或移除科研目标，自动排入所需技术|roadmap research add jets|programqueue
 内政|refuges [TAG]|列出可选战时驻地、行程、车队位置和设备接收地|refuges CHI|seats

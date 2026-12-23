@@ -6,6 +6,7 @@ if(args.FirstOrDefault()=="ammo"){OrdnanceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="plans"){Plans.Run(Check);return;}
 if(args.FirstOrDefault()=="procure"){ProcurementTest.Run(Check);return;}
 if(args.FirstOrDefault()=="wear"){FieldMaintenanceTest.Run(Check);return;}
+if(args.FirstOrDefault()=="freight"){FreightTest.Run(Check);return;}
 if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
@@ -48,6 +49,7 @@ static void Check(bool ok, string reason)
 OrdnanceTest.Run(Check);
 ExtractionTest.Run(Check);
 InventoryTest.Run(Check);
+FreightTest.Run(Check);
 ProcurementTest.Run(Check);
 FieldMaintenanceTest.Run(Check);
 CloseSupportTest.Run(Check);

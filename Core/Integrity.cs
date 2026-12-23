@@ -275,7 +275,35 @@ public sealed partial class Simulation
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
         Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
             Index(q.At)),"内阁议题");
-        Need(S.Agreements.All(r=>Tag(r.A) && Tag(r.B) && r.A!=r.B && Useful(r.Amount) &&
+        static bool Same(double x,double y)=>Math.Abs(x-y)<.00001;
+        bool SafePath(Waybill f)
+        {
+            if(!Index(f.Origin) || !Index(f.Destination))return false;
+            if(f.Route is not ("海运" or "绕航"))
+                return f.Waters.Length==0 && f.Hulls==0 && f.Stations.Length%2==0;
+            if(f.Waters.Length<1 || f.Stations.Length!=2 || f.Stations[0]==f.Stations[1] ||
+                Oceans.Harbor[f.Stations[0]]!=f.Waters[0] || Oceans.Harbor[f.Stations[1]]!=f.Waters[^1])return false;
+            for(int i=1;i<f.Waters.Length;i++)
+            {
+                int a=f.Waters[i-1],b=f.Waters[i];
+                if(!Oceans.Lanes.Any(link=>link.From==a && link.To==b || link.To==a && link.From==b))return false;
+            }
+            return true;
+        }
+        bool ConsistentFreight(Relation deal)
+        {
+            if(deal.Freight is not {} f)return true;
+            return deal.Kind is "trade" or "aid" && f.Day>=deal.Start && f.Day<=D &&
+                f.Route==deal.Route && f.Route is "中断" or "陆运" or "海运" or "绕航" &&
+                f.Stations is {Length:<=1024} && f.Stations.All(Land) && f.Waters.Length<=Oceans.Waters.Length &&
+                f.Waters.All(i=>i>=0 && i<Oceans.Waters.Length) && Index(f.At) &&
+                SafePath(f) &&
+                Fraction(f.Efficiency) && Useful(f.Km) && Useful(f.Loaded) && Useful(f.ExporterHulls) && Useful(f.ImporterHulls) &&
+                f.Loaded<=deal.Amount+.00001 && Same(f.Loaded,deal.Shipped) && Same(f.Received,deal.Delivered) &&
+                Same(f.Received,f.Loaded*f.Efficiency) && Same(f.Payment,deal.Kind=="trade"?deal.Delivered*ImportPrice:0) &&
+                Same(f.Hulls,f.Waters.Length>0?VoyageCycles(f.Km)*.58*f.Loaded*CargoWeight(deal.Goods):0);
+        }
+        Need(S.Agreements.All(r=>ConsistentFreight(r) && Tag(r.A) && Tag(r.B) && r.A!=r.B && Useful(r.Amount) &&
             (!r.Relief || r.Kind=="aid" && Products.Contains(r.Goods)) &&
             (r.Kind switch { "trade"=>Raw.Contains(r.Goods),
                 "aid"=>r.Goods is "guns" or "planes" or "trucks" or "tanks" or "oil",

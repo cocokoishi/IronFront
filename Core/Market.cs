@@ -77,51 +77,6 @@ public sealed partial class Simulation
         if(!S.Agreements.Remove(r))return;
         if(r.Kind=="trade")C(r.A).TradeSlots=Math.Max(0,C(r.A).TradeSlots-SlotCost(r.Goods,r.Amount));
     }
-    private void Trade()
-    {
-        foreach(var c in Active)c.Imports=c.Exports=c.AidGuns=c.AidFuel=0;
-        if(S.Agreements.Count==0)return;
-        for(int n=S.Agreements.Count-1;n>=0;n--)
-        {
-            var r=S.Agreements[n];
-            Country a=C(r.A),b=C(r.B);
-            if(!a.Active || !b.Active || a.Hostile(b.Tag) || r.Until>=0 && D>=r.Until){Cancel(r);continue;}
-            if(r.Kind!="aid" && r.Kind!="trade")continue;
-            var from=r.Kind=="aid"?a:b;
-            var to=r.Kind=="aid"?b:a;
-            if(r.Kind=="trade" && Refuses(from,to)){Cancel(r);continue;}
-            if(r.Relief && (!to.AtWar || !Allies(from,to) || D-r.Start>=60 ||
-                from.Stock(r.Goods)<r.Amount*10 || D-r.Start>10 && r.Average<r.Amount*.1))
-            {Cancel(r);continue;}
-            double stock=from.Stock(r.Goods);
-            double reserve=r.Kind=="aid"?0:Demand(from,r.Goods)*5;
-            double amount=Math.Min(r.Amount,Math.Max(0,stock-reserve));
-            var lane=Transport(from,to);
-            r.Route=lane.Route;
-            if(lane.Efficiency<=0)amount=0;
-            if(r.Kind=="trade")amount=Math.Min(amount,to.Bank/ImportPrice);
-            r.Shipped=amount;
-            double delivered=amount*lane.Efficiency;
-            r.Average=D-r.Start<=1?delivered:r.Average*.945+delivered*.055;
-            from.AddStock(r.Goods,-amount);
-            to.AddStock(r.Goods,delivered);
-            r.Delivered=delivered;
-            if(r.Kind=="aid")
-            {
-                from.Ledger.Outward+=EquipmentLot.For(r.Goods,amount);
-                to.Ledger.Inward+=EquipmentLot.For(r.Goods,delivered);
-            }
-            if(r.Kind=="trade")
-            {
-                double payment=Math.Min(to.Bank,ImportPrice*delivered);
-                to.Bank-=payment; from.Bank+=payment;
-                from.Exports+=delivered; to.Imports+=delivered;
-            }
-            else if(r.Goods=="oil")to.AidFuel+=delivered;
-            else if(r.Goods=="guns")to.AidGuns+=delivered;
-        }
-    }
-
     private void Shopping(Country c)
     {
         foreach(var item in Raw)

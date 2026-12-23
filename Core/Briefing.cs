@@ -283,6 +283,7 @@ public sealed partial class Desk
                 var suppliers=Game.Suppliers(Me,One(1,Simulation.Raw)).ToArray();
                 return Reply.Yes(string.Join("\n",suppliers.Select(t=>
                     $"{t.Tag} {t.Name} · {t.Route} {t.Efficiency:P0} 可供 {t.Offered:0.0}"+(t.Existing?" · 合同中":""))),suppliers);
+            case "freight":return FreightDesk();
             case "deals":
                 var deals=S.Agreements.Where(r=>side==null || r.A==side.Tag || r.B==side.Tag).Select((r,i)=>new{number=i+1,deal=r});
                 return Reply.Yes(string.Join("\n",deals.Select(p=>$"{p.number}. {p.deal.Kind} {p.deal.A} {p.deal.B} {p.deal.Goods} {p.deal.Route} 实收 {p.deal.Delivered:0.#}/{p.deal.Amount:0.#}")),deals);
