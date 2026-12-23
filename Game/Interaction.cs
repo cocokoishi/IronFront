@@ -366,15 +366,25 @@ public partial class IronFront
         else if(HasMap && _modal=="" && _lastPicked>0 && _overMap)
         {
             var p=Map[_lastPicked];var r=Game.R(p.Id);
-            text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}    铁路 {r.Rail}    防御 {r.Fort}    胜利点 {p.Value}";
+            var report=Game.ReportedGround(p.Id);
+            string publicRoute=(report.MainRail?"    铁路干线":"")+(p.Port?"    港口":"");
+            string road=report.Shared?$"    铁路 {r.Rail}    防御 {r.Fort}":publicRoute;
+            text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}{road}    胜利点 {p.Value}";
+            if(!report.Shared)
+            {
+                if(report.Sighting is {} photo)
+                    text+=$"\n航报 {Format(photo.Day)}    铁路 {photo.Rail}    要塞 {photo.Fort}";
+                else text+="\n军事设施未核实";
+            }
             if(S.DebugMap)text+=$"\n地块 {p.Id}  区域 {p.District}  据点 {p.Hub}  坐标 {p.X},{p.Y}\n核心 {string.Join(" ",Game.Cores(p.Id))}   归属 {r.Owner}   控制 {r.Control}";
-            if(r.Entrenchment>.05)text+=$"\n野战工事 {r.Entrenchment:P0}";
+            if(report.Shared && r.Entrenchment>.05)text+=$"\n野战工事 {r.Entrenchment:P0}";
             if(_map.Mode==7)
             {
-                text+="\n日产   "+Game.Accessible(p.Id).Summary;
-                if(Junctions[p.Id].Length>0)text+="\n转运   "+Game.Passing(p.Id).Summary;
+                text+=report.Shared?"\n日产   "+Game.Accessible(p.Id).Summary:"\n已知资源   "+Deposits[p.Id].Summary;
+                if(Junctions[p.Id].Length>0 && Junctions[p.Id].All(line=>Game.ReportedThroughput(line).HasValue))
+                    text+="\n转运   "+Game.Passing(p.Id).Summary;
                 foreach(var line in Junctions[p.Id].Concat(Departures[p.Id]).Take(3))
-                    text+="\n"+line.Name+"   "+Game.Throughput(line).ToString("P0");
+                    text+="\n"+line.Name+"   "+(Game.ReportedThroughput(line)?.ToString("P0")??"运量未核实");
             }
             if(r.Owner!=r.Control)text+="\n法理归属 "+Name(r.Owner);
             if(_order!="")text+="\n左键确认指令";

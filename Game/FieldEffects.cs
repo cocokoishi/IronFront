@@ -9,9 +9,7 @@ public sealed partial class FieldStage
     private readonly Dictionary<int,(Vector2 origin,float length,float angle)> _moorings=[];
     private readonly HashSet<string> _activeFleets=[];
 
-    private static bool Seen(Simulation sim,Engagement battle)=>sim.Player is not {} who || !sim.S.Fog ||
-        battle.Involves(who.Tag) || sim.InSight(who,sim.C(battle.Defender),battle.To) ||
-        sim.InSight(who,sim.C(battle.Attacker),battle.From);
+    private static bool Seen(Simulation sim,Engagement battle)=>sim.GroundBattleVisible(battle);
     private readonly ArrayMesh _flakes=ModelBuilder.Puff("eff3e2a8"),_rain=ModelBuilder.Shower();
     // A world-aligned lattice supplies repeatable positions without touching
     // campaign randomness. Snow and rain are drawn only over the actual cells
@@ -86,10 +84,9 @@ public sealed partial class FieldStage
         foreach(var (id,origin) in _map.Smokestacks)
         {
             if(!Window.HasPoint(_map.Project(id)))continue;
-            var site=sim.R(id);
-            if(site.Damage>.2 && (Friendly(sim,sim.Controller(id)) || sim.InSight(sim.Player!,sim.Controller(id),id)))
-                SmokeAt(At(id),id,2,.52f);
-            if(site.Damage>.72 || _map.Zoom<3.9f && Map[id].Value<7)continue;
+            double damage=sim.SharesGround(sim.Controller(id))?sim.R(id).Damage:0;
+            if(damage>.2)SmokeAt(At(id),id,2,.52f);
+            if(damage>.72 || _map.Zoom<3.9f && Map[id].Value<7)continue;
             var steam=Place(origin,1.08f);
             for(int i=0;i<8;i++)
             {

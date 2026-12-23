@@ -16,17 +16,31 @@ public partial class IronFront
         int i=_area>0?_area:Side.Capital;
         var p=Map[i];var r=Game.R(i);var country=Game.Controller(i);
         bool owner=S.Player==country.Tag;
-        var battle=S.Battles.FirstOrDefault(b=>b.To==i);
-        Picture(battle!=null?6:r.Port>0?4:p.Flags.Contains('o')?11:p.Flags.Contains('i')?1:3,Rect(Left,183,Pane,116));
+        var report=Game.ReportedGround(i);
+        var battle=S.Battles.FirstOrDefault(b=>b.To==i && CanSee(b));
+        Picture(battle!=null?6:p.Port?4:p.Flags.Contains('o')?11:p.Flags.Contains('i')?1:3,Rect(Left,183,Pane,116));
         Box(Left,183,Pane,116,Op(Black,.43f));
         Flag(country.Tag,Left+17,209,81,51);
         LabelAt(Left+119,204,p.Name,24,White,268,_bold,outline:4);
         LabelAt(Left+119,248,$"{country.Name}   /   #{i}",15,Paper,266,_zh,outline:3);
         KeyValue(316,"地表",$"{p.Terrain} · {_map.Altitude(i)} m  /  {Game.Weather(i)}");
         KeyValue(350,"法理归属",Name(r.Owner));
-        KeyValue(384,"胜利点 / 要塞 / 铁路",$"{p.Value}   /   {r.Fort}   /   {r.Rail}");
-        KeyValue(418,"补给率 / 设施损坏",$"{Game.SupplyAt(country,i):P0}   /   {r.Damage:P0}");
-        KeyValue(452,"港口 / 机场 / 防空",$"{r.Port}   /   {r.Airfield}   /   {r.Flak}");
+        if(report.Shared)
+        {
+            KeyValue(384,"胜利点 / 要塞 / 铁路",$"{p.Value}   /   {r.Fort}   /   {r.Rail}");
+            KeyValue(418,"补给率 / 设施损坏",$"{Game.SupplyAt(country,i):P0}   /   {r.Damage:P0}");
+            KeyValue(452,"港口 / 机场 / 防空",$"{r.Port}   /   {r.Airfield}   /   {r.Flak}");
+        }
+        else
+        {
+            string road=report.MainRail?"铁路干线":"";
+            if(p.Port)road+=road.Length>0?" · 港口":"港口";
+            KeyValue(384,"胜利点 / 交通",$"{p.Value}   /   "+(road==""?"地方道路":road));
+            if(report.Sighting is {} photo)
+                KeyValue(418,"航报 "+Format(photo.Day),$"要塞 {photo.Fort} · 铁路 {photo.Rail}",Gold);
+            else KeyValue(418,"军事设施","尚无航报",Muted);
+            KeyValue(452,"补给与战备","情报不足",Muted);
+        }
         if(battle!=null)
         {
             Section(Left,501,Pane,battle.Type+"战报",battle.Attacker+" / "+battle.Defender);
@@ -38,15 +52,22 @@ public partial class IronFront
         }
         else
         {
-            var depot=Game.Junction(country,i);
+            var depot=report.Shared?Game.Junction(country,i):null;
             Section(Left,502,Pane,depot==null?"本地与邻接区域":"前线铁路转运站",depot?.Status??"REGION");
-            var troops=country.Armies.Where(a=>!a.Afloat && a.At==i).ToArray();
-            bool visible=CanLocate(country,i);
-            var sighting=!visible?Game.LastSighting(Side,i):null;
-            KeyValue(544,sighting!=null?"航报驻军":"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":
+            var sighting=report.Visible?null:report.Sighting;
+            KeyValue(544,sighting!=null?"航报驻军":report.Shared?"当地驻军":"目视驻军",
+                report.Divisions is {} divisions?divisions+" 师":
                 sighting!=null?$"{sighting.Divisions} 师  ·  {Format(sighting.Day)}":"情报不足",sighting==null?Paper:Gold);
-            KeyValue(578,"新建民工 / 军工 / 燃料",$"{r.Industry} / {r.Arsenal} / {r.Refinery}");
-            KeyValue(612,"日产原料",Game.Accessible(i).Summary);
+            if(report.Shared)
+            {
+                KeyValue(578,"新建民工 / 军工 / 燃料",$"{r.Industry} / {r.Arsenal} / {r.Refinery}");
+                KeyValue(612,"日产原料",Game.Accessible(i).Summary);
+            }
+            else
+            {
+                KeyValue(578,"工厂与仓库","情报不足",Muted);
+                KeyValue(612,"已知资源",Deposits[i].Summary);
+            }
             Para(Left,656,Pane,string.Join("  ·  ",p.Adjacent.Select(AtName)),15,Muted,3,6);
         }
         if(owner)

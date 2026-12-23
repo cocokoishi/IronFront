@@ -41,8 +41,9 @@ public partial class IronFront
         foreach(var p in Ports)
         {
             if(p.Id==0 || !p.Port || !VisibleMap.Grow(100).HasPoint(_map.Project(p.Id)))continue;
-            bool observed=CanLocate(Game.Controller(p.Id),p.Id);
-            if(observed?Game.R(p.Id).Port<threshold:threshold>1 && p.Value<7)continue;
+            bool shared=Game.SharesGround(Game.Controller(p.Id));
+            int level=shared?Game.R(p.Id).Port:Math.Clamp(p.Value,2,8);
+            if(level<threshold)continue;
             var coast=Mooring(p);
             if(coast==Vector2.Zero)continue;
             var pos=_map.Project(coast.X,coast.Y,0);
@@ -223,7 +224,7 @@ public partial class IronFront
         return tone.R*.26f+tone.G*.60f+tone.B*.14f>.477f;
     }
     private static readonly float[] AlongOffsets=[0,-.59f,.59f,-1,1];
-    private static readonly float[] CrossOffsets=[0,-.89f,.89f];
+    private static readonly float[] CrossOffsets=[0,-.5f,.5f,-.89f,.89f];
     private static readonly float[] Reductions=[1,.84f,.69f,.56f];
     private void DrawTitles()
     {
@@ -261,10 +262,11 @@ public partial class IronFront
         var perpendicular=new Vector2(-Mathf.Sin(bearing),Mathf.Cos(bearing)*pitch);
         var across=perpendicular.Normalized();
         var bow=perpendicular*(zoom*header.Curve);
+        var atlasNormal=Vector2.Down.Rotated(header.Angle)/(zoom*perpendicular.Length());
         var title=_englishMap?header.Label:Name(header.Tag);
         if(_englishMap && span<189 && title.Length>9)
             title=header.Tag switch {"USA"=>"USA","SOV"=>"USSR","RAJ"=>"INDIA",_=>title};
-        _engraved??=new FontVariation {BaseFont=_serif,VariationOpentype=new(){["wght"]=654}};
+        _engraved??=new FontVariation {BaseFont=_serif,VariationEmbolden=.74f,VariationOpentype=new(){["wght"]=680}};
         Font font=_englishMap?_engraved:_bold;
         int minimum=_englishMap?13:14;
         float nominal=_englishMap?1.01f:1.36f;
@@ -297,7 +299,7 @@ public partial class IronFront
                 float rise=sideways*Math.Min(size+4,span*.137f);
                 float offset=slack*along;
                 float advance=offset-run*.5f;
-                int count=0,owned=0,foreign=0,offscreen=0;
+                int count=0,owned=0,foreign=0,offscreen=0,narrow=0;
                 bool usable=true;
                 foreach(char ch in title)
                 {
@@ -321,15 +323,23 @@ public partial class IronFront
                         usable=false;break;
                     }
                     if(!usable)break;
-                    var world=header.Point(t*sign)+Vector2.Down.Rotated(header.Angle)*(rise/(zoom*perpendicular.Length()));
+                    var world=header.Point(t*sign)+atlasNormal*rise;
                     string owner=OwnerAt(world);
-                    if(owner==header.Tag)owned++;
+                    if(owner==header.Tag)
+                    {
+                        owned++;
+                        // A glyph centered just inside a boundary can still
+                        // straddle the adjacent nation. Try a roomier line.
+                        var extent=atlasNormal*(size*.34f);
+                        if(OwnerAt(world+extent)!=owner || OwnerAt(world-extent)!=owner)narrow++;
+                    }
                     else if(owner!="")foreign++;
                     glyphs[count++]=new(ch.ToString(),pos,angle,new(-w*.5f,size*(_englishMap?.354f:.379f)),bounds);
                 }
-                if(!usable || owned==0 || foreign>count/6 || count==0 || offscreen>0 && offscreen<count)continue;
+                if(!usable || owned*2<=count || foreign>count/6 || offscreen>0 && offscreen<count)continue;
+                if(size>minimum+1 && shrink>=.69f && narrow>count/6)continue;
                 foreach(var letter in glyphs.AsSpan(0,count))_labels.Add(letter.Box.Grow(3));
-                float alpha=opacity*(size<17?.925f:1);
+                float alpha=opacity*(size<17 && !_englishMap?.925f:1);
                 _countryNames.Add(new(font,size,Op(ink,alpha),Op(rim,alpha*(pale?.44f:.71f)),glyphs[..count]));
                 return true;
             }

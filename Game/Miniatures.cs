@@ -118,9 +118,10 @@ public sealed partial class Miniatures
     private void PlaceTown(Simulation sim,Place p)
     {
         var r=sim.R(p.Id);
-        bool works=r.Arsenal+r.Industry+r.Refinery>0 || p.Flags.Contains('i') && p.Value>=5;
+        bool shared=sim.SharesGround(sim.Controller(p.Id));
+        bool works=shared && r.Arsenal+r.Industry+r.Refinery>0 || p.Flags.Contains('i') && p.Value>=5;
         bool detailed=_table.Zoom>=5.1f && _table.Quality>=1 || _table.Zoom>9;
-        var key=new TownKey(p.Id,_table.GridStep,detailed,works,r.Depot>0,detailed && sim.Weather(p.Id)=="严寒");
+        var key=new TownKey(p.Id,_table.GridStep,detailed,works,shared && r.Depot>0,detailed && sim.Weather(p.Id)=="严寒");
         if(!_towns.TryGetValue(key,out var site))
         {
             bool major=Nations[p.Tag].Population>=12 || p.Flags.Contains('i') && p.Value>=7 && !p.Capital;
@@ -153,7 +154,8 @@ public sealed partial class Miniatures
                         sim.R(p.Id) is {Industry:>0} or {Arsenal:>0} or {Refinery:>0} or {Depot:>0}).ToArray();
                     _sites=(sim.S,sim.S.Revision);
                 }
-                foreach(var p in _outposts)if(InView(p.Id))PlaceTown(sim,p);
+                foreach(var p in _outposts)
+                    if(InView(p.Id) && sim.SharesGround(sim.Controller(p.Id)))PlaceTown(sim,p);
             }
             ShowCanopy(sim);
         }

@@ -175,7 +175,7 @@ public sealed partial class Desk
             case "combatlog":
                 string side=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;
                 int count=Number(2,1,144,12);
-                var reports=S.BattleReports.AsEnumerable().Reverse().Where(e=>side=="" || e.Involves(side)).Take(count).ToArray();
+                var reports=S.BattleReports.AsEnumerable().Reverse().Where(e=>Game.GroundBattleShared(e) && (side=="" || e.Involves(side))).Take(count).ToArray();
                 return Reply.Yes(reports.Length==0?"暂无战报":string.Join("\n",reports.Select(e=>
                     $"#{e.Id} {Format(e.Finish)}  {e.Attacker} → {Map[e.To].Name}  {e.Defender}  {e.Reason}  双方损失 {e.LossA:0}/{e.LossB:0}  被俘 {e.Prisoners}")),reports);
             case "combatstats":
@@ -218,7 +218,7 @@ public sealed partial class Desk
                     $"野战 {burn.Ground:N2}   空军 {burn.Air:N2}   舰队 {burn.Fleet:N2}   补给车队 {burn.Columns:N2}   民用 {burn.Civil:N2}   限行余 {consumer.RationDays} 天",burn);
             case "lineup":
                 int rosterPoint=Loc(1),occurrence=Number(2,1,145,1);
-                var roster=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+                var roster=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse()).Where(Game.GroundBattleShared)
                     .Where(b=>b.To==rosterPoint).Skip(occurrence-1).FirstOrDefault();
                 if(roster==null)return Reply.No("没有找到对应的交战梯队");
                 var lineup=new List<string>();
@@ -236,7 +236,7 @@ public sealed partial class Desk
                 return Reply.Yes(string.Join("\n",lineup),new{roster.Id,roster.To,roster.Last,roster.Width,roster.Troops});
             case "battleair":
                 int airTile=Loc(1),which=Number(2,1,145,1);
-                var airBattle=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+                var airBattle=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse()).Where(Game.GroundBattleShared)
                     .Where(b=>b.To==airTile).Skip(which-1).FirstOrDefault();
                 if(airBattle==null)return Reply.No("没有找到对应场次的战斗记录");
                 var red=airBattle.Assault.Aviation;var blue=airBattle.Garrison.Aviation;
@@ -254,7 +254,7 @@ public sealed partial class Desk
             case "combatdays":
                 int point=Loc(1);
                 int index=Number(2,1,145,1);
-                var item=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+                var item=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse()).Where(Game.GroundBattleShared)
                     .Where(b=>b.To==point).Skip(index-1).FirstOrDefault();
                 if(item==null)return Reply.No("没有找到对应场次的战斗记录");
                 var logs=item.DailyLog.Select(d=>
@@ -269,7 +269,7 @@ public sealed partial class Desk
                         $"{(m.Attack?"攻":"守")} {m.Code} · {m.Name} · {m.Cost} 指挥点，{m.Days} 天   {m.Effect}")),
                         Simulation.FieldMethods.Values);
                 int battleAt=Loc(1);
-                var action=S.Battles.FirstOrDefault(x=>x.To==battleAt);
+                var action=S.Battles.FirstOrDefault(x=>x.To==battleAt && Game.GroundBattleShared(x));
                 if(action==null)return Reply.No("该地块没有正在进行的战斗");
                 var choices=Game.Tactics(Me,action);
                 string headline=BattleText(action);
@@ -278,12 +278,13 @@ public sealed partial class Desk
                     new{action.Id,action.To,action.Attacker,action.Defender,action.Instructions,choices});
             case "tactic":
                 int contactAt=Loc(1);
-                var activeBattle=S.Battles.FirstOrDefault(x=>x.To==contactAt);
+                var activeBattle=S.Battles.FirstOrDefault(x=>x.To==contactAt && Game.GroundBattleShared(x));
                 return activeBattle==null?Reply.No("该地块没有正在进行的战斗"):Game.OrderTactic(Me,activeBattle,Key(2));
             case "battle":
                 int tile=Loc(1);
                 var at=S.Battles.Where(b=>(b.To==tile || b.From==tile) && Game.GroundBattleVisible(b)).ToArray();
-                return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(BattleText)),at);
+                return Reply.Yes(at.Length==0?"该地块没有交战记录":string.Join("\n",at.Select(b=>
+                    Game.GroundBattleShared(b)?BattleText(b):ContactText(b))),at.Select(VisibleEngagement).ToArray());
             case "depots":
                 var railOwner=Arg(1)==""?Me:NationAt(1);
                 var stops=Game.Lands(railOwner.Tag).Select(p=>Game.Junction(railOwner,p))

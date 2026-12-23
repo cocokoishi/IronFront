@@ -100,8 +100,14 @@ public sealed partial class Desk
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
             weather=Game.Weather(id),supply=Math.Round(Game.SupplyAt(c,id),3),depot=Game.Junction(c,id),
             orders=c.Armies.Where(a=>!a.Afloat && a.At==id).Select(a=>new{a.Id,a.Divisions,a.Type,a.Order}),
-            battles=S.Battles.Where(b=>b.To==id)};
+            battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(VisibleEngagement)};
     }
+    private object VisibleEngagement(Engagement battle)
+    {
+        if(Game.GroundBattleShared(battle))return battle;
+        return new {battle.Id,battle.From,battle.To,battle.Attacker,battle.Defender,battle.Begin,contactOnly=true};
+    }
+    private string ContactText(Engagement battle)=>$"{battle.Attacker} → {Map[battle.To].Name}   目视交火，详报未共享";
     private Reply Province(int i)
     {
         var r=Game.R(i);var p=Map[i];
@@ -264,7 +270,8 @@ public sealed partial class Desk
                 return Reply.Yes(string.Join("  ",wars.Select(w=>$"#{w.Id} {w.A}—{w.B}")),wars);
             case "battles":
                 var known=S.Battles.Where(Game.GroundBattleVisible).ToArray();
-                return Reply.Yes(string.Join("  ",known.Select(b=>$"{b.Attacker} → {Map[b.To].Name} {b.Progress:P0}")),known);
+                return Reply.Yes(string.Join("  ",known.Select(b=>Game.GroundBattleShared(b)?
+                    $"{b.Attacker} → {Map[b.To].Name} {b.Progress:P0}":ContactText(b))),known.Select(VisibleEngagement).ToArray());
             case "corridors":
                 string filter=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;
                 var lines=Corridors.Where(p=>filter=="" || filter==p.Tag).Select(p=>new {

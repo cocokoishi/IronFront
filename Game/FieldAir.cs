@@ -107,7 +107,7 @@ public sealed partial class FieldStage
         }
     }
 
-    private static bool Friendly(Simulation sim,Country c)=>sim.Player==null || !sim.S.Fog || sim.Allies(c,sim.Player);
+    private static bool Friendly(Simulation sim,Country c)=>sim.SharesGround(c);
 
     private void BattleFlights(Simulation sim,Engagement b,int limit)
     {

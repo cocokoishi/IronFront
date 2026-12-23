@@ -67,7 +67,7 @@ public partial class IronFront
         if(ArmyTools)_mapWindows.Add(Rect(477,700,774,111));
         if(_order!="" && _panel!="army")_mapWindows.Add(Rect(564,663,512,49));
         if(_map.Mode>0 && _order=="")
-            _mapWindows.Add(_panel==""?Rect(8,840,520,46):Rect(689,690,579,47));
+            _mapWindows.Add(LegendFrame(LegendKey()).Grow(6));
     }
     private bool OnPaper(Rect2 box,bool buffer=false)
     {
@@ -179,9 +179,10 @@ public partial class IronFront
     private void City(Place p,bool capital)
     {
         var loc=_map.Project(p.Id);float x=loc.X,y=loc.Y;
-        if(!VisibleMap.HasPoint(loc) || !OnPaper(Rect(x-5,y-5,10,10),true))return;
+        if(!VisibleMap.HasPoint(loc) || !OnPaper(Rect(x-5,y-5,10,10).Grow(capital?8:1),true))return;
+        bool terminal=_map.Mode==7 && (Departures[p.Id].Length>0 || Junctions[p.Id].Length>0);
         if(_map.Mode==6 && _screen==Screen.Campaign && !_atlasOnly && Game.RunwayCapacity(Side,p.Id)>0)return;
-        if(_map.Zoom>3.15f && _screen==Screen.Campaign && !_atlasOnly && _showTroops &&
+        if(!terminal && _map.Zoom>3.15f && _screen==Screen.Campaign && !_atlasOnly && _showTroops &&
            _map.Mode!=WarTable.NavalMode && CanLocate(Game.Controller(p.Id),p.Id) &&
            Game.Controller(p.Id).Armies.Any(a=>!a.Afloat && a.At==p.Id && _field.Placement(a,out _)))
         {
@@ -192,7 +193,6 @@ public partial class IronFront
             _pen.DrawLine(loc,loc+delta,Op(Paper,.76f),1.1f,true);
             loc+=delta;x=loc.X;y=loc.Y;
         }
-        bool terminal=_map.Mode==7 && (Departures[p.Id].Length>0 || Junctions[p.Id].Length>0);
         if(_panel=="supply" && _supplyPoints.Contains(p.Id) || terminal && !capital)
         {
             // The colored route marker already occupies the town's anchor.
@@ -220,7 +220,7 @@ public partial class IronFront
         if(p.Port && _map.Zoom>2.7f && _map.Mode!=0)Icon("navy",x-11,y+6,12,Op(White,.85f));
         int fs=capital?16:p.Value>=5?15:14;
         string label=p.Name;
-        if(_map.Mode==3 && _map.Zoom>2 && !capital && _panel!="supply" && CanLocate(Game.Controller(p.Id),p.Id))
+        if(_map.Mode==3 && _map.Zoom>2 && !capital && _panel!="supply" && Game.SharesGround(Game.Controller(p.Id)))
             label+=" 铁"+Game.R(p.Id).Rail;
         var w=Measure(_bold,fs,label)+7;
         float margin=capital?15:terminal?13:9;
@@ -274,16 +274,7 @@ public partial class IronFront
     {
         "steel"=>Blue,"rubber"=>Green,"coal"=>new("e0b287"),_=>Gold
     };
-    private bool CorridorOpen(Corridor route)
-    {
-        var owner=Game.C(route.Tag);
-        if(Player==null || !S.Fog || Game.Allies(Side,owner) ||
-            CanLocate(owner,route.Source) && route.Hubs.All(id=>CanLocate(owner,id)))
-            return Game.Throughput(route)>.2;
-        // The ownership change is public. Hidden damage or resistance is not.
-        return Game.Controller(route.Source)==owner &&
-            route.Hubs.All(i=>Game.Controller(i)==owner || Game.Allies(owner,Game.Controller(i)));
-    }
+    private bool CorridorOpen(Corridor route)=>Game.ReportedThroughput(route) is null or >.2;
     private void DrawCorridors()
     {
         var open=Corridors.ToDictionary(route=>route,CorridorOpen);
@@ -296,6 +287,17 @@ public partial class IronFront
             if(a.DistanceSquaredTo(b)<4)continue;
             var normal=a.DirectionTo(b).Orthogonal();
             const float spacing=4.65f;
+            if(lines.Length>1 || lines.Any(l=>!open[l.Path]))
+            {
+                // Protect the narrow ribbon, not the whole bounding box of
+                // a diagonal. Both endpoints are booked below as terminals.
+                int n=Math.Clamp(Mathf.CeilToInt(a.DistanceTo(b)/14),1,96);
+                for(int j=1;j<n;j++)
+                {
+                    var point=a.Lerp(b,j/(float)n);
+                    if(view.HasPoint(point))_labels.Add(Rect(point.X-8,point.Y-8,16,16));
+                }
+            }
             _pen.DrawLine(a,b,Op(Black,.78f),5.2f+spacing*(lines.Length-1),true);
             for(int i=0;i<lines.Length;i++)
             {
@@ -313,6 +315,7 @@ public partial class IronFront
             bool source=Departures[id].Length!=0;
             var lines=Departures[id].Concat(Junctions[id]).OrderBy(r=>r.Goods,StringComparer.Ordinal).ToArray();
             float radius=Map[id].Capital?15.5f:source?9.5f:6;
+            _labels.Add(Rect(p.X-radius,p.Y-radius,radius*2,radius*2).Grow(1));
             if(source)Ring(p.X,p.Y,radius,Black,4.5f);
             else Dot(p.X,p.Y,radius,Black);
             if(lines.Length==1 && !source)
@@ -332,19 +335,27 @@ public partial class IronFront
             }
         }
     }
+    private static readonly bool[] SurveyTrunks=Map.Select(p=>Simulation.SurveyRail(p)>=3).ToArray();
     private void DrawRailNetwork()
     {
+        // Public trunk routes remain on the chart as dashed survey marks.
+        // Updating a remote railway must not change a single line of them.
+        bool Main(int i,bool shared)=>shared?Game.R(i).Rail>=3:SurveyTrunks[i];
         foreach(var p in Map)
         {
-            if(p.Id==0 || Game.R(p.Id).Rail<3 || !VisibleMap.HasPoint(_map.Project(p.Id)) ||
-                !CanLocate(Game.Controller(p.Id),p.Id))continue;
+            if(p.Id==0)continue;
+            bool shared=Game.SharesGround(Game.Controller(p.Id));
+            if(!Main(p.Id,shared) || !VisibleMap.HasPoint(_map.Project(p.Id)))continue;
             foreach(int j in p.Adjacent)
             {
-                if(p.Id>=j || Game.R(j).Rail<3 || !CanLocate(Game.Controller(j),j))continue;
+                if(p.Id>=j)continue;
+                bool other=Game.SharesGround(Game.Controller(j));
+                if(!Main(j,other))continue;
                 Vector2 a=_map.Project(p.Id),b=_map.Project(j);
                 if(a.DistanceTo(b)>560)continue;
-                _pen.DrawLine(a,b,Op(Black,.42f),3,true);
-                _pen.DrawDashedLine(a,b,Op(Paper,.64f),1.1f,5,true,true);
+                bool surveyed=!shared || !other;
+                _pen.DrawLine(a,b,Op(Black,surveyed?.29f:.42f),surveyed?2:3,true);
+                _pen.DrawDashedLine(a,b,Op(Paper,surveyed?.39f:.64f),1.1f,5,true,true);
             }
         }
     }
@@ -390,7 +401,7 @@ public partial class IronFront
             Ring(end.X,end.Y,25,ink,2);
             string note=AtName(plan.Goal)+"   "+plan.Stage+"   "+plan.Preparation.ToString("P0");
             float x=end.X-98,y=end.Y+31;
-            if(!Reserve(Rect(x-2,y-2,200,31)))continue;
+            if(!BookLabel(Rect(x-2,y-2,200,31)))continue;
             Bevel(x,y,196,27,Ink,ink);
             CenterText(x+4,y+3,188,note,14,Paper);
             HitArea(Rect(x,y,196,27),"战役计划",()=>Select(plan.Goal),plan.Reason);

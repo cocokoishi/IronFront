@@ -256,7 +256,7 @@ public partial class IronFront
             _map.Orient();
         },"点击跳转至世界任意地点");
     }
-    private void MapLegend()
+    private (string name,string color)[] LegendKey()
     {
         (string name,string color)[] key=_map.Mode switch
         {
@@ -274,19 +274,32 @@ public partial class IronFront
             7=>[("石油","514062"),("钢铁","629cc7"),("橡胶","1a8b58"),("煤炭","493b2e"),("转运线","e3c58a"),("运输中断","ed8873")],
             _=>[]
         };
-        int spacing=WideDesk?34:44;
-        float width=key.Sum(k=>Measure(_zh,14,k.name)+spacing);
-        float x=_panel==""?19:478;
-        if(_panel!="" || width>512)x=1260-width;
-        float top=_panel=="" && width<512?846:696;
-        Bevel(x-6,top,width+12,34,Op(Ink,.91f),Steel);
-        HitArea(Rect(x-6,top,width+12,34),"图例");
+        return _map.Mode is 3 or 4 or 6 && S.Fog && Player!=null?[..key,("情报不足","737d79")]:key;
+    }
+    private int LegendSpacing=>WideDesk?34:44;
+
+    // The map and the hit layer use exactly the same reservation. Long keys
+    // also clear the leftmost portrait of a full seven-officer command strip.
+    private Rect2 LegendFrame((string name,string color)[] key)
+    {
+        float width=12+key.Sum(k=>Measure(_zh,14,k.name)+LegendSpacing);
+        if(_panel=="" && width<=456)return Rect(13,846,width,34);
+        if(ArmyTools)return Rect(OrdersLeft+OrdersWidth-width,661,width,34);
+        return Rect(1266-width,_panel==""?764:696,width,34);
+    }
+    private void MapLegend()
+    {
+        var key=LegendKey();
+        var frame=LegendFrame(key);
+        float x=frame.Position.X+6,top=frame.Position.Y;
+        Bevel(frame.Position.X,top,frame.Size.X,frame.Size.Y,Op(Ink,.91f),Steel);
+        HitArea(frame,"图例");
         foreach(var entry in key)
         {
             Box(x+10,top+10,14,14,new Color(entry.color));
             Frame(x+10,top+10,14,14,Muted);
             LabelAt(x+(WideDesk?27:32),top+6,entry.name,14,Paper);
-            x+=Measure(_zh,14,entry.name)+spacing;
+            x+=Measure(_zh,14,entry.name)+LegendSpacing;
         }
     }
 }

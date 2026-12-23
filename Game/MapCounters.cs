@@ -17,9 +17,8 @@ public partial class IronFront
     {
         _unitFilter=value;_map.Dirty=true;RequestRedraw();
     }
-    private bool CanLocate(Country c,int tile)=>Player==null || !S.Fog || Game.InSight(Side,c,tile);
-    private bool CanSee(Engagement e)=>Player==null || !S.Fog || e.Involves(S.Player) ||
-        CanLocate(Game.C(e.Defender),e.To) || CanLocate(Game.C(e.Attacker),e.From);
+    private bool CanLocate(Country c,int tile)=>Game.GroundContact(c,tile);
+    private bool CanSee(Engagement e)=>Game.GroundBattleVisible(e);
 
     private sealed class District(Country country,int tile,Vector2 anchor,int rank,bool highlighted)
     {
@@ -271,10 +270,13 @@ public partial class IronFront
     private void FormationCounter(StackMarker m)
     {
         var c=m.Country;var g=m.Troops;
+        bool shared=Game.SharesGround(c);
         int tile=m.Tile,total=0;double org=0,hp=0,stock=0;
         foreach(var army in g)
         {
-            total+=army.Divisions;org+=army.Divisions*army.Org;
+            total+=army.Divisions;
+            if(!shared)continue;
+            org+=army.Divisions*army.Org;
             hp+=army.Divisions*army.Strength;stock+=army.Divisions*army.Supply;
         }
         org/=total;hp/=total;stock/=total;
@@ -286,7 +288,7 @@ public partial class IronFront
         bool over=!UseChart && rc.HasPoint(_pointer);
         var shade=own?new Color("324c3e"):enemy?new Color("682f28"):new Color("324450");
         bool withdrawing=main.Retreat!=null;
-        bool rally=!withdrawing && g.All(u=>u.Regrouping(S.Day));
+        bool rally=shared && !withdrawing && g.All(u=>u.Regrouping(S.Day));
         var hue=withdrawing?new Color("ed934e"):rally?Blue:own?Ribbon(main.Leader):_map.Tint(c.Tag);
         if(selected)Frame(x-2,y-2,w+4,h+4,Black,3);
         Box(x+2,y+3,w,h,Op(Black,.65f));
@@ -305,28 +307,41 @@ public partial class IronFront
             int digits=total>=100?34:24;
             if(m.Places>1 && w>digits+32)Icon("next",x+w-digits-8,y+11,12,Gold);
             CenterText(x+w-digits-2,y+2,digits,total.ToString(),m.Compact?14:16,White,_mono,2);
-            Box(x+2,y+h-5,w-4,4,Black);
-            Box(x+3,y+h-4,(float)(w-6)*Math.Clamp((float)org,0,1),2,stock<.4?Red:Green);
-            if(!m.Compact)
+            if(shared)
             {
-                Box(x+2,y+h-9,w-4,4,Black);
-                Box(x+3,y+h-8,(float)(w-6)*Math.Clamp((float)hp,0,1),2,Gold);
+                Box(x+2,y+h-5,w-4,4,Black);
+                Box(x+3,y+h-4,(w-6)*Math.Clamp((float)org,0,1),2,stock<.4?Red:Green);
+                if(!m.Compact)
+                {
+                    Box(x+2,y+h-9,w-4,4,Black);
+                    Box(x+3,y+h-8,(w-6)*Math.Clamp((float)hp,0,1),2,Gold);
+                }
+            }
+            else
+            {
+                // Diagonal hatching denotes an unreported condition. An
+                // empty strength bar would suggest a depleted formation.
+                float band=m.Compact?4:7;
+                Box(x+2,y+h-1-band,w-4,band,Ink);
+                for(float i=3;i<w-2-band;i+=7)Stroke(x+i,y+h-2,x+i+band-2,y+h-band,Muted,1);
             }
             if(m.Places>1)
             {
                 Box(x+3,y-4,w-6,4,Black);Box(x+4,y-3,w-8,2,Brass);
             }
             else if(g.Length>1){Box(x+w-6,y-3,5,5,Black);Box(x+w-5,y-2,3,3,Gold);}
-            if(stock<.4){Dot(x+1,y+2,6,Rust);CenterText(x-5,y-7,12,"!",13,White,_bold);}
+            if(shared && stock<.4){Dot(x+1,y+2,6,Rust);CenterText(x-5,y-7,12,"!",13,White,_bold);}
         }
-        string duty=!own && Player!=null && S.Fog && !Game.Allies(c,Side)?"":main.Duty switch {"guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
+        string duty=!shared?"":main.Duty switch {"guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
         string action=own?"左键选中全部   Shift 加选   Ctrl 单选":
             enemy && _team.Count>0?"右键进攻   Ctrl + 右键支援":"点击查看控制国";
-        string tip=$"{c.Name} · {AtName(tile)}   {g.Length} 支部队 / {total} 师{duty}\n组织度 {org:P0}   兵力 {hp:P0}   补给 {stock:P0}\n"+action;
+        string condition=shared?$"组织度 {org:P0}   兵力 {hp:P0}   补给 {stock:P0}":"目视接触   斜纹表示战备不明";
+        string identified=shared?$"{g.Length} 支部队 / {total} 师{duty}":$"目视 {total} 师";
+        string tip=$"{c.Name} · {AtName(tile)}   {identified}\n{condition}\n"+action;
         int[] units=own?g.Select(a=>a.Id).ToArray():[];
         if(main.Retreat is {} retreat)
         {
-            bool valid=c==Player || Player==null || !S.Fog || Game.Allies(c,Side);
+            bool valid=shared;
             string end=valid?AtName(retreat.To):"后方";
             var report=S.Battles.Find(e=>e.Id==retreat.Battle)??S.BattleReports.FindLast(e=>e.Id==retreat.Battle);
             bool canInspect=report!=null && LocalReport(report);
@@ -339,7 +354,7 @@ public partial class IronFront
                 if(!canInspect){Notify("部队正在撤离。无法对行军中的队列直接下达攻击命令");return;}
                 BattleView(retreat.Battle,false);OpenSupport(3);
             }
-            HitArea(rc,main.Name+"撤退中",()=>{if(own)SelectStack(units);else InspectColumn();},
+            HitArea(rc,(shared?main.Name:c.Name+"部队")+"撤退中",()=>{if(own)SelectStack(units);else InspectColumn();},
                 tip,InspectColumn,units:units);return;
         }
         if(rally && own)tip+=$"\n正在整编，最早 {Format(g.Min(a=>a.RegroupUntil))} 恢复";
@@ -348,7 +363,7 @@ public partial class IronFront
             var places=g.GroupBy(a=>a.At).OrderByDescending(row=>row.Sum(a=>a.Divisions)).ToArray();
             var detail=string.Join("\n",places.Take(4).Select(row=>$"{AtName(row.Key)}   {row.Sum(a=>a.Divisions)} 师"));
             if(places.Length>4)detail+=$"\n另有 {places.Length-4} 处驻地";
-            tip=$"{c.Name}   {m.Places} 处驻地 / {total} 师\n{detail}\n组织度 {org:P0}   补给 {stock:P0}\n"+
+            tip=$"{c.Name}   {m.Places} 处驻地 / {total} 师\n{detail}\n{condition}\n"+
                 (own?"点击展开   Shift 加选整组   Ctrl 单选":"点击展开并定位各处驻军");
             void Zoom()=>ExpandSector(places.Select(p=>p.Key));
             HitArea(rc,"展开驻军",()=>
@@ -357,7 +372,7 @@ public partial class IronFront
             },tip,Zoom,tile,units);
             return;
         }
-        HitArea(rc,main.Name,()=>
+        HitArea(rc,shared?main.Name:c.Name+"目视部队",()=>
         {
             if(_order!=""){Select(tile);return;}
             if(own){SelectStack(units);return;}

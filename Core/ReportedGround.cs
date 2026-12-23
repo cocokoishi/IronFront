@@ -21,8 +21,14 @@ public sealed partial class Simulation
     public bool GroundContact(Country side,int tile)=>tile>0 && tile<Map.Length &&
         (!S.Fog || Player is not {} viewer || InSight(viewer,side,tile));
 
-    public bool GroundBattleVisible(Engagement battle)=>!S.Fog || Player==null || battle.Involves(S.Player) ||
-        GroundContact(C(battle.Defender),battle.To) || GroundContact(C(battle.Attacker),battle.From);
+    // Participants and their coalition can read after-action reports. Moving
+    // within sight of a battlefield later does not reveal an old combat log.
+    public bool GroundBattleShared(Engagement battle)=>!S.Fog || Player is not {} viewer ||
+        battle.Involves(viewer.Tag) || Allies(viewer,C(battle.Attacker)) || Allies(viewer,C(battle.Defender)) ||
+        battle.Troops.Any(t=>Allies(viewer,C(t.Tag)));
+
+    public bool GroundBattleVisible(Engagement battle)=>GroundBattleShared(battle) || battle.Active &&
+        (GroundContact(C(battle.Defender),battle.To) || GroundContact(C(battle.Attacker),battle.From));
 
     public GroundReport ReportedGround(int id)
     {

@@ -382,7 +382,7 @@ public sealed class WarTable
         var c=sim.C(r.Control);
         var p=Map[i];
         Color tint=Tint(r.Control);
-        float step=(float)(p.Value+2*(r.Industry+r.Arsenal));
+        if(Mode is 3 or 4 or 6 && !sim.SharesGround(c))return new Color("737d79");
         switch(Mode)
         {
             case 2:tint=Bloc(c.Bloc);break;
@@ -391,7 +391,9 @@ public sealed class WarTable
                 tint=new Color("a74437").Lerp(new Color("d9b15e"),(float)Math.Min(1,throughput*1.75));
                 if(throughput>.57)tint=tint.Lerp(new Color("43957a"),(float)((throughput-.57)*2.32));
                 break;
-            case 4:tint=new Color("465c61").Lerp(new Color("d9a14a"),Math.Min(1,step/12));break;
+            case 4:
+                float step=p.Value+2*(r.Industry+r.Arsenal);
+                tint=new Color("465c61").Lerp(new Color("d9a14a"),Math.Min(1,step/12));break;
             case 5:
                 tint=sim.Player==null?c.AtWar?Tint(r.Control):new Color("777e76"):
                     sim.Player==c?new Color("618e75"):sim.Player.Hostile(c.Tag)?new Color("b75245"):
@@ -399,7 +401,7 @@ public sealed class WarTable
             case 6:tint=tint.Darkened(.32f).Lerp(new Color("66bcce"),r.Airfield/6f);break;
             case NavalMode:tint=tint.Lerp(new Color("5e6860"),.63f);break;
             case 7:
-                var raw=sim.Accessible(i);
+                var raw=sim.SharesGround(c)?sim.Accessible(i):Deposits[i];
                 var site=new Color("8e8567");
                 double level=Math.Max(Math.Max(raw.Coal*.7,raw.Rubber*2),Math.Max(raw.Steel*.5,raw.Oil));
                 var shade=level==raw.Oil?new Color("241d37"):level==raw.Rubber*2?new Color("1a8b58"):
