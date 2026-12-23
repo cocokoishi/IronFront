@@ -46,5 +46,6 @@ internal static class OperationTest
         }
         game.Validate();
         OperationsAITest.Run(check);
+        ExpeditionOperationsTest.Run(check);
     }
 }

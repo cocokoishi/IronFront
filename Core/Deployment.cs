@@ -146,6 +146,17 @@ public sealed partial class Simulation
         if(road.Count>0)u.Route=road;
     }
 
+    private bool NeedsSeaSupply(Country side,int cell)
+    {
+        if(_holder[cell]!=side || Connected(side.Capital,cell))return false;
+        var network=Network(side);
+        if(!double.IsFinite(network[cell]))return true;
+        var trunk=LoadLines(side,network);
+        if(trunk.Detours.TryGetValue(cell,out var other))return other.Sea;
+        while(cell is >0 and <BySea)cell=trunk.Parent[cell];
+        return cell==BySea;
+    }
+
     private void Distribute(Country side,Country foe,List<Edge> edges,IEnumerable<Army> source,bool assembling)
     {
         var units=source.Where(u=>!u.Afloat && !u.Withdrawing(D)).ToArray();
@@ -191,6 +202,8 @@ public sealed partial class Simulation
         var op=Conflict(side.Tag,foe.Tag)?.For(side.Tag);
         if(op is {Active:true})goal=op.Goal;
         var charges=new double[cells.Length];
+        var overseas=new bool[cells.Length];
+        bool autonomous=AI(side);
         var assault=new HashSet<int>();
         if(op is {Active:true,Staging:>0})
         {
@@ -209,6 +222,7 @@ public sealed partial class Simulation
         for(int k=0;k<cells.Length;k++)
         {
             int place=cells[k];
+            overseas[k]=autonomous && NeedsSeaSupply(side,place);
             double ahead=Distance(place,goal);
             charges[k]=ahead*(assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
             if(side.Posture=="hold")charges[k]-=R(place).Fort*12;
@@ -221,11 +235,14 @@ public sealed partial class Simulation
                 charges[k]-=axis*145*SupplyAt(side,place);
             }
         }
+        bool allOverseas=overseas.All(sea=>sea);
         // Give the mobile echelon first choice of the lift on the main
         // road. Spare troops continue to cover the rest of the frontier.
         foreach(var army in waiting.OrderByDescending(u=>assault.Count>0 && Mobile(u) && FreshColumn(u)))
         {
-            int pick=0;
+            int pick=0,send=army.Divisions;
+            bool domestic=autonomous && army.Order=="auto" && army.FieldPlan==0 &&
+                !Posted(army,D) && Connected(army.At,side.Capital);
             double load=army.Demand*army.Divisions;
             bool tired=!assembling && army.Org<.38;
             if(tired && estimate.Forecast(army.At,load)>.60 &&
@@ -240,7 +257,18 @@ public sealed partial class Simulation
             {
                 int id=cells[k];
                 int assigned=used.GetValueOrDefault(id);
-                double price=Distance(army.At,id)+charges[k]+assigned*(assembling?45:66);
+                // Measure alternative overseas fronts in steaming time.
+                // A full quay at the nearest one must leave the others
+                // eligible. Troops already on the ground prefer their coast.
+                double distance=Distance(army.At,id)*(domestic && allOverseas?.21:1);
+                double price=distance+charges[k]+assigned*(assembling?45:66);
+                int seats=army.Divisions;
+                if(domestic && overseas[k])
+                {
+                    seats=(berths??=new Reception(this,side)).Seats(army,id);
+                    if(seats<=0)continue;
+                    price+=(army.Divisions-seats)*48;
+                }
                 if(assault.Contains(id) && FreshColumn(army))
                 {
                     int room=Math.Max(0,BaseWidth(id)/18+1-assigned);
@@ -254,15 +282,17 @@ public sealed partial class Simulation
                 if(price>=least)continue;
                 // Preserve a screen on an empty field, but penalize routing
                 // an entire army through one depot behind the front.
-                double delivery=estimate.Forecast(id,load);
+                double delivery=estimate.Forecast(id,seats*army.Demand);
+                if(domestic && overseas[k] && delivery<(assigned==0?.35:.48))continue;
                 if(assigned>0 && delivery<.39 && assault.Contains(id))continue;
                 price+=(1-delivery)*(assigned>0?435:176);
                 if(price>=least)continue;
-                least=price;pick=id;
+                least=price;pick=id;send=seats;
             }
             if(pick==0){estimate.Add(army.At,army);continue;}
             bool allied=_holder[pick]!=side && HostileBase(side,foe,pick);
-            if(!assembling && (tired || (allied || used.GetValueOrDefault(pick)>=4) && estimate.Forecast(pick,load)<.53))
+            if(send==army.Divisions && !assembling &&
+                (tired || (allied || used.GetValueOrDefault(pick)>=4) && estimate.Forecast(pick,load)<.53))
             {
                 // Keep follow-on formations in an adjacent second line
                 // while the assault echelon consumes the available lift.
@@ -305,6 +335,7 @@ public sealed partial class Simulation
                     continue;
                 }
             }
+            Army column=army;
             if(pick!=army.At)
             {
                 if(allied && !Connected(army.At,pick) && estimate.Forecast(pick,load)<.32 &&
@@ -312,13 +343,21 @@ public sealed partial class Simulation
                 {
                     estimate.Add(army.At,army);continue;
                 }
-                var path=TransferRoute(side,army,pick,ref berths);
+                // Test a smaller first wave on a draft. A closed passage
+                // must not fragment a corps into idle detachments at home.
+                if(send<army.Divisions){column=army.Draft();column.Divisions=send;}
+                var path=TransferRoute(side,column,pick,ref berths);
                 if(path.Count==0){estimate.Add(army.At,army);continue;}
-                army.Route=path;
+                if(send<army.Divisions)
+                {
+                    column=Detach(side,army,send);
+                    estimate.Add(army.At,army);
+                }
+                column.Route=path;
             }
-            estimate.Add(pick,army);
-            army.Front=pick;
-            used[pick]=used.GetValueOrDefault(pick)+army.Divisions;
+            estimate.Add(pick,column);
+            column.Front=pick;
+            used[pick]=used.GetValueOrDefault(pick)+column.Divisions;
         }
     }
 }
