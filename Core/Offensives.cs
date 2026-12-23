@@ -112,13 +112,26 @@ public sealed partial class Simulation
         if(!limited || plan.Staging==0 || !edges.Any(e=>e.From==plan.Staging) || plan.Advancing ||
             plan.Path.Any(i=>Controller(i)!=b))
         {
-            int staging=edges.Where(e=>Connected(e.To,plan.Goal))
-                .MinBy(e=>Distance(e.From,plan.Goal)+185*(1-SupplyAt(a,e.From))).From;
+            double Price(int field)=>Distance(field,plan.Goal)+185*(1-SupplyAt(a,field));
+            int staging=edges.Where(e=>Connected(e.To,plan.Goal)).Select(e=>e.From).MinByOrDefault(Price);
             if(staging==0){Finish(plan,a,"通往目标的陆路已经中断");return;}
             if(staging!=plan.Staging || plan.Path.Length==0 || plan.Path.Any(i=>Controller(i)!=b))
             {
                 TraceAxis(b,staging,double.PositiveInfinity,plan.Goal);
                 plan.Path=AxisPath(staging,plan.Goal);
+                if(plan.Path.Length==0)
+                {
+                    // The same landmass can contain disconnected pockets.
+                    // Search the target's actual component, then select a
+                    // border there. Never cross a neutral to sustain a plan.
+                    TraceAxis(b,plan.Goal,double.PositiveInfinity);
+                    staging=edges.Where(e=>double.IsFinite(_roadDistance[e.To]))
+                        .Select(e=>e.From).Distinct().MinByOrDefault(Price);
+                    if(staging==0){Finish(plan,a,"目标已与本战区隔绝");return;}
+                    TraceAxis(b,staging,double.PositiveInfinity,plan.Goal);
+                    plan.Path=AxisPath(staging,plan.Goal);
+                    if(plan.Path.Length==0){Finish(plan,a,"无法接近目标");return;}
+                }
             }
             plan.Staging=staging;
         }

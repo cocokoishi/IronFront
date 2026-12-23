@@ -35,5 +35,15 @@ internal static class OperationTest
         game.Advance(4);
         check(!op.Active && op.LastResult!="" && !a.Armies.Any(u=>u.Order=="attack"),
             "Withdrawing national priorities leaves independent field orders untouched");
+        foreach(string place in new[]{"大阪","巴塞罗那"})
+        {
+            int cut=Find(place);
+            check(cut>0 && game.SetArea(b,cut,false).Ok && desk.Run("priority "+cut).Ok,
+                $"The defending state controls an isolated objective at {place}");
+            game.Advance(4);
+            check(!op.Active && op.Staging==0 && op.Path.Length==0 && op.LastResult!="" && game.Controller(cut)==b,
+                $"A disconnected objective in {place} suspends the operation even if borders still touch elsewhere");
+        }
+        game.Validate();
     }
 }
