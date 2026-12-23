@@ -38,7 +38,46 @@ public sealed partial class Simulation
 
     private readonly Dictionary<string,double[]> _networks=[];
     private readonly double[][] _distanceTables=new double[Nations.Count][];
-    private readonly PriorityQueue<int,double> _railQueue=new();
+    // Dijkstra with distance bands. The cheapest possible link is
+    // 28 km × (1.24 − .067 × 10) = 15.96 km. No relaxation within a
+    // 15 km band can reach another point in that band. Keep the full
+    // floating-point costs and remove obsolete entries on extraction.
+    private sealed class DistanceBands
+    {
+        private const double Span=15;
+        private int[] _heads=new int[512],_nodes=new int[4096],_links=new int[4096];
+        private int _size,_current,_last;
+        public void Clear()
+        {
+            if(_current<=_last)Array.Clear(_heads,_current,_last-_current+1);
+            _size=_current=_last=0;
+        }
+        public void Enqueue(int tile,double cost)
+        {
+            int k=(int)(cost/Span);
+            if(k>=_heads.Length)Array.Resize(ref _heads,Math.Max(k+1,_heads.Length*2));
+            if(++_size==_nodes.Length)
+            {
+                Array.Resize(ref _nodes,_nodes.Length*2);Array.Resize(ref _links,_links.Length*2);
+            }
+            _nodes[_size]=tile;_links[_size]=_heads[k];_heads[k]=_size;
+            if(k>_last)_last=k;
+            if(k<_current)_current=k;
+        }
+        public bool TryDequeue(double[] costs,out int id,out double price)
+        {
+            while(_current<=_last)
+            {
+                int top=_heads[_current];
+                if(top==0){_current++;continue;}
+                _heads[_current]=_links[top];
+                id=_nodes[top];price=costs[id];
+                if((int)(price/Span)==_current)return true;
+            }
+            id=0;price=0;return false;
+        }
+    }
+    private readonly DistanceBands _railQueue=new();
     private readonly bool[] _access=new bool[Nations.Count];
     private struct Factors
     {
@@ -125,9 +164,8 @@ public sealed partial class Simulation
                 Consider(id,unloading);
             }
         }
-        while(q.TryDequeue(out int id,out double price))
+        while(q.TryDequeue(km,out int id,out double price))
         {
-            if(price>km[id])continue;
             foreach(var link in Roads[id])
             {
                 int j=link.To;

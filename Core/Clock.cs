@@ -33,8 +33,12 @@ public sealed partial class Simulation
         }
         return D-origin;
     }
+    private readonly int[] _guarded=new int[Map.Length];
     private void Maintenance()
     {
+        foreach(var c in S.Countries.Values)
+            foreach(var unit in c.Armies)
+                if(Controller(unit.At)==c)_guarded[unit.At]=D;
         foreach(var p in Map)
         {
             if(p.Id==0)continue;
@@ -47,7 +51,7 @@ public sealed partial class Simulation
                 r.Resistance=Math.Max(0,r.Resistance-1.2);
                 continue;
             }
-            bool guarded=c.Armies.Any(a=>a.At==p.Id);
+            bool guarded=_guarded[p.Id]==D;
             double gap=c.Occupation switch { "local"=>.21,"guard"=>-.14,_=>0.0 };
             if(c.SecurityFraction>=.42)gap+=.12;
             r.Resistance=Limit(r.Resistance+(guarded?-1:.23)+gap-(c.Has("relief")?.1:0),0,88);
