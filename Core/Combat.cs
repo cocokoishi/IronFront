@@ -26,6 +26,7 @@ public sealed partial class Simulation
             SupplyArmies(c);
             ProtectWithdrawal(c);
         }
+        SurveyFlights();
         AirAndSea(fronts);
         foreach(var t in fronts)
         {

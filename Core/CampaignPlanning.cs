@@ -89,7 +89,7 @@ public sealed partial class Simulation
                 next+=Limit(R(j).Rail*.22+.24-R(j).Damage)/Map[j].Difficulty;
             }
             double value=p.Value*1.29+R(at).Rail*1.44+(rail?4:0)+(works?4.5:0)+(p.Port?2:0)+
-                (center?10:0)+(liberate?10:0)-R(at).Damage*5-Obstacle(a,b,at)*3.9+6*WeatherFactor(a,at);
+                (center?10:0)+(liberate?10:0)-R(at).Damage*5-Obstacle(a,b,at)*3.9+6*WeatherFactor(a,at)-ReportedDefense(a,at);
             if(!liberate)value+=alignment*10+Math.Min(4,next*2);
             string purpose=liberate?"收复本土":center?"威胁对方指挥中心":rail?"争夺铁路枢纽":works?"夺取工厂":"控制交通节点";
             hubs.Add((at,beyond,value,purpose,liberate));

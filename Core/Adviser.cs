@@ -181,6 +181,18 @@ public sealed partial class Desk
                 var stats=Game.Characteristics(armyOwner,type,design);
                 return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
             case "rotation":return Game.DeployLine(Me,Number(1,1),Key(2),Number(3,1,10000,0));
+            case "intel":
+                var watched=NationAt(1);
+                var viewer=NationAt(2,Game.Player);
+                var intel=Game.Intelligence(viewer,watched,!S.Fog || Game.Player==null);
+                return Reply.Yes($"{viewer.Name} 对 {watched.Name} 的研判   信息覆盖 {intel.Confidence:P0}   {intel.Evidence}\n"+
+                    $"陆军 {intel.Divisions.Display} 师   目视 {intel.Visible} 师   军工 {intel.Mills.Display}   战机 {intel.Airframes.Display}   舰艇 {intel.Fleet.Display}",intel);
+            case "recon":
+                var airDesk=NationAt(1,Game.Player);
+                var reportsIn=airDesk.Reports.AsEnumerable().Reverse().ToArray();
+                return Reply.Yes(reportsIn.Length==0?"近两周暂无航报":string.Join("\n",reportsIn.Select(r=>
+                    $"{Format(r.Day)}  第 {r.Wing} 联队  {Map[r.Home].Name} → {Map[r.At].Name}  {r.Weather}  损失 {r.Lost:0.0} 架\n"+
+                    string.Join("  ",r.Positions.Select(p=>$"{Map[p.At].Name} {p.Divisions} 师")))),reportsIn);
             case "staging":
                 var against=NationAt(1);
                 var planner=Arg(2)==""?Me:NationAt(2);

@@ -26,7 +26,7 @@ public sealed partial class Simulation
         bool access=border || Active.Any(x=>x.Overlord==a.Tag && Contact(x,b));
         int partners=Active.Count(c=>c!=a && c!=b && c.Guarantees.Contains(b.Tag) && c.Def.GreatPower);
         int fronts=HomeFronts(a);
-        double ours=Potential(a), theirs=Math.Max(.8,Potential(b));
+        double ours=Potential(a), theirs=Math.Max(.8,EstimatedPower(a,b));
         double ratio=ours/theirs;
         double strength=Limit(.35+Math.Log(Math.Max(.05,ratio)+1)*.58,.16,1.4);
         // This is the cabinet's expectation, not the battle model. Doctrine,
@@ -138,8 +138,8 @@ public sealed partial class Simulation
         c.Pressure=0;
         if(best.Kind is "union" or "coerce" or "security" or "protector")
         {
-            double support=Active.Where(x=>x.Guarantees.Contains(b.Tag) && x!=c).Sum(x=>Potential(x)*.52);
-            double resistance=(Potential(b)+support)*(.56+b.Support/120+b.Stability/202);
+            double support=Active.Where(x=>x.Guarantees.Contains(b.Tag) && x!=c).Sum(x=>EstimatedPower(c,x)*.52);
+            double resistance=(EstimatedPower(c,b)+support)*(.56+b.Support/120+b.Stability/202);
             double advantage=Potential(c)/Math.Max(1,resistance);
             double barrier=best.Kind switch {"union"=>1.1,"coerce"=>1.45,_=>2};
             if(AI(b) && advantage>barrier)

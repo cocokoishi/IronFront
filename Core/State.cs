@@ -93,6 +93,7 @@ public sealed class Country
     public List<Build> Building = [];
     public List<Recruit> Recruits = [];
     public List<Army> Armies = [];
+    public List<PhotoReport> Reports=[];
     public List<Officer> Officers=[];
     public double CommandPower=42,Autonomy=100;
     public double[] Popularity=[];

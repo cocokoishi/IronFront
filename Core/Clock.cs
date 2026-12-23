@@ -17,6 +17,7 @@ public sealed partial class Simulation
             Trade();
             foreach(var c in S.Countries.Values)
             {
+                if(c.Reports.Count>0 && D-c.Reports[0].Day>14)c.Reports.RemoveAll(r=>D-r.Day>14);
                 if(!c.Active)continue;
                 DriveColumns(c);
                 CivilDefence(c);

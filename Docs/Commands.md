@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 259 条共享命令和 180 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 261 条共享命令和 182 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -179,7 +179,7 @@
 | --- | --- | --- | --- |
 | `airbases [TAG]` | 查看各基地的可用机位、独立联队配额和实际部署 | `airbases GER` | `airfields` |
 | `airwings [TAG]` | 查看本国联队、任务和实际可用机群 | `airwings GER` | `wings` |
-| `wing create/task/rebase/disband 参数` | 新建联队、下达任务、转场或撤编，详见命令 wing | `wing create 柏林 100 support 华沙` | `airwing` |
+| `wing create/task/rebase/disband 参数` | 独立联队可执行支援、制空、轰炸、侦察 recon 及待命任务 | `wing create 柏林 100 support 华沙` | `airwing` |
 | `aircover 地块 [TAG]` | 查询机场和航母在当前目标上的航空力量及任务构成 | `aircover 华沙 GER` | `airpower` |
 | `sorties [TAG]` | 查过去六周的空战、拦截、损失与设施损害 | `sorties GER` | `airlog` |
 | `air [任务] [地块]` | 查看航空兵或下达支援、制空、轰炸、待机任务 | `air superiority 上海` |  |
@@ -265,6 +265,8 @@
 | `breakoff 交战地块 [退往地块]` | 撤回进攻或令守军撤向安全地块 | `breakoff 但泽` | `retreat` |
 | `combatlog [TAG或all] [数量]` | 查看已结束战斗、交战部队与战损 | `combatlog GER 10` | `afteraction` |
 | `combatstats 兵种 [TAG]` | 显示每个师的火力、装甲、正面宽度和防御能力 | `combatstats armor GER` | `divisionstats` |
+| `intel 目标TAG [本国TAG]` | 按接触、贸易、协定和近期航报评估可见部队及兵力范围 | `intel POL GER` | `dossier` |
+| `recon [TAG]` | 查看过去两周空中侦察记录，标明日期、区域、识别师数和损失 | `recon GER` | `sightings` |
 | `staging 目标TAG [本国TAG]` | 评估集结、补给、道路季节变化与作战后的可靠油料，给出暂缓理由 | `staging POL GER` | `campaigncheck` |
 | `forceplan [TAG]` | 按战线、学说、人力、装备和用油查各兵种建议规模与下批训练方案 | `forceplan GER` | `armyplan` |
 | `fueluse [TAG]` | 分列现役装甲车辆和卡车数量、各军种与运输车队的每日燃料需求 | `fueluse USA` | `burn` |

@@ -91,7 +91,8 @@ public sealed partial class Simulation
             ready+=unit.Divisions;
             cargo+=unit.Divisions*(.70*unit.Issued+.30*Limit(unit.Stocks/4));
         }
-        int min=(int)Math.Ceiling(Math.Min(actor.Divisions*.44,Math.Max(5,target.Divisions*.59)));
+        var enemy=Intelligence(actor,target);
+        int min=(int)Math.Ceiling(Math.Min(actor.Divisions*.44,Math.Max(5,enemy.Divisions.Estimate*.59)));
         min=Math.Max(1,min);
         double supply=ready>0?cargo/ready:0;
         var use=FuelUse(actor);

@@ -71,7 +71,14 @@ public sealed partial class Simulation
             Need(c.NextWing>=1 && c.Wings.Count<=48 && c.Wings.DistinctBy(w=>w.Id).Count()==c.Wings.Count &&
                 c.Wings.All(w=>w.Id>0 && w.Id<c.NextWing && Land(w.Home) && Index(w.Target) &&
                     w.Size is >=10 and <=1000 && AirOrders.Contains(w.Mission) && w.Ready>=0 &&
-                    Useful(w.Sorties) && Useful(w.Losses)) && AirOrders.Contains(c.AirMission),"空军联队");
+                    Useful(w.Sorties) && Useful(w.Losses) && (!w.StaffRecon || w.Mission=="recon")) &&
+                    AirOrders.Contains(c.AirMission) && c.AirMission!="recon","空军联队");
+            Need(c.Reports.Count<=192 && c.Reports.All(r=>r.Day>=Math.Max(0,D-14) && r.Day<=D &&
+                Land(r.At) && Land(r.Home) && Tag(r.Target) && r.Wing>0 && r.Wing<c.NextWing &&
+                r.Radius is >0 and <=170 && Fraction(r.Quality) && Useful(r.Aircraft) && Useful(r.Lost) &&
+                r.Lost<=r.Aircraft && r.Positions.Length is >0 and <256 &&
+                r.Positions.All(p=>Land(p.At) && p.Day==r.Day && p.Mobile>=0 && p.Divisions>=p.Mobile &&
+                    p.Rail is >=0 and <=10 && p.Fort is >=0 and <=10)),"空中侦察报告");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&

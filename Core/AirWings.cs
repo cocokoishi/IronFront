@@ -6,6 +6,7 @@ public sealed class AirWing
     public int Id,Home,Size,Target,Ready;
     public string Mission="reserve";
     public double Sorties,Losses;
+    public bool StaffRecon;
 }
 public readonly record struct FlightGroup(int Wing,int Home,int Target,string Mission,double Planes,int Range,int Ready);
 public readonly record struct AirBase(int At,int Capacity,int Assigned,double Ready);
@@ -13,10 +14,11 @@ public readonly record struct LocalAir(double Aircraft,double Power,double Suppo
 
 public sealed partial class Simulation
 {
-    public static readonly string[] AirOrders=["support","superiority","bomb","reserve"];
+    public static readonly string[] AirOrders=["support","superiority","bomb","reserve","recon"];
     public static int Reach(Country c,string order)=>order switch
     {
         "bomb"=>c.Has("bomber")?1710:1040,
+        "recon"=>c.Has("bomber")?1275:840,
         "support"=>c.Has("closeair")?735:615,
         "superiority"=>c.Has("jets")?1060:c.Has("fighter")?920:785,
         _=>0
@@ -55,7 +57,7 @@ public sealed partial class Simulation
         var wing=c.Wings.Find(w=>w.Id==number);
         if(wing==null || !AirOrders.Contains(mission))return Result.No("联队或任务不存在");
         if(!ValidSortie(c,wing.Home,target,mission))return Result.No("请先转场，目标超过 "+Reach(c,mission)+" 千米的作战半径");
-        wing.Mission=mission;wing.Target=target;ResetAir(c);
+        wing.Mission=mission;wing.Target=target;wing.StaffRecon=false;ResetAir(c);
         return Result.Yes($"第 {number} 航空联队 · "+(target==0?mission=="reserve"?"停飞待命":"基地周边自动选区":At(target)));
     }
     public Result RebaseWing(Country c,int number,int site)
@@ -69,7 +71,7 @@ public sealed partial class Simulation
         double fuel=wing.Size*distance*.00026;
         if(c.Fuel<fuel)return Result.No($"转场需要 {fuel:0} 燃料");
         c.Fuel-=fuel;wing.Ready=Math.Max(wing.Ready,D)+1+(int)Math.Ceiling(distance/650);
-        wing.Home=site;wing.Target=0;ResetAir(c);
+        wing.Home=site;wing.Target=0;wing.StaffRecon=false;ResetAir(c);
         return Result.Yes($"第 {number} 航空联队转往{At(site)} · {Format(wing.Ready)} 重新就绪");
     }
     public Result StandDownWing(Country c,int number)
@@ -184,6 +186,7 @@ public sealed partial class Simulation
         double aircraft=0,power=0,support=0,bombers=0;
         foreach(var group in plan.Groups)
         {
+            if(group.Mission=="recon")continue;
             double weight=ReachFactor(group,tile);
             if(weight<=0)continue;
             // A base serving several live contacts must divide its sorties.
@@ -242,7 +245,7 @@ public sealed partial class Simulation
             }
             var detachment=SortiePlan(c);
             foreach(var wing in c.Wings)
-                if(wing.Ready<=D && wing.Mission!="reserve")
+                if(wing.Ready<=D && wing.Mission is not ("reserve" or "recon"))
                     wing.Sorties+=detachment.Groups.Find(g=>g.Wing==wing.Id).Planes;
             // Every group strikes at most one target per operational cycle.
             foreach(var wing in c.Wings)
