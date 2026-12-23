@@ -16,7 +16,7 @@ public partial class IronFront
         _viewCorps=focus??battle.Troops.FirstOrDefault(t=>t.Left<0 && t.Tag==S.Player && t.Committed>0)
             ??battle.Troops.FirstOrDefault(t=>t.Left<0 && t.Tag==S.Player)
             ??battle.Troops.FirstOrDefault(t=>t.Left<0)??battle.Troops.FirstOrDefault();
-        _showLine=true;_linePage=0;
+        _showSupport=false;_showLine=true;_linePage=0;
         RequestInterface();
     }
 

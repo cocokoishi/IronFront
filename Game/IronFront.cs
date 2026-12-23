@@ -173,7 +173,7 @@ public partial class IronFront : Control
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
         _returnAfterContact=[];
         _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
-        _unitFilter=-1;_showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
+        _unitFilter=-1;_showSupport=_showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
         _batches=1;_recruit="infantry";_deskView=null;
         _billLevel=_partyIndex=-1;_levy=true;_ledgerMeasure=0;
         _fileKey=default;_photo=null;_studyPath=false;_countrySet=0;
@@ -240,6 +240,8 @@ public partial class IronFront : Control
         if(S.Exercise!=null)PracticeMap(S.Exercise);
         else _former=null;
         if(initial && Has("lineup") && CurrentContact is {} contact)InspectLine(contact);
+        if(initial && Has("ground-support") && CurrentContact!=null)
+            OpenSupport(Math.Clamp(int.Parse(Opt("ground-support","0")),0,2));
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
         if(initial)BeginRecording();
         RequestRedraw();
@@ -280,6 +282,7 @@ public partial class IronFront : Control
         }
         else if(_atlasOnly)ToggleAtlas();
         else if(_order!=""){_lineStart=0;_selecting=_drawingLine=false;_order="";Notify("已取消地图指令");}
+        else if(_showSupport){_showSupport=false;RequestInterface();}
         else if(_showLine){_showLine=false;RequestInterface();}
         else if(_panel=="battle")LeaveContact();
         else if(_panel=="forecast")Panel("army");
@@ -312,7 +315,7 @@ public partial class IronFront : Control
             }
             _beforeSupply=-1;_returnUnits=[];
         }
-        _showLine=false;_viewCorps=null;
+        _showSupport=_showLine=false;_viewCorps=null;
         _tab=_page=_offset=0;_category="";_order="";_confirmWar="";
         if(name=="industry" && _panel!=name)ResetProduction();
         if(name=="build" && name!=_panel){_buildCount=1;_yardStamp=default;}

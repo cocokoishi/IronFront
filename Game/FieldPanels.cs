@@ -207,8 +207,12 @@ public partial class IronFront
             for(int i=0;i<5&&i+first<air.Length;i++)
             {
                 var strike=air[first+i];float y=293+i*71;
-                Button(Left,y,Pane,58,$"{Format(strike.Day)}  {Name(strike.Side)} → {AtName(strike.At)}   "+(strike.Kind=="bomb"?$"破坏 {strike.Damage:P1}":strike.Kind=="recon"?"空中侦察":$"空战 {strike.Lost:0}/{strike.Intercepted:0}"),
-                    ()=>CenterOn(strike.At),size:15);
+                Button(Left,y,Pane,58,$"{Format(strike.Day)}  {Name(strike.Side)} → {AtName(strike.At)}   "+(strike.Kind=="bomb"?$"破坏 {strike.Damage:P1}":strike.Kind=="recon"?"空中侦察":strike.Kind=="ground"?$"出动 {strike.Attack:0}/{strike.Defense:0}":$"空战 {strike.Lost:0}/{strike.Intercepted:0}"),
+                    ()=>{
+                        if(strike.Battle>0 && (S.Battles.Any(b=>b.Id==strike.Battle) || S.BattleReports.Any(b=>b.Id==strike.Battle)))
+                        {BattleView(strike.Battle);OpenSupport();}
+                        else CenterOn(strike.At);
+                    },strike.Battle>0?"调阅战斗和航空支援记录":"定位地块",size:15);
             }
             if(air.Length==0)Small(Left,307,"近六周没有收到相关的空战报告。");
             KeyValue(705,"飞机累计损失",K(c.AirLosses));

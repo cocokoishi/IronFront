@@ -514,7 +514,17 @@ public partial class IronFront
             Check(!_showLine && _panel=="battle");
             Tap("攻防因素");
         });
-        Step("damage breakdown",()=>{Check(_tab==1);Tap("战术命令");});
+        Step("damage breakdown",()=>{Check(_tab==1);Tap("空中支援");});
+        Step("ground air mission log",()=>{Check(_showSupport && _supportTab==0);Tap("装备损耗");});
+        Step("field materiel audit",()=>{Check(_supportTab==1 && CurrentContact?.Assault.Materiel.Guns>0);Tap("指派联队");});
+        Step("choose local air support",()=>{Check(_supportTab==2);Tap("近距支援");});
+        Step("order support wing",()=>Tap("建立联队并派出"));
+        Step("inspect a deployment",()=>
+        {
+            Check(Side.Wings.Any(w=>w.Mission=="support" && w.Target==Find("通县") && w.Ready==S.Day+2));
+            Press(Key.Escape);
+            Check(!_showSupport && _panel=="battle");Tap("战术命令");
+        });
         Step("order a coordinated attack",()=>{Check(_tab==4);Tap("侧翼包抄");});
         Step("paid tactical order",()=>
         {

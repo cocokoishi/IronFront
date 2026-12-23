@@ -269,6 +269,12 @@ public partial class IronFront
         if(m.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp)
         {
             bool up=m.ButtonIndex==MouseButton.WheelUp;
+            if(_modal=="" && _showSupport && LinePanel.HasPoint(m.Position))
+            {
+                _supportPage=Math.Max(0,_supportPage+(up?-1:1));
+                if(_supportTab==2)_supportChoice=4*_supportPage;
+                RequestInterface();GetViewport().SetInputAsHandled();return;
+            }
             if(_modal=="" && _showLine && LinePanel.HasPoint(m.Position))
             {
                 _linePage=Math.Max(0,_linePage+(up?-1:1));RequestInterface();GetViewport().SetInputAsHandled();return;

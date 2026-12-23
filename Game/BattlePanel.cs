@@ -142,7 +142,9 @@ public partial class IronFront
         },$"{b.Directions} 个进攻方向 · 查看正面、轮换师和参战次序",active:_showLine,size:15);
         Right(534,410,$"预备 {b.Garrison.Reserve} 师    正面 {b.Garrison.Width} / {b.Width}",15,Paper,_zh,202);
         LabelAt(31,438,"损失 "+K(b.LossA)+" 人",16,Red,192,_bold);
-        CenterText(210,439,146,b.Prisoners>0?"被俘 "+K(b.Prisoners):"人员损失",14,Muted);
+        Button(222,438,121,27,_showSupport?"收起战报":"空地战报",()=>{
+            if(_showSupport)_showSupport=false;else OpenSupport();
+        },(b.Prisoners>0?$"被俘 {K(b.Prisoners)} 人\n":"")+"检查航空兵、指派支援联队并核对装备损耗",_showSupport,"air",14);
         Right(534,438,"损失 "+K(b.LossB)+" 人",16,Red,_bold,191);
         Bevel(31,468,503,51,Inset,Black,true);
         LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+PressureTip(b),16,Bone,349,_bold);
@@ -159,6 +161,7 @@ public partial class IronFront
         }
         if(preview)Right(533,534,"未计入后续增援与天气变化",15,Muted);
         ReadLine(b,preview);
+        SupportDesk(b,preview);
         if(_tab==3){ContactHistory(573,4);return;}
         if(_tab==5)BattleHistory(b);
         else if(_tab==4)ContactMethods(b);
@@ -260,11 +263,14 @@ public partial class IronFront
         for(int i=0;i<lines.Length;i++)
         {
             var (key,left,right,tip)=lines[i];float y=571+i*25;
-            bool over=HitArea(Rect(31,y,503,24),key,null,tip);
+            int detail=key=="空中支援"?0:key=="装备齐备"?1:-1;
+            bool over=HitArea(Rect(31,y,503,24),key,detail<0?null:()=>OpenSupport(detail),
+                tip+(detail>=0?"\n点击展开空地战报":""));
             Box(31,y,503,24,over?Worn:i%2==0?Inset:Op(Black,.25f));
             Color Shade(string label)=>label.StartsWith("−") || label=="中断"?Red:label.StartsWith('+')?Green:Paper;
             CenterText(37,y+2,139,left,15,Shade(left),_bold);
-            CenterText(184,y+2,197,key,15,Muted);
+            CenterText(184,y+2,197,key,15,detail>=0?Gold:Muted);
+            if(detail>=0)Icon("next",347,y+12,13,Brass);
             CenterText(389,y+2,139,right,15,Shade(right),_bold);
         }
         static string Delta(double n)=>Math.Abs(n-1)<.004?"—":(n>1?"+":"−")+Math.Abs(n-1).ToString("P0");
