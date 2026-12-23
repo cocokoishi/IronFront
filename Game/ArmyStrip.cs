@@ -15,7 +15,7 @@ public partial class IronFront
         u.Org>=.3 && u.Strength>.08 && Game.Encounter(u.Id)==null;
     private void CommandStrip()
     {
-        if(_atlasOnly || _modal!="" || WideDesk || _panel is "battle" or "forecast" || PassageOpen)return;
+        if(_atlasOnly || _modal!="" || WideDesk || _panel is "battle" or "forecast" || PassageOpen || WaybillOpen)return;
         var c=Side;
         if(Player==null)
         {

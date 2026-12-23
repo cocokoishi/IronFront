@@ -226,6 +226,16 @@ public partial class IronFront : Control
         if(initial && Has("article"))OpenArticle(S.News.Last().Id);
         if(initial && Has("cmd"))
             foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
+        if(initial && _panel=="industry" && _tab==7)
+        {
+            var offers=S.Agreements.Where(r=>r.A==Side.Tag || r.B==Side.Tag).ToArray();
+            int index=int.Parse(Opt("deal","0"))-1;
+            var cargo=index>=0 && index<offers.Length?offers[index]:offers.FirstOrDefault(r=>r.Kind is "aid" or "trade");
+            if(cargo is {Kind:"trade" or "aid"})
+            {
+                _page=Array.IndexOf(offers,cargo)/6;OpenWaybill(cargo);
+            }
+        }
         if(initial && _panel=="pockets")InspectPocket(_area);
         if(initial && Has("select") && Player!=null)
         {
@@ -360,6 +370,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
+            _sellerKey=default;_quoteKey=default;
             _fileKey=default;_pocketStamp=default;_yardStamp=default;_tripStamp=default;_councilStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {

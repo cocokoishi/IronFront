@@ -41,7 +41,8 @@ public partial class IronFront
             Button(476,798,325,50,"查看国内产出",()=>_tab=3,glyph:"factory");return;
         }
         int limit=Simulation.MaxPurchase(c,s,_goods,S.FreeDiplomacy);
-        var delivered=_quantity*s.Efficiency;
+        var preview=s.Existing?null:Quote(new Relation{A=c.Tag,B=s.Tag,Kind="trade",Goods=_goods,Amount=_quantity,Start=S.Day},false);
+        var delivered=preview?.Received??_quantity*s.Efficiency;
         double next=net+delivered;
         int aim=Math.Clamp((int)Math.Ceiling(Math.Max(0,-net)/Math.Max(.0001,s.Efficiency)),0,limit);
         Bevel(476,382,325,90,Inset,Line);
@@ -61,11 +62,12 @@ public partial class IronFront
         FreightRow(524,"预计每日到货",Rate(delivered));
         FreightRow(558,"预计每日付款",(delivered*Simulation.ImportPrice).ToString("N3"));
         FreightRow(592,"签后日结余",next.ToString("+0.0;-0.0;0"),next>=-.001?Green:Red);
-        HitArea(Rect(476,481,325,141),"试算",null,$"按选定数量与当前线路到货率试算。实际运输还受出口国库存和我方资金限制。\n每到货 1 单位支付 {Simulation.ImportPrice:N3}，当前资金 {c.Bank:N1}。");
+        HitArea(Rect(476,481,325,141),"试算",null,$"按当前库存、可用资金、既有合同、铁路、港口及军需之外的剩余船只试算。\n每到货 1 单位支付 {Simulation.ImportPrice:N3}，当前资金 {c.Bank:N1}。");
         Button(476,646,158,44,"按缺口填写",aim>0?()=>_quantity=aim:null,
             aim==0?"当前没有缺口或可用额度":$"考虑运输损耗，填写 {aim} 单位，最多不超过当前可签上限。",size:16);
         Button(643,646,158,44,"填至上限",limit>0?()=>_quantity=limit:null,"按闲置民厂额度和卖方余量填写",size:16);
-        string caution=limit<_quantity?"当前数量超出民厂额度或供货余量。":c.Bank<delivered*Simulation.ImportPrice?"资金不足，可能无法按约收货。":
+        string caution=limit<_quantity?"当前数量超出民厂额度或供货余量。":
+            preview!=null && preview.Constraint!=""?$"{preview.Status}，当前只能发出 {preview.Loaded:0.##}。":c.Bank<delivered*Simulation.ImportPrice?"资金不足，可能无法按约收货。":
             net>=0?"当前收支平衡，增购将用于储备。":next<0?"仍有缺口，可从其他国家补足。":"预计能覆盖目前缺口。";
         Para(479,714,318,caution,16,_quantity>limit?Red:Bone,3);
         Button(476,798,325,50,"查看国内产出",()=>_tab=3,glyph:"factory");
@@ -109,9 +111,11 @@ public partial class IronFront
             Meter(481,y+25,316,6,r.Amount>0?value/r.Amount:0,color);y+=49;
         }
         string status=r.Route==""?"次日开始结算。":r.Route=="中断"?"运输中断，请检查通道。":$"未发出 {r.Amount-r.Shipped:N2}   途中损失 {r.Shipped-r.Delivered:N2}";
-        Small(480,738,status,Muted,318);
+        bool shorted=r.Freight is {} bill && bill.Constraint!="";
+        Small(480,738,shorted?r.Freight!.Status:status,shorted?Red:Muted,318);
         if(trade)Small(480,764,$"上日货款 {r.Delivered*Simulation.ImportPrice:N3}  ·  按签收结算",Muted,320);
-        Button(476,809,325,45,trade?"查看其他供应方":"查阅物资库存",()=>{_goods=r.Goods;_tab=trade?1:3;_page=0;_source="";},glyph:"trade");
+        Button(476,809,159,45,"查阅货单",()=>OpenWaybill(r),"查看实际线路、占用船只和收货预测。",active:true,glyph:"world",size:16);
+        Button(643,809,158,45,trade?"其他供应方":"物资库存",()=>{_goods=r.Goods;_tab=trade?1:3;_page=0;_source="";},glyph:"trade",size:16);
     }
 
     private void CommoditySheet(Country c)

@@ -30,7 +30,7 @@ public partial class IronFront
         int stamp=Array.FindIndex(Offices,i=>i.panel==_panel);
         int image=stamp>=0?Offices[stamp].image:_panel=="area"?19:_panel=="waters"?6:_panel=="supply"?17:5;
         Badge(image,49,139,33);
-        LabelAt(75,121,PassageOpen?"海军 · 运兵调度":title.title,22,Paper,248,_bold);
+        LabelAt(75,121,PassageOpen?"海军 · 运兵调度":WaybillOpen?"贸易 · 货运单":title.title,22,Paper,248,_bold);
         if(_panel!="area")
         {
             string flag=_panel=="diplomacy"?Selected.Tag:Side.Tag;
@@ -43,7 +43,7 @@ public partial class IronFront
             case "command":OfficerPanel();break;
             case "nation":CabinetPane();break;
             case "pockets":PocketsPane();break;
-            case "industry":IndustryPane();break;
+            case "industry":if(WaybillOpen)WaybillPanel(Side);else IndustryPane();break;
             case "research":ResearchPane();break;
             case "wire":NewsPane();break;
             case "area":RegionPane();break;

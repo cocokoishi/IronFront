@@ -23,7 +23,7 @@ public partial class IronFront
             RequestInterface();
         }
         bool draw=_modal=="" && !_atlasOnly && _screen==Screen.Campaign &&
-            (PassageOpen || _selecting || _drawingLine || _panel=="supply" && _tab!=0 || S.Exercise is {Finished:false} || _team.Count>0 || _now-_markedAt<.5 ||
+            (PassageOpen || WaybillOpen || _selecting || _drawingLine || _panel=="supply" && _tab!=0 || S.Exercise is {Finished:false} || _team.Count>0 || _now-_markedAt<.5 ||
             S.Battles.Count>0 || S.FieldPlans.Any(p=>p.Running && p.Tag==S.Player) || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
         if(draw!=_liveSignal || draw && (_now-_lastSignal>=.045 || Recording))
         {
@@ -44,6 +44,7 @@ public partial class IronFront
         if(Buffered)_pen=_signals;
         var t=(float)_now;
         if(_panel=="supply" && _tab!=0)DrawDispatch(t);
+        if(WaybillOpen)TraceFreight(t);
         if(PassageOpen && _map.Mode==WarTable.NavalMode && _trip!=null && _course!=null)ConvoySignal(_trip,_course,t);
         if(_selecting && _pointer.DistanceTo(_box)>6)
         {

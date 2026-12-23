@@ -53,7 +53,7 @@ public partial class IronFront
             KeyValue(302,"国内每日产出",Simulation.Extraction(c,_goods).ToString("0.0"));
             KeyValue(336,"日均需求",Simulation.Demand(c,_goods).ToString("0.0"));
             Section(Left,386,Pane,"选择供应方","SUPPLIERS");
-            var sources=Game.Suppliers(c,_goods).ToArray();
+            var sources=Sources(c);
             int first=LimitPage(sources.Length,4);
             var visible=sources.Skip(first).Take(4).ToArray();
             _supplier=visible.FirstOrDefault(n=>n.Tag==_source)??visible.FirstOrDefault();

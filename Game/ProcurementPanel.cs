@@ -60,7 +60,7 @@ public partial class IronFront
         Section(29,533,776,"军需处评估",side.Mills==0?"无可用军工厂":$"弹药 {side.Ordnance.Share}%  ·  余下工时按需分配");
         LabelAt(34,577,plan.Reason,17,Bone,749,_zh);
         string benefit=plan.Engineering==0?"全部余量用于装备。":side.Building.Count==0?"暂无工程，调出的车间待命。":$"预计增加建设能力 {plan.Construction:0.0}。";
-        Small(35,607,$"建议调出 {plan.Engineering}% 支援工程。{benefit} 装备配比作用于余下工时。",Muted,760);
+        Small(35,607,plan.Engineering==0?"扣除弹药生产后，剩余工时全部用于装备。":$"建议调出 {plan.Engineering}% 支援工程。{benefit}",Muted,760);
         string hint="立即采用上方四项配比和工程支援建议。保留船坞和弹药指令。";
         Button(33,645,189,45,"采用一次",canOrder?()=>RunFor("procure apply"):null,hint,active:!side.AutoIndustry,glyph:"check");
         Button(232,645,215,45,side.AutoIndustry?"停止托管":"持续托管",canOrder?

@@ -6,7 +6,7 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private bool FactoryOpen=>_screen==Screen.Campaign && _panel=="industry" && !_atlasOnly;
+    private bool FactoryOpen=>_screen==Screen.Campaign && _panel=="industry" && _tab!=7 && !_atlasOnly;
     private static readonly string[] EquipmentArt=["automatic","armor","motorpool","fighter"];
     private static readonly string[] LineNames=["步兵装备","装甲车辆","后勤卡车","战斗机"];
     private static readonly Color[] SupplyTint=[new("bbbc79"),new("8fa889"),new("d1a568"),new("80b1c4")];

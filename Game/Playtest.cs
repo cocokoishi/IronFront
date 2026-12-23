@@ -317,8 +317,14 @@ public partial class IronFront
         });
         Step("read the invoice",()=>
         {
-            Check(_tab==2 && _agreement is {Kind:"trade",Goods:"oil"} && Side.TradeSlots>0);Tap("终止");
+            Check(_tab==2 && _agreement is {Kind:"trade",Goods:"oil"} && Side.TradeSlots>0);Tap("查阅货单");
         });
+        Step("inspect projected freight",()=>
+        {
+            Check(WaybillOpen && _futureFreight && _mappedBill!=null && _cargoPath.Length>1);Tap("重新定位全程");
+        });
+        Step("return to the contract",()=>{Check(_shipping==64);Tap("返回合同");});
+        Step("cancel the import",()=>Tap("终止"));
         Step("return to the draft",()=>{Check(Side.TradeSlots==0 && _agreement==null);Tap("生产线");});
         Step("apply",()=>{Check(_mix[0]==38 && _mix[3]==19 && _shipping==64);Tap("确认生产配比");});
         Step("open ordnance",()=>Tap("弹药"));
