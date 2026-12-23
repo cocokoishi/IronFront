@@ -20,6 +20,7 @@ public sealed class WarTable
     private readonly byte[] _ids,_height;
     internal readonly ImageTexture Coast;
     private readonly ImageTexture _palette;
+    private readonly FrontierDistance _rims;
     private readonly ImageTexture _relations;
     private readonly byte[] _front=new byte[256*256];
     private readonly ImageTexture _waters;
@@ -193,6 +194,7 @@ public sealed class WarTable
         Board.AddChild(sun);
         _height=Bytes("Height",HeightW*2305);
         _ids=Bytes("Territory",Width*Height*2);
+        _rims=new FrontierDistance(_ids);
         _palette=ImageTexture.CreateFromImage(Image.CreateEmpty(PaletteWidth,PaletteRows*PalettePlanes,false,Image.Format.Rgba8));
         _terrain=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/Terrain.gdshader")};
         var boundaries=Bytes("Boundaries",Width*Height*4);
@@ -525,6 +527,11 @@ public sealed class WarTable
         using var image=Image.CreateFromData(PaletteWidth,PaletteRows*PalettePlanes,false,Image.Format.Rgba8,pixels);
         if(Mode==NavalMode)ColorSea(sim,image);
         _palette.Update(image);
+        if(Mode==0)
+        {
+            _rims.Refresh(pixels);
+            _terrain.SetShaderParameter("frontier_distance",_rims.Texture);
+        }
         MarkFronts(sim,!AtlasOnly);
         static float Winter(int month)=>month switch {1=>1,12 or 2=>.85f,3 or 11=>.35f,_=>0};
         int month=sim.Date.Month;

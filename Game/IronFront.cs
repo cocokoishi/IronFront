@@ -123,7 +123,7 @@ public partial class IronFront : Control
         _paused=true;
         _desk=new Desk(new Simulation(_seed));
         _pickedTag=Game.C(_pickedTag).Active?_pickedTag:"GER";
-        _flight=null;_map.Mode=0;_map.Selected=-1;_map.Tilt=61;_map.Yaw=0;
+        _flight=null;_map.Mode=0;_map.Selected=-1;_map.Tilt=77;_map.Yaw=0;
         _map.Recolor(Game);Pick(_pickedTag);
         _countryPage=0;
     }

@@ -209,7 +209,7 @@ public partial class IronFront
             {
                 layer.DrawSetTransform(letter.Center,letter.Angle);
                 layer.DrawStringOutline(name.Face,letter.Baseline,letter.Text,HorizontalAlignment.Left,-1,name.Size,
-                    name.Size>=29?2:1,name.Rim);
+                    _map.Mode==0?Math.Max(2,Math.Min(5,Mathf.RoundToInt(name.Size*.071f))):name.Size>=29?2:1,name.Rim);
                 layer.DrawString(name.Face,letter.Baseline,letter.Text,HorizontalAlignment.Left,-1,name.Size,name.Ink);
             }
         }
@@ -224,11 +224,11 @@ public partial class IronFront
         return tone.R*.26f+tone.G*.60f+tone.B*.14f>.477f;
     }
     private static readonly float[] AlongOffsets=[0,-.59f,.59f,-1,1];
-    private static readonly float[] CrossOffsets=[0,-.5f,.5f,-.89f,.89f];
+    private static readonly float[] CrossOffsets=[0,-.5f,.5f,-.92f,.92f,-1.3f,1.3f];
     private static readonly float[] Reductions=[1,.84f,.69f,.56f];
     private void DrawTitles()
     {
-        if(_map.Zoom>=4.82f)return;
+        if(_map.Zoom>=6.65f)return;
         RefreshInscriptions();
         var drawn=new HashSet<string>();
         foreach(var heading in _inscriptions)
@@ -247,14 +247,14 @@ public partial class IronFront
         bool large=header.Span>=140 && !header.Detached;
         bool themed=_map.Mode is 0 or 2 or 5;
         float zoom=_map.Zoom;
-        if(large && zoom>3.46f || !themed && zoom>2.54f)return false;
+        if(large && zoom>5.07f || !themed && zoom>2.54f)return false;
         var middle=header.Center;
         var center=_map.Project(middle.X,middle.Y,_map.Ground(middle.X,middle.Y));
         float pitch=Mathf.Sin(Mathf.DegToRad(_map.Tilt));
         float bearing=header.Angle+Mathf.DegToRad(_map.Yaw);
         var axis=new Vector2(Mathf.Cos(bearing),Mathf.Sin(bearing)*pitch);
         float span=header.Span*zoom*axis.Length();
-        if(span<43 || span>915 && zoom>1.74f || !VisibleMap.Grow(span*.5f).HasPoint(center))return false;
+        if(span<43 || span>1270 && zoom>2.1f || !VisibleMap.Grow(span*.5f).HasPoint(center))return false;
         var forward=axis.Normalized();
         bool vertical=!_englishMap && Mathf.Abs(forward.Y)>.71f;
         float sign=(vertical?forward.Y:forward.X)<0?-1:1;
@@ -266,19 +266,26 @@ public partial class IronFront
         var title=_englishMap?header.Label:Name(header.Tag);
         if(_englishMap && span<189 && title.Length>9)
             title=header.Tag switch {"USA"=>"USA","SOV"=>"USSR","RAJ"=>"INDIA",_=>title};
-        _engraved??=new FontVariation {BaseFont=_serif,VariationEmbolden=.74f,VariationOpentype=new(){["wght"]=680}};
+        _engraved??=new FontVariation {BaseFont=_display,VariationEmbolden=.17f,
+            VariationTransform=new Transform2D(1.27f,0,0,1.01f,0,0)};
         Font font=_englishMap?_engraved:_bold;
         int minimum=_englishMap?13:14;
-        float nominal=_englishMap?1.01f:1.36f;
+        float nominal=_englishMap?.823f:1.29f;
         float room=Math.Max(title.Length*nominal,_englishMap?4.1f:3.68f);
-        int initial=(int)Mathf.Clamp(span/room,minimum,large?36:25);
+        int initial=(int)Mathf.Clamp(span/room,minimum,large?66:46);
         float opacity=themed?.897f:.61f;
         if(header.Detached)opacity*=.76f;
-        opacity*=1-Mathf.SmoothStep(large?2.17f:3.12f,large?3.46f:4.82f,zoom);
+        opacity*=1-Mathf.SmoothStep(large?3.21f:4.32f,large?5.07f:6.65f,zoom);
         if(opacity<.083f)return false;
         bool pale=MapLight(header.Tag);
         var ink=pale?new Color("252a2a"):new Color("f1ead5");
         var rim=pale?new Color("fff1cf"):new Color("0b131c");
+        if(_map.Mode==0)
+        {
+            var tint=_map.Tint(header.Tag);
+            ink=tint.Darkened(_englishMap?.555f:.62f);
+            rim=tint.Lerp(new Color("fbfaff"),pale?.86f:.79f);
+        }
         var glyphs=new Letter[title.Length];
         int lastSize=0;
         foreach(float shrink in Reductions)
@@ -289,7 +296,7 @@ public partial class IronFront
             float occupied=0;
             foreach(char c in title)occupied+=GlyphWidth(font,c,size);
             if(occupied>span*1.025f)continue;
-            float gap=Math.Clamp((span*.815f-occupied)/Math.Max(1,title.Length-1),0,size*(_englishMap?.29f:.95f));
+            float gap=Math.Clamp((span*.878f-occupied)/Math.Max(1,title.Length-1),0,size*(_englishMap?.305f:1.19f));
             float run=occupied+(title.Length-1)*gap;
             float slack=Math.Max(0,(span-run)*.5f);
             foreach(float sideways in CrossOffsets)
@@ -340,7 +347,7 @@ public partial class IronFront
                 if(size>minimum+1 && shrink>=.69f && narrow>count/6)continue;
                 foreach(var letter in glyphs.AsSpan(0,count))_labels.Add(letter.Box.Grow(3));
                 float alpha=opacity*(size<17 && !_englishMap?.925f:1);
-                _countryNames.Add(new(font,size,Op(ink,alpha),Op(rim,alpha*(pale?.44f:.71f)),glyphs[..count]));
+                _countryNames.Add(new(font,size,Op(ink,alpha),Op(rim,alpha*(_map.Mode==0?.972f:pale?.44f:.71f)),glyphs[..count]));
                 return true;
             }
         }

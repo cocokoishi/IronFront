@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_
 uniform sampler2D sea_zones : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D atlas : filter_linear, repeat_disable;
 uniform sampler2D frontiers : filter_nearest, repeat_disable;
+uniform sampler2DArray frontier_distance : filter_linear, repeat_disable;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform sampler2D belligerents : filter_nearest, repeat_disable;
 uniform sampler2D ink : filter_nearest, repeat_disable;
@@ -72,15 +73,11 @@ float speckle(vec2 p) {
     return fract((a.x+a.y)*a.z);
 }
 
-// Compress the brightest pigments and keep the familiar national hues.
-// This wash belongs to the printed map only. Legend colors and operational
-// overlays retain their full data range.
+// Every scale of the political view uses the same national pigment.
+// Relief adds value variation, never the hue of the field underneath.
 vec3 country_ink(vec3 base){
-    float luma=dot(base,vec3(.26,.60,.14));
-    vec3 pigment=(base-luma)*.72+luma*.84+vec3(.062,.061,.053);
-    float rose=max(0.,min(base.r-base.g,base.b-base.g))*smoothstep(-.075,.086,base.r-base.b);
-    float slate=1.-smoothstep(.069,.19,max(max(base.r,base.g),base.b)-min(min(base.r,base.g),base.b));
-    return pigment+rose*vec3(.91-1.16*luma,-.023,-.522)+slate*vec3(-.009,.002,.021);
+    float luma=dot(base,vec3(.24,.63,.13));
+    return mix(vec3(luma),base,1.035)*.978+vec3(.000,.001,.008);
 }
 
 void fragment(){
@@ -117,6 +114,14 @@ void fragment(){
         else if(id<.5){id=near_id.x;near_id=vec2(0.);}
     }
     vec3 result;
+    float shoulder=16.;
+    if(map_style==0){
+        // The extra texel on all four edges is shared between adjacent
+        // pages. A page update never leaves a visible tile seam.
+        vec2 tile=floor(pixel/512.);
+        vec2 sample_uv=(mod(pixel,512.)+vec2(1.))/514.;
+        shoulder=textureLod(frontier_distance,vec3(sample_uv,tile.x+16.*tile.y),0.).r*15.9375;
+    }
     if(id<.5){
         // The first survey channel contains bathymetry and the second the
         // physical distance to shore. Use both, so a shallow bank remains
@@ -124,13 +129,13 @@ void fragment(){
         float depth=clamp((local.r-.29)*1.56,0.,1.);
         float shelf=local.g*smoothstep(.025,.989,local.g);
         float approach=smoothstep(1.2,6.8,magnification);
-        vec3 sea=mix(vec3(.058,.133,.19),vec3(.139,.275,.36),depth);
-        result=mix(sea,vec3(.19,.367,.411),shelf*(.422+.202*approach));
-        result+=noise*(.017+.005*approach);
-        if(shelf>.025){
-            float foam=smoothstep(.795,.976,shelf)*(1.-smoothstep(.65,3.24,d.x));
-            result+=vec3(.118,.138,.128)*foam*(.5+.5*approach);
-        }
+        // A deep blue chart, with deeper shadows under the shoreline.
+        float bank=smoothstep(.68,.993,shelf);
+        vec3 sea=mix(vec3(.045,.117,.258),vec3(.072,.196,.39),depth);
+        result=mix(sea,vec3(.035,.094,.224),bank*.78);
+        result+=noise*(.008+.004*approach);
+        float proximity=1.-smoothstep(.0,7.5,map_style==0?shoulder:shore_distance);
+        result=mix(result,vec3(.014,.031,.10),proximity*.46);
         vec2 zone_tex=texture(sea_zones,UV).rg;
         float edge=zone_tex.g*12.;
         float border=1.-smoothstep(.05,1.30,edge*min(zoom,1.8));
@@ -140,10 +145,10 @@ void fragment(){
             result=mix(result,lookup(32640.+zone).rgb,.72)+shelf*.048;
             result=mix(result,vec3(.82,.85,.8),border*.46);
         }else{
-            result*=1.-.142*border;
+            result*=1.-.282*border;
         }
         float shore=1.-smoothstep(.0,1.38,shore_distance*mix(zoom,magnification,approach*.61));
-        result=mix(result,vec3(.055,.103,.129),shore*.82);
+        result=mix(result,vec3(.013,.024,.078),shore*.83);
     }else{
         vec4 paint=lookup(id);
         vec4 detail=plane(id,1);
@@ -157,7 +162,7 @@ void fragment(){
         bool landscape=map_style==0 || map_style==1;
         vec4 condition=landscape?plane(id,3):vec4(0.);
         float winter=pixel.y<2688.?season.x:season.y;
-        float detail_level=map_style==1?smoothstep(.48,3.4,magnification):.34*fine+.66*closeup;
+        float detail_level=map_style==1?smoothstep(.48,3.4,magnification):.21*fine+.79*closeup;
         float grain=0.;
         vec3 land=mix(vec3(.289,.369,.274),vec3(.544,.539,.383),smoothstep(.06,.64,aridity));
         land=mix(land,vec3(.736,.605,.43),smoothstep(.54,.918,aridity));
@@ -197,22 +202,33 @@ void fragment(){
             result*=1.+sunlight*.87;
             result+=noise*.026;
         }else{
-            float relief=map_style==0?.396+.445*closeup:.28+.43*closeup;
-            vec3 local_ink=paint.rgb;
             if(map_style==0){
-                local_ink=mix(country_ink(paint.rgb),land,.055+.077*fine+.546*closeup);
-                local_ink+=grain*(.103+.08*closeup);
-                local_ink+=vec3(.049,.041,.023)*stone*(1.-closeup);
+                float relief=.155+.162*closeup;
+                result=country_ink(paint.rgb);
+                float variation=grain*(.054+.056*closeup)+noise*(.009+.004*closeup);
+                result+=variation+(aridity-.48)*.008;
+                result=mix(result,vec3(.848,.877,.919),frost*(.028+.085*closeup));
+                result*=1.+sunlight*relief-.039*condition.g*closeup;
+            }else{
+                result=mix(paint.rgb,vec3(.827,.86,.858)+grain*.21,frost*(.078+.403*closeup));
+                result*=1.+sunlight*(.28+.43*closeup);
+                result+=noise*.023+(aridity-.48)*.014;
             }
-            result=mix(local_ink,vec3(.827,.86,.858)+grain*.21,frost*(.078+.403*closeup));
-            result*=1.+sunlight*relief;
-            result*=1.-condition.g*closeup*.057;
-            result+=noise*.023+(aridity-.48)*.014;
             if(detail.a>.6){
                 float stripe=smoothstep(.31,.47,abs(fract((pixel.x+pixel.y)*.115)-.5));
                 vec3 previous=map_style==0?country_ink(detail.rgb):detail.rgb;
                 result=mix(result,previous,.064+stripe*.215);
             }
+        }
+        if(map_style==0 && shoulder<9.5){
+            float scale=mix(zoom,magnification,.61*closeup);
+            float span=clamp(zoom*3.53,1.49,6.97)+closeup*1.18;
+            float line=shoulder*scale;
+            float AA=max(.7,.21*scale);
+            float band=1.-smoothstep(span-AA,span+AA,line);
+            float feather=1.-smoothstep(span*.55,span+1.60,line);
+            vec3 recess=mix(result*vec3(.41,.38,.48),vec3(.017,.022,.079),.43);
+            result=mix(result,recess,band*.461+feather*.133);
         }
         if(id==selected)result=mix(result,vec3(1.,.80,.36),.33);
         if(d.x<7.3){
@@ -231,14 +247,17 @@ void fragment(){
                 // There are three independent scales of information: the
                 // political controller, the administrative area, and the local
                 // maneuver cell. Reveal the latter gradually during approach.
-                float amount=smoothstep(1.58,4.48,magnification);
+                float amount=smoothstep(2.12,4.36,magnification);
                 if(map_style==3 || map_style==5)amount=max(amount,.67);
                 vec4 current=plane(id,2);
                 vec4 adjacent=plane(near_id.x,2);
-                float field=1.-smoothstep(.035,1.19,distance_to_field);
-                float subregion=any(notEqual(current.ba,adjacent.ba))?.146:0.;
-                float weight=any(notEqual(current.rg,adjacent.rg))?.392*fine:max(amount*.292,subregion*fine);
-                result=mix(result,dark,field*weight*(ocean?.24:1.));
+                float field=1.-smoothstep(.05,1.18,distance_to_field);
+                bool district=any(notEqual(current.rg,adjacent.rg));
+                bool town=any(notEqual(current.ba,adjacent.ba));
+                float weight=district?.48:town?.36:amount*.248;
+                if(map_style==0)weight*=mix(.43,1.,fine);
+                else weight*=mix(.48,1.,fine);
+                result=mix(result,vec3(.018,.037,.115),field*weight*(ocean?.24:1.));
             }
             // Interior administrative edges need no international casing.
             if(first || second){
@@ -247,22 +266,16 @@ void fragment(){
                 if(ocean && coast)national=shore_distance;
                 else if(contour_blend>.0 && texel<(in_motion?1.08:1.75))
                     national=mix(national,border_line(pixel,paint.a),contour_blend);
-                // A fine ink stroke with a restrained inner bevel preserves the
-                // shape of a frontier even beside very dark country pigments.
-                float width=.73+.55*fine+.53*closeup;
-                if(map_style!=0)width*=.86;
                 float signed_line=national*mix(zoom,magnification,.61*closeup);
                 float line=ocean?max(signed_line,0.):abs(signed_line);
-                float fade=1.-smoothstep(.0,width*2.61,line);
-                float core=1.-smoothstep(width*.17,width+.43,line);
-                float lip=1.-smoothstep(.054,1.2,abs(line-width*1.31));
-                result=mix(result,dark,.28*fade);
-                result=mix(result,dark,(ocean?.57:.91)*core);
-                if(map_style==0 && !ocean && line<width*3.92) {
-                    result=mix(result,vec3(.87,.817,.665),lip*(.061+.079*fine));
-                    float stain=1.-smoothstep(width*1.39,width*3.92,line);
-                    vec3 wash=signed_line<0.?lookup(edge).rgb:paint.rgb;
-                    result=mix(result,country_ink(wash),.375*stain*closeup*(1.-core));
+                if(map_style==0){
+                    float mid=1.-smoothstep(.0,clamp(zoom*.93,.96,2.83),line);
+                    result=mix(result,vec3(.019,.026,.086),mid*(ocean?.47:.76));
+                }else{
+                    float width=(.73+.55*fine+.53*closeup)*.86;
+                    float core=1.-smoothstep(width*.17,width+.43,line);
+                    result=mix(result,dark,.28*(1.-smoothstep(.0,width*2.61,line)));
+                    result=mix(result,dark,(ocean?.57:.91)*core);
                 }
                 if(!ocean && (map_style==0 || map_style==5 || map_style==1 || map_style==3)){
                     float other=first?neighbor_a:neighbor_b;

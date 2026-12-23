@@ -38,13 +38,13 @@ void fragment(){
     vec2 detail=texture(wave_slope,u*6.33+phase*vec2(.088,.06)).rg-.5;
     vec2 s=tilt+bend*.62+fine*.34+detail*.24;
     float deep=clamp(.49+s.y*1.2-s.x*.39,0.,1.);
-    vec3 water=mix(vec3(.052,.151,.225),vec3(.183,.367,.427),deep);
+    vec3 water=mix(vec3(.024,.076,.185),vec3(.112,.227,.455),deep);
     vec2 lobe=s-vec2(-.075,.29);
     float light=dot(lobe,lobe);
     float glitter=.22*max(0.,1.-light*21.)+.48*max(0.,1.-light*195.);
     float spray=smoothstep(.295,.47,s.y);
     float shallows=1.-smoothstep(.26,1.85,waterline);
-    water=mix(water,vec3(.176,.317,.351),shallows*.51);
+    water=mix(water,vec3(.033,.093,.245),shallows*.57);
     float shore_foam=(1.-smoothstep(.21,.59,waterline))*(.11+.12*deep);
-    ALBEDO=water+vec3(.78,.89,.92)*(glitter+spray*.37+shore_foam);
+    ALBEDO=water+vec3(.78,.89,.92)*(glitter*.59+spray*.23+shore_foam*.75);
 }

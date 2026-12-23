@@ -11,7 +11,7 @@ public partial class IronFront
     private CameraFlight? _flight;
     private float _travelTime;
 
-    private static float SurveyPitch(float zoom)=>65-27*Mathf.SmoothStep(2.45f,7.5f,zoom);
+    private static float SurveyPitch(float zoom)=>77-39*Mathf.SmoothStep(2.1f,7.5f,zoom);
 
     private void FocusLens(Vector2 focus,Vector2 cursor,float zoom,float pitch,float yaw,float seconds)
     {
