@@ -126,7 +126,8 @@ public sealed partial class Simulation
         return army.Order switch
         {
             "attack"=>army.Executing && army.Objective==tile,
-            "plan" or "front"=>army.Executing && army.Route.Count==0,
+            "plan" or "front"=>army.Executing && army.Route.Count==0 && (army.FieldPlan==0 ||
+                InAction(army.Id) || CanAdvance(army,enemy,tile)),
             "auto"=>army.Route.Count==0 && (AI(c) || c.Decisions.Contains("delegate")),
             _=>false
         };
@@ -144,15 +145,15 @@ public sealed partial class Simulation
                 if(u==leader || !Map[e.To].Adjacent.Contains(u.At) || !CanPush(u,D))continue;
                 bool ordered=u.Order=="attack" && u.Executing && u.Objective==e.To;
                 bool supporting=u.Order=="support" && u.Executing && u.Objective==e.To;
-                bool automatic=u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&
+                bool automatic=leader.FieldPlan==0 && u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&
                     (AI(a) || a.Decisions.Contains("delegate")) && u.Org>.37 && u.Stance!="cautious";
                 if(preview!=null)
                 {
                     if(!preview.Contains(u.Id))continue;
                     supporting=automatic=false;
                 }
-                else if(!ordered && !supporting && !automatic && !(u.Order=="plan" &&
-                    u.Executing && u.Objective==leader.Objective && leader.Order=="plan" && u.Route.Count==0))continue;
+                else if(!ordered && !supporting && !automatic && !SharedAdvance(leader,u))continue;
+                if(preview==null && u.LastCombat==D && !e.TakingPart(u.Id))continue;
                 if(Pinned(u.At) || !HostileBase(a,b,u.At) || InAction(u.Id) && !e.Attacking(u.Id))continue;
                 if(automatic && u.At!=e.From && Map[u.At].Value>=6 && R(u.At).Owner==a.Tag &&
                     !e.Attacking(u.Id))continue;
@@ -163,6 +164,7 @@ public sealed partial class Simulation
                 _axes.Add(u.At);
             }
         }
+        if(preview==null && !e.Landing)KeepFlanks(a,e,leader);
         double screen=0;e.Rearguard=0;
         AddGarrison(b);
         foreach(var tag in a.Rivals)

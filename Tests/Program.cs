@@ -3,6 +3,7 @@ using static IronFront.Core.Catalog;
 using static System.Console;
 
 if(args.FirstOrDefault()=="ammo"){OrdnanceTest.Run(Check);return;}
+if(args.FirstOrDefault()=="plans"){Plans.Run(Check);return;}
 if(args.FirstOrDefault()=="wear"){FieldMaintenanceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
@@ -71,7 +72,6 @@ CivilDefenceTest.Run(Check);
 Coalitions.Run(Check);
 ExerciseTest.Verify(Check);
 Plans.Run(Check);
-if(args.FirstOrDefault()=="plans")return;
 Tactics.Run(Check);
 if(args.FirstOrDefault()=="tactics")return;
 var baseline = new Simulation();

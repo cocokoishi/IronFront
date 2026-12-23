@@ -6,6 +6,7 @@ internal static class Plans
     internal static void Run(Action<bool,string> check)
     {
         BorderAndGuard(check);
+        LineManeuvers(check);
         var s=new Simulation(614,"CHI");
         var desk=new Desk(s);
         s.S.GlobalAI=false;
@@ -59,6 +60,113 @@ internal static class Plans
         check(!staff.Run("waypoint 1 巴黎").Ok && back.Serialize()==initial,"Blocked route extension is atomic");
         back.Advance(70);
         check(army.At==next && army.Order=="hold","The column reaches its final waypoint");
+    }
+
+    private static void LineManeuvers(Action<bool,string> check)
+    {
+        // Stage a narrow corridor and a second exposed road. Derive all
+        // cells from the live topology, including the side approach.
+        var board=new Simulation(262,"GER");
+        board.S.GlobalAI=false;
+        var country=board.Player!;var enemy=board.C("POL");
+        int rear=country.Capital;
+        int from=Map[rear].Adjacent.First(i=>Map[i].Adjacent.Length>=5 && !Map[i].Port);
+        int pass=Map[from].Adjacent.First(i=>i!=rear && !Map[rear].Adjacent.Contains(i) &&
+            !Map[i].Port && Map[i].Adjacent.Length>=4);
+        int goal=Map[pass].Adjacent.First(i=>i!=from && !Map[from].Adjacent.Contains(i));
+        int flank=Map[from].Adjacent.Where(i=>i!=rear && i!=pass && !Map[pass].Adjacent.Contains(i))
+            .MaxBy(i=>Distance(i,goal));
+        int gap=Map[from].Adjacent.First(i=>i!=flank && i!=rear && Map[pass].Adjacent.Contains(i));
+        board.RemoveUnits(country,0,false);board.RemoveUnits(enemy,0,false);
+        check(board.Reassign(enemy,[pass,flank,goal],true).Ok && board.Declare(country,enemy,true).Ok,
+            "Set up two roads exposed to the same opponent");
+        string initial=board.Serialize();
+        FieldPlan Order(Simulation s,Army[] troops,int target)
+        {
+            var side=s.Player!;
+            int[] ids=troops.Select(u=>u.Id).ToArray();
+            if(!s.MarkPlan(side,ids,"border",from,from,enemy.Tag).Ok ||
+               !s.MarkPlan(side,ids,"thrust",target).Ok || !s.Operate(side,troops[0].FieldPlan,"run").Ok)
+                throw new Exception("Cannot allocate a local thrust");
+            return s.FormationPlan(troops[0])!;
+        }
+        Army Add(Simulation s,string kind="infantry",int size=3)
+        {
+            if(!s.Spawn(s.Player!,kind,from,size).Ok)throw new Exception("Cannot post the test column");
+            return s.Player!.Armies[^1];
+        }
+
+        var point=Add(board,"armor",2);var guard=Add(board);
+        var op=Order(board,[point,guard],goal);
+        board.Advance(6,s=>s.S.Battles.Any(b=>b.To==pass));
+        var fight=board.S.Battles.Find(b=>b.To==pass);
+        check(fight!=null && fight.Lead==point.Id &&
+            fight.Troops.Any(t=>t.Unit==guard.Id && t.Role=="support") && board.Inspect(op).Ready==0,
+            "A shared assault keeps a fire-support column on its exposed approach");
+        var replay=Simulation.Deserialize(board.Serialize());
+        board.Advance(12,s=>s.Controller(pass)==s.Player);
+        check(point.At==pass && guard.At==from && guard.FieldPlan==op.Id && guard.Order=="plan",
+            "Taking the first road leaves a screen on the threatened flank without erasing its orders");
+        board.Advance(1);
+        check(op.Running && op.Line.SequenceEqual([pass]) && guard.To==0 && guard.Route.Count==0,
+            "The operational arrow follows the leading formation instead of pulling the screen off its post");
+        board.Advance(22,s=>!op.Running);
+        replay.Advance(board.S.Day-replay.S.Day);
+        check(board.Controller(goal)==country && point.At==goal && guard.At==from &&
+            board.Controller(flank)==enemy && op.Finished>=0 && board.Serialize()==replay.Serialize(),
+            "A second actual advance finishes the plan at the objective and replays from within combat");
+        board.Advance(8);
+        check(point.At==goal && guard.At==from && board.Controller(flank)==enemy &&
+            !point.Executing && !guard.Executing,"Completing a plan cannot order an extra attack on the flank");
+
+        var parallel=Simulation.Deserialize(initial);
+        var first=Add(parallel);var second=Add(parallel);var separate=Add(parallel);
+        Order(parallel,[first],pass);Order(parallel,[second],flank);Order(parallel,[separate],pass);
+        parallel.Advance(4);
+        check(parallel.S.Battles.Any(b=>b.To==pass && b.Lead==first.Id) &&
+            parallel.S.Battles.Any(b=>b.To==flank && b.Lead==second.Id) &&
+            parallel.S.Battles.All(b=>!b.TakingPart(separate.Id)),
+            "Different plans at one road can attack independent goals and cannot conscript a third plan");
+
+        var cover=Simulation.Deserialize(initial);
+        var own=cover.Player!;
+        var left=Add(cover,"infantry",8);var right=Add(cover,"infantry",8);var spare=Add(cover);
+        int[] force=[left.Id,right.Id,spare.Id];
+        check(cover.MarkPlan(own,force,"border",from,gap,enemy.Tag).Ok &&
+            spare.Station==gap && cover.Direct(own,spare.Id,"move",rear).Ok,
+            "A manual move can detach the column originally posted to the second road");
+        var damaged=Simulation.Deserialize(cover.Serialize());
+        cover.Advance(1);
+        var assigned=new[]{left,right};
+        check(assigned.Count(u=>u.To==gap && u.At==from && u.Arrive>cover.S.Day)==1 &&
+            assigned.Count(u=>u.Route.Count==0 && u.At==from)==1 &&
+            spare.To==rear && spare.FieldPlan==0 && spare.Order=="move",
+            "Only one spare column marches to an open post and the detached column obeys the manual order");
+        var cut=Simulation.Deserialize(cover.Serialize());
+        var moving=cut.Player!.Armies.Single(u=>u.To==gap);
+        var active=cut.FormationPlan(moving)!;
+        cut.Reassign(cut.C(enemy.Tag),[gap],true);
+        cut.Advance(1);
+        check(moving.At==from && moving.To==0 && moving.Route.Count==0 && moving.FieldPlan==active.Id &&
+            active.NextReview==cut.S.Day+1 && active.Note.Contains("道路"),
+            "Losing the road during a march holds the column on friendly ground and schedules a new post");
+        cut.Advance(1);
+        check(active.Line.All(i=>cut.Friendly(cut.Player!,i)) && moving.FieldPlan==active.Id,
+            "An interrupted deployment follows the new frontier without deleting its plan");
+        var resume=Simulation.Deserialize(cover.Serialize());
+        cover.Advance(8);resume.Advance(8);
+        check(assigned.Select(u=>u.At).ToHashSet().SetEquals([from,gap]) &&
+            assigned.All(u=>u.To==0) && spare.At==rear && cover.Serialize()==resume.Serialize(),
+            "Gap assignments leave both roads covered across travel and reload");
+        damaged.EditSite("rail",gap,0);damaged.EditSite("damage",gap,100);damaged.EditSite("resistance",gap,100);
+        damaged.Advance(1);
+        check(damaged.Player!.Armies.Where(u=>u.FieldPlan>0).All(u=>u.At==from && u.To==0 && u.Route.Count==0) &&
+            damaged.S.FieldPlans.Single().Note.Contains("运力"),
+            "A damaged delivery bottleneck prevents dispatch of a column too heavy for the road");
+        damaged.EditSite("rail",gap,5);damaged.EditSite("damage",gap,0);damaged.EditSite("resistance",gap,0);
+        damaged.Advance(3);
+        check(damaged.Player.Armies.Count(u=>u.To==gap)==1,
+            "Restored throughput permits a single replacement on the next review");
     }
 
     private static void BorderAndGuard(Action<bool,string> check)

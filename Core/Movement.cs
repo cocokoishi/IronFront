@@ -256,11 +256,21 @@ public sealed partial class Simulation
     }
     private void Travel(Country c)
     {
+        void Reconsider(Army unit,FieldPlan plan,int closed)
+        {
+            unit.Front=unit.At;unit.To=unit.From=unit.Arrive=unit.Depart=0;
+            unit.Route.Clear();plan.NextReview=D+1;
+            plan.Note=$"前往{At(closed)}的道路已中断，明日重新选择阵地。";
+        }
         foreach(var a in c.Armies)
         {
             if(a.Afloat){Sail(c,a);continue;}
             if(a.Withdrawing(D) || a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
             if(InAction(a.Id) || Pinned(a.At))continue;
+            if(a.FieldPlan>0 && a.To>0 && !Friendly(c,a.To) && FormationPlan(a) is {} blocked)
+            {
+                Reconsider(a,blocked,a.To);continue;
+            }
             if(a.Arrive>D)continue;
             if(a.To!=0)
             {
@@ -271,7 +281,8 @@ public sealed partial class Simulation
             int next=a.Route[0];
             if(!Friendly(c,next))
             {
-                if(a.Host!="" || a.FieldPlan>0 && FormationPlan(a)?.Kind=="guard")a.Route.Clear();
+                if(FormationPlan(a) is {} plan)Reconsider(a,plan,next);
+                else if(a.Host!="")a.Route.Clear();
                 else if(!c.Hostile(R(next).Control) || a.Objective!=next)ResetOrder(a);
                 continue;
             }

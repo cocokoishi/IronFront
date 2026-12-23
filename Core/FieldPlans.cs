@@ -8,7 +8,7 @@ public sealed class FieldPlan
     public int Id,Created,Started=-1,Finished=-1,NextReview;
     public string Tag="",Enemy="",Kind="",Note="";
     public int[] Line=[],Goals=[],Anchors=[];
-    public bool Running;
+    public bool Running,ContactLost;
     [JsonIgnore] public bool Offensive=>Kind is "advance" or "thrust";
     [JsonIgnore] public string Mode=>Kind switch
     {
@@ -27,14 +27,16 @@ public sealed partial class Simulation
         var c=C(p.Tag);
         var force=c.Armies.Where(a=>a.FieldPlan==p.Id).ToArray();
         int size=force.Sum(a=>a.Divisions);
-        int ready=force.Where(a=>a.Route.Count==0 && a.To==0 && a.RestUntil<=D && a.Org>=.3).Sum(a=>a.Divisions);
+        int ready=force.Where(a=>a.Route.Count==0 && a.To==0 && a.RestUntil<=D && a.Org>=.3 &&
+            a.Strength>.08 && !a.Afloat && !a.Withdrawing(D) && !InAction(a.Id)).Sum(a=>a.Divisions);
         int count=force.Count(a=>InAction(a.Id));
         int held=p.Goals.Count(i=>Allies(c,Controller(i)));
         string place=p.Kind=="guard"?Map[p.Anchors[0]].DistrictName+(p.Anchors.Length>1?$"等 {p.Anchors.Length} 区":""):
             p.Offensive?GoalLabel(p.Goals):GoalLabel(p.Line);
         double prep=force.Sum(a=>a.Divisions*a.Prepared)/Math.Max(1,size);
-        string phase=p.Finished>=0?"达成目标":p.Running && !c.Hostile(p.Enemy)?"等待开战":
-            count>0?"交火":p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
+        string phase=p.Finished>=0?(held==p.Goals.Length?"达成目标":"计划结束"):
+            p.Running && !c.Hostile(p.Enemy)?"等待开战":count>0?"交火":p.ContactLost?"战线中断":
+            p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
         return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
             size,ready,count,held,prep,p.Running);
     }
@@ -186,7 +188,11 @@ public sealed partial class Simulation
             }
             else if(draft.Offensive && prior!=null && prior.Kind!="guard" && group.All(a=>a.FieldPlan==prior.Id) &&
                 prior.Finished<0 && !prior.Running && prior.Line.All(i=>Friendly(c,i)))
+            {
                 draft.Line=[..prior.Line];
+                if(prior.Kind=="border" && prior.Enemy==other.Tag && prior.Anchors.Length==2)
+                    draft.Anchors=[prior.Line[0],prior.Line[^1]];
+            }
             else
             {
                 int axis=draft.Offensive?draft.Goals[draft.Goals.Length/2]:start;
@@ -235,7 +241,7 @@ public sealed partial class Simulation
         if(plan.Finished>=0)return Result.No("已达成目标，请重新标绘");
         if(action is not ("run" or "pause" or "toggle"))return Result.No("计划可用 run / pause / erase");
         bool go=action=="toggle"?!plan.Running:action=="run";
-        plan.Running=go;plan.NextReview=D;
+        plan.Running=go;plan.ContactLost=false;plan.NextReview=D;
         if(go && plan.Started<0)plan.Started=D;
         foreach(var u in units)u.Executing=go;
         if(!go)
@@ -259,9 +265,14 @@ public sealed partial class Simulation
         RetireOrders();
         foreach(var plan in S.FieldPlans)
         {
-            if(plan.Finished>=0 || plan.NextReview>D)continue;
+            if(plan.Finished>=0)continue;
             var c=C(plan.Tag);
+            // Recheck promptly after a breakthrough instead of pointing a
+            // column at an already occupied objective for another pulse.
+            if(plan.NextReview>D && (!plan.Running || !c.Armies.Any(u=>u.FieldPlan==plan.Id &&
+                (u.LastMoved==D-1 && u.At!=u.Front || u.Objective<=0 || Controller(u.Objective).Tag!=plan.Enemy))))continue;
             plan.NextReview=D+3;
+            plan.ContactLost=false;
             var units=c.Armies.Where(u=>u.FieldPlan==plan.Id).ToArray();
             if(plan.Kind=="guard"){ReviewGuard(c,plan,units);continue;}
             bool war=plan.Enemy!="" && c.Hostile(plan.Enemy);
@@ -286,14 +297,20 @@ public sealed partial class Simulation
             if(dynamic)
             {
                 contact=Facing(c,other!);
-                if(plan.Kind=="border" && plan.Anchors.Length>0)
+                if(advance)
+                {
+                    contact=AdvanceSector(c,other!,plan,units,contact,open);
+                    if(contact.Count>0)plan.Line=[..contact];
+                }
+                else if(plan.Kind=="border" && plan.Anchors.Length>0)
                 {
                     contact=[..SectorCells(c,other!,contact,plan.Anchors[0],plan.Anchors.ElementAtOrDefault(1),true)];
                     if(contact.Count>0)plan.Line=[..contact];
                 }
-                if(contact.Count==0){plan.Note="未发现可通行的前线，计划待命";continue;}
+                if(contact.Count==0){plan.ContactLost=true;plan.Note="未发现可通行的前线，计划待命";continue;}
             }
-            int orders=0,blocked=0;
+            var (gaps,shortfall)=dynamic?FillVacancies(c,plan,units,contact!):(0,0);
+            int orders=0,blocked=0,shortages=0,screens=0;
             var used=new Dictionary<int,int>();
             foreach(var u in units)
             {
@@ -304,15 +321,16 @@ public sealed partial class Simulation
             }
             foreach(var u in units)
             {
-                if(plan.Offensive && Controller(u.Objective)!=other)
+                if(plan.Offensive && (u.Objective<=0 || Controller(u.Objective)!=other))
                     u.Objective=open.MinBy(i=>Distance(u.At,i));
-                if(InAction(u.Id) || u.RestUntil>D || u.To!=0 || Pinned(u.At))continue;
+                if(InAction(u.Id) || u.RestUntil>D || u.To!=0 || Pinned(u.At) || u.Afloat || u.Withdrawing(D))continue;
                 if(u.Route.Count>0)
                 {
                     if(u.Route.All(i=>Friendly(c,i)))continue;
                     u.Route.Clear();
                 }
                 int station=u.Station;
+                List<int>? approach=null;
                 if(dynamic)
                 {
                     if(contact!.Contains(u.At))
@@ -322,10 +340,18 @@ public sealed partial class Simulation
                         if(!advance || Distance(u.At,u.Objective)<=contact.Min(i=>Distance(i,u.Objective))+170)
                         {u.Front=u.At;continue;}
                     }
-                    int destination=advance?u.Objective:u.Station;
-                    station=contact.MinBy(i=>Distance(i,destination)*(plan.Kind=="thrust"?1.93:1.02)
-                        +Distance(i,u.At)*(plan.Kind=="thrust"?.45:.85)+
-                        used.GetValueOrDefault(i)*(plan.Kind=="thrust"?8:34)-Map[i].Value*3);
+                    if(advance && ScreenRequired(c,u,plan.Id) && units.Any(v=>v!=u && contact.Contains(v.At) &&
+                        Distance(v.At,u.Objective)<Distance(u.At,u.Objective)))
+                    {
+                        u.Front=u.At;screens++;continue;
+                    }
+                    approach=ReachPost(c,u,plan,contact,used,out bool shortage);
+                    if(approach.Count==0)
+                    {
+                        if(shortage)shortages++;else blocked++;
+                        continue;
+                    }
+                    station=approach[^1];
                 }
                 else if(!Friendly(c,station))
                 {
@@ -334,12 +360,16 @@ public sealed partial class Simulation
                     station=next;
                 }
                 if(station==u.At)continue;
-                var route=Route(c,u.At,station);
+                var route=approach??Route(c,u.At,station);
                 if(route.Count==0){blocked++;continue;}
                 u.Front=station;u.Route=route;
                 used[station]=used.GetValueOrDefault(station)+u.Divisions;orders++;
             }
-            if(blocked>0)plan.Note=$"{blocked} 支部队无法到达集结位置，检查通行权和海运";
+            if(blocked>0)plan.Note=$"{blocked} 军无法到达集结位置，请检查通行权和沿线战斗。";
+            else if(shortages>0)plan.Note=$"{shortages} 军等待前线运力恢复，请检查沿途铁路和补给。";
+            else if(shortfall>0)plan.Note=(gaps>0?$"已派 {gaps} 军补位。":"")+$"{shortfall} 处空缺受运力限制，暂缓派兵。";
+            else if(gaps>0)plan.Note=$"{gaps} 军正沿友方道路前往战线空隙。";
+            else if(screens>0)plan.Note=$"{screens} 军留守侧翼，前锋继续向目标推进。";
             else if(plan.Running && !war)plan.Note="尚未开战，部队只集结到边境";
             else if(advance)plan.Note=orders>0?$"{orders} 支部队调整出发阵地":"按目标方向推进，疲惫的部队就地休整";
             else plan.Note=plan.Offensive?"集结后等待执行命令":"就地防守，修筑野战工事";

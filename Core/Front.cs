@@ -369,7 +369,7 @@ public sealed partial class Simulation
                 Pinned(e.To))continue;
             var stationed=available[e.From];
             var chosen=stationed.FirstOrDefault(u=>u.Order=="attack" && u.Objective==e.To)
-                ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && u.Route.Count==0);
+                ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && MayLead(a,u,b,e.To));
             bool selected=chosen!=null;
             if(!selected && !Ready("rest/"+a.Tag+"/"+e.To,20))continue;
             var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0 && u.Org>=.26 &&
