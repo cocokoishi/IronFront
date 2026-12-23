@@ -80,6 +80,7 @@ public partial class IronFront
         LabelAt(488,491,"参谋建议",16,Gold,146,_bold);
         Right(789,492,$"补员预留 {K(plan.ManpowerFloor)}",15,Muted,_zh,177);
         Para(488,519,299,plan.Reason,16,Paper,2,2);
+        HitArea(Rect(476,480,325,82),"教官与动员",null,plan.Training+"\n教官来自本土待命且补给良好的部队，前线战斗和海外部署会影响可用人数。");
         if(plan.Batch>0)
             Button(486,567,305,38,$"填入建议   {Simulation.UnitName(plan.Kind)} × {plan.Batch} 师",
                 ()=>UsePattern(plan.Kind,plan.Batch,plan.At),$"部署地点 {AtName(plan.At)}，仍需确认训练",true,size:16);

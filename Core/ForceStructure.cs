@@ -9,7 +9,13 @@ public readonly record struct ServiceFuel(double Ground,double Air,double Fleet,
 
 public sealed record ArmTarget(string Kind,string Name,int Active,int InTraining,int Goal);
 public sealed record RecruitingPlan(int Target,int Existing,int At,string Reason,string Kind,int Batch,
-    double ManpowerFloor,Shortfalls Missing,ArmTarget[] Arms,ServiceFuel Fuel);
+    double ManpowerFloor,Shortfalls Missing,ArmTarget[] Arms,ServiceFuel Fuel)
+{
+    public int Cadres { get; init; }
+    public int Parallel { get; init; }
+    public int ClassSize { get; init; }
+    public string Training=>$"可用教官组 {Cadres}   建议同时训练 {Parallel} 批，每批至多 {ClassSize} 师";
+}
 
 public sealed partial class Simulation
 {
@@ -54,6 +60,27 @@ public sealed partial class Simulation
 
     private bool Alarm(Country c)=>c.AtWar || S.Tension>34 && c.Def.GreatPower ||
         S.Orders.Any(o=>o.Target==c.Tag) || c.Aim!="" && c.Pressure>.54;
+
+    // Experienced formations at home can instruct more than one incoming
+    // draft at a time. The staff has to release these cadres when their
+    // parent units go overseas, march, take casualties or engage the enemy.
+    private int TrainingCadres(Country side)
+    {
+        if(side.Conscription<1 || side.Training<.6 || side.Mills<6 || side.Supply<.53 ||
+            side.Besieged!=0 || side.Readiness<.44)return 0;
+        double local=0;
+        foreach(var u in side.Armies)
+        {
+            if(InTransit(u) || u.Regrouping(D) || u.Strength<.72 || u.Org<.41 || u.Supply<.43 ||
+                u.At<=0 || Controller(u.At)!=side || !Connected(u.At,side.Capital) ||
+                !IsCore(side.Tag,u.At) || InAction(u.Id) || Pinned(u.At) ||
+                Map[u.At].Adjacent.Any(i=>side.Hostile(R(i).Control)))continue;
+            local+=u.Divisions*u.Strength*Limit(.43+u.Experience*1.5);
+        }
+        double volunteers=side.Conscription>=2?1:.6;
+        int grades=(int)Math.Round(4*volunteers*Limit((side.Training-.56)/.32)*Limit(side.Stability/60));
+        return Math.Min(grades,Math.Min(side.Mills/6,(int)(local/11)));
+    }
 
     // Staff recommendations and AI recruiting use the same order of battle,
     // including units still in the training pipeline and existing shortages.
@@ -110,12 +137,16 @@ public sealed partial class Simulation
             counts[i]=new(kind,UnitNames[i],c.Armies.Where(a=>a.Type==kind).Sum(a=>a.Divisions),
                 c.Recruits.Where(r=>r.Kind==kind).Sum(r=>r.Count),goals[i]);
         }
+        int cadres=TrainingCadres(c);
+        int parallel=Math.Clamp(1+c.Mills/12+(cadres>=2?1:0),1,6);
+        int size=Math.Clamp(Math.Max(1,c.Mills/9)+cadres,1,8);
         int site=c.Capital;
         RecruitingPlan Plan(string why,string kind="",int number=0)=>
-            new(total,existing,site,why,kind,number,reserve,gaps,counts,fuel);
+            new(total,existing,site,why,kind,number,reserve,gaps,counts,fuel)
+                {Cadres=cadres,Parallel=parallel,ClassSize=size};
         if(!c.Active || c.Capital<=0)return Plan("没有可用的征集地区");
         if(existing>=total)return Plan("现役与在训师已达到当前需求，优先补充现有部队");
-        if(c.Recruits.Count>=Math.Clamp(1+c.Mills/12,1,6))return Plan("现有训练单位已占用可用教官，等待结业");
+        if(c.Recruits.Count>=parallel)return Plan("现有训练单位已占用可用教官，等待结业");
         if(Controller(site)!=c || Pinned(site) || Besieged(c,site))
         {
             site=Lands(c.Tag).Where(i=>Map[i].IsHub && IsCore(c.Tag,i) && !Pinned(i) &&
@@ -123,7 +154,7 @@ public sealed partial class Simulation
                 .MinByOrDefault(i=>10*R(i).Damage-Map[i].Value-R(i).Rail);
             if(site==0)return Plan("征集区受阻，找不到安全的本土驻地");
         }
-        int batch=Math.Min(Math.Clamp(c.Mills/9,1,8),total-existing);
+        int batch=Math.Min(size,total-existing);
         double men=c.Reserves-reserve;
         double kits=c.Guns-gaps.Weapons*(c.AtWar?1:.65)-(c.AtWar?c.Divisions*61:0);
         double tracks=c.Tanks-gaps.Tanks-(c.AtWar?fuel.Tanks*.055:0);

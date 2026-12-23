@@ -5,6 +5,25 @@ internal static class ForceTest
 {
     public static void Run(Action<bool,string> check)
     {
+        var school=new Simulation(447,"GER");
+        var depot=school.Player!;depot.Guns=300000;depot.Trucks=34000;
+        foreach(var u in depot.Armies)
+        {
+            school.MoveNow(depot,u,depot.Capital);
+            u.Supply=u.Strength=u.Org=1;u.Experience=.55;
+        }
+        var wellStaffed=school.ForcePlan(depot);
+        check(wellStaffed.Cadres>=2 && wellStaffed.ClassSize>=3 &&
+            new Desk(school).Run("forceplan").Message.Contains("教官组"),
+            "An experienced home reserve can train several incoming drafts in parallel");
+        foreach(var u in depot.Armies)u.Org=.28;
+        var tired=school.ForcePlan(depot);
+        check(tired.Cadres==0 && tired.ClassSize<wellStaffed.ClassSize && tired.Parallel<wellStaffed.Parallel,
+            "Exhausted parents cannot provide instructors for a new training wave");
+        foreach(var u in depot.Armies)u.Org=1;
+        depot.Guns=depot.Trucks=depot.Tanks=0;
+        check(school.ForcePlan(depot) is {Cadres:>=2,Batch:0} && depot.Recruits.Count==0,
+            "Instructor capacity cannot substitute for the equipment needed to raise a formation");
         var game=new Simulation(448,"GER");
         var desk=new Desk(game);var c=game.Player!;
         double before=Simulation.Burn(c);

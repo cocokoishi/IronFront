@@ -210,7 +210,7 @@ public sealed partial class Desk
                 string training=plan.Batch>0?$"train {plan.Kind} {plan.Batch} {plan.At}":"暂无新训建议";
                 return Reply.Yes($"{subject.Name} · 现役和在训 {plan.Existing} 师   建议 {plan.Target} 师   补员预留 {plan.ManpowerFloor:N0} 人\n"+
                     string.Join("\n",plan.Arms.Select(r=>$"{r.Name}  现役 {r.Active}    在训 {r.InTraining}    目标 {r.Goal}"))+
-                    $"\n{plan.Reason}\n{training}",plan);
+                    $"\n{plan.Training}\n{plan.Reason}\n{training}",plan);
             case "fueluse":
                 var consumer=Arg(1)==""?Me:NationAt(1);
                 var burn=Simulation.FuelUse(consumer);
