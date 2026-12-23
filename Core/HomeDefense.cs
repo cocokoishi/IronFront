@@ -4,6 +4,22 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
+    // Foreign manifests and available convoys are private. The staff only
+    // uses the location, capacity and repair time of ports in the enclave.
+    private double EstimateLift(Country enemy,List<Edge> exits)
+    {
+        if(exits.Count==0 || exits.Any(e=>Connected(enemy.Capital,e.From) ||
+            Controller(e.From)!=enemy || Map[e.From].Tag==enemy.Tag))return double.PositiveInfinity;
+        double estimate=1.2;
+        foreach(int id in Harbors(enemy))
+        {
+            if(R(id).Port==0 || !exits.Any(e=>Connected(id,e.From)))continue;
+            double open=Limit((D-R(id).LastChange+14)/120d);
+            estimate+=R(id).Port*(.86+4.6*open)*(1-.72*R(id).Damage);
+        }
+        return estimate;
+    }
+
     // Normalising theatre weights would commit almost the entire army
     // when a single landing is the only active land front. A landing can
     // instead be contained in proportion to its perimeter, visible forces
@@ -20,15 +36,23 @@ public sealed partial class Simulation
     }
 
     private void KeepReserve(Country side,List<Army> free,Dictionary<string,int> demand,
-        Dictionary<string,int> axes,Dictionary<string,double> assigned)
+        Dictionary<string,int> axes)
     {
         if(!AI(side) || free.Count==0)return;
+        var available=free.ToHashSet();
         var called=new HashSet<Army>();
         foreach(var (tag,limit) in demand.OrderByDescending(pair=>pair.Value))
         {
-            double gap=limit-assigned[tag];
-            if(gap<=0)continue;
             int at=axes[tag];
+            double gap=limit;
+            foreach(var sent in side.Armies)
+            {
+                if(sent.Theatre!=tag || sent.Afloat || sent.Withdrawing(D) || available.Contains(sent))continue;
+                int destination=sent.Route.LastOrDefault(sent.At);
+                if(Map[destination].Adjacent.Any(i=>Controller(i).Tag==tag) ||
+                    sent.Duty=="reserve" && Distance(destination,at)<185)gap-=sent.Divisions;
+            }
+            if(gap<=0)continue;
             double Cost(Army u)=>Distance(u.At,at)*(Mobile(u)?.78:1)+
                 (u.Theatre==tag?-135:0)+(FreshColumn(u)?0:125);
             foreach(var u in free.Where(u=>!called.Contains(u)).OrderBy(Cost))
@@ -174,6 +198,69 @@ public sealed partial class Simulation
                 if(best==null || !PostUnit(c,best,site.Enemy,site.Tile,"guard",28))break;
                 gap-=best.Divisions;locked+=best.Divisions;
             }
+        }
+        GuardCoast(c,conflicts,max-locked);
+    }
+
+    // A threatened coast gets a small share of the existing infantry.
+    // Estimate risk from observed fleets, nearby enemy harbours and the
+    // ports' usefulness for unloading. No enemy invasion plan is read.
+    private void GuardCoast(Country side,Theatre[] fronts,int allowance)
+    {
+        if(!AI(side) || !S.InvasionAI || D%24!=0 || allowance<=0 || side.Divisions<15 ||
+            side.VictoryLoss>.14 || side.CapitalLostDay>=0)return;
+        int assigned=side.Armies.Where(u=>u.Duty=="guard" && Posted(u,D) && Map[u.Post].Port)
+            .Sum(u=>u.Divisions);
+        int budget=Math.Min(allowance,Math.Min(14,(int)Math.Ceiling(side.Divisions*.06))-assigned);
+        if(budget<=0)return;
+        var docks=Harbors(side).Where(i=>R(i).Port>=2 && Connected(side.Capital,i) && !Pinned(i) &&
+            !Map[i].Adjacent.Any(j=>side.Hostile(Controller(j).Tag))).ToArray();
+        if(docks.Length==0)return;
+        var requests=new Dictionary<int,PostRequest>();
+        foreach(var front in fronts)
+        {
+            var enemy=C(front.War.Other(side.Tag));
+            var report=StaffEstimate(side,enemy);
+            if(report.Fleet.Estimate<8 || report.Divisions.Estimate<5 ||
+                report.Fleet.Estimate<side.Ships*.68 && side.SeaAccess>.72)continue;
+            var bases=Harbors(enemy).Where(i=>R(i).Port>0).ToArray();
+            if(bases.Length==0)continue;
+            double scale=Limit(report.Fleet.Estimate/(side.Ships+12),.25,1);
+            foreach(int dock in docks)
+            {
+                int source=bases.MinBy(i=>Distance(i,dock));
+                double km=Distance(source,dock);
+                if(km>1030 || SailingKm(side,dock,source)>1520)continue;
+                double value=scale*(1-km/1350)*(5+Map[dock].Value+R(dock).Port*2+R(dock).Rail*.6);
+                if(value<3 || requests.TryGetValue(dock,out var prior) && prior.Value>=value)continue;
+                requests[dock]=new(dock,enemy.Tag,value,value>=10?2:1);
+            }
+        }
+        foreach(var request in requests.Values.OrderByDescending(v=>v.Value).ThenBy(v=>v.Tile))
+        {
+            int at=request.Tile;
+            if(side.Armies.Any(u=>u.Retreat==null && (u.Route.LastOrDefault()==at ||
+                u.At==at && StandingGuard(u) && (Posted(u,D) || u.Order!="auto"))))continue;
+            Army? best=null;
+            double least=double.PositiveInfinity;
+            foreach(var u in side.Armies)
+            {
+                if(u.Order!="auto" || u.Type is not ("infantry" or "militia") || u.Host!="" ||
+                    u.RestUntil>D || Posted(u,D) || !StandingGuard(u) || Pinned(u.At) ||
+                    !Connected(u.At,at) || u.Front>0 && u.Theatre==side.Aim ||
+                    Map[u.At].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))continue;
+                if(u.At==side.Capital && u.At!=at && u.Divisions<=request.Need+2 && !LocalScreen(side,u.At,u))continue;
+                double km=Distance(u.At,at);
+                if(km>970)continue;
+                double price=km+Math.Abs(u.Divisions-request.Need)*13-(u.At==at?250:0);
+                if(price>=least)continue;
+                best=u;least=price;
+            }
+            if(best==null)continue;
+            int take=Math.Min(request.Need,budget);
+            if(best.Divisions>take)best=Detach(side,best,take);
+            if(PostUnit(side,best,request.Enemy,at,"guard",71))budget-=best.Divisions;
+            if(budget<=0)break;
         }
     }
 

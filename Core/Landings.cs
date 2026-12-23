@@ -10,10 +10,15 @@ public sealed class InvasionLanding
 }
 
 public sealed record LandingReport(int Unit,string Against,int From,int To,int ReadyDay,
-    double Preparation,int RequiredConvoys,double Security,int Hazard,string Status,bool Manual);
+    double Preparation,int RequiredConvoys,double Security,int Hazard,string Status,bool Manual)
+{
+    public BeachObservation Coast { get; init; }
+}
 
 public sealed partial class Simulation
 {
+    private const string PreparingLanding="筹备运输船和掩护舰队";
+
     // Only vessels covering the weakest leg of the real passage can open a
     // route. Reserve fleets in port cannot be counted as a covering force.
     public (double control,int zone) SeaControl(Country side,int from,int to)
@@ -59,12 +64,13 @@ public sealed partial class Simulation
     {
         foreach(var u in c.Armies)
         {
-            if(u.Order!="land" || u.Objective==0)continue;
+            if(u.Order!="land" || u.Objective==0 || u.Withdrawing(D))continue;
             var (security,weak)=SeaControl(c,u.At,u.Objective);
             string why=LandingCheck(c,u,u.At,u.Objective,security);
             yield return new LandingReport(u.Id,u.Theatre,u.At,u.Objective,u.ReadyDay,
                 Limit(1-(u.ReadyDay-D)/(double)Math.Max(1,u.ReadyDay-u.PlanDay)),
-                2*u.Divisions,security,weak,why!=""?why:u.ReadyDay>D?"装载准备":"等待出发",true);
+                2*u.Divisions,security,weak,why!=""?why:u.ReadyDay>D?"装载准备":"等待出发",true)
+                {Coast=ObserveBeach(c,u.Objective)};
         }
         foreach(var w in Fighting)
         {
@@ -73,14 +79,17 @@ public sealed partial class Simulation
             if(p.To<=0 || p.From<=0 || p.Required<=0)continue;
             var (security,weak)=SeaControl(c,p.From,p.To);
             var u=c.Armies.Find(x=>x.Id==p.Unit);
+            var coast=ObserveBeach(c,p.To);
+            string status=p.Status==PreparingLanding?"筹备 · "+coast.Summary:p.Status;
             yield return new LandingReport(p.Unit,w.Other(c.Tag),p.From,p.To,-1,
-                Limit(p.Preparation/p.Required),2*(u?.Divisions??0),security,weak,p.Status,false);
+                Limit(p.Preparation/p.Required),2*(u?.Divisions??0),security,weak,status,false)
+                {Coast=coast};
         }
     }
 
     private void PlayerLanding(Country side,Army u)
     {
-        if(u.To!=0 || u.ReadyDay>D || InAction(u.Id))return;
+        if(u.To!=0 || u.Withdrawing(D) || u.ReadyDay>D || InAction(u.Id))return;
         int target=u.Objective;
         if(target==0 || R(target).Control!=u.Theatre || !side.Hostile(u.Theatre))
         {ResetOrder(u);u.Order="hold";return;}
@@ -127,15 +136,35 @@ public sealed partial class Simulation
             if(side.Aim!="" && Contact(side,C(side.Aim)) && side.Doctrine!="制海")continue;
             if(side.Divisions<15 && enemy.Def.GreatPower)continue;
             if(side.Armies.All(u=>u.Theatre!=enemy.Tag && u.Id!=p.Unit || u.Order!="auto"))continue;
-            double ours=FleetScreen(side,enemy),theirs=FleetScreen(enemy,side);
-            if(ours<theirs*.77 || ours<side.Rivals.Max(t=>FleetPower(C(t)))*.42)
+            var estimate=StaffEstimate(side,enemy);
+            double ours=FleetScreen(side,enemy),theirs=estimate.Fleet.Estimate;
+            double allies=0,largest=theirs;
+            foreach(string other in side.Rivals)
+            {
+                if(other==enemy.Tag)continue;
+                double fleet=StaffEstimate(side,C(other)).Fleet.Estimate;
+                largest=Math.Max(largest,fleet);
+                if(Allies(C(other),enemy))allies+=fleet;
+            }
+            theirs+=Math.Min(allies*.32,Math.Max(6,theirs*.6));
+            if(ours<theirs*.77 || ours<largest*.42)
             {p.Status="等待海军取得优势";continue;}
             bool serious=enemy.Def.GreatPower;
-            double air=ReadyPlanes(side)/Math.Max(1,ReadyPlanes(enemy)+500);
+            double air=ReadyPlanes(side)/(estimate.Airframes.Estimate+500);
             if(!side.Has("landing") && serious && air<1.55)continue;
             bool valid=p.From>0 && p.To>0 && Controller(p.To)==enemy && HostileBase(side,enemy,p.From) &&
                 R(p.To).Port>0 && R(p.From).Port>0 && SailingKm(side,p.From,p.To)<=AmphibiousRange(side);
-            if(!valid || p.Review<=D && p.Unit==0)
+            // A dated report can justify a change of beach after assembly
+            // has started. An unseen redeployment cannot trigger one.
+            bool examine=p.Review<=D && p.Unit==0;
+            if(valid && p.Review<=D && p.Unit!=0)
+            {
+                var shore=ObserveBeach(side,p.To);
+                var column=side.Armies.Find(u=>u.Id==p.Unit);
+                examine=column is {To:0} && shore.Confidence>.48 && shore.Divisions>column.Divisions*1.5;
+                if(!examine)p.Review=D+28;
+            }
+            if(!valid || examine)
             {
                 if(!valid && p.Review>D && p.To==0)continue;
                 if(!SelectBeach(side,enemy,p))continue;
@@ -154,22 +183,23 @@ public sealed partial class Simulation
                     t.Ships>40 && t.Convoys>85 && ReadyPlanes(t)>1200);
                 if(!coalition && air<1.15 && enemy.VictoryLoss<.23)build*=.44;
                 if(side.Fatigue>40 || side.Convoys<90)build*=.5;
-                if(enemy.Ships<side.Ships*.15 && enemy.SeaAccess<.46)p.Required*=.79;
+                if(estimate.Fleet.Estimate<side.Ships*.15 && enemy.SeaAccess<.46)p.Required*=.79;
             }
             p.Preparation=Math.Min(p.Required,p.Preparation+build);
-            p.Status="筹备运输船和掩护舰队";
+            p.Status=PreparingLanding;
             if(p.Preparation<p.Required*.57)continue;
             var unit=side.Armies.Find(u=>u.Id==p.Unit && u.Order=="auto" && u.Theatre==enemy.Tag &&
-                u.Strength>.3 && !InAction(u.Id) && u.Org>.20);
+                !u.Withdrawing(D) && u.Strength>.3 && !InAction(u.Id) && u.Org>.20);
             if(unit==null)
             {
                 p.Unit=0;
+                Reception? berths=null;
                 foreach(var candidate in side.Armies.Where(u=>u.Order=="auto" && u.Theatre==enemy.Tag && u.Org>.47 &&
-                    u.To==0 && u.Strength>.59 && u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At) &&
+                    !InTransit(u) && !u.Regrouping(D) && u.Strength>.59 && u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At) &&
                     !Posted(u,D) && !Map[u.At].Adjacent.Any(i=>side.Hostile(R(i).Control)))
                     .OrderByDescending(u=>UnitWeight(u)*(u.Type=="marines"?2:1)/(1+Distance(u.At,p.From)/2500)))
                 {
-                    var path=Route(side,candidate.At,p.From);
+                    var path=TransferRoute(side,candidate,p.From,ref berths);
                     if(candidate.At!=p.From && (path.Count==0 || !HasLift(side,candidate,path)))continue;
                     unit=candidate;unit.Route=path;unit.Post=p.From;unit.Duty="landing";
                     unit.Front=p.From;unit.Until=D+240;p.Unit=unit.Id;break;
@@ -179,10 +209,12 @@ public sealed partial class Simulation
             unit.Until=D+45;
             if(unit.At!=p.From && unit.To==0 && unit.Route.Count==0)
             {
-                unit.Route=Route(side,unit.At,p.From);
+                Reception? berths=null;
+                unit.Route=TransferRoute(side,unit,p.From,ref berths);
                 if(unit.Route.Count==0){p.Status="集结道路受阻";p.Unit=0;CancelPost(unit);continue;}
             }
             if(unit.Afloat){p.Status="运往前进基地";continue;}
+            DivertAtPort(side,unit);
             var control=SeaControl(side,p.From,p.To);
             string blocked=LandingCheck(side,unit,p.From,p.To,control.control);
             if(blocked!="")
@@ -214,10 +246,14 @@ public sealed partial class Simulation
             double range=SailingKm(side,src,dest);
             if(range>AmphibiousRange(side) || (range>4500 && side.Convoys<90))continue;
             double power=SeaControl(side,src,dest).control;
-            double guards=enemy.Armies.Where(u=>u.At==dest).Sum(u=>u.Divisions*u.Strength);
+            var observation=ObserveBeach(side,dest);
+            double prior=Math.Min(4,.55+place.Value*.13+R(dest).Port*.22+R(dest).Fort*.18);
+            double guards=prior+(observation.Divisions-prior)*observation.Confidence;
+            double support=Math.Min(3.2,Math.Sqrt(AirCover(side,dest).Support)*.13);
+            double berth=Math.Min(R(src).Port*(1-.6*R(src).Damage),R(dest).Port*(1-.6*R(dest).Damage));
             double closer=(Distance(src,enemy.Capital)-Distance(dest,enemy.Capital))/1300;
             double score=8*Math.Exp(-range/1500)+place.Value*.46-R(dest).Fort*1.25+
-                Math.Clamp(closer,-3,3)+power*5-Math.Min(14,guards*1.64);
+                Math.Clamp(closer,-3,3)+power*5-Math.Min(14,guards*1.64)+support+Math.Sqrt(berth);
             if(R(dest).Owner!=enemy.Tag && Allies(side,C(R(dest).Owner)))score+=4;
             if(IsOverseas(enemy,dest))score-=2;
             if(side.SeaTarget==dest)score+=20;

@@ -32,7 +32,7 @@ public sealed partial class Simulation
         Count(foe);
         foreach(string tag in observer.Rivals)
             if(tag!=foe.Tag && Allies(C(tag),foe))Count(C(tag));
-        double possible=Math.Max(0,Intelligence(observer,foe).Divisions.Estimate-identified);
+        double possible=Math.Max(0,StaffEstimate(observer,foe).Divisions.Estimate-identified);
         double reserve=Math.Min(possible,2+line.Count*1.15)*.61;
         return Math.Max(.52,local+reserve);
     }

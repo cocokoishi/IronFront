@@ -132,7 +132,8 @@ internal static class OperationsAITest
         drive.IsOrder=true;drive.Mode="ordered";drive.Path=[shoulder];drive.DistanceKm=Distance(origin,shoulder);
         rally.Advance(4);
         check(!drive.Advancing && first.At==origin && first.Duty=="reserve" && first.Until>=rally.D &&
-            rally.Encounter(first.Id)==null && drive.Waiting.Contains("主攻地段"),
+            rally.Encounter(first.Id)==null && drive.Waiting.Contains("主攻地段") &&
+            rally.InspectSector(commander,opponent.Tag).Assessment.Contains("集结待命"),
             "The first ready corps stays available at its assembly field while more troops are needed");
         check(rally.Direct(commander,first.Id,"attack",shoulder).Ok && first.Post==0,
             "The player can release the assembled corps and issue a direct order");
@@ -157,5 +158,6 @@ internal static class OperationsAITest
         distant.Validate();reserveGame.Validate();orders.Validate();
         CoastalShortcut(check);
         LimitedLanding(check);
+        CoastOperationsTest.Run(check);
     }
 }

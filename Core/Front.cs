@@ -85,15 +85,15 @@ public sealed partial class Simulation
             }
             if(edges.Count>0 && edges.All(e=>R(e.To).Fort>=4) && c.VictoryLoss<.04)exposure*=.3;
             if(edges.Count>0 && edges.All(e=>R(e.From).Fort>=4) && c.Doctrine=="筑垒")exposure*=.73;
-            if(!theatre.Land && c.Ships>10 && c.Convoys>16 && c.Yards>0 && c.Ships>enemy.Ships*1.1)exposure=.18;
+            if(!theatre.Land && c.Ships>10 && c.Convoys>16 && c.Yards>0 && c.Ships>StaffEstimate(c,enemy).Fleet.Estimate*1.1)exposure=.18;
             if(c.Priority>0 && R(c.Priority).Control==enemy.Tag)exposure*=2.8;
             if(c.AirTarget>0 && R(c.AirTarget).Control==enemy.Tag)exposure*=1.22;
             if(w.A==c.Tag && ground && w.Start+100>D)exposure*=1.45;
             if(!ground && fronts.Any(t=>t.Edges(c.Tag).Count>0))exposure*=.17;
             // A new beachhead cannot immediately receive every opposing
             // division. Keep a mobile reserve against further landings.
-            double lift=BeachCapacity(enemy,theatre.Edges(enemy.Tag));
-            double reachable=Math.Min(Intelligence(c,enemy).Divisions.Estimate,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
+            double lift=EstimateLift(enemy,theatre.Edges(enemy.Tag));
+            double reachable=Math.Min(StaffEstimate(c,enemy).Divisions.Estimate,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
             if(edges.Count>0)
             {
                 if(double.IsFinite(lift) && Connected(c.Capital,center) &&
@@ -125,7 +125,7 @@ public sealed partial class Simulation
             free.Add(a);
         }
         if(!principal && !crisis && c.VictoryLoss<.08 && lodgements.Count>0)
-            KeepReserve(c,free,lodgements,axes,assigned);
+            KeepReserve(c,free,lodgements,axes);
         double force=free.Sum(u=>u.Divisions)+assigned.Values.Sum();
         double totalWeight=weights.Values.Sum();
         // Keep enough men already facing the enemy, starting with troops

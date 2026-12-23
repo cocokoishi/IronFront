@@ -4,6 +4,14 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
+    private int LandingPhoto(Country side,string tag)
+    {
+        if(!S.InvasionAI || Conflict(side.Tag,tag)?.Crossing(side.Tag) is not {To:>0,Required:>0} op ||
+            op.Preparation<op.Required*.12 || Controller(op.To).Tag!=tag || InSight(side,C(tag),op.To))return 0;
+        var previous=LastSighting(side,op.To);
+        return previous!=null && previous.Day>=R(op.To).LastChange && D-previous.Day<8?0:op.To;
+    }
+
     private int ReconObjective(Country side,int home)
     {
         int radius=Reach(side,"recon");
@@ -15,6 +23,8 @@ public sealed partial class Simulation
             var plan=Conflict(side.Tag,tag)?.For(side.Tag);
             if(plan is {Goal:>0} && _holder[plan.Goal]==enemy && Distance(home,plan.Goal)<radius)
                 return plan.Goal;
+            int beach=LandingPhoto(side,tag);
+            if(beach>0 && Distance(home,beach)<radius && best<16){best=16;chosen=beach;}
             foreach(var edge in Border(side,enemy))
             {
                 int tile=edge.To;
@@ -44,11 +54,13 @@ public sealed partial class Simulation
         {
             var enemy=C(other);
             var front=Border(side,enemy);
-            if(!front.Any())continue;
+            int beach=LandingPhoto(side,other);
+            if(!front.Any() && beach==0)continue;
             foreach(int id in Lands(side.Tag))
             {
                 if(R(id).Airfield<1 || AvailableRoom(side,id)<number || Pinned(id))continue;
-                double km=front.Min(e=>Distance(id,e.To));
+                double km=beach==0?double.PositiveInfinity:Distance(id,beach);
+                foreach(var edge in front)km=Math.Min(km,Distance(id,edge.To));
                 if(km>=best)continue;
                 best=km;nearest=id;
             }
@@ -111,7 +123,7 @@ public sealed partial class Simulation
                 pending.Enqueue(j);
             }
         }
-        var units=enemy.Armies.Where(u=>!u.Afloat && fields.Contains(u.At)).ToLookup(u=>u.At);
+        var units=enemy.Armies.Where(u=>!u.Afloat && u.Retreat==null && fields.Contains(u.At)).ToLookup(u=>u.At);
         var positions=new List<PatrolSighting>();
         foreach(int at in fields.Order())
         {
