@@ -32,6 +32,8 @@ public sealed partial class Simulation
     {
         var fronts=all.Where(t=>t.War.Involves(c.Tag)).ToArray();
         if(fronts.Length==0)return;
+        CoverFrontage(c,fronts);
+        if(S.GlobalAI)SecureHubs(c,fronts);
         var weights=new Dictionary<string,double>();
         var assigned=new Dictionary<string,double>();
         foreach(var theatre in fronts)
@@ -60,7 +62,10 @@ public sealed partial class Simulation
         {
             if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
                 !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1)continue;
-            if((a.Order!="auto" || InAction(a.Id)) && assigned.ContainsKey(a.Theatre))
+            if(a.Order!="auto" && !a.Executing && a.Theatre=="")continue;
+            if((Posted(a,D) || InAction(a.Id) || a.Order!="auto" ||
+                a.To!=0 || a.Front>0 && a.Theatre!="" && Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre))
+                && assigned.ContainsKey(a.Theatre))
             {
                 assigned[a.Theatre]+=a.Divisions;
                 continue;
@@ -82,7 +87,7 @@ public sealed partial class Simulation
             var edges=t.Edges(c.Tag);
             if(edges.Count==0)continue;
             var other=t.War.Other(c.Tag);
-            Distribute(c,C(other),edges,c.Armies.Where(a=>a.Order=="auto" && a.Theatre==other),false);
+            Distribute(c,C(other),edges,c.Armies.Where(a=>a.Order=="auto" && !Posted(a,D) && a.Theatre==other),false);
         }
     }
 
@@ -239,7 +244,7 @@ public sealed partial class Simulation
         if(engaged.Count>=limit)return;
         bool free=AI(a) || a.Decisions.Contains("delegate");
         var available=a.Armies.Where(u=>u.Theatre==b.Tag && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
-            u.Strength>.09 && (u.Order=="auto" && free || u.Executing && u.Order is "plan" or "attack" or "front") &&
+            u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.Executing && u.Order is "plan" or "attack" or "front") &&
             !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
         var candidates=new List<(Edge edge,double score,Army lead)>();
         foreach(var e in edges)

@@ -56,6 +56,7 @@ public sealed partial class Simulation
             if(!ClearToFight(e,conflict))Record(e,"cancel","出发地、目标或部队命令改变");
             else Fight(conflict!,e);
         }
+        foreach(var e in fighting)if(e.Active && (e.Begin==D || e.Garrison.Divisions==0 || D%3==0))Respond(e);
         foreach(var e in fighting)
             if(e.Active && !ClearToFight(e,Conflict(e.Attacker,e.Defender)))Record(e,"cancel","接触中断");
         foreach(var side in S.Countries.Values)

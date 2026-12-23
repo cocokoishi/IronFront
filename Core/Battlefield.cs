@@ -122,7 +122,7 @@ public sealed partial class Simulation
                 if(u==leader || !Map[e.To].Adjacent.Contains(u.At) || !CanPush(u,D))continue;
                 bool ordered=u.Order=="attack" && u.Executing && u.Objective==e.To;
                 bool supporting=u.Order=="support" && u.Executing && u.Objective==e.To;
-                bool automatic=u.Order=="auto" && u.Theatre==b.Tag && u.Route.Count==0 &&
+                bool automatic=u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&
                     (AI(a) || a.Decisions.Contains("delegate")) && u.Org>.37 && u.Stance!="cautious";
                 if(preview!=null)
                 {
@@ -177,20 +177,36 @@ public sealed partial class Simulation
     {
         var wing=new BattleWing();
         int available=e.Width;
-        double maxArmor=0,maxPierce=0;
-        foreach(var unit in stack)
+        // Commit one division at a time across formations. A large corps
+        // cannot take every available slot before the second axis joins.
+        Span<int> slots=stack.Count<=48?stackalloc int[stack.Count]:new int[stack.Count];
+        slots.Clear();
+        bool advanced=true;
+        while(advanced && available>=14)
         {
+            advanced=false;
+            for(int j=0;j<stack.Count;j++)
+            {
+                var u=stack[j].Army;
+                int width=Equipment[u.Type].Width;
+                if(slots[j]>=u.Divisions || width>available)continue;
+                slots[j]++;available-=width;advanced=true;
+            }
+        }
+        double maxArmor=0,maxPierce=0;
+        for(int j=0;j<stack.Count;j++)
+        {
+            var unit=stack[j];
             var a=unit.Army;var c=unit.Side;
             var t=Join(e,unit);
             var kit=Characteristics(c,a.Type);
-            int deployed=Math.Min(a.Divisions,available/kit.Width);
+            int deployed=slots[j];
             t.Committed=deployed;t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
             t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):SupplyAt(c,a.At);
             if(Commander(c,a)?.Trait=="supply" && t.Supply>.12)t.Supply+=(1-t.Supply)*.20;
             wing.Reserve+=a.Divisions-deployed;
             if(deployed==0)continue;
-            available-=t.Width;
             wing.Width+=t.Width;wing.Divisions+=deployed;
             double skill=(.55+.62*c.Training)*(.79+.26*c.Readiness)*(.87+.002*c.Support);
             double combat=deployed*a.Strength*(.55+.45*a.Org)*(.87+.34*a.Experience)*skill*Capacity(t.Supply);
@@ -266,8 +282,8 @@ public sealed partial class Simulation
         if(b.Doctrine=="筑垒")yWing.Coordination*=1.07;
         if(b.Doctrine=="游击" && p.Tag==b.Tag)yWing.Coordination*=1.14;
         if(b.Posture=="hold")yWing.Coordination*=1.06;
-        xWing.CutOff=!e.Landing && !double.IsFinite(TransitKm(a,lead.At));
-        yWing.CutOff=!double.IsFinite(TransitKm(b,e.To));
+        xWing.CutOff=!e.Landing && (Besieged(a,lead.At) || !double.IsFinite(TransitKm(a,lead.At)));
+        yWing.CutOff=Besieged(b,e.To) || !double.IsFinite(TransitKm(b,e.To));
         if(xWing.CutOff)xWing.Encirclement=.66;
         if(yWing.CutOff)yWing.Encirclement=.61;
         e.Supply=xWing.Supply;

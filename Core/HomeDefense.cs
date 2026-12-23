@@ -1,0 +1,160 @@
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Core;
+
+public sealed partial class Simulation
+{
+    // A division detached from a corps takes its share of the men, existing
+    // stocks, commander and orders. No country gains extra strength by splitting.
+    private Army Detach(Country c,Army parent,int number)
+    {
+        var unit=parent.Draft();
+        unit.Id=S.NextArmy++;unit.Divisions=number;
+        unit.Name=$"第 {unit.Id} {UnitName(unit.Type)}支队";
+        parent.Divisions-=number;
+        c.Armies.Add(unit);
+        return unit;
+    }
+
+    private void CoverFrontage(Country c,Theatre[] fronts)
+    {
+        if(!AI(c) || c.Divisions<4)return;
+        int contact=0;
+        foreach(var t in fronts)contact+=t.Edges(c.Tag).Count;
+        if(contact==0)return;
+        int strength=c.Divisions;
+        int desired=Math.Min(Math.Max(2,(int)Math.Ceiling(strength/2.45)),contact/2+4);
+        int max=c.Doctrine=="机动" && c.Posture=="rapid"?4:3;
+        if(c.Armies.Count>=desired)return;
+        foreach(var u in c.Armies.OrderByDescending(u=>u.Divisions).ThenBy(u=>u.Id).ToArray())
+        {
+            if(u.Order!="auto" || u.To!=0 || u.RestUntil>D || InAction(u.Id))continue;
+            while(u.Divisions>max && c.Armies.Count<desired)
+                Detach(c,u,Math.Min(max,u.Divisions/2));
+            if(c.Armies.Count==desired)break;
+        }
+    }
+
+    private static bool Posted(Army a,int day)=>a.Post>0 && a.Until>=day;
+    private static void CancelPost(Army a)
+    {
+        a.Post=0;a.Duty="";a.Until=0;
+    }
+    private bool KeepPost(Country c,Army u)
+    {
+        if(u.Post==0)return false;
+        bool pending=u.At==u.Post || u.Route.LastOrDefault()==u.Post;
+        if(u.Order=="auto" && c.Hostile(u.Theatre) && Friendly(c,u.Post) && pending && u.Until>=D)
+            return true;
+        CancelPost(u);
+        return false;
+    }
+    private bool PostUnit(Country c,Army a,string enemy,int tile,string duty,int days)
+    {
+        if(a.At!=tile && a.Route.LastOrDefault()!=tile)
+        {
+            if(a.To!=0)return false;
+            var route=Route(c,a.At,tile,false,false);
+            if(route.Count==0)return false;
+            a.Route=route;
+        }
+        if(a.At==tile)
+        {
+            a.Route.Clear();a.To=a.From=a.Arrive=a.Depart=0;
+        }
+        a.Front=tile;a.Theatre=enemy;a.Post=tile;a.Duty=duty;a.Until=D+days;
+        return true;
+    }
+    private readonly record struct PostRequest(int Tile,string Enemy,double Value,int Need);
+    private void SecureHubs(Country c,Theatre[] conflicts)
+    {
+        var own=new List<PostRequest>();
+        var present=new Dictionary<int,int>();
+        foreach(var a in c.Armies)
+        {
+            if(!KeepPost(c,a) && a.Order=="auto")continue;
+            int tile=a.Route.Count==0?a.At:a.Route[^1];
+            present[tile]=present.GetValueOrDefault(tile)+a.Divisions;
+        }
+        int max=Math.Max(1,(int)Math.Round(c.Divisions*(c.Doctrine=="纵深"?.28:c.Doctrine=="筑垒"?.32:.18)));
+        foreach(int tile in Lands(c.Tag))
+        {
+            var p=Map[tile];
+            if(p.Tag!=c.Tag || tile!=c.Capital && p.Value<6 && R(tile).Fort<3 || IsOverseas(c,tile))continue;
+            bool central=tile==c.Capital;
+            int risk=central?625:p.Value>7?370:R(tile).Fort>2?140:216;
+            double nearest=risk;string threat="";
+            foreach(var t in conflicts)
+            {
+                foreach(var e in t.Edges(c.Tag))
+                {
+                    double away=tile==e.From?0:Distance(e.From,tile);
+                    if(away>=nearest)continue;
+                    nearest=away;threat=t.War.Other(c.Tag);
+                    if(nearest<1)break;
+                }
+                if(nearest<1)break;
+            }
+            if(threat=="")continue;
+            int need=central?5:p.Value>=8?4:2;
+            int gap=need-present.GetValueOrDefault(tile);
+            if(gap<=0)continue;
+            double value=(central?38:0)+p.Value*2+R(tile).Fort*3+R(tile).Rail*.7+
+                15*(1-nearest/risk)+(Pinned(tile)?14:0)+Math.Min(9,Passing(tile).Oil*.3);
+            own.Add(new(tile,threat,value,gap));
+        }
+        int locked=c.Armies.Where(a=>Posted(a,D)).Sum(a=>a.Divisions);
+        foreach(var site in own.OrderByDescending(s=>s.Value).ThenBy(s=>s.Tile))
+        {
+            int gap=site.Need;
+            while(gap>0 && (locked<max || site.Tile==c.Capital))
+            {
+                Army? best=null;double price=double.PositiveInfinity;
+                foreach(var u in c.Armies)
+                {
+                    if(u.Order!="auto" || u.Strength<.16 || Posted(u,D) || InAction(u.Id))continue;
+                    if(u.At!=site.Tile && (u.RestUntil>D || Pinned(u.At) || u.To!=0 && u.Route.LastOrDefault()!=site.Tile))continue;
+                    double distance=Distance(u.At,site.Tile);
+                    if(distance>880)continue;
+                    double cost=distance+(u.Type is "motor" or "armor"?115:0)+
+                        (Map[u.At].Value>=7 && u.At!=site.Tile?66:0)+(u.At==site.Tile?-250:0)+
+                        Math.Abs(gap-u.Divisions)*4-u.Org*29;
+                    if(cost>=price)continue;
+                    best=u;price=cost;
+                }
+                if(best==null || !PostUnit(c,best,site.Enemy,site.Tile,"guard",28))break;
+                gap-=best.Divisions;locked+=best.Divisions;
+            }
+        }
+    }
+
+    private void Respond(Engagement battle)
+    {
+        if(!battle.Active || battle.Garrison.Reserve>0 || battle.Garrison.Divisions>=battle.Assault.Divisions+1)return;
+        var c=C(battle.Defender);
+        if(!S.GlobalAI || !c.Active || !c.Auto && c.Tag!=S.Player)return;
+        int tile=battle.To;var place=Map[tile];
+        int need=Math.Max(1,Math.Min(battle.Width/18,1+battle.Assault.Divisions))-
+                 battle.Garrison.Divisions;
+        foreach(var unit in c.Armies)
+            if(unit.To==tile || unit.Route.LastOrDefault()==tile)need-=unit.Divisions;
+        if(need<=0)return;
+        Army? reserve=null;
+        double value=double.NegativeInfinity;
+        foreach(var u in c.Armies)
+        {
+            if(u.At==tile || u.To!=0 || u.RestUntil>D || u.Order!="auto" || u.Org<.32 ||
+                u.Strength<.2 || InAction(u.Id) || Pinned(u.At) || !Map[u.At].Adjacent.Contains(tile))continue;
+            if(Posted(u,D) || u.At==c.Capital || Map[u.At].Value>=Math.Max(6,place.Value))continue;
+            int days=LegDays(c,u,u.At,tile);
+            if(days>5 && place.Value<5)continue;
+            double score=UnitWeight(u)+u.Org*2-days*1.6-Map[u.At].Value*.54+
+                (u.Theatre==battle.Attacker?1:0)-Map[u.At].Adjacent.Count(i=>c.Hostile(R(i).Control))*.75;
+            if(score<=value)continue;
+            value=score;reserve=u;
+        }
+        if(reserve==null || !PostUnit(c,reserve,battle.Attacker,tile,"relief",10))return;
+        StartMarch(c,reserve,tile);
+    }
+}
+

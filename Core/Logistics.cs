@@ -189,6 +189,42 @@ public sealed partial class Simulation
         return 1.2+lift*c.SeaAccess*(c.Has("landing")?1.3:1)*(c.Has("logistics")?1.14:1);
     }
 
+    private bool BlockadedCapital(Country c)
+    {
+        int seat=c.Capital;
+        if(!c.AtWar || seat<=0 || Controller(seat)!=c)return false;
+        int linked=0;bool blocked=false;
+        foreach(int i in Lands(c.Tag))
+        {
+            if(!Connected(seat,i))continue;
+            if(++linked>5 || Distance(i,seat)>145)return false;
+            if(R(i).Port>0 && c.Convoys>=3 && c.SeaAccess>.18 && Map[i].Port)return false;
+            foreach(int n in Map[i].Adjacent)
+            {
+                var outside=Controller(n);
+                if(outside==c)continue;
+                if(c.Hostile(outside.Tag))blocked=true;
+                else if(Allies(c,outside) || Agreement(c.Tag,outside.Tag,"access"))return false;
+            }
+        }
+        return blocked;
+    }
+    private void SiegeDay(Country c)
+    {
+        if(!c.AtWar && c.Besieged==0)return;
+        if(!BlockadedCapital(c)){c.Besieged=0;c.IsolationDay=-1;return;}
+        if(c.Besieged==c.Capital)return;
+        c.Besieged=c.Capital;c.IsolationDay=D;
+        if(Mark("ring/"+c.Tag,120))Report("supply",c.Tag,at:c.Capital,
+            note:$"{At(c.Capital)}及周边地块无法获得外部补给。仓库仍有存粮，进出城市的交通线亟待打通。",severity:2);
+    }
+    public bool Besieged(Country c,int id)=>c.Besieged!=0 && c.IsolationDay>=0 && Connected(id,c.Besieged);
+    public double LocalStores(Country c,int id)
+    {
+        if(!Besieged(c,id))return 1;
+        double limit=18+R(c.Besieged).Fort*4+R(c.Besieged).Rail*2;
+        return Limit(1-(D-c.IsolationDay)/limit,.135,1);
+    }
     public double SupplyAt(Country c,int i)
     {
         if(!Friendly(c,i))return 0;
@@ -199,7 +235,7 @@ public sealed partial class Simulation
         double route=1/(1+Math.Pow(km/SupplyReach(c),2.08)*.77);
         double stock=c.Guns<Math.Max(40,c.Divisions*18)?.83:1;
         double fuel=FuelReadiness(c,12);
-        return Limit(local*route*stock*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
+        return Limit(LocalStores(c,i)*local*route*stock*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
     public double TransitKm(Country c,int i) => Friendly(c,i)?Network(c)[i]:double.PositiveInfinity;
 

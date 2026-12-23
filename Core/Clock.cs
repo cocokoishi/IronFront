@@ -17,6 +17,7 @@ public sealed partial class Simulation
             foreach(var c in S.Countries.Values)
             {
                 if(!c.Active)continue;
+                SiegeDay(c);
                 EconomyDay(c);
                 Cabinet(c);
                 CommandDay(c);

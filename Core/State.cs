@@ -48,6 +48,7 @@ public sealed class Country
 {
     internal int Index;
     public string Tag = "", Bloc = "", Government = "", Doctrine = "", Overlord = "";
+    public int Besieged,IsolationDay=-1;
     public int Capital, OriginalCapital, DefeatedDay = -1, WarDays, PeaceDays, Mobilization,
         Conscription = 1, Economy = 1, NextPlan, LastPolicy = -100, NextInitiative, LastTraining,
         LastDraft, LastTech, LastAttack, NextResponse, NextReport, LastAirAction;
@@ -121,7 +122,8 @@ public sealed class Country
 public sealed class Army
 {
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
-    public int LastCombat=-100,LastRetreat=-100;
+    public int LastCombat=-100,LastRetreat=-100,Post,Until;
+    public string Duty="";
     public double Prepared;
     public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
     public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
@@ -133,6 +135,7 @@ public sealed class Army
     }
     internal void Accept(Army order)
     {
+        Post=order.Post;Until=order.Until;Duty=order.Duty;
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;
         To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;

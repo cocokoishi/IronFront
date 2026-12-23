@@ -66,7 +66,7 @@ public sealed partial class Simulation
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
         var reserves=side.Armies.Where(a=>a.Order=="auto" && a.RestUntil<=D &&
-                !S.Battles.Any(e=>e.Lead==a.Id || e.To==a.At) &&
+                !Posted(a,D) && !InAction(a.Id) && !Pinned(a.At) &&
                 (!side.Hostile(a.Theatre) || !Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre)))
             .OrderByDescending(a=>a.Theatre==enemy.Tag)
             .ThenBy(a=>Distance(a.At,center)*(a.Type is "armor" or "motor"?.58:1)).Take(amount).ToArray();
@@ -90,7 +90,7 @@ public sealed partial class Simulation
         {
             int target=u.Route.Count==0?u.At:u.Route[^1];
             bool placed=cells.Contains(target);
-            bool locked=u.Arrive>D || u.RestUntil>D || u.Route.Count>0 || S.Battles.Any(b=>b.Lead==u.Id);
+            bool locked=u.Arrive>D || u.RestUntil>D || u.Route.Count>0 || InAction(u.Id) || Pinned(u.At);
             if(locked || placed && used.GetValueOrDefault(target)==0)
             {
                 if(placed){used[target]=used.GetValueOrDefault(target)+u.Divisions;u.Front=target;}

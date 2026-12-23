@@ -233,7 +233,7 @@ public sealed partial class Simulation
             a.Org=Limit(a.Org+recovery-(a.Supply<.33?.012:0),.04,1);
             double dig=.022*(commander?.Trait=="fort"?1.4:1)*(commander?.Using("stand",D)==true?2:1);
             a.Dig=Limit(a.Dig+(quiet && a.To==0 && !engaged?dig:-.04));
-            if(engaged || a.Strength>=.998 || c.Reserves<=0 || c.Guns<1)continue;
+            if(engaged || a.Supply<.21 || a.Strength>=.998 || c.Reserves<=0 || c.Guns<1)continue;
             double complement=a.Divisions*Army.Size(a.Type);
             double room=(1-a.Strength)*complement;
             double reinforcements=Math.Min(Math.Min(room,c.Reserves),Math.Min(c.Guns*3.5,complement*(c.AtWar?.006:.002)*a.Supply));
@@ -331,11 +331,12 @@ public sealed partial class Simulation
         for(int j=c.Recruits.Count-1;j>=0;j--)
         {
             var r=c.Recruits[j];
+            if(c.Besieged!=0 && LocalStores(c,r.At)<.45 && !(S.FastTraining && S.Player==c.Tag))continue;
             if(--r.Days>0 && !((S.FastTraining || S.InstantBuild) && S.Player==c.Tag))continue;
             if(R(r.At).Control!=c.Tag) r.At=c.Capital;
             if(R(r.At).Control!=c.Tag)continue;
-            var target=c.Armies.Where(a=>a.Type==r.Kind && a.Order=="auto" && a.Divisions+r.Count<=10 &&
-                (!c.AtWar || Distance(a.At,r.At)<250)).OrderBy(a=>Distance(a.At,r.At)).FirstOrDefault();
+            var target=c.Armies.Where(a=>a.Type==r.Kind && a.Order=="auto" && a.Divisions+r.Count<=10 && !InAction(a.Id) &&
+                (!c.AtWar || a.At==r.At)).OrderBy(a=>Distance(a.At,r.At)).FirstOrDefault();
             if(target!=null)
             {
                 target.Strength=Limit((target.Men+r.Count*Army.Size(r.Kind))/((target.Divisions+r.Count)*Army.Size(r.Kind)));

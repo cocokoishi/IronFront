@@ -74,7 +74,7 @@ public sealed partial class Simulation
     public static void ResetOrder(Army a)
     {
         a.Order="auto";a.Objective=a.Front=a.To=a.Depart=a.Arrive=a.From=0;
-        a.Executing=false;a.Route.Clear();a.Theatre="";
+        a.Executing=false;a.Route.Clear();a.Theatre="";CancelPost(a);
     }
 
     public Result Direct(Country c,int armyId,string instruction,int at=0)
@@ -151,9 +151,8 @@ public sealed partial class Simulation
     {
         var a=c.Armies.Find(a=>a.Id==id);
         if(a==null || a.Divisions<2 || a.To!=0 || InAction(a.Id))return Result.No("至少两个师，且须停止移动");
-        var b=Raise(c,a.Type,a.Divisions/2,a.At);
-        a.Divisions-=b.Divisions;
-        b.Leader=a.Leader;b.Org=a.Org;b.Strength=a.Strength;b.Experience=a.Experience;b.Supply=a.Supply;b.Order="hold";
+        var b=Detach(c,a,a.Divisions/2);
+        ResetOrder(b);b.Order="hold";
         return Result.Yes($"组建新部队 #{b.Id}");
     }
     public Result Merge(Country c,int first,int second)
@@ -206,6 +205,10 @@ public sealed partial class Simulation
         int days=water?(int)(SailingKm(c,from,next)/370)+3:(int)Math.Ceiling(RoadCost(from,next)/Pace(c,unit,next));
         return Math.Clamp(days,1,95);
     }
+    private void StartMarch(Country c,Army unit,int next)
+    {
+        unit.To=next;unit.From=unit.At;unit.Depart=D;unit.Arrive=D+LegDays(c,unit,unit.At,next);
+    }
     private void Travel(Country c)
     {
         foreach(var a in c.Armies)
@@ -230,7 +233,7 @@ public sealed partial class Simulation
             {
                 ResetOrder(a);continue;
             }
-            a.To=next;a.From=a.At;a.Depart=D;a.Arrive=D+LegDays(c,a,a.At,next);
+            StartMarch(c,a,next);
         }
     }
 }

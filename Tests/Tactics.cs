@@ -63,6 +63,22 @@ internal static class Tactics
             "Capturing a tile advances the assault column only and preserves the battle report");
         check(s.Serialize()==resume.Serialize() && desk.Run("combatlog CHI").Message.Contains("通县"),
             "A mid-contact save replays the same movement, losses, withdrawal and field history");
+        var siege=new Simulation(19,"GER");
+        siege.S.GlobalAI=false;
+        var state=siege.Player!;var invader=siege.C("POL");
+        var gate=state.Capital;
+        var circle=Map[gate].Adjacent.ToArray();
+        siege.Declare(invader,state,true);
+        foreach(var u in state.Armies.Concat(invader.Armies))u.Order="hold";
+        siege.Reassign(invader,circle,false);
+        siege.Advance(2);
+        double fresh=siege.SupplyAt(state,gate);
+        siege.Advance(48);
+        check(siege.Besieged(state,gate) && fresh>.70 && siege.SupplyAt(state,gate)<.25,
+            "A sealed inland seat has finite local stocks even if it is still the national capital");
+        siege.Reassign(state,circle,false);siege.Advance(1);
+        check(!siege.Besieged(state,gate) && siege.SupplyAt(state,gate)>.73,
+            "Opening the encirclement restores the capital's supply network");
         var isolated=Simulation.Deserialize(checkpoint);
         var captor=isolated.Player!;
         isolated.S.Battles.Clear();
