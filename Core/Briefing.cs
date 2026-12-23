@@ -288,8 +288,15 @@ public sealed partial class Desk
                 var deals=S.Agreements.Where(r=>side==null || r.A==side.Tag || r.B==side.Tag).Select((r,i)=>new{number=i+1,deal=r});
                 return Reply.Yes(string.Join("\n",deals.Select(p=>$"{p.number}. {p.deal.Kind} {p.deal.A} {p.deal.B} {p.deal.Goods} {p.deal.Route} 实收 {p.deal.Delivered:0.#}/{p.deal.Amount:0.#}")),deals);
             case "agenda" or "decisions":
-                var topics=S.Choices.Where(i=>i.Tag==S.Player).Select(i=>new{i.Id,i.Tag,i.At,i.Key,i.Other,deadline=Format(i.Expire),decision=Simulation.ChoiceDetails(i)});
-                return Reply.Yes(string.Join("\n",topics.Select(t=>$"#{t.Id} {t.decision.Title}  A {t.decision.First}  B {t.decision.Second}")),topics);
+                var topics=S.Choices.Where(i=>i.Tag==S.Player).Select(i=>
+                {
+                    var r=Game.Examine(i);
+                    return new{i.Id,i.Tag,i.At,i.Key,i.Other,i.Requester,deadline=Format(i.Expire),decision=r.Decision,
+                        r.Recommended,r.Reason,r.FirstAllowed,r.SecondAllowed,r.FirstBlock,r.SecondBlock,r.FirstDetail,r.SecondDetail,r.Expiry};
+                }).ToArray();
+                return Reply.Yes(string.Join("\n",topics.Select(t=>$"#{t.Id} {t.decision.Title}   截止 {t.deadline}   建议 {t.Recommended.ToUpperInvariant()}  {t.Reason}\n"+
+                    $"{t.decision.Body}\n  A {t.decision.First}   {(t.FirstAllowed?t.FirstDetail:t.FirstBlock)}\n"+
+                    $"  B {t.decision.Second}   {(t.SecondAllowed?t.SecondDetail:t.SecondBlock)}")),topics);
             case "history":return Reply.Yes($"共 {S.History.Count} 个月度快照",S.History.TakeLast(Number(1,1,360,12)));
             case "industry" or "queue":return Industry();
             case "saves":return Reply.Yes(string.Join("  ",Saves()),Saves());

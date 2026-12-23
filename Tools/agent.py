@@ -44,23 +44,15 @@ class Session:
 
 def decide(sim):
     for issue in sim.act("agenda"):
-        status = sim.act("status")
-        key = issue["key"]
-        first = {
-            "call": not status["rivals"] and status["readiness"] > 0.64,
-            "officers": status["stock"]["fuel"] > 1200,
-            "strike": status["stability"] < 60,
-            "refit": status["stock"]["trucks"] < status["divisions"] * 30,
-            "university": bool(status["studies"]) and status["pp"] >= 30,
-            "grain": status["stability"] < 67,
-            "election": bool(status["building"]),
-            "shelter": status["stock"]["fuel"] > 500,
-            "ration": status["stock"]["fuel"] < 900,
-            "relocate": status["pp"] >= 20 and any(city["at"] == issue["at"] for city in sim.act("refuges")["cities"]) if key == "relocate" else False,
-            "joint": status["pp"] >= 25,
-            "joinfront": not status["rivals"] and status["stability"] >= 25,
-            "ultimatum": True,
-        }.get(key, issue["decision"]["default"] == "a")
+        # Cabinet quotes share the game's live material and treaty checks.
+        # A country bot can still override the recommendation before issuing it.
+        first = issue.get("recommended", issue["decision"]["default"]) == "a"
+        if first and not issue.get("firstAllowed", True):
+            first = False
+        if not first and not issue.get("secondAllowed", True):
+            if not issue.get("firstAllowed", True):
+                continue
+            first = True
         sim.act(f"decide {issue['id']} {'a' if first else 'b'}")
 
 

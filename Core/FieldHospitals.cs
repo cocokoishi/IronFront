@@ -7,7 +7,8 @@ namespace IronFront.Core;
 public sealed class HomeService
 {
     public double Waiting,Registered,Unfit,Admitted,Returned,TrainShare,Settled;
-    public int TrainDays;
+    public int TrainDays,HousingDays,RestDays,DrillDays,LabDays;
+    public List<CabinetMinute> Minutes=[];
     public List<HospitalIntake> Wards=[];
 }
 

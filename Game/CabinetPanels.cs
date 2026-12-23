@@ -102,20 +102,8 @@ public partial class IronFront
         if(_tab==2){LawPanel();return;}
         if(_tab==3)
         {
-            Section(Left,244,Pane,"待议事项","CABINET");
-            var choices=S.Choices.Where(q=>q.Tag==c.Tag).ToArray();
-            if(choices.Length==0)Small(Left,293,"暂无待处理议题。新议题出现时会暂停时间。",Muted,Pane);
-            for(int i=0;i<Math.Min(3,choices.Length);i++)
-            {
-                var q=choices[i];
-                Button(Left,283+i*55,Pane,46,Simulation.ChoiceDetails(q).Title+"  ·  "+Format(q.Expire),()=>{_issue=q.Id;Modal("decision");},active:true);
-            }
-            Section(Left,477,Pane,"自动决策","AI");
-            Para(Left,519,Pane,c.Auto?"该国内阁管理生产、科研、征召、建设和外交。":"你在指挥该国。可以单独委托前线作战，或开启内阁 AI 代为治理。",16,White,3);
-            Button(Left,606,Pane,42,c.Auto?"停用本国内阁 AI":"委托内阁 AI",()=>Send("ai "+c.Tag),active:c.Auto);
-            Button(Left,663,Pane,42,Player==null?"接管 "+c.Name:"进入观察模式",()=>Send(Player==null?"tag "+c.Tag:"observe"),glyph:"eye");
-            Section(Left,733,Pane,"当前评估");
-            Para(Left,774,Pane,c.PlanReason!=""?c.PlanReason:"尚未进入下一轮内阁会议。",16,Muted,3);
+            CabinetPapers(c);
+            DomesticRecord(c);
             return;
         }
         Picture(0,Rect(Left,236,Pane,120));

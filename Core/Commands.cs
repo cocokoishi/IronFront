@@ -118,6 +118,17 @@ public sealed partial class Desk
                     }
                     return Game.Research(Me,Key(1));
                 case "cabinet":return CabinetDesk();
+                case "homefront":
+                    if(Arg(1)!="" && Simulation.Domestic(Key(1)))return Game.Convene(Me,Key(1));
+                    var homeSide=NationAt(1,Game.Player);
+                    if(S.Fog && Game.Player is {} local && local!=homeSide && !Game.Allies(local,homeSide))
+                        return Reply.No("无法查阅外国政府内部会议记录");
+                    var home=Game.HomeFront(homeSide);
+                    var minutes=home.Record.TakeLast(3).Reverse().Select(m=>$"{Format(m.Day)}  {m.Action}  {m.Evidence}");
+                    var homeOffers=home.Available.Select(p=>$"homefront {p.Key}   {p.Review.Decision.Title}   {p.Review.Reason}");
+                    return Reply.Yes($"{homeSide.Name}   资金 {home.Bank:N1}  待安置 {home.AwaitingHomes:N0}  每日接待 {home.HousingPerDay:N0}\n"+
+                        $"剩余天数   专列 {home.TrainDays}   限行 {home.RationDays}   安置 {home.HousingDays}   轮休 {home.RestDays}   合练 {home.DrillDays}   借调 {home.LabDays}\n"+
+                        string.Join("\n",homeOffers.Concat(minutes)),home);
                 case "hospitals":
                     var patientCountry=NationAt(1,Game.Player);
                     if(S.Fog && Game.Player is {} own && own!=patientCountry && !Game.Allies(own,patientCountry))

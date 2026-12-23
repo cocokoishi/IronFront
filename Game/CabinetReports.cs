@@ -5,6 +5,66 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
+    private void CabinetPapers(Country c)
+    {
+        var pending=S.Choices.Where(q=>q.Tag==c.Tag).OrderBy(q=>q.Expire).ToArray();
+        var needs=Game.HomeFront(c);
+        int total=pending.Length+needs.Available.Length;
+        Section(Left,236,Pane,"待议与提案",$"资金 {c.Bank:N1}");
+        int start=LimitPage(total,3);
+        for(int i=start;i<Math.Min(total,start+3);i++)
+        {
+            float y=278+(i-start)*51;
+            var q=i<pending.Length?pending[i]:null;
+            var next=q==null?needs.Available[i-pending.Length]:null;
+            var opinion=q==null?next!.Review:Game.Examine(q);
+            string title=opinion.Decision.Title;
+            bool active=q!=null;
+            void Open()
+            {
+                if(q!=null)_issue=q.Id;
+                else
+                {
+                    var key=next!.Key;
+                    if(!Send("homefront "+key).Ok)return;
+                    _issue=S.Choices.Last(x=>x.Tag==c.Tag && x.Key==key).Id;
+                }
+                Modal("decision");
+            }
+            bool hot=HitArea(Rect(Left,y,Pane,45),title,c==Player && (active || !Game.AI(c))?Open:null,
+                opinion.Decision.Body+"\n"+(active?"点击处理这项议题":"提请审议后开始计算答复期限"));
+            SwitchFace(Left,y,Pane,45,c==Player && (active || !Game.AI(c)),active,hot);
+            LabelAt(Left+14,y+10,title,16,active?Paper:White,295,_bold);
+            Right(End-12,y+10,active?Format(q!.Expire)[5..]:Game.AI(c)?"评估中":"提请审议",15,
+                active?Gold:opinion.FirstAllowed?Green:Muted,_bold,91);
+        }
+        if(total>3)Pager(Left,433,Pane,_page,total,3,v=>_page=v);
+        if(total==0)Para(Left+3,291,Pane-6,"暂时没有待处理的议题。出现燃料短缺、伤员积压等情况时，相关部门会将提案送到这里。",16,Muted,3);
+        if(total is >0 and <=3)Small(Left+2,434,"选择提案查看成本、影响与内阁建议。",Muted,Pane-2);
+    }
+
+    private void DomesticRecord(Country c)
+    {
+        var h=c.Home;
+        var active=new (string Name,int Days)[]{
+            ("医疗专列",h.TrainDays),("交通限行",c.RationDays),("安置住房",h.HousingDays),
+            ("工厂轮休",h.RestDays),("陆军合练",h.DrillDays),("借调工程师",h.LabDays)};
+        var entries=active.Where(t=>t.Days>0).Select(t=>$"{t.Name} {t.Days} 天").ToArray();
+        Section(Left,476,Pane,"执行情况",entries.Length==0?"无临时安排":"剩余天数");
+        if(entries.Length>0)Para(Left+3,519,Pane-6,string.Join("    ",entries),16,Green,3,4);
+        else Para(Left+3,519,Pane-6,c.Displaced>0?$"已安置 {h.Settled:N0} 人次，仍有 {c.Displaced-h.Settled:N0} 人等待安置。":"各部门正在按常规安排运作。",16,Muted,3,4);
+        if(h.Minutes.LastOrDefault() is {} minute)
+        {
+            Small(Left+3,597,Format(minute.Day)+"   "+minute.Title,Gold,Pane-4);
+            Para(Left+3,629,Pane-6,minute.Action,16,White,2,4);
+            HitArea(Rect(Left,590,Pane,86),"上次决定",null,minute.Evidence);
+        }
+        else Para(Left+3,600,Pane-6,"内阁可代管生产、科研、征召、建设和外交。前线也可以单独委托。",16,Muted,3,4);
+        Button(Left,690,Pane,46,"后方与战伤报告",()=>{_tab=5;_page=0;},glyph:"truck");
+        Button(Left,750,Pane,46,c.Auto?"停用本国内阁 AI":"委托内阁 AI",()=>Send("ai "+c.Tag),active:c.Auto);
+        Button(Left,810,Pane,46,Player==null?"接管 "+c.Name:"进入观察模式",()=>Send(Player==null?"tag "+c.Tag:"observe"),glyph:"eye");
+    }
+
     private void CabinetReports(Country c)
     {
         string[] names=["产能","现役","稳定","燃料"];

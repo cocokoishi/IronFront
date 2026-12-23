@@ -238,7 +238,7 @@ public sealed class Notice
 }
 public sealed class Incident
 {
-    public string Tag = "", Key = "", Other = "";
+    public string Tag = "", Key = "", Other = "", Requester = "";
     public int Id, Expire, At;
 }
 public sealed class Month

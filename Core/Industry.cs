@@ -110,7 +110,7 @@ public sealed partial class Simulation
     private static double CivilRate(Country c,int economy,int levy,double stability)=>Math.Max(.5,c.Factories*(.56+.075*economy)-c.TradeSlots)
         * (1+(c.Has("construction")?.16:0)+(c.Has("cranes")?.18:0))
         * Limit(c.IndustryHealth,.18,1.55) * (.65+.0045*stability)
-        * (1-.042*Math.Max(0,levy-1))
+        * (1-.042*Math.Max(0,levy-1))*(c.Home.HousingDays>0?.92:1)*(c.Home.LabDays>0?.92:1)
         +EngineeringCapacity(c,MillRate(c,economy,levy,stability),c.Engineering);
     private static double EngineeringCapacity(Country c,double rate,int share)=>
         rate*(1-c.Ordnance.Share*.01)*share*.01*.39*(.28+.72*c.SteelSupply);
@@ -264,7 +264,7 @@ public sealed partial class Simulation
     {
         double technology=1+(c.Has("machine")?.09:0)+(c.Has("assembly")?.12:0)+(c.Has("tooling")?.12:0);
         return c.Mills*c.Efficiency*c.IndustryHealth*technology*(.61+economy*.17)*
-            (.71+.004*stability)*(1-.04*Math.Max(0,levy-2))*(1-c.Fatigue*.0025);
+            (.71+.004*stability)*(1-.04*Math.Max(0,levy-2))*(1-c.Fatigue*.0025)*(c.Home.RestDays>0?.88:1);
     }
     public static double Demand(Country c,string item) => item switch {
         "oil"=>c.Consumption,"steel"=>SteelNeed(c,MillRate(c),c.Production,c.Ordnance.Share),
@@ -319,6 +319,7 @@ public sealed partial class Simulation
             Report("shortage",c.Tag,note:$"钢材到位率 {c.SteelSupply:P0}，橡胶到位率 {c.RubberSupply:P0}。");
         ResearchDay(c);
         Construction(c);
+        DomesticDay(c);
         for(int j=c.Recruits.Count-1;j>=0;j--)
         {
             var r=c.Recruits[j];

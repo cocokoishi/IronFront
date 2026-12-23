@@ -1057,6 +1057,33 @@ public partial class IronFront
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
         if(part=="")return;
+        if(part=="home")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            Step("open national administration",()=>{Close();Press(Key.Q);});
+            Step("inspect scheduled matters",()=>{Check(_panel=="nation");Tap("内阁");});
+            Step("ask for a staff exercise",()=>{Check(_tab==3);Tap("参谋部提请合练");});
+            Step("defer without deciding",()=>{Check(_modal=="decision");Press(Key.Escape);});
+            Step("change reserve after proposal",()=>{Check(S.Choices.Count==1);Check(Send("fuel -100000",false).Ok);});
+            Step("reopen from the alert bar",()=>Tap("内阁待议"));
+            Step("blocked keyboard order",()=>
+            {
+                Check(_modal=="decision" && _hits.Any(h=>h.Label.Contains("天合练") && h.Left==null));
+                Press(Key.A);Check(_modal=="decision" && S.Choices.Count==1);
+            });
+            Step("keep ammunition in store",()=>Press(Key.B));
+            Step("open the medical department",()=>
+            {
+                Check(S.Choices.Count==0 && _modal=="" && Side.Home.Minutes.Last().Answer=="b");
+                Tap("后方与战伤报告");
+            });
+            Step("check the law shortcut",()=>{Check(_tab==5);Tap("查看兵役法令");});
+            Step("check the hospital roster",()=>{Check(_tab==2);Tap("战时");});
+            Step("follow war report to hospital",()=>Tap("战伤后送"));
+            Step("return from ward",()=>{Check(_tab==5);Tap("返回战时报告");});
+            Step("validate section",()=>{Check(_tab==4);Game.Validate();});
+            return;
+        }
         (string start,string stop)=part switch
         {
             "orders"=>("country titles","view"),

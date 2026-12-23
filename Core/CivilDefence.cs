@@ -72,13 +72,21 @@ public sealed partial class Simulation
         return options.OrderByDescending(x=>x.Score).ThenBy(x=>x.At).ToArray();
     }
 
-    public Result Evacuate(Country c,int target=0)
+    private Result EvacuationCheck(Country c,int target,out Refuge? option)
     {
+        option=null;
         if(!c.AtWar)return Result.No("仅在战时可以启动撤离");
         if(c.Column!=null || c.WartimeSeat!=0)return Result.No("政府已经迁出或正在转移途中");
         if(c.Power<20)return Result.No("转移行政机关需要 20 政治点");
-        var option=RefugeSites(c).FirstOrDefault(p=>target==0 || p.At==target);
+        option=RefugeSites(c).FirstOrDefault(p=>target==0 || p.At==target);
         if(option==null)return Result.No("请选择有连续陆路、防区更安全、有本国后方厂址的城市");
+        return Result.Yes("撤离路线可用");
+    }
+
+    public Result Evacuate(Country c,int target=0)
+    {
+        var valid=EvacuationCheck(c,target,out var option);
+        if(option==null)return valid;
         var column=c.Column=new WartimeColumn{At=c.Capital,Goal=option.At,Workshop=option.Workshop,
             Start=D,Next=D+6,Route=Route(c,c.Capital,option.At,false,false)};
         c.Power-=20;c.Stability=Limit(c.Stability-2,1,100);

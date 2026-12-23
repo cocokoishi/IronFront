@@ -7,7 +7,7 @@ public sealed partial class Simulation
     public const string CommonFront="统一战线";
     public static readonly string[] RegionalCommands=["SHX","PRC","SIC","GXC","YUE","YUN","XSM","NIN"];
 
-    public Result Coordinate(Country side,Country aggressor)
+    private Result CanCoordinate(Country side,Country aggressor)
     {
         var national=C("CHI");
         if(S.Exercise!=null || !national.Active || !aggressor.Active || !national.Hostile(aggressor.Tag) ||
@@ -18,15 +18,27 @@ public sealed partial class Simulation
         {
             if(side.Bloc==CommonFront)return Result.No("已经成立统一战线");
             if(side.Power<25)return Result.No("组织联合防务需要 25 政治点");
+            return Result.Yes("可发出邀请");
+        }
+        if(national.Bloc!=CommonFront || !RegionalCommands.Contains(side.Tag) || side.Bloc!="" || !side.Active ||
+            side.Hostile(national.Tag) || !side.Hostile(aggressor.Tag) && !MayFight(side,aggressor))
+            return Result.No("当前无法参加共同防御");
+        return Result.Yes("可加入共同防御");
+    }
+
+    public Result Coordinate(Country side,Country aggressor)
+    {
+        var allowed=CanCoordinate(side,aggressor);
+        if(!allowed.Ok)return allowed;
+        var national=C("CHI");
+        if(side==national)
+        {
             side.Power-=25;side.Bloc=CommonFront;
             S.Choices.RemoveAll(q=>q.Key=="joint" && q.Tag==side.Tag && q.Other==aggressor.Tag);
             Report("council",side.Tag,aggressor.Tag,side.Capital,"各地军队保留建制，地方指挥部决定是否派出援军。");
             CallRegions(national,aggressor);
             return Result.Yes("联合防务会议成立，已向各地发出邀请");
         }
-        if(national.Bloc!=CommonFront || !RegionalCommands.Contains(side.Tag) || side.Bloc!="" || !side.Active ||
-            side.Hostile(national.Tag) || !side.Hostile(aggressor.Tag) && !MayFight(side,aggressor))
-            return Result.No("当前无法参加共同防御");
         var joined=Ally(national,side,true);
         if(!joined.Ok)return joined;
         if(!side.Hostile(aggressor.Tag))OpenWar(side,aggressor,"共同防御外部进攻",false);

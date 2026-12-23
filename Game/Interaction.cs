@@ -142,6 +142,10 @@ public partial class IronFront
             if(key.Echo && key.Keycode is not (Key.Q or Key.E))return;
             if(_modal!="")
             {
+                if(_modal=="decision" && key.Keycode is Key.A or Key.B && !key.CtrlPressed && !key.AltPressed && !key.MetaPressed)
+                {
+                    AnswerQuestion(key.Keycode==Key.A?"a":"b");GetViewport().SetInputAsHandled();return;
+                }
                 if(_modal=="programs")TreeKey(key.Keycode);
                 if(_modal=="war" && key.Keycode is Key.Left or Key.Right)ChangeTheatre(key.Keycode==Key.Left?-1:1);
                 if(key.Keycode is Key.Space or Key.Enter && _modal=="article")Back();

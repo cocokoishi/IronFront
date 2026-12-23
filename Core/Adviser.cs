@@ -93,9 +93,9 @@ public sealed partial class Desk
         }
         foreach(var choice in S.Choices.Where(q=>q.Tag==c.Tag))
         {
-            var d=Simulation.ChoiceDetails(choice);
-            yield return new($"decide {choice.Id} a","内政",d.First);
-            yield return new($"decide {choice.Id} b","内政",d.Second);
+            var review=Game.Examine(choice);
+            if(review.FirstAllowed)yield return new($"decide {choice.Id} a","内政",review.Decision.First);
+            if(review.SecondAllowed)yield return new($"decide {choice.Id} b","内政",review.Decision.Second);
         }
         if(c.Studies.Count<c.ResearchSlots)
             foreach(var t in Simulation.Techs.Values.Where(t=>t.Available(c) && !c.Studies.Any(p=>p.Id==t.Id)))

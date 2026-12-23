@@ -204,26 +204,50 @@ public partial class IronFront
         }
         if(places.Length==0)CenterText(522,404,558,"没有符合条件的地区",18,Muted);
     }
+    private Incident? CurrentQuestion()=>S.Choices.Find(q=>q.Id==_issue && q.Tag==S.Player)
+        ??S.Choices.FirstOrDefault(q=>q.Tag==S.Player);
+    private void AnswerQuestion(string key)
+    {
+        if(CurrentQuestion() is not {} item)return;
+        if(!Send($"decide {item.Id} {key}").Ok)return;
+        Close();
+        if(S.Choices.FirstOrDefault(q=>q.Tag==S.Player) is {} next){_issue=next.Id;Modal("decision");}
+    }
+
     private void DecisionView()
     {
-        var item=S.Choices.Find(q=>q.Id==_issue)??S.Choices.FirstOrDefault(q=>q.Tag==S.Player);
+        var item=CurrentQuestion();
         if(item==null){Close();return;}
-        var p=Simulation.ChoiceDetails(item);
-        Window(442,177,716,546,"内阁待议","CABINET    /    "+Format(S.Day));
-        const float x=482,w=633;
-        Flag(item.Tag,x,263,69,44);
-        LabelAt(x+89,261,p.Title,25,Paper,w-99,_bold);
-        Small(x+90,304,"截止 "+Format(item.Expire)+(item.Other!=""?"    涉及 "+Name(item.Other):"")+"    ·    逾期默认 "+p.Default.ToUpperInvariant(),Gold,551);
-        Rule(x,344,w);
-        Para(x,371,w,p.Body,19,White,4,9);
-        void Decide(string key)
+        var review=Game.Examine(item);var p=review.Decision;
+        Window(407,133,786,634,"内阁待议","CABINET    /    "+Format(S.Day));
+        const float x=445,w=710;
+        Flag(item.Tag,x,223,78,49);
+        LabelAt(x+96,216,p.Title,25,Paper,w-100,_bold);
+        string expiry=review.Expiry==""?"到期撤回":"到期执行 "+review.Expiry.ToUpperInvariant();
+        Small(x+97,257,"截止 "+Format(item.Expire)+(item.Other!=""?"    涉及 "+Name(item.Other):"")+"    ·    "+expiry,Gold,w-99);
+        Rule(x,300,w);
+        Para(x+1,318,w-1,p.Body,19,White,4,7);
+        void Item(bool first,float y)
         {
-            Close();Send($"decide {item.Id} {key}");
-            if(S.Choices.FirstOrDefault(q=>q.Tag==S.Player) is {} next){_issue=next.Id;Modal("decision");}
+            string key=first?"a":"b";
+            string label=first?p.First:p.Second;
+            string blocked=review.Block(first);
+            bool live=blocked=="",suggested=review.Recommended==key && live;
+            string detail=first?review.FirstDetail:review.SecondDetail;
+            if(!live)detail=blocked+(detail!=""?"  ·  "+detail:"");
+            bool hot=HitArea(Rect(x,y,w,96),label,live?()=>AnswerQuestion(key):null,
+                label+"\n"+(suggested?review.Reason+"\n":"")+detail);
+            SwitchFace(x,y,w,96,live,suggested,hot,null);
+            Bevel(x+16,y+23,48,48,live?Gun:Ink,live?Brass:Steel);
+            CenterText(x+16,y+29,48,key.ToUpperInvariant(),24,live?Gold:Dim,_mono);
+            LabelAt(x+83,y+(detail==""?31:12),label,19,live?Paper:Muted,w-162,_bold);
+            if(detail!="")Para(x+83,y+45,w-100,detail,16,live?White:Red,2,3);
+            if(suggested)Right(x+w-17,y+15,"建议",16,Gold,_bold,58);
         }
-        Button(x,506,w,59,"A     "+p.First,()=>Decide("a"),active:true,size:18);
-        Button(x,578,w,59,"B     "+p.Second,()=>Decide("b"),size:18);
-        CenterText(x,666,w,"稍后可从顶栏的「内阁待议」重新打开。",15,Muted);
+        Item(true,434);Item(false,542);
+        Icon("policy",x+14,676,24,Brass);
+        LabelAt(x+34,661,"内阁意见  ·  "+review.Reason,17,Bone,w-40,_bold);
+        CenterText(x,714,w,"A / B 选择方案    ·    Esc 留待稍后，可从顶栏「内阁待议」返回",15,Muted);
     }
 
     private void PaperView()

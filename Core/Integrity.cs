@@ -175,6 +175,10 @@ public sealed partial class Simulation
                 health.Wards.Zip(health.Wards.Skip(1)).All(w=>w.First.Due<w.Second.Due) &&
                 Math.Abs(health.Registered-health.Waiting-health.Unfit-c.Recovered-health.Wards.Sum(t=>t.People))<.01,
                 "战伤收治与归队");
+            Need(Useful(health.Settled) && health.Settled<=c.Displaced+.01 && health.DrillDays is >=0 and <=14 &&
+                health.LabDays is >=0 and <=45 && health.HousingDays is >=0 and <=30 && health.RestDays is >=0 and <=30 &&
+                health.Minutes.Count<=12 && health.Minutes.All(m=>m.Day>=0 && m.Day<=D && Domestic(m.Key) &&
+                    m.Answer is "a" or "b"),"国内施政记录");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&
@@ -301,7 +305,8 @@ public sealed partial class Simulation
                 Useful(s.Defense) && Useful(s.Lost) && Useful(s.Intercepted) && Fraction(s.Damage)),"军队位置");
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
         Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
-            Index(q.At)),"内阁议题");
+            Optional(q.Requester) && (q.Key is "call" or "joint" or "joinfront" or "ultimatum"?Tag(q.Other):true) &&
+            Land(q.At)),"内阁议题");
         static bool Same(double x,double y)=>Math.Abs(x-y)<.00001;
         bool SafePath(Waybill f)
         {

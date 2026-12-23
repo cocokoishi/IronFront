@@ -19,7 +19,7 @@ public sealed partial class Simulation
 {
     public static readonly Dictionary<string,ProgramSpec> Techs = ProgramSpec.Read("Tech");
     public static double ResearchSpeed(Country c) => (1+(c.Has("computing")?.14:0))
-        * (.87+c.Stability*.0017) * (c.Fatigue>65?.86:1);
+        * (.87+c.Stability*.0017) * (c.Fatigue>65?.86:1)*(c.Home.LabDays>0?1.15:1);
     public Result Research(Country c,string id)
     {
         if(!Techs.TryGetValue(id,out var t)) return Result.No("未知研究课题");

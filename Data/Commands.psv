@@ -32,7 +32,8 @@
 地图|ports [TAG]|列出港口与所在海区|ports ENG|
 地图|border TAG [TAG]|查两国接壤点和陆上通道|border CHI EHB|frontier
 地图|path 起点 终点|按通行权、道路、港口计算路线|path 上海 南京|route
-内政|agenda|列出内阁待决事项和期限|agenda|decisions
+内政|homefront [TAG/议题]|查看内需、正在实施的安排与内阁记录，输入议题代号提请审议|homefront GER|domestic
+内政|agenda|查看待决事项、成本、可行性、建议和截止日期|agenda|decisions
 内政|decide 编号 a/b|选择处理内阁议题的方案|decide 1 a|decision
 内政|cabinet|根据当前兵力、原料、航运与民生找出难题和实际可行的选项|cabinet|
 内政|tech|列出研究状态和科技编号|tech|technologies

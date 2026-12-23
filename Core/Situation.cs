@@ -16,7 +16,7 @@ public sealed partial class Simulation
         List<CabinetNote> notes=[];
         foreach(var q in S.Choices.Where(q=>q.Tag==c.Tag))
         {
-            var matter=ChoiceDetails(q);
+            var matter=Examine(q).Decision;
             notes.Add(new("incident/"+q.Id,matter.Title,matter.Body,
                 $"须在 {Format(q.Expire)} 前答复。\n{matter.First}\n{matter.Second}",
                 "查看两个方案","","decision",115,q.At,Amount:q.Id));
