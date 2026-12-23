@@ -76,7 +76,7 @@ public sealed partial class Simulation
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
         var candidates=side.Armies.Where(a=>!InTransit(a) && !a.Regrouping(D) && a.Order=="auto" &&
-                a.FieldPlan==0 && a.RestUntil<=D && !Posted(a,D) && !InAction(a.Id) && !Pinned(a.At))
+                a.FieldPlan==0 && a.RestUntil<=D && (!Posted(a,D) || AtDisposal(a)) && !InAction(a.Id) && !Pinned(a.At))
             .OrderByDescending(a=>a.Theatre==enemy.Tag)
             .ThenBy(a=>Distance(a.At,center)*(Mobile(a)?.58:1));
         List<Army> reserves=[];
@@ -97,6 +97,7 @@ public sealed partial class Simulation
         foreach(var a in reserves)
         {
             if(a.Theatre==enemy.Tag)continue;
+            if(AtDisposal(a))CancelPost(a);
             a.Theatre=enemy.Tag;
             a.Route.Clear();a.To=a.Arrive=a.Depart=a.From=0;a.Front=0;
         }

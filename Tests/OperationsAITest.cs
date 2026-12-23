@@ -71,8 +71,40 @@ internal static class OperationsAITest
         game.Validate();urgent.Validate();
     }
 
+    private static void ForeignPass(Action<bool,string> check)
+    {
+        var game=new Simulation(516,"GER");
+        var own=game.Player!;var host=game.C("BUL");var opponent=game.C("GRE");
+        foreach(var side in game.Active)side.Auto=false;
+        game.S.InvasionAI=false;
+        game.Annex(own,game.C("AUS"),"union");
+        foreach(string tag in new[]{"HUN","ROM","BUL"})
+            if(!game.Ally(own,game.C(tag),true).Ok)throw new InvalidOperationException("Cannot create allied corridor");
+        game.S.Agreements.Add(new Relation{A=own.Tag,B=host.Tag,Goods=opponent.Tag,Kind="base",Start=game.D});
+        game.Declare(own,opponent,true);
+        game.RemoveUnits(own,0,false);
+        int yard=Find("维也纳");
+        for(int i=0;i<22;i++)Put(game,own,opponent,yard,"infantry",3,true).Theatre="";
+        var manual=Put(game,own,opponent,yard,"armor",2,false);manual.Order="hold";
+        own.Auto=true;int roster=own.Divisions;
+        var priority=Simulation.Deserialize(game.Serialize());
+        priority.C(own.Tag).Priority=opponent.Capital;
+        int Sent(Simulation g)=>g.C(own.Tag).Armies.Where(u=>u.Order=="auto" && u.Theatre=="GRE").Sum(u=>u.Divisions);
+        game.Advance(4);priority.Advance(4);
+        check(Sent(game)>0 && Sent(game)<roster*.7 && Sent(priority)>Sent(game) &&
+            own.Armies.Any(u=>u.Route.Count>0 && game.Controller(u.Route[^1])==host) &&
+            own.Armies.Any(u=>u.At==yard && u.Duty=="reserve" && u.Theatre=="") &&
+            !host.Hostile(opponent.Tag),"A limited offensive through a host calls a field force, keeping an uncommitted reserve until prioritized");
+        check(own.Divisions==roster && manual.Order=="hold" && manual.At==yard && manual.Route.Count==0,
+            "Foreign theatre quotas neither create units nor override a human order");
+        var again=Simulation.Deserialize(game.Serialize());game.Advance(18);again.Advance(18);
+        check(game.Serialize()==again.Serialize(),"Marching corps and the uncommitted reserve retain their orders after reload");
+        game.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
+        ForeignPass(check);
         var game=new Simulation(513,"GER");
         var own=game.Player!;var foe=game.C("POL");
         foreach(var side in game.S.Countries.Values)side.Auto=false;

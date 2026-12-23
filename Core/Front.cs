@@ -102,9 +102,18 @@ public sealed partial class Simulation
             double reachable=Math.Min(StaffEstimate(c,enemy).Divisions.Estimate,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
             if(edges.Count>0)
             {
-                if(double.IsFinite(lift) && Connected(c.Capital,center) &&
-                    !(c.Priority>0 && Controller(c.Priority)==enemy))
-                    lodgements[enemy.Tag]=Containment(c,enemy,edges,lift,visiting.GetValueOrDefault(enemy.Tag));
+                int cap=0;
+                if(!(c.Priority>0 && Controller(c.Priority)==enemy))
+                {
+                    int visitors=visiting.GetValueOrDefault(enemy.Tag);
+                    cap=ExpeditionLimit(c,enemy,edges,center,home,lift,visitors);
+                    if(double.IsFinite(lift) && Connected(c.Capital,center))
+                    {
+                        int local=Containment(c,enemy,edges,lift,visitors);
+                        cap=cap==0?local:Math.Min(cap,local);
+                    }
+                }
+                if(cap>0)lodgements[enemy.Tag]=cap;
                 else principal=true;
             }
             // A small front can tie down enough troops to contain it, but
@@ -134,6 +143,7 @@ public sealed partial class Simulation
         if(!principal && !crisis && c.VictoryLoss<.08 && lodgements.Count>0)
             KeepReserve(c,free,lodgements,axes);
         double force=free.Sum(u=>u.Divisions)+assigned.Values.Sum();
+        if(principal && !crisis && c.VictoryLoss<.08)LimitCommitments(weights,lodgements,axes,force);
         double totalWeight=weights.Values.Sum();
         // Keep enough men already facing the enemy, starting with troops
         // deep in a sector. Release over-strength formations closest to home.

@@ -80,7 +80,7 @@ public sealed partial class Simulation
             if(u.Afloat || u.Withdrawing(D) || u.RestUntil>D || u.Strength<.52 || u.Org<.43 ||
                 u.Usable<.56 || u.Supply<.43 || u.Stocks<.5 && u.Issued<.4)continue;
             ready+=u.Divisions;
-            if(u.Order!="auto" || u.FieldPlan!=0 || Posted(u,D) || u.Host!="" || InAction(u.Id) || Pinned(u.At))continue;
+            if(u.Order!="auto" || u.FieldPlan!=0 || Posted(u,D) && !AtDisposal(u) || u.Host!="" || InAction(u.Id) || Pinned(u.At))continue;
             if(!engaged)free+=u.Divisions;
         }
         return (ready,free,deployed,strained);
