@@ -111,6 +111,12 @@ public sealed partial class Simulation
 
     private string RegionalConstraint(Country a,Country b,Interest aim)
     {
+        if(a.Tag=="SOV" && aim.Kind=="security" && b.Tag is "LAT" or "LIT" or "EST")
+            return "先取得基地协定并派遣驻军，再评估进一步控制的风险";
+        if(a.Tag=="SOV" && b.Tag=="FIN" && aim.Kind=="buffer" && !Declined("karelia") && BalticPressure())
+            return "先交涉卡累利阿地峡的边境交换";
+        if(a.Tag=="FIN" && b.Tag=="SOV" && (Signed("helsinki") || Signed("karelia") || LostDistrict(a,"SOV")))
+            return "有实际失地时由独立内阁决定是否再度动员";
         if(a.Tag=="GER" && b.Tag=="CZE" && aim.Kind=="coerce" &&
             (RulingParty(a)!=2 || FormerCession() || Declined("sudeten")))
             return "中欧边界已转入独立谈判";

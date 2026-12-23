@@ -69,6 +69,8 @@ public sealed partial class Simulation
         string key=c.Tag+"/"+best.Target;
         var b=C(best.Target);
         c.Aim=b.Tag;
+        if(choice!.Detour is {} march)
+            S.Timers["flankStage/"+c.Tag+"/"+march.Against]=D;
         c.Plan=best.Motive;
         c.PlanReason=choice!.Detour?.Summary??choice.Forecast?.Brief??choice.Reason;
         double daily=(.37+.42*c.Readiness+.18*c.Stability/100+.16*choice.Confidence)*Range(.87,1.11);

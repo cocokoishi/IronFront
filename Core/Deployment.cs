@@ -68,11 +68,25 @@ public sealed partial class Simulation
         int amount=Math.Clamp((int)Math.Ceiling(side.Armies.Count*share),1,opposition);
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
-        var reserves=side.Armies.Where(a=>!InTransit(a) && !a.Regrouping(D) && a.Order=="auto" && a.RestUntil<=D &&
-                !Posted(a,D) && !InAction(a.Id) && !Pinned(a.At) &&
-                (!side.Hostile(a.Theatre) || !Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre)))
+        var candidates=side.Armies.Where(a=>!InTransit(a) && !a.Regrouping(D) && a.Order=="auto" &&
+                a.FieldPlan==0 && a.RestUntil<=D && !Posted(a,D) && !InAction(a.Id) && !Pinned(a.At))
             .OrderByDescending(a=>a.Theatre==enemy.Tag)
-            .ThenBy(a=>Distance(a.At,center)*(a.Type is "armor" or "motor"?.58:1)).Take(amount).ToArray();
+            .ThenBy(a=>Distance(a.At,center)*(Mobile(a)?.58:1));
+        List<Army> reserves=[];
+        foreach(var unit in candidates)
+        {
+            if(side.Hostile(unit.Theatre) && Map[unit.At].Adjacent.Any(j=>R(j).Control==unit.Theatre))
+            {
+                // Pull only the second echelon. Never count two withdrawing
+                // columns as each other's replacement on the old front.
+                if(side.Aim!=enemy.Tag || side.VictoryLoss>=.1 ||
+                    Ready("flankStage/"+side.Tag+"/"+unit.Theatre,14) ||
+                    !side.Armies.Any(u=>u!=unit && u.At==unit.At && !reserves.Contains(u) &&
+                        StandingGuard(u) && u.Divisions>=2 && u.Route.Count==0))continue;
+            }
+            reserves.Add(unit);
+            if(reserves.Count==amount)break;
+        }
         foreach(var a in reserves)
         {
             if(a.Theatre==enemy.Tag)continue;

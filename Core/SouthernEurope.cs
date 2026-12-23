@@ -102,6 +102,7 @@ public sealed partial class Simulation
         }
         if(!t.Internal && t.Key!="armistice" && a.Hostile(t.To))return When(false,"双方已经交战，原有外交条款无法执行","");
         if(CentralIssue(t.Key))return CentralTerms(t);
+        if(BalticIssue(t.Key))return BalticTerms(t);
         switch(t.Key)
         {
             case "armistice":case "levies":case "anton":return WesternTerms(t);
@@ -159,7 +160,7 @@ public sealed partial class Simulation
             case "athens":
                 return When(ItalianReach() && AlbanianFoothold() && MayFight(a,b) && !HasStation(a,b) &&
                     b.Overlord=="" && Means(a,12) && (BalkanPressure() || a.Hostile("ENG") ||
-                    a.Captures>=2 && S.Tension>=65),"需要阿尔巴尼亚的实际基地、扩大战事的动机与可用部队",
+                    a.Captures>=2 && S.Tension>=65 && !Allies(ger,ita) && !DefensePartners(a,b).Any(c=>c.Def.GreatPower)),"需要阿尔巴尼亚的实际基地、扩大战事的动机与可用部队",
                     $"阿尔巴尼亚方向有 {ContactLine(a,b).Count} 条越境通路。");
             case "epirus":
                 return Attack(gre,ItalianReach() && AlbanianFoothold() && Declined("athens"),

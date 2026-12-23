@@ -46,7 +46,7 @@ public sealed partial class Simulation
             if(u.Org<.38)tired+=u.Divisions;
             if(!u.Afloat && u.Retreat==null && !double.IsFinite(TransitKm(side,u.At)))isolated+=u.Divisions;
             if(u.To!=0)moving+=u.Divisions;
-            if(Posted(u,D) && u.Duty=="guard" && u.At==u.Post && !InTransit(u))holding+=u.Divisions;
+            if(Posted(u,D) && u.Duty is "guard" or "bunker" && u.At==u.Post && !InTransit(u))holding+=u.Divisions;
             if(Posted(u,D) && u.Duty=="recover" || u.Regrouping(D))resting+=u.Divisions;
             if(operation is {Active:true,Advancing:false} && Posted(u,D) && u.Duty=="reserve" &&
                 !InTransit(u) && (u.At==operation.Staging || Map[operation.Staging].Adjacent.Contains(u.At)))

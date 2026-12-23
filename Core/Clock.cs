@@ -35,6 +35,7 @@ public sealed partial class Simulation
             ReviewNotes();
             Decisions();
             ForeignAffairs();
+            FrontierWatch();
             Operations();
             if(S.Exercise!=null)JudgeExercise();
             Gazette();

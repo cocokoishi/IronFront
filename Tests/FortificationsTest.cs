@@ -48,5 +48,24 @@ internal static class FortificationsTest
         check(g.Estimate(east,[a.Id,c.Id],to,out var both).Ok && both!.Directions==2 &&
             both.Works>flank!.Works && both.Works<normal!.Works,
             "A second approach is weighted by the forces on that approach");
+
+        var watch=new Simulation(99);
+        foreach(var side in watch.Active)side.Auto=side.Tag=="FRA";
+        var guard=watch.C("FRA");var threat=watch.C("GER");
+        watch.S.Tension=58;threat.Captures=1;threat.Aim="POL";threat.Pressure=.73;
+        guard.Guarantees.Add("POL");
+        int men=guard.Divisions;
+        var held=guard.Armies[0];watch.Direct(guard,held.Id,"hold");int post=held.At;
+        watch.Advance(14);
+        var units=guard.Armies.Where(a=>a.Duty=="bunker").ToArray();
+        check(units.Length>=5 && units.Select(u=>u.Post).Distinct().Count()==units.Length &&
+            units.All(u=>u.At==u.Post || u.Route.Count>0 && u.Route[^1]==u.Post) &&
+            guard.Divisions==men,"Threatened permanent defences draw real detachments with no extra divisions or instant arrivals");
+        check(held.At==post && held.Order=="hold" && held.Duty!="bunker",
+            "Existing player orders veto automatic fort assignments");
+        watch.Switch("FRA");
+        check(watch.Direct(guard,units[0].Id,"hold").Ok && units[0].Post==0 && units[0].Duty=="",
+            "A player can immediately override the staff's bunker assignment");
+        watch.Validate();
     }
 }

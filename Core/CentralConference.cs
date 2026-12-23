@@ -82,7 +82,8 @@ public sealed partial class Simulation
             case "bratislava":SeparateSlovakia(n);break;
             case "carpathia":Cede(a,b,n.Parcels,4,t.Key);break;
             case "prague":
-                Annex(a,b,"defeat");
+                Annex(a,b,"occupation");
+                if(Player==b)Switch("");
                 Report("prague",a.Tag,b.Tag,959,"原捷克斯洛伐克的主权记录仍然保留。");
                 DisputePaid(a,b);break;
             case "green":OpenWar(a,C("CZE"),"苏台德危机与布拉格交涉破裂",true);break;

@@ -39,6 +39,7 @@ public sealed partial class Simulation
         var fronts=all.Where(t=>t.War.Involves(c.Tag)).ToArray();
         if(fronts.Length==0)return;
         CoverFrontage(c,fronts);
+        ScreenWorks(c);
         if(S.GlobalAI)SecureHubs(c,fronts);
         var weights=new Dictionary<string,double>();
         var assigned=new Dictionary<string,double>();
@@ -330,6 +331,8 @@ public sealed partial class Simulation
     private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage,bool counter=false,bool limited=false)
     {
         bool manual=Ordered(a,b.Tag);
+        bool turning=!manual && AI(a) && a.Aim!="" && a.Pressure>.25 && a.Aim!=b.Tag &&
+            !Ready("flankStage/"+a.Tag+"/"+b.Tag,14) && a.VictoryLoss<.1;
         int groups=a.Armies.Count(u=>u.Theatre==b.Tag && !u.Afloat && !u.Withdrawing(D) && u.RestUntil<=D);
         if(groups==0)return;
         int limit=Math.Clamp((int)Math.Ceiling(Math.Sqrt(groups)*1.33),1,11);
@@ -387,6 +390,10 @@ public sealed partial class Simulation
             var p=Map[e.To];
             bool liberation=p.Tag==a.Tag || R(e.To).Owner==a.Tag;
             bool sortie=counter && !liberation;
+            // A local patrol must not turn a prepared defensive posture into
+            // a rolling invasion. Retake lost ground or follow a direct order.
+            if(sortie && !selected && a.Posture=="hold" && a.Doctrine=="筑垒" &&
+                FortCover(e.To,e.From)>=3 && a.Priority!=e.To && !plan.Advancing)continue;
             if(sortie && (!limited || !FitForSortie(a,group,b.Tag) ||
                 a.VictoryLoss>.1 && p.Tag!=a.Tag && !Map[e.To].Adjacent.Contains(a.Capital)))continue;
             int goal=selected?group.Objective:plan.Active?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
@@ -401,6 +408,10 @@ public sealed partial class Simulation
             double approach=goal>0?Math.Exp(-Distance(e.To,goal)/410):0;
             double defense=ApproachObstacle(a,b,e.From,e.To);
             double local=0,hold=guards.GetValueOrDefault(e.To);
+            // Keep the reserve for the chosen approach. A local commander
+            // may exploit an abandoned position, not spend that reserve on
+            // a simultaneous assault against the defended main line.
+            if(turning && !selected && !liberation && hold>0 && FortCover(e.From,e.To)>=3.5)continue;
             int directions=0;
             foreach(int near in p.Adjacent)
             {
@@ -471,7 +482,13 @@ public sealed partial class Simulation
             if(a.Priority==e.To || selected)score+=100;
             if(selected && group.FieldPlan>0)score+=Math.Clamp(closer*.20,-16,18);
             if(p.Tag!=b.Tag && p.Tag!=a.Tag && IsOverseas(b,p.Id))score-=6;
-            if(advantage<1.25 && !selected && FortCover(e.From,e.To)>=4 && hold>0 && odds<1.3)continue;
+            if(!selected && hold>0)
+            {
+                double cover=FortCover(e.From,e.To);
+                if(cover>=4 && odds<1.3 && advantage<1.25)continue;
+                if(cover>=5 && !liberation && !plan.Advancing &&
+                    (odds<1.2 || group.Prepared<.34 && group.Org<.78 || group.Supply<.57))continue;
+            }
             candidates.Add((e,score,group));
         }
         var committed=new HashSet<int>();

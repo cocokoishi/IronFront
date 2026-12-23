@@ -335,7 +335,7 @@ public partial class IronFront
             else if(g.Length>1){Box(x+w-6,y-3,5,5,Black);Box(x+w-5,y-2,3,3,Gold);}
             if(shared && stock<.4){Dot(x+1,y+2,6,Rust);CenterText(x-5,y-7,12,"!",13,White,_bold);}
         }
-        string duty=!shared?"":main.Duty switch {"returning"=>" · 向港口集结归航","guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
+        string duty=!shared?"":main.Duty switch {"bunker"=>" · 防线驻守","mission"=>" · 协定驻军","returning"=>" · 向港口集结归航","guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
         string action=own?"左键选中全部   Shift 加选   Ctrl 单选":
             enemy && _team.Count>0?"右键进攻   Ctrl + 右键支援":"点击查看控制国";
         string condition=shared?$"组织度 {org:P0}   兵力 {hp:P0}   补给 {stock:P0}":"目视接触   斜纹表示战备不明";

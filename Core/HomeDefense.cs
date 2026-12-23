@@ -116,7 +116,9 @@ public sealed partial class Simulation
         if(u.Duty=="recover" && u.At==u.Post && !InTransit(u) && RecallAfterRest(c,u))
         {CancelPost(u);return false;}
         bool pending=u.At==u.Post || u.Route.LastOrDefault()==u.Post;
-        if(u.Order=="auto" && c.Hostile(u.Theatre) && Friendly(c,u.Post) && pending && u.Until>=D)
+        bool mission=u.Duty=="mission" && HasStation(c,Controller(u.Post));
+        bool bunker=u.Duty=="bunker" && u.Theatre!="" && AlertAtFrontier(c,C(u.Theatre)) && c.VictoryLoss<.32 && c.Besieged==0;
+        if(u.Order=="auto" && (u.Duty=="bunker"?bunker:c.Hostile(u.Theatre) || mission) && Friendly(c,u.Post) && pending && u.Until>=D)
             return true;
         CancelPost(u);
         return false;

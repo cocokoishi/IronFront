@@ -53,6 +53,7 @@ public sealed partial class Simulation
                 $"可调兵力 {r.free} 师，补给 {a.Supply:P0}，增加战线的风险过高");
         }
         if(CentralIssue(t.Key))return CentralPosition(t);
+        if(BalticIssue(t.Key))return BalticPosition(t);
         switch(t.Key)
         {
             case "armistice":return Weigh(b.Fatigue>7 || b.Rivals.Count>=2 || b.Supply<.85 || b.Divisions<130,

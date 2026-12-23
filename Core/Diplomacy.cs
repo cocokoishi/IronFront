@@ -176,7 +176,7 @@ public sealed partial class Simulation
     {
         if(victor==loser || !victor.Active || !loser.Exists || !loser.Active && !S.Regions.Any(r=>r.Owner==loser.Tag))
             return Result.No("无法执行这次合并");
-        bool surrender=mode=="defeat", political=mode=="union";
+        bool surrender=mode is "defeat" or "occupation", political=mode=="union";
         bool civil=Conflict(victor.Tag,loser.Tag)?.Type=="civil";
         var defeatedAt=loser.Capital;
         int lost=loser.Divisions;
@@ -201,7 +201,12 @@ public sealed partial class Simulation
         }
         foreach(var war in Fighting.Where(w=>w.Involves(loser.Tag)).ToArray())
             EndWar(war,war.Other(loser.Tag));
-        foreach(var r in S.Agreements.Where(r=>r.A==loser.Tag||r.B==loser.Tag).ToArray())Cancel(r);
+        foreach(var r in S.Agreements.Where(r=>r.A==loser.Tag||r.B==loser.Tag).ToArray())
+        {
+            // A garrison already occupying the site keeps its own position.
+            if(mode=="occupation" && r.A==victor.Tag && r.Kind=="base")S.Agreements.Remove(r);
+            else Cancel(r);
+        }
         S.Orders.RemoveAll(o=>o.Side==loser.Tag || o.Target==loser.Tag);
         foreach(var note in S.Notes.Where(n=>n.Pending && Negotiations[n.Key].Includes(loser.Tag)).ToArray())
             Lapse(note,loser.Name+"已停止独立运作");
