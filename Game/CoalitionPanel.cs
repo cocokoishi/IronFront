@@ -44,7 +44,7 @@ public partial class IronFront
             {
                 Para(Left,373,Pane,"与盟友共同对敌时，在这里派出援军、请求协防或查看各支部队的行军进度。",17,White,4);
                 Section(Left,503,Pane,"派遣条件","");
-                string[] labels=["拥有共同防御关系","对同一敌人作战","有一条连续可达的陆路"];
+                string[] labels=["拥有共同防御关系","对同一敌人作战","有连续陆路或船只与可通航的港口"];
                 for(int i=0;i<labels.Length;i++)
                 {
                     int y=549+i*48;
@@ -96,7 +96,7 @@ public partial class IronFront
             Button(Left,451,Pane,38,selected==null?"暂无待命部队":$"#{selected.Id}  {selected.Name}  ·  {selected.Divisions} 师   ›",
                 free.Length>1?()=>_reliefUnit=free[(pos+1)%free.Length].Id:null,"点击切换待命部队",size:16);
             Button(Left,502,Pane,42,"下达协防命令",selected!=null && Player!=null?
-                ()=>RunFor($"assist {selected.Id} {partner.Tag} {foe}"+dest):null,"沿陆路开往指定地区，保留原指挥权",true,"army",16);
+                ()=>RunFor($"assist {selected.Id} {partner.Tag} {foe}"+dest):null,"沿陆路或海路开往指定地区，保留原指挥权",true,"army",16);
         }
         else
         {

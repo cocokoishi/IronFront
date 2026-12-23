@@ -61,7 +61,7 @@
 内政|refuges [TAG]|列出可选战时驻地、行程、车队位置和设备接收地|refuges CHI|seats
 内政|evacuate [地块]|战争时花费 20 政治点向后方转移政府和部分设备|evacuate 重庆|relocate
 外交|coordinate 共同对手|协调中央与地方防务，在外部入侵时加入统一战线|coordinate JAP|unitedfront
-外交|assist 军号列表 受援国 共同对手 [地块]|派出部队协防盟友，沿可用陆路前进|assist all CHI JAP 武汉|expedition
+外交|assist 军号列表 受援国 共同对手 [地块]|派出部队协防盟友，沿可用陆路和海运航线前进|assist all CHI JAP 武汉|expedition
 外交|recall 军号列表|撤回本国派出的协防部队|recall all|recallforces
 外交|requestforces 盟友 共同对手 [地块]|花费 12 政治点请求盟军协防指定目标|requestforces AUS ITA 柏林|callforces
 外交|expeditions [TAG]|查派出和接收的援军、实际位置和抵达状态|expeditions CHI|relief

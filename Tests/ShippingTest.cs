@@ -72,5 +72,30 @@ internal static class ShippingTest
         check(group.Convoy is {Lost:>0,Casualties:>0} && group.Men<previous &&
             hostile.Conflict(raider.Tag,force.Tag)!.LossB>0,"Local raiders cause recorded hull and personnel losses at sea");
         hostile.Validate();
+
+        var joint=Scenario();var partner=joint.C("ENG");var actor=joint.Player!;var enemy=joint.C("GER");
+        var helpers=actor.Armies[0];
+        joint.Declare(enemy,partner,true);
+        if(!actor.Hostile(enemy.Tag))joint.Declare(actor,enemy,true);
+        joint.MoveNow(actor,helpers,ny);
+        check(joint.AidForces(actor,partner,enemy,[helpers.Id],liverpool).Ok &&
+            helpers.Host==partner.Tag && helpers.Route.Last()==liverpool,"A coalition partner can send genuine overseas garrisons");
+        joint.Advance(1);
+        check(helpers.Afloat && helpers.Arrive>joint.D,"The relief mission boards real ships");
+        joint.Advance(helpers.Arrive-joint.D+3);
+        var dock=joint.TraceSupply(actor,liverpool);
+        check(helpers.At==liverpool && helpers.Host==partner.Tag && dock.Linked && dock.Stations[0].At==0 &&
+            dock.Stations.Any(r=>r.Role=="盟港接卸" && r.Demand>0) && joint.SupplyAt(actor,liverpool)>.35,
+            $"A visiting formation consumes home shipping and allied unloading capacity ({dock.Delivery:P0})");
+        var without=Simulation.Deserialize(joint.Serialize());
+        without.Player!.Convoys=0;
+        check(!without.TraceSupply(without.Player!,liverpool).Linked,
+            "A foreign unit does not inherit the host nation's inland supply depot");
+        check(joint.RecallAid(actor,[helpers.Id]).Ok && helpers.Host=="" && helpers.Route.Count>0,
+            "The relief order can be recalled through a return passage");
+        joint.Advance(90);
+        check(helpers.At==actor.Capital && !helpers.Afloat && helpers.Order=="hold",
+            "Recall disembarks and completes the inland segment without repatriation");
+        joint.Validate();
     }
 }

@@ -83,7 +83,7 @@ public sealed partial class Simulation
         return CommandMany(source,ids,"move",source.Capital);
     }
 
-    // Seek a threatened railhead that can be reached by land. The host
+    // Seek a threatened railhead supplied by land or sea. The host
     // supplies access. Military command, casualties and replacements stay
     // on the sending country's roster.
     private List<(int at,double score)> ReliefSites(Country host,Country opponent)
@@ -96,7 +96,7 @@ public sealed partial class Simulation
         foreach(int i in Lands(host.Tag))
         {
             var place=Map[i];
-            if(place.Value<4 || IsOverseas(host,i))continue;
+            if(place.Value<4 || IsOverseas(host,i) && contact.Count==0)continue;
             double km=contact.Count==0?Distance(i,host.Capital):contact.Min(e=>Distance(e.From,i));
             if(km>720 && i!=host.Capital)continue;
             double score=place.Value*9+R(i).Rail*2-Math.Abs(125-km)*.072+
@@ -127,14 +127,14 @@ public sealed partial class Simulation
         {
             var order=a.Draft();
             if(!AidPost(source,order,host,enemy,sites,destination>0))
-                return Result.No("没有通往盟国防区的连续陆路，原有部署未改变");
+                return Result.No("缺少可通行的陆路或海运航线，原有部署未改变");
             drafts.Add(order);
         }
         for(int i=0;i<units.Length;i++)units[i].Accept(drafts[i]);
         RetireOrders();S.Timers["aidforce/"+source.Tag]=D;
         string goal=string.Join("、",drafts.Select(u=>At(u.Front)).Distinct());
         Report("reliefcolumn",source.Tag,host.Tag,drafts[0].Front,
-            $"本批 {units.Sum(u=>u.Divisions)} 个师分别开往{goal}，按沿途道路、铁路和天气计算到达时间。",units.Sum(u=>u.Divisions).ToString());
+            $"本批 {units.Sum(u=>u.Divisions)} 个师分别开往{goal}，按道路、海运和天气计算到达时间。",units.Sum(u=>u.Divisions).ToString());
         return Result.Yes($"{source.Name}向{goal}派出 {units.Length} 支部队");
     }
 
@@ -142,7 +142,8 @@ public sealed partial class Simulation
     {
         foreach(var post in sites.OrderByDescending(s=>s.score-Distance(s.at,order.At)*.032).ThenBy(s=>s.at).Take(12))
         {
-            var route=Route(source,order.At,post.at,false,false);
+            var route=Route(source,order.At,post.at);
+            if(!HasLift(source,order,route))continue;
             if(order.At!=post.at && route.Count==0)continue;
             ResetOrder(order);
             order.Order="assist";order.Host=host.Tag;order.Theatre=foe.Tag;
@@ -223,7 +224,7 @@ public sealed partial class Simulation
                 return Result.No("当前无法抵达该防区");
             var reserve=Detach(source,parent,number);
             reserve.Accept(candidate);S.Timers["aidforce/"+source.Tag]=D;
-            Report("reliefcolumn",source.Tag,host.Tag,reserve.Front,$"{reserve.Name}将沿陆路开往{At(reserve.Front)}。",number.ToString());
+            Report("reliefcolumn",source.Tag,host.Tag,reserve.Front,$"{reserve.Name}将开往{At(reserve.Front)}。",number.ToString());
             return Result.Yes($"{source.Name}向{At(reserve.Front)}派出 {number} 个师");
         }
         return AidForces(source,host,foe,chosen.ToArray(),destination);
@@ -240,7 +241,7 @@ public sealed partial class Simulation
             return;
         }
         // Keep returning AI formations available to the home defence planner.
-        u.Route=Route(source,u.At,source.Capital,false,false);
+        u.Route=Route(source,u.At,source.Capital);
     }
 
     private void MaintainAid()
@@ -265,7 +266,7 @@ public sealed partial class Simulation
                 if(!lost && !stale)
                 {
                     if(u.At==u.Front || u.Route.Count>0 && u.Route.All(i=>Friendly(c,i)))continue;
-                    var path=Route(c,u.At,u.Front,false,false);
+                    var path=Route(c,u.At,u.Front);
                     if(path.Count>0)
                     {
                         if(u.To!=path[0])u.To=u.From=u.Arrive=u.Depart=0;

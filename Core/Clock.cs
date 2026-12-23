@@ -14,6 +14,7 @@ public sealed partial class Simulation
             S.Day++;
             _networks.Clear();
             ScheduleDeliveries();
+            ScheduleBerths();
             Trade();
             foreach(var c in S.Countries.Values)
             {

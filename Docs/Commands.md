@@ -99,7 +99,7 @@
 | 语法 | 用途 | 示例 | 别名 |
 | --- | --- | --- | --- |
 | `coordinate 共同对手` | 协调中央与地方防务，在外部入侵时加入统一战线 | `coordinate JAP` | `unitedfront` |
-| `assist 军号列表 受援国 共同对手 [地块]` | 派出部队协防盟友，沿可用陆路前进 | `assist all CHI JAP 武汉` | `expedition` |
+| `assist 军号列表 受援国 共同对手 [地块]` | 派出部队协防盟友，沿可用陆路和海运航线前进 | `assist all CHI JAP 武汉` | `expedition` |
 | `recall 军号列表` | 撤回本国派出的协防部队 | `recall all` | `recallforces` |
 | `requestforces 盟友 共同对手 [地块]` | 花费 12 政治点请求盟军协防指定目标 | `requestforces AUS ITA 柏林` | `callforces` |
 | `expeditions [TAG]` | 查派出和接收的援军、实际位置和抵达状态 | `expeditions CHI` | `relief` |

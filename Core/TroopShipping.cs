@@ -106,6 +106,18 @@ public sealed partial class Simulation
         }
     }
 
+    private bool HasLift(Country c,Army a,List<int> path)
+    {
+        int last=a.At;
+        foreach(int next in path)
+        {
+            if(!Map[last].Adjacent.Contains(next))
+                return c.Convoys+CommittedHulls(c)>=HullsRequired(a);
+            last=next;
+        }
+        return true;
+    }
+
     private bool Embark(Country c,Army a,int to)
     {
         var lift=InspectPassage(c,a,a.At,to);

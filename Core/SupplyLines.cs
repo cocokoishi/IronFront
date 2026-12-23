@@ -55,7 +55,8 @@ public sealed partial class Simulation
         double throughput;
         if(parent==BySea)
         {
-            throughput=r.Port*(1.6+4.35*recovery)*(.51+.49*c.SeaAccess)*(c.Has("landing")?1.16:1);
+            double access=Math.Min(c.SeaAccess,_holder[id].SeaAccess);
+            throughput=r.Port*(1.6+4.35*recovery)*(.51+.49*access)*(c.Has("landing")?1.16:1)*BerthShare(c,id);
         }
         else
         {
@@ -263,6 +264,7 @@ public sealed partial class Simulation
         var r=R(id);
         int next=tree.Parent[id];
         string name=next==BySea?"海运接卸":next>0 && !tree.Depots.ContainsKey(id)?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
+        if(next==BySea && _holder[id]!=c)name="盟港接卸";
         if(r.Depot>0 && next!=BySea && _holder[id]==c)name=next==0?"补给仓库":"中转仓库";
         return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next))
             {MotorCapacity=RoadHandling(c,id,next)};

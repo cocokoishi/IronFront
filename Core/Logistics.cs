@@ -192,6 +192,7 @@ public sealed partial class Simulation
             else routes.Depots[id]=score;
             q.Enqueue(id,score);
         }
+        int terminal=c.Convoys>1 && c.SeaAccess>.12?HomeTerminal(c):0;
         foreach(int id in _areas[c.Tag])
         {
             var p=Map[id];var r=R(id);
@@ -203,18 +204,11 @@ public sealed partial class Simulation
                 Consider(id,r.Damage*180+repairs);
             }
             if(!source && id!=c.Capital && (p.Value>=4 || r.Depot>0) && r.Rail>=3)Consider(id,DepotKm(c,id));
-            if(!source && id!=c.Capital && p.Port && r.Port>0 && c.Convoys>3 && c.SeaAccess>.12)
-            {
-                double crossing=Distance(c.Capital,id);
-                double unloading=270+crossing*.07+215*(1-c.SeaAccess)+210*r.Damage;
-                if(r.Owner!=c.Tag)
-                {
-                    unloading+=Math.Max(0,340-(D-r.LastChange)*3.5);
-                    if(c.Doctrine!="制海")unloading+=crossing*.4;
-                }
-                Consider(id,unloading,BySea);
-            }
+            if(!source && id!=c.Capital && p.Port && r.Port>0 && terminal!=0 && !Connected(id,c.Capital))
+                Consider(id,BerthDistance(c,terminal,id),BySea);
         }
+        if(terminal!=0)
+            foreach(int pier in PartnerHarbours(c))Consider(pier,BerthDistance(c,terminal,pier),BySea);
         while(q.TryDequeue(km,out int id,out double price))
         {
             foreach(var link in Roads[id])
