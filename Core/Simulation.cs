@@ -62,7 +62,7 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { LocalResources=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { LocalResources=true,FiniteAmmo=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail= p.Id==0 ? 0 : Math.Clamp((p.Value>=4?3:1)+(p.Flags.Contains('a')?2:0)+(p.Flags.Contains('i')?1:0)
@@ -76,6 +76,7 @@ public sealed partial class Simulation
         foreach(var c in Active)
         {
             InitialForces(c);
+            InitialMagazines(c);
             // Deployment represents forces already mobilized before the scenario.
             c.Mobilized=c.Fielded;
             c.Reserves=Math.Max(500,c.Population*c.DraftFraction-c.Mobilized);
@@ -261,6 +262,11 @@ public sealed partial class Simulation
         S=s;
         if(s.Schema!=2 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
+        if(!s.FiniteAmmo)
+        {
+            foreach(var side in s.Countries.Values)InitialMagazines(side);
+            s.FiniteAmmo=true;
+        }
         if(!s.LocalResources)
         {
             // In older campaigns completed programmes wrote flat bonuses

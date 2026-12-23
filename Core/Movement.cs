@@ -188,6 +188,8 @@ public sealed partial class Simulation
         a.Issued+=(b.Issued-a.Issued)*share;
         a.Request+=(b.Request-a.Request)*prop;
         a.Stocks+=(b.Stocks-a.Stocks)*prop;
+        a.Magazine+=(b.Magazine-a.Magazine)*prop;
+        a.LastIssue+=(b.LastIssue-a.LastIssue)*prop;
         a.Supply+=(b.Supply-a.Supply)*prop;
         a.Experience+=(b.Experience-a.Experience)*prop;a.Org+=(b.Org-a.Org)*prop;
         a.BlendEquipment(prop,b.Rifles,b.ArmorFleet,b.MotorPool);

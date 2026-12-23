@@ -177,7 +177,7 @@ public sealed partial class Simulation
         double motor=Limit(u.Needs.Trucks*Math.Min(u.Strength,u.MotorPool)/(335*Math.Max(.15,u.Strength)));
         double mobility=1+(.18+(c.Has("medium")?.18:0))*armor*fuel-
             (1-fuel)*(.37*armor+.21*motor);
-        return UnitWeight(u)*mobility*(.62+.38*u.Supply);
+        return UnitWeight(u)*mobility*(.62+.38*u.Supply)*(.41+.59*Limit(u.FireDays));
     }
     private double Effective(Country c, Country opponent,War w, List<Edge> edges)
     {

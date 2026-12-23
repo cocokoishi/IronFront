@@ -64,7 +64,10 @@ public sealed partial class Simulation
                 var a=e.Assault;var b=e.Garrison;
                 e.DailyLog.Add(new(D,e.Progress,e.Attack,e.Defense,a.Org,b.Org,a.Supply,b.Supply,
                     a.Divisions,b.Divisions,e.LossA-lossA,e.LossB-lossB,e.Prisoners-taken,e.Weather,a.Tactic,b.Tactic)
-                    {GearA=a.Materiel,GearB=b.Materiel,AirA=AirSummary.Of(a.Aviation),AirB=AirSummary.Of(b.Aviation)});
+                    {
+                        GearA=a.Materiel,GearB=b.Materiel,AirA=AirSummary.Of(a.Aviation),AirB=AirSummary.Of(b.Aviation),
+                        FireA=a.Expended,FireB=b.Expended,NeedA=b.Divisions>0?a.RequestedRounds:0,NeedB=b.RequestedRounds
+                    });
             }
         }
         _flightOrders.Clear();

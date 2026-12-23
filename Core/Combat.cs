@@ -52,6 +52,7 @@ public sealed partial class Simulation
         e.Last=D;
         if(defended)
         {
+            OpenFire(e);
             ApplyLosses(w,e,true,e.Defense);
             ApplyLosses(w,e,false,e.Attack);
             a.Planning=Limit(a.Planning-.0007);

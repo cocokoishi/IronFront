@@ -141,6 +141,7 @@ public sealed partial class Desk
     {
         string title=$"#{b.Id} · {Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   推进 {b.Progress:P0}";
         string line=$"{b.Ground} · {b.Weather} · {b.Directions} 个方向 · 正面 {b.Assault.Width}/{b.Width} 对 {b.Garrison.Width}/{b.Width}";
+        line+=$"   弹药 {b.Assault.Ammo:P0} / {b.Garrison.Ammo:P0}";
         var units=b.Troops.Where(t=>t.Left<0).Select(t=>
             $"{t.Tag} #{t.Unit} {t.Name} {t.Committed}/{t.Divisions} 师  组织 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}  损失 {t.Loss:0}");
         var orders=b.Instructions.TakeLast(4).Select(i=>
@@ -259,7 +260,7 @@ public sealed partial class Desk
                 var logs=item.DailyLog.Select(d=>
                     $"{Format(d.Day)}  {d.Weather}  进度 {d.Advance:P0}  火力 {d.Attack:0.0}/{d.Defense:0.0}  "+
                     $"投入 {d.CommittedA}/{d.CommittedB} 师  当日损失 {d.LostA:0}/{d.LostB:0} 人  架次 {d.AirA?.Sorties??0:0}/{d.AirB?.Sorties??0:0}\n"+
-                    $"  攻方损失 {d.GearA.Text}    守方损失 {d.GearB.Text}");
+                    $"  攻方损失 {d.GearA.Text}    守方损失 {d.GearB.Text}    耗弹 {d.FireA:0.0}/{d.FireB:0.0} 份");
                 return Reply.Yes(item.DailyLog.Count==0?"这场战斗没有逐日战况":string.Join("\n",logs),
                     new{item.Id,item.Attacker,item.Defender,item.To,item.Outcome,item.DailyLog});
             case "tactics":

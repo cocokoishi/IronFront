@@ -260,8 +260,8 @@ public sealed partial class Simulation
             (.71+.004*stability)*(1-.04*Math.Max(0,levy-2))*(1-c.Fatigue*.0025);
     }
     public static double Demand(Country c,string item) => item switch {
-        "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production),
-        "rubber"=>RubberNeed(MillRate(c),c.Production),
+        "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production,c.Ordnance.Share),
+        "rubber"=>RubberNeed(MillRate(c),c.Production,c.Ordnance.Share),
         _=>0 };
     public static double Extraction(Country c,string item)=>SourceOutput(c,item).Net;
 
@@ -302,6 +302,7 @@ public sealed partial class Simulation
         c.OilFlow=Extraction(c,"oil")-c.Consumption;
         c.FuelFulfilled=c.Consumption<=0?1:Limit((c.Fuel+Extraction(c,"oil"))/c.Consumption);
         c.Fuel=Limit(c.Fuel+c.OilFlow,0,3600+c.TotalFactories*105+c.BaseOil*160);
+        OpenDepot(c);
         Manufacture(c);
         if(c.Fuel<c.Consumption*20 && (c.Tag==S.Player||c.Def.GreatPower) && Mark("fuel/"+c.Tag,270))Report("fuel",c.Tag);
         if((c.SteelSupply<.6 || c.RubberSupply<.6) && c.Tag==S.Player && Mark("short/"+c.Tag,150))
@@ -324,6 +325,9 @@ public sealed partial class Simulation
                 target.Strength=Limit((target.Men+r.Count*personnel)/((target.Divisions+r.Count)*personnel));
                 target.Request=(target.Request*target.Divisions+r.Count)/(target.Divisions+r.Count);
                 target.Stocks=(target.Stocks*target.Divisions+4*r.Count)/(target.Divisions+r.Count);
+                // Recruits carry no ammunition before their first issue.
+                double retained=target.Divisions/(double)(target.Divisions+r.Count);
+                target.Magazine*=retained;target.LastIssue*=retained;
                 target.Divisions+=r.Count;
                 CargoChanged(c);
                 target.Org*=.91;
@@ -338,6 +342,7 @@ public sealed partial class Simulation
             if(c.Tag==S.Player) Report("train",c.Tag,at:r.At,note:$"编制为 {r.Count} 个{UnitName(r.Kind)}师。");
         }
         Supplies(c);
+        LoadMagazines(c);
         if(c.Supply<.56 && (c.Tag==S.Player || c.Def.GreatPower) && Mark("supply/"+c.Tag,180))Report("supply",c.Tag);
     }
 }

@@ -116,6 +116,7 @@ public sealed partial class Simulation
             Deploy(rival,"militia",1,edge.To,"边境警戒队");
             sim.OpenWar(own,rival,"战术演练 · 标绘突破",false);
         }
+        InitialMagazines(own);InitialMagazines(rival);
         sim.UpdateIndustry(own);sim.UpdateIndustry(rival);
         var dispatch=sim.Report("local",own.Tag,rival.Tag,goal,"本局为独立的参谋部假想演习。"+brief.Task+" "+brief.Hint,severity:2);
         dispatch.Title="战术演练 · "+brief.Title;

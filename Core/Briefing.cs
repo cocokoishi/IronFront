@@ -136,7 +136,7 @@ public sealed partial class Desk
         return Reply.Yes($"建设产能 {Game.CivilCapacity(c):0.0} · 工程 {c.Building.Count} · 训练 {c.Recruits.Count}",new
         {
             c.Factories,c.Mills,c.Yards,construction=Game.CivilCapacity(c),schedule=Game.ConstructionSchedule(c),c.Building,c.Recruits,c.Production,
-            output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
+            output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),ammo=Simulation.Munitions(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
             resources=Simulation.Raw.Select(x=>new {id=x,stock=c.Stock(x),supply=Simulation.Extraction(c,x),source=Simulation.SourceOutput(c,x),demand=Simulation.Demand(c,x)}),
             buildings=Simulation.Buildings.Values,templates=Simulation.Divisions
         });

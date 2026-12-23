@@ -47,10 +47,10 @@ public sealed partial class Simulation
         for(int i=0;i<4;i++)
             if(mix[i]>0)tooling[i]=Math.Min(1,tooling[i]+growth);
     }
-    private static double SteelNeed(double rate,double yards,int[] mix)=>
-        rate*(.82*mix[0]+1.34*mix[1]+.93*mix[2]+1.04*mix[3])*.01+yards*.29;
-    private static double RubberNeed(double rate,int[] mix)=>
-        rate*(mix[2]+mix[3]+mix[1]*.42)*.003;
+    private static double SteelNeed(double rate,double yards,int[] mix,int shells)=>
+        rate*(1-shells*.01)*(.82*mix[0]+1.34*mix[1]+.93*mix[2]+1.04*mix[3])*.01+yards*.29+rate*shells*.0126;
+    private static double RubberNeed(double rate,int[] mix,int shells)=>
+        rate*(1-shells*.01)*(mix[2]+mix[3]+mix[1]*.42)*.003;
     private static double SteelStorage(Country c)=>1200+c.Mills*60+c.BaseSteel*35;
     private static double RubberStorage(Country c)=>600+c.Mills*20+c.BaseRubber*40;
     private static double TakeMaterial(ref double stock,double demand,double capacity)
@@ -69,7 +69,7 @@ public sealed partial class Simulation
     // and existing parts allow reduced output even when an input is scarce.
     private static Batch RunShifts(Country c,double rate,int[] mix,double[] tooling,int merchant,double steel,double rubber)
     {
-        double work=rate*.01;
+        double work=rate*.01*(1-c.Ordnance.Share*.01);
         double infantry=work*mix[0]*tooling[0]*(.51+.49*steel);
         double armor=work*mix[1]*tooling[1]*(.35+.47*steel+.18*rubber);
         double motor=work*mix[2]*tooling[2]*(.40+.22*steel+.38*rubber);
@@ -88,10 +88,13 @@ public sealed partial class Simulation
         double rate=MillRate(c);
         c.Steel+=Extraction(c,"steel");
         c.Rubber+=Extraction(c,"rubber");
-        c.SteelSupply=TakeMaterial(ref c.Steel,SteelNeed(rate,c.Yards,c.Production),SteelStorage(c));
-        c.RubberSupply=TakeMaterial(ref c.Rubber,RubberNeed(rate,c.Production),RubberStorage(c));
+        c.SteelSupply=TakeMaterial(ref c.Steel,SteelNeed(rate,c.Yards,c.Production,c.Ordnance.Share),SteelStorage(c));
+        c.RubberSupply=TakeMaterial(ref c.Rubber,RubberNeed(rate,c.Production,c.Ordnance.Share),RubberStorage(c));
         Batch batch=RunShifts(c,rate,c.Production,c.Tooling,c.MerchantShare,c.SteelSupply,c.RubberSupply);
-        c.FactoryFlow=batch.Flow;
+        var depot=c.Ordnance;
+        depot.Produced=ShellRate(c,rate,depot.Share,c.SteelSupply);
+        depot.Stock+=depot.Produced;
+        c.FactoryFlow=batch.Flow+rate*depot.Share*.01;
         c.Guns+=batch.Guns;c.Tanks+=batch.Tanks;c.Trucks+=batch.Trucks;c.Aircraft+=batch.Planes;
         c.Ships+=batch.Ships;c.Convoys+=batch.Convoys;
     }
@@ -121,7 +124,7 @@ public sealed partial class Simulation
         double steelSource=Extraction(c,"steel"),rubberSource=Extraction(c,"rubber");
         double foreignSteel=ContractBalance(c,"steel"),foreignRubber=ContractBalance(c,"rubber");
         double rate=MillRate(c);
-        double needSteel=SteelNeed(rate,c.Yards,mix),needRubber=RubberNeed(rate,mix);
+        double needSteel=SteelNeed(rate,c.Yards,mix,c.Ordnance.Share),needRubber=RubberNeed(rate,mix,c.Ordnance.Share);
         double maxSteel=SteelStorage(c),maxRubber=RubberStorage(c);
         double firstSteel=1,firstRubber=1,ships=0,convoys=0;
         int lowSteel=0,lowRubber=0;
@@ -143,7 +146,7 @@ public sealed partial class Simulation
         double[] missing=[gaps.Weapons,gaps.Tanks,gaps.Trucks,Math.Max(0,Math.Min(AirCapacity(c),c.Crews)-c.Aircraft)];
         var rows=new ProductionLine[4];
         var daily=first.Equipment();
-        for(int i=0;i<4;i++)rows[i]=new(Products[i],mix[i],c.Mills*mix[i]*.01,start[i],
+        for(int i=0;i<4;i++)rows[i]=new(Products[i],mix[i],c.Mills*mix[i]*.01*(1-c.Ordnance.Share*.01),start[i],
             current[i],daily[i],month[i],c.Stock(Products[i]),missing[i],mix[i]>0?(int)Math.Ceiling((1-start[i])/growth):0);
         return new(rows,share,first.Ships,first.Convoys,ships,convoys,
             new("steel",c.Steel,steelSource,foreignSteel,needSteel,firstSteel,steel,lowSteel),

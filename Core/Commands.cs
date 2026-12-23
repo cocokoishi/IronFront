@@ -74,6 +74,17 @@ public sealed partial class Desk
                 case "build" or "construct":return Game.Construct(Me,Key(1),Loc(2),Number(3,1,10,1));
                 case "design" or "draftdesign" or "retiretemplate" or "refit" or "designs":return DesignDesk(verb);
                 case "train" or "recruit":return Game.Enlist(Me,Key(1),Number(2,1,24,1),_args.Length>3?Loc(3):0);
+                case "ammo":
+                    var arsenal=NationAt(1,Game.Player);
+                    var ammo=Simulation.Munitions(arsenal);
+                    var teams=arsenal.Armies.OrderBy(u=>u.FireDays).ThenBy(u=>u.Id).Select(u=>
+                        new {u.Id,u.Name,u.At,u.Divisions,u.Carried,u.FireDays,u.DailyRounds,u.LastIssue,u.Afloat}).ToArray();
+                    return Reply.Yes(ammo.Summary+"\n"+string.Join("\n",teams.Take(12).Select(t=>
+                        $"#{t.Id} {t.Name}   {Map[t.At].Name}   余 {t.FireDays:0.0} 天   今日领弹 {t.LastIssue*t.Divisions:N1}")),
+                        new{summary=ammo,units=teams});
+                case "ammoquota":
+                    if(_args.Length!=2)return Reply.No("ammoquota auto 或 ammoquota 0 至 60");
+                    return Game.AmmunitionPolicy(Me,Key(1)=="auto"?null:Number(1,0,Simulation.AmmunitionLimit));
                 case "production" or "factoryplan" or "dockyards":return FactoryDesk(verb);
                 case "warehouses":
                     var proposals=Game.WarehouseOptions(Arg(1)==""?Me:NationAt(1));

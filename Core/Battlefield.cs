@@ -12,6 +12,7 @@ public sealed record EquipmentProfile(int Width,double Soft,double Hard,double G
 public sealed partial class Contingent
 {
     public GearLoss Materiel;
+    public double RequestedRounds,Loaded,Expended;
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
     public string Tag="",Name="",Type="",Role="",Officer="",Template="";
     public double Kit=1;
@@ -26,6 +27,8 @@ public sealed class BattleWing
         Kit,Command=1,Planning=1,Weather=1,Position=1,Air=1,AirPower,Encirclement=1,Coordination=1,Pressure;
     public GearLoss Materiel;
     public AirAction Aviation=new();
+    public double RequestedRounds,AvailableRounds,Expended;
+    [JsonIgnore] public double Ammo=>RequestedRounds<=0?1:Math.Min(1,AvailableRounds/RequestedRounds);
     public bool CutOff,Countered;
     public string Tactic="";
     public double TacticalFire=1,Tempo=1,Risk=1;
@@ -38,6 +41,7 @@ public sealed record EngagementDay(int Day,double Advance,double Attack,double D
     string Weather,string AttackOrder,string DefenseOrder)
 {
     public GearLoss GearA,GearB;
+    public double FireA,FireB,NeedA,NeedB;
     public AirSummary? AirA,AirB;
     [JsonIgnore] public double Share=>Attack/(Attack+Defense+.01);
 }
@@ -213,7 +217,7 @@ public sealed partial class Simulation
                     Hard=kit.Hard*(.15+.85*mechanized),Piercing=kit.Piercing*(.35+.65*mechanized)};
             if(guns<1)kit=kit with {Piercing=kit.Piercing*(.32+.68*guns)};
             int deployed=t.Committed;
-            t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
+            t.Width=deployed*kit.Width;t.Fire=t.Cover=t.Loaded=t.RequestedRounds=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
             // The quartermaster issued today's train before contact. A
             // capture on another front cannot undo that delivery. Forecasts
@@ -250,9 +254,11 @@ public sealed partial class Simulation
             if(attack && a.Stance=="rapid")position*=1.09;
             if(attack && a.Stance=="cautious")position*=.94;
             double strength=combat*leader*plan*weather*position;
-            t.Fire=strength*kit.Soft;
-            t.Cover=strength*(attack?kit.Breakthrough:kit.Guard);
-            wing.Soft+=t.Fire;wing.Hard+=strength*kit.Hard;wing.Cover+=t.Cover;
+            double rounds=Volley(e,a,t,attack,wing);
+            double directed=strength*(.19+.81*rounds);
+            t.Fire=directed*kit.Soft;
+            t.Cover=strength*(attack?kit.Breakthrough:kit.Guard)*(.81+.19*rounds);
+            wing.Soft+=t.Fire;wing.Hard+=directed*kit.Hard;wing.Cover+=t.Cover;
             wing.Supply+=t.Supply*deployed;
             wing.Hardness+=kit.Hardness*deployed;wing.Pierce+=kit.Piercing*deployed;wing.Armor+=kit.Armor*deployed;
             maxArmor=Math.Max(maxArmor,kit.Armor);maxPierce=Math.Max(maxPierce,kit.Piercing);

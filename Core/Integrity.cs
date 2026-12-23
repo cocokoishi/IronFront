@@ -103,6 +103,9 @@ public sealed partial class Simulation
                         p.To==t.First && p.From==t.Second)) &&
                     sea.Started>=0 && sea.Started<=u.Depart && u.Depart<D+1 && u.Arrive>D && sea.Stranded<=D &&
                     sea.Diverted<=D && u.Route.FirstOrDefault()==u.To,"部队海运");
+            Need(c.Ordnance is {} depot && depot.Share is >=0 and <=AmmunitionLimit &&
+                Useful(depot.Stock) && Useful(depot.Expended) && Useful(depot.Produced) && Useful(depot.Issued) &&
+                Useful(depot.Requested) && Useful(depot.Tempo) && depot.Issued<=depot.Requested+.01,"弹药库收支");
             Need(double.IsFinite(c.DraftBalance) && Useful(c.Reporting) && Useful(c.DraftBatch) &&
                 c.DraftBalance<=c.DraftBatch+.001,"征召批次");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
@@ -135,6 +138,7 @@ public sealed partial class Simulation
                     Useful(o.Merit) && o.Until>=0 && o.Cooldown>=o.Until && o.Engagements>=0).All(v=>v),"军官档案");
             Need(c.Armies.All(a=>a.Leader>=0 && a.Leader<=c.Officers.Count && a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
                 Fraction(a.Supply) && Fraction(a.Issued) && a.Request is >=.4 and <=1 && a.Stocks is >=0 and <=14 &&
+                Useful(a.Magazine) && Useful(a.LastIssue) && a.Magazine>=0 && a.LastIssue>=0 &&
                 Fraction(a.Rifles) && Fraction(a.ArmorFleet) && Fraction(a.MotorPool) &&
                 a.Replacement is "first" or "standard" or "hold" && a.PlanDay>=0 && a.PlanDay<=D && Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
                 (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
@@ -170,6 +174,9 @@ public sealed partial class Simulation
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
+            foreach(var side in new[]{b.Assault,b.Garrison})
+                Need(Useful(side.Expended) && Useful(side.RequestedRounds) && Useful(side.AvailableRounds) &&
+                    side.Expended<=side.AvailableRounds+.001 && side.AvailableRounds<=side.RequestedRounds+.001,"参战弹药");
             Need(Aviation(b.Assault.Aviation) && Aviation(b.Garrison.Aviation) &&
                 Gear(b.Assault.Materiel) && Gear(b.Garrison.Materiel),"航空支援与装备损失");
             int previous=b.Begin-1;
@@ -179,6 +186,8 @@ public sealed partial class Simulation
                     Fraction(sample.AttackerOrg) && Fraction(sample.DefenderOrg) && Fraction(sample.AttackerStock) &&
                     Fraction(sample.DefenderStock) && Useful(sample.Attack) && Useful(sample.Defense) &&
                     Useful(sample.LostA) && Useful(sample.LostB) && sample.Prisoners>=0 &&
+                    Useful(sample.FireA) && Useful(sample.FireB) && Useful(sample.NeedA) && Useful(sample.NeedB) &&
+                    sample.FireA<=sample.NeedA+.001 && sample.FireB<=sample.NeedB+.001 &&
                     Gear(sample.GearA) && Gear(sample.GearB) && Sorties(sample.AirA,sample.LostB) &&
                     Sorties(sample.AirB,sample.LostA) && sample.CommittedA>=0 && sample.CommittedB>=0 &&
                     (sample.AttackOrder=="" || FieldMethods.TryGetValue(sample.AttackOrder,out var atk) && atk.Attack) &&
@@ -199,6 +208,8 @@ public sealed partial class Simulation
                 (t.Left<0 || t.Left>=t.Joined && t.Left<=D)),"参战编组");
             foreach(var t in b.Troops)
             {
+                Need(Useful(t.Expended) && Useful(t.Loaded) && Useful(t.RequestedRounds) && t.Loaded<=t.RequestedRounds+.001,
+                    "部队耗弹");
                 Need(Gear(t.Materiel) && t.Line!=null && t.Rotation is "auto" or "priority" or "reserve" && t.Swap>=0 && t.Swap<=t.Line.Length &&
                     t.LastRelief<=D && t.Reliefs>=0,"轮换指令");
                 // Earlier saves have only corps averages. The first muster
