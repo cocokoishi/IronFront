@@ -11,7 +11,7 @@ public partial class IronFront
     private int _shownReport=-1;
     private void PracticeStart(string key)
     {
-        if(!Simulation.Exercises.ContainsKey(key)){Notify("未知演练，可用 assault / defense / advance",true);return;}
+        if(!Simulation.Exercises.ContainsKey(key)){Notify("未知演练，可用 assault / defense / advance / channel",true);return;}
         if(_resume && S.Exercise==null)_former=_desk;
         _desk=new Desk(Simulation.Practice(key,_seed),_desk.DirectoryPath);
         StartGame(S.Player,true);
@@ -33,7 +33,7 @@ public partial class IronFront
         _shownReport=mission.Finished?mission.End:-1;_collapseLesson=false;
         _paused=true;_clockSpeed=0;
         _map.Tilt=62;_map.Flat=false;_map.Yaw=0;
-        float zoom=mission.Key=="advance"?8.1f:13.1f;
+        float zoom=mission.Key switch {"advance"=>8.1f,"channel"=>6.1f,_=>13.1f};
         _map.Focus(mission.Goal,zoom,new Vector2(mission.Key=="advance"?985:835,432));
         _map.Selected=mission.Goal;_area=mission.Goal;
         if(mission.Side!=S.Player)return;
@@ -43,24 +43,26 @@ public partial class IronFront
     }
     private void School()
     {
-        Window(139,110,1322,680,"战术演练","FIELD SCHOOL");
-        LabelAt(173,191,"三场独立的假想演习，使用正常战斗规则。进入时暂停，完成或退出后可返回原战局。",18,Paper,1210);
+        Window(106,110,1388,680,"战术演练","FIELD SCHOOL");
+        LabelAt(141,191,"四场独立的假想演习，使用正常作战规则。进入时暂停，退出后可返回原战局。",18,Paper,1310);
+        string[] themes=["入门","防守","战役指挥","海运"];
+        string[] names=["协同进攻","守城增援","标绘突破","港口撤离"];
         int i=0;
         foreach(var course in Simulation.Exercises.Values)
         {
-            float x=170+i*427;
-            Casting(x,242,405,468,Iron,true);
-            Picture(course.Photo,Rect(x+8,250,389,158),new Color("e1d3b6"));
-            _pen.DrawTextureRect(_bottom,Rect(x+8,301,389,107),false,Op(White,.93f));
-            Flag(course.Player,x+24,268,49,30);
-            LabelAt(x+22,360,course.Title,24,White,369,_bold,outline:3);
-            LabelAt(x+25,422,$"0{i+1}    /    {course.Duration} 天",16,Brass,234,_bold);
-            Right(x+381,421,i==0?"入门":i==1?"防守":"战役指挥",16,Green,_bold);
-            Rule(x+24,457,357);
-            Para(x+24,475,356,course.Task,18,Paper,3,3);
-            Para(x+24,545,356,course.Hint,16,Muted,3,4);
-            Button(x+24,637,356,50,"开始"+(i==0?"协同进攻":i==1?"守城增援":"标绘突破"),()=>PracticeStart(course.Key),
-                "开启独立演练，不消耗原战局的资源",active:i==0,glyph:"play",size:18);
+            float x=139+i*334;
+            Casting(x,242,321,468,Iron,true);
+            Picture(course.Photo,Rect(x+8,250,305,155),new Color("e1d3b6"));
+            _pen.DrawTextureRect(_bottom,Rect(x+8,299,305,106),false,Op(White,.93f));
+            Flag(course.Player,x+22,265,49,30);
+            LabelAt(x+22,359,course.Title,22,White,283,_bold,outline:3);
+            LabelAt(x+21,420,$"0{i+1}    /    {course.Duration} 天",16,Brass,161,_bold);
+            Right(x+300,420,themes[i],16,Green,_bold);
+            Rule(x+20,455,281);
+            Para(x+20,466,281,course.Task,17,Paper,3,3);
+            Para(x+20,547,281,course.Hint,16,Muted,3,3);
+            Button(x+20,640,281,49,"开始"+names[i],()=>PracticeStart(course.Key),
+                "开启独立演练，不消耗原战局的资源",active:i==0,glyph:"play",size:17);
             i++;
         }
         CenterText(169,732,1261,"按空格启停时间    ·    句点推进一天    ·    K 查看战斗    ·    Esc 返回",16,Muted);
@@ -114,7 +116,23 @@ public partial class IronFront
             if(active!=null)BattleView(active.Id);
             else TogglePause();
         }
-        if(attack)
+        if(m.Key=="channel")
+        {
+            bool afloat=corps?.Afloat==true;
+            bool clear=afloat || m.Rescued==2;
+            bool escort=m.Escorted || own.SeaMission=="escort" && Game.TargetSea(own)?.Id==Oceans.Harbor[m.Goal];
+            LineAt(0,"派舰队护航",escort,!escort,()=>RunFor("navy escort "+Oceans.Waters[Oceans.Harbor[m.Goal]].Code),
+                "派舰艇前往出发港海区，降低撤离船队遇袭风险");
+            LineAt(1,afloat?"跟随撤离船队":clear?"两支部队均已靠港":"接敌后查看调集增援",clear,!clear,()=>
+            {
+                if(afloat){ShippingDesk(m.Lead,true);return;}
+                if(active==null && !m.Finished && S.Day==0){_paused=true;Jump(1);}
+                var battle=S.Battles.FirstOrDefault(e=>e.To==m.Goal && e.Involves(m.Side));
+                if(battle==null)return;
+                BattleView(battle.Id);_tab=2;
+            },"如尚未接敌，推进一天。选择「登船撤离」前核对运力和接收港。");
+        }
+        else if(attack)
         {
             LineAt(0,"北平支队进攻 · 右键通县",ordered,!ordered,()=>Choose(m.Lead,"attack"),"点击选择北平支队，再点通县");
             LineAt(1,"南苑支队 · 支援进攻",sent || m.Flanked,ordered && !sent,()=>Choose(m.Support,"support"),
@@ -137,7 +155,9 @@ public partial class IronFront
                 ()=>{if(sealedOrder!=null)ChoosePlan(Game.Inspect(sealedOrder));else Notify("先标绘进攻目标");},
                 "选择已标绘的计划后，在下方点执行，或按 Enter 键");
         }
-        LineAt(2,m.Finished?"查看演练结果":active!=null?"交战中 · 查看战斗":_paused?"空格继续 · 句点推进一天":"推演中 · 空格暂停",
+        if(m.Key=="channel" && !m.Finished && corps?.Afloat==true)
+            LineAt(2,"推进一天 · 等待靠港",false,true,()=>{_paused=true;Jump(1);},"逐日查看运输进度");
+        else LineAt(2,m.Finished?"查看演练结果":active!=null?"交战中 · 查看战斗":_paused?"空格继续 · 句点推进一天":"推演中 · 空格暂停",
             m.Passed,!_paused || ordered && sent || m.Planned || m.Reinforced,Play,"点击切换时间，接敌后点击打开战斗详情");
         Button(x+14,y+305,104,42,"目标",()=>CenterOn(m.Goal),"回到演练目标",glyph:"target",size:15);
         Button(x+126,y+305,104,42,"重试",()=>PracticeStart(b.Key),"重新开始当前练习",size:15);
@@ -152,7 +172,7 @@ public partial class IronFront
         LabelAt(494,361,m.Brief.Title,27,White,606,_bold,outline:3);
         Section(474,444,652,m.Passed?"已达成作战目标":"未能完成任务",m.End+" DAYS");
         LabelAt(475,489,$"本方损失 {m.Losses:N0} 人     敌方损失 {Game.C(m.Enemy).Losses:N0} 人",18,Paper,631);
-        string extra=m.Key switch {"assault"=>"多方向支援","defense"=>"调动增援","advance"=>"按计划推进",_=>""};
+        string extra=m.Key switch {"assault"=>"多方向支援","defense"=>"调动增援","advance"=>"按计划推进","channel"=>"派舰队护航并撤回两支部队",_=>""};
         LabelAt(475,532,"协同目标    "+extra+"   "+(m.Bonus?"已完成":"未完成"),17,m.Bonus?Green:Muted,634);
         Para(475,573,641,m.Brief.Hint,17,Paper,2,4);
         Button(474,657,204,50,"再试一次",()=>PracticeStart(m.Key),glyph:"play",active:!m.Passed);

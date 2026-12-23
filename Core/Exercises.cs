@@ -10,11 +10,12 @@ public sealed class FieldExercise
     public string Key="",Side="",Enemy="",Result="";
     public int Goal,Until,End=-1,Lead,Support,Reserve;
     public double Losses;
-    public bool Flanked,Reinforced,Planned;
+    public int Rescued;
+    public bool Flanked,Reinforced,Planned,Escorted;
     [JsonIgnore] public ExerciseBrief Brief=>Simulation.Exercises[Key];
     [JsonIgnore] public bool Passed=>Result=="success";
     [JsonIgnore] public bool Finished=>End>=0;
-    [JsonIgnore] public bool Bonus=>Key switch {"assault"=>Flanked,"defense"=>Reinforced,_=>Planned};
+    [JsonIgnore] public bool Bonus=>Key switch {"assault"=>Flanked,"defense"=>Reinforced,"channel"=>Rescued==2 && Escorted,_=>Planned};
 }
 
 public sealed partial class Simulation
@@ -28,7 +29,9 @@ public sealed partial class Simulation
         new ExerciseBrief("defense","北平 · 守城增援","守住北平，及时从侧后方调来预备队。","CHI","EHB",
             "北平",21,8,"查看守军组织度和进度，利用固守指令拖延进攻。先派预备队，再考虑反击。"),
         new ExerciseBrief("advance","波兹南 · 标绘突破","集中装甲与步兵，突破前沿，控制波兹南。","GER","POL",
-            "波兹南",36,2,"将多支部队编入计划，积蓄准备度。按 Enter 执行或暂停，观察前线的实际推进。")
+            "波兹南",36,2,"将多支部队编入计划，积蓄准备度。按 Enter 执行或暂停，观察前线的实际推进。"),
+        new ExerciseBrief("channel","敦刻尔克 · 撤离","五天内让两支守军在英国本土靠泊。为船队派出护航可获得额外评价。","ENG","GER",
+            "敦刻尔克",5,4,"先派舰队护航。推进一天，在「调集增援」中下令登船，跟随船队靠港。")
     }.ToDictionary(d=>d.Key);
 
     public static Simulation Practice(string code,int seed=1936)
@@ -81,6 +84,26 @@ public sealed partial class Simulation
             sim.OpenWar(rival,own,"战术演练 · 守城增援",false);
             sim.Direct(rival,east.Id,"attack",goal);sim.Direct(rival,north.Id,"attack",goal);
         }
+        else if(code=="channel")
+        {
+            int home=Find("多佛");
+            sim.Transfer(goal,own.Tag);
+            var cordon=Map[goal].Adjacent.ToArray();
+            foreach(int id in cordon)sim.Transfer(id,rival.Tag);
+            foreach(var side in sim.Active)sim.ReturnForces(side);
+            sim.R(goal).Port=sim.R(home).Port=4;
+            own.Convoys=18;own.Fuel=3200;own.SeaMission="reserve";own.SeaAccess=1;
+            own.Ships=78;rival.Ships=18;
+            drill.Lead=Deploy(own,"infantry",3,goal,"港区守备队",.31).Id;
+            drill.Support=Deploy(own,"motor",2,goal,"运输支队",.14).Id;
+            drill.Reserve=Deploy(own,"infantry",1,home,"多佛接应队",.29).Id;
+            var armor=Deploy(rival,"armor",3,cordon[0],"装甲先遣队");
+            var foot=Deploy(rival,"infantry",5,cordon[^1],"沿岸突击群");
+            sim.OpenWar(rival,own,"战术演练 · 港口撤离",false);
+            sim.SetNavalTask(rival,"raid",0,Oceans.Harbor[goal]);
+            sim.Direct(rival,armor.Id,"attack",goal);
+            sim.Direct(rival,foot.Id,"support",goal);
+        }
         else
         {
             var edge=sim.Border(own,rival).Where(l=>sim.Connected(l.From,own.Capital)).MinBy(l=>Distance(l.To,goal));
@@ -112,8 +135,21 @@ public sealed partial class Simulation
             b.Directions>=2 && b.Troops.Any(t=>t.Role=="support" && t.Committed>0));
         bool held=Controller(drill.Goal)==side;
         bool defend=drill.Key=="defense";
-        if(D<drill.Until && side.Active && held==defend)return;
-        drill.Result=held && side.Active?"success":"failure";drill.End=D;
+        if(drill.Key=="channel")
+        {
+            drill.Escorted|=side.SeaMission=="escort" && TargetSea(side)?.Id==Oceans.Harbor[drill.Goal] &&
+                side.Armies.Any(u=>u.Convoy is {Evacuating:true} && side.FleetShare[u.Convoy.Zone]>0);
+            drill.Rescued=side.Armies.Count(u=>(u.Id==drill.Lead || u.Id==drill.Support) && !u.Afloat &&
+                Map[u.At].Tag==side.Tag && Connected(side.Capital,u.At) && Controller(u.At)==side);
+            if(drill.Rescued<2 && D<drill.Until && side.Active)return;
+            drill.Result=drill.Rescued==2 && side.Active?"success":"failure";
+        }
+        else
+        {
+            if(D<drill.Until && side.Active && held==defend)return;
+            drill.Result=held && side.Active?"success":"failure";
+        }
+        drill.End=D;
         var notice=Report("local",side.Tag,drill.Enemy,drill.Goal,
             $"演练用时 {D} 天，损失 {drill.Losses:N0} 人。"+(drill.Bonus?"完成了协同任务。":"尚有协同任务未完成。"),severity:2);
         notice.Title=(drill.Passed?"目标达成 · ":"演练结束 · ")+drill.Brief.Title;
@@ -130,7 +166,7 @@ public sealed partial class Desk
                 $"{k.Key}   {k.Title}   {k.Duration} 天   {k.Task}")),Simulation.Exercises.Values);
         if(request!="status")
         {
-            if(!Simulation.Exercises.ContainsKey(request))return Reply.No("可选 assault / defense / advance");
+            if(!Simulation.Exercises.ContainsKey(request))return Reply.No("可选 assault / defense / advance / channel");
             Game=Simulation.Practice(request,Number(2,int.MinValue,int.MaxValue,1936));
         }
         if(S.Exercise is not {} current)return Reply.No("这不是战术演练局");

@@ -287,13 +287,28 @@ public partial class IronFront
             u.To==0 && u.Org>.14 && u.Strength>.08 && Game.Encounter(u.Id)==null &&
             (!attack || Map[b.To].Adjacent.Contains(u.At)) && Distance(u.At,b.To)<(attack?700:410))
             .OrderBy(u=>Distance(u.At,b.To)).ThenByDescending(u=>u.Org).ToArray();
-        int start=LimitPage(eligible.Length,3);
+        bool evacuation=!attack && Map[b.To].Port;
+        int slots=evacuation?2:3;
+        int start=LimitPage(eligible.Length,slots);
+        if(evacuation)
+        {
+            var lift=Game.SeaExit(c,b.To);
+            Bevel(31,686,503,56,Inset,Line);
+            LabelAt(41,690,lift.Available?"海撤至"+AtName(lift.To):"海运撤离",16,Paper,318,_bold);
+            Small(41,715,lift.Available?$"{lift.Ships} 艘   燃料 {lift.Fuel:0}   约 {lift.Days} 天   风险 {lift.Danger:P0}":lift.Issue,
+                lift.Available?Bone:Red,337);
+            Button(382,692,143,44,"登船撤离",!lift.Available?null:()=>
+            {
+                int id=c.Armies.FirstOrDefault(u=>u.At==b.To && !u.Afloat)?.Id??0;
+                if(Send($"breakoff {b.To} {lift.To}").Ok)ShippingDesk(id,true);
+            },lift.Summary,active:lift.Available,glyph:"navy",size:15);
+        }
         if(eligible.Length==0)
         {
             Para(39,594,489,attack?"没有待命的相邻部队。先调一支部队到战场旁，再从这里命令它提供支援。":
                 "战场周围四百公里内没有待命部队。可在地图上选择远方部队，右键前往战场。",16,Muted,4,5);return;
         }
-        for(int j=0;j<3 && start+j<eligible.Length;j++)
+        for(int j=0;j<slots && start+j<eligible.Length;j++)
         {
             var unit=eligible[start+j];float y=572+j*57;
             Bevel(31,y,503,53,Inset,Black);
@@ -310,7 +325,7 @@ public partial class IronFront
             Button(418,y+8,106,37,attack?"跟进":"定位",()=>{if(attack)Dispatch("attack");else CenterOn(unit.At);},
                 attack?"协同进攻，攻克时一起推进":"定位该部队",size:16);
         }
-        if(eligible.Length>3)Pager(31,748,503,_page,eligible.Length,3,v=>_page=v);
+        if(eligible.Length>slots)Pager(31,748,503,_page,eligible.Length,slots,v=>_page=v);
     }
 
     private void ContactHistory(float y,int per)
@@ -354,7 +369,7 @@ public partial class IronFront
         Button(196,819,161,45,"地块详情",()=>{_area=b.To;Panel("area");},glyph:"target",size:16);
         if(own && b.Active)
             Button(364,819,170,45,attack?"停止进攻":"撤出守军",()=>RunFor("breakoff "+b.To),
-                attack?"所有参战部队停止进攻，休整两天":"从此地撤出本国部队，退至安全邻格",active:true,accent:Rust.Darkened(.28f),size:16);
+                attack?"所有参战部队停止进攻，休整两天":"优先退至友军邻格。没有陆路时尝试从可用港口登船，调集增援页可查海撤运力。",active:true,accent:Rust.Darkened(.28f),size:16);
         else Button(364,819,170,45,"下一场",()=>CycleContact(1),glyph:"next",size:16);
     }
 }

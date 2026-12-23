@@ -167,6 +167,9 @@ public sealed partial class Desk
             case "odds":
                 var estimate=Game.Estimate(Me,ListOfUnits(1),Loc(2),out var estimateData);
                 return estimate.Ok?Reply.Yes(estimate.Message+"\n"+BattleText(estimateData!),estimateData):estimate;
+            case "portexit":
+                var lift=Game.SeaExit(Me,Loc(1),Arg(2)==""?0:Loc(2));
+                return Reply.Yes(lift.Summary,lift);
             case "breakoff":return Game.BreakOff(Me,Loc(1),Arg(2)==""?0:Loc(2));
             case "combatlog":
                 string side=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;

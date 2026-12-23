@@ -583,6 +583,20 @@ public partial class IronFront
         Step("resolve lesson",()=>{Jump(18);Check(S.Exercise is {Passed:true,Bonus:true});});
         Step("finish lesson",()=>{Check(_modal=="score");Tap("退出演练");});
         Step("return from training",()=>{Check(_screen==Screen.Campaign && _modal=="" && S==world);Game.Validate();});
+        Step("start a port exercise",()=>PracticeStart("channel"));
+        Step("escort the evacuation",()=>Tap("派舰队护航"));
+        Step("see the port fight",()=>Tap("接敌后查看调集增援"));
+        Step("execute withdrawal",()=>
+        {
+            Check(S.Day==1 && _panel=="battle" && _tab==2 && Side.SeaMission=="escort");
+            Tap("登船撤离");
+        });
+        Step("follow the withdrawing vessels",()=>
+        {
+            Check(PassageOpen && _trip is {Evacuating:true} && Side.Armies.Count(u=>u.Afloat)==2);
+            Jump(5);
+        });
+        Step("verify the crossing",()=>{Check(S.Exercise is {Passed:true,Bonus:true} && _modal=="score");Tap("退出演练");});
         Step("coalition setup",()=>
         {
             Check(Send("new 1936 CHI",false).Ok && Send("declarewar JAP CHI",false).Ok);

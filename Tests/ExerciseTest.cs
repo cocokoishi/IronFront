@@ -45,6 +45,7 @@ internal static class ExerciseTest
         string[] commands=d.Key switch {
             "assault"=>[$"attack {d.Lead} {d.Goal}",$"support {d.Support} {d.Goal}"],
             "defense"=>[$"move {d.Support} {d.Goal}",$"move {d.Reserve} {d.Goal}",$"ability {desk.Game.C(d.Side).Armies.Single(u=>u.Id==d.Lead).Leader} stand"],
+            "channel"=>["navy escort 敦刻尔克","step 1",$"breakoff {d.Goal} 多佛"],
             _=>[$"thrust {d.Lead},{d.Support},{d.Reserve} {d.Goal}","operation 1 run"]
         };
         foreach(var line in commands)

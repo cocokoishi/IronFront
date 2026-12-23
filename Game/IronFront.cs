@@ -195,6 +195,8 @@ public partial class IronFront : Control
         _map.Focus(target==0?Side.Capital:target,z,new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
+        if(S.Exercise!=null)PracticeMap(S.Exercise);
+        else _former=null;
         if(initial && Has("foreign") && S.Countries.ContainsKey(Opt("foreign")))_foreign=Opt("foreign");
         if(initial && Has("panel"))
         {
@@ -237,8 +239,6 @@ public partial class IronFront : Control
         if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab",_tab.ToString()));}
         _resume=true;
-        if(S.Exercise!=null)PracticeMap(S.Exercise);
-        else _former=null;
         if(initial && Has("lineup") && CurrentContact is {} contact)InspectLine(contact);
         if(initial && Has("ground-support") && CurrentContact!=null)
             OpenSupport(Math.Clamp(int.Parse(Opt("ground-support","0")),0,2));
