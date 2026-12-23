@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 268 条共享命令和 193 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 269 条共享命令和 194 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -269,6 +269,7 @@
 | `odds 军号列表 地块` | 按当前地形和实际兵力试算局部战斗，显示火力份额和投入宽度 | `odds 1 但泽` | `estimate` |
 | `portexit 港口 [接收港]` | 估算守军海撤所需船数、燃料、天数和风险 | `portexit 纽约 波士顿` | `sealift` |
 | `breakoff 交战地块 [退往地块]` | 撤回进攻，守军可退往相邻地块或指定海路接收港 | `breakoff 但泽` | `retreat` |
+| `retreats [TAG]` | 查看陆路撤退选择、行军、整编、追击和被俘记录 | `retreats GER` | `withdrawals` |
 | `combatlog [TAG或all] [数量]` | 查看已结束战斗、交战部队与战损 | `combatlog GER 10` | `afteraction` |
 | `combatstats 兵种 [TAG]` | 显示每个师的火力、装甲、正面宽度和防御能力 | `combatstats armor GER` | `divisionstats` |
 | `intel 目标TAG [本国TAG]` | 按接触、贸易、协定和近期航报评估可见部队及兵力范围 | `intel POL GER` | `dossier` |

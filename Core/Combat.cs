@@ -72,7 +72,7 @@ public sealed partial class Simulation
         double pace=Pace(a,lead,to)*(.52+.48*e.Assault.Supply)*WeatherFactor(a,to);
         if(w.Type=="civil")pace*=.51;
         if(e.Landing)pace*=.70;
-        double change=!defended?pace/Math.Sqrt(e.Terrain):
+        double change=!defended?pace*(1-e.RearDelay)/Math.Sqrt(e.Terrain):
             Limit((ratio-.83)*.44,-.35,1.10)*pace/Math.Sqrt(e.Terrain);
         if(change>0)change*=e.Assault.Tempo*e.Garrison.Tempo;
         else if(e.Garrison.Tactic=="elastic" && defended)change*=.68;
@@ -80,7 +80,7 @@ public sealed partial class Simulation
         e.AdvanceKm=Limit(e.AdvanceKm+change,0,span);
         e.Progress=Limit(e.AdvanceKm/span);
         e.LastChange=e.Progress-previous;
-        int minimum=defended?3:2;
+        int minimum=defended || e.RearDelay>.20?3:2;
         if(days<minimum && e.Progress>=.999)e.Progress=.96;
         if(e.Progress>=.999 && days>=minimum && lead.Strength>.02 && lead.Org>.07)
         {
@@ -98,7 +98,7 @@ public sealed partial class Simulation
             return;
         }
         if(defended)CoverRetreat(e,b);
-        FieldCommand(e,true);FieldCommand(e,false);
+        if(e.Troops.Any(t=>t.Role=="defend" && t.Left<0)){FieldCommand(e,true);FieldCommand(e,false);}
     }
 
     private void Repel(War w,Engagement e,Country a,Country b,string reason)

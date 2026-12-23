@@ -25,7 +25,7 @@ public sealed partial class Simulation
             r.Start>=0 && r.Start<=D && r.Arrival>r.Start && r.Arrival<=D+95 && r.Gather is >=1 and <=6 &&
             r.Pursuer>=0 && r.Pursuer<S.NextArmy && r.Caught>=0 && r.Caught<=D &&
             (r.Caught==0 || r.Pursuer>0 && r.Caught>r.Start && r.Caught<=r.Arrival) &&
-            r.Outcome is "marching" or "arrived" or "cutoff" or "returned" &&
+            r.Outcome is "marching" or "arrived" or "cutoff" or "returned" or "disbanded" &&
             r.Prisoners>=0 && (r.Prisoners==0 || r.Outcome=="cutoff") &&
             Useful(r.Losses) && Fraction(r.Cover) && Gear(r.Materiel);
         static bool Sorties(AirSummary? a,double casualties)=>a==null ||
@@ -196,7 +196,7 @@ public sealed partial class Simulation
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
-            Need(b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&
+            Need(b.Rearguard>=0 && b.RearDelay is >=0 and <=.55 && b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&
                 r.Tag!=b.Attacker) && b.Retreats.DistinctBy(r=>(r.Unit,r.Start)).Count()==b.Retreats.Count,"撤退战报");
             foreach(var side in new[]{b.Assault,b.Garrison})
                 Need(Useful(side.Expended) && Useful(side.RequestedRounds) && Useful(side.AvailableRounds) &&

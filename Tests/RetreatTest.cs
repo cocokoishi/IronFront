@@ -34,12 +34,18 @@ internal static class RetreatTest
             "The retreat estimate counts the real road, recovery time and local troops without changing the battle");
         int departure=world.D;
         var desk=new Desk(world);
+        check(desk.Run("retreats GER").Data is RetreatBrief brief && brief.Choices is [var choice] &&
+            choice.Recommended && choice.Command==$"breakoff {tip} {neck}" && choice.Route==route &&
+            !desk.Run("retreats POL").Ok && desk.Run("help retreats").Ok && world.Serialize()==start,
+            "The desk offers an executable exit with the same estimate as the map and respects the fog of war");
         check(!world.BreakOff(c,tip,enemy).Ok && desk.Run($"breakoff {tip} {neck}").Ok &&
             guard.At==tip && guard.To==neck && guard.Depart==departure && guard.Arrive==departure+route!.Days &&
             guard.RegroupUntil==guard.Arrive+route.Gather && guard.Retreat is {Forced:false} &&
             !e.TakingPart(guard.Id) && !world.BreakOff(c,tip).Ok,
             "An organized withdrawal leaves the line once and takes the forecast time on the chosen road");
         string marching=world.Serialize();
+        check(desk.Run("retreats").Data is RetreatBrief {Choices:[],Columns:[{Phase:"marching"}]},
+            "The command client follows the active column without offering another withdrawal");
         check(!world.Direct(c,guard.Id,"hold").Ok && !world.Direct(c,guard.Id,"attack",enemy).Ok &&
             !world.CommandMany(c,[guard.Id],"move",guard.At).Ok && !world.MarkPlan(c,[guard.Id],"line",neck,rear).Ok &&
             !world.Waypoint(c,[guard.Id],rear).Ok && !world.Split(c,guard.Id).Ok && !world.MoveNow(c,guard,rear).Ok &&
@@ -47,7 +53,7 @@ internal static class RetreatTest
             "Individual, group, plan, fallback and scenario orders cannot clear a live withdrawal");
         double food=guard.Stocks;
         world.Advance(1);
-        check(guard.At==tip && guard.Retreat!=null && guard.Stocks<food && guard.Issued==0 &&
+        check(guard.At==tip && guard.Retreat!=null && guard.Stocks<food && guard.Issued==0 && guard.LastIssue==0 &&
             e.Garrison.Divisions==0 && e.Withdrawal==guard.Divisions && e.Retreats.Count==1,
             "A marching column lives off carried stock, never draws at the old tile or joins its defense twice");
         var travel=Simulation.Deserialize(world.Serialize());
@@ -59,6 +65,11 @@ internal static class RetreatTest
         world.Spawn(foe,"infantry",flank,2);
         check(world.Estimate(foe,[foe.Armies.Last().Id],neck,out var after).Ok && after!.Garrison.Divisions==0,
             "A force still reassembling cannot defend another position on the following day");
+        world.Advance(1);
+        check(world.Estimate(foe,[foe.Armies.Last().Id],neck,out var screen).Ok &&
+            screen is {Rearguard:>0,RearDelay:>0 and <=.55,Garrison.Divisions:0} &&
+            !world.Direct(c,guard.Id,"attack",flank).Ok,
+            "A rested rear guard can delay an advance after one night but cannot furnish a second full firing line");
         world.Advance(guard.RegroupUntil-world.D);
         check(!guard.Regrouping(world.D) && world.Direct(c,guard.Id,"move",rear).Ok,
             "A reassembled column accepts fresh orders on the advertised date");
@@ -90,6 +101,19 @@ internal static class RetreatTest
         cautious.Advance(1);
         check(cautious.Player!.Armies.Single().Retreat is {Pursuer:0,Caught:0,Losses:0},
             "A cautious order can recall the pursuing detachment before contact");
+        var mobile=cautious.C(foe.Tag);
+        cautious.Spawn(mobile,"infantry",flank,2);
+        cautious.Direct(mobile,mobile.Armies.Last().Id,"attack",neck);
+        cautious.Advance(1);
+        var log=cautious.S.BattleReports;
+        var pending=log.Single(b=>b.Id==pulse.Id);
+        log.Clear();log.Add(pending);
+        for(int i=1;i<144;i++)log.Add(new Engagement{Id=cautious.S.NextBattle++,From=enemy,To=tip,
+            War=pending.War,Attacker=foe.Tag,Defender=c.Tag,Begin=1,Last=1,Finish=1,Outcome="cancel"});
+        int expired=log[1].Id;
+        cautious.Switch("");
+        check(cautious.BreakOff(mobile,neck).Ok && log.Count==144 && log.Contains(pending) &&
+            log.All(b=>b.Id!=expired),"A full rolling archive keeps live withdrawals before older completed engagements");
         var trapped=replay.Player!;
         var closing=replay.C(foe.Tag);
         var column=trapped.Armies.Single();
@@ -102,6 +126,8 @@ internal static class RetreatTest
         check(trapped.Armies.Count==0 && cutoff.Outcome=="cutoff" &&
             cutoff.Prisoners==(int)Math.Round(before-cutoff.Losses) && Math.Abs(trapped.Losses-initial-surrendered)<.01,
             "With both ends lost and no exposed flank, survivors surrender once and appear in the original report");
+        check(new Desk(replay).Run("withdrawals").Data is RetreatBrief {Columns:[],Recent:[{Withdrawal.Outcome:"cutoff"}]},
+            "The read-only desk retains the cutoff after the last soldier has left the roster");
         var spare=Simulation.Deserialize(pursuit);
         var friends=spare.Player!;
         var diverted=friends.Armies.Single();

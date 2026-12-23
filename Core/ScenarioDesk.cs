@@ -111,7 +111,7 @@ public sealed partial class Simulation
             return Result.No("部队正在移动或交战，暂时无法解散");
         foreach(var a in units)
         {
-            ReleaseShipping(c,a);
+            CloseColumn(a);ReleaseShipping(c,a);
             c.Mobilized=Math.Max(0,c.Mobilized-a.Men);
             if(!recover)continue;
             var spec=a.Needs;

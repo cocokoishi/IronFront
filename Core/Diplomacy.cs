@@ -192,7 +192,7 @@ public sealed partial class Simulation
                 if(side==loser || side==victor || !side.Hostile(victor.Tag))continue;
                 foreach(var u in side.Armies)
                 {
-                    if(u.Afloat || u.Withdrawing(D) || u.Strength<=.00001 || _holder[u.At]!=loser)continue;
+                    if(u.Afloat || u.Retreat!=null || u.Strength<=.00001 || _holder[u.At]!=loser)continue;
                     double strength=FieldWeight(side,u);
                     if(!guards.TryGetValue(u.At,out var incumbent) || strength>incumbent.force)
                         guards[u.At]=(side,strength);
@@ -238,7 +238,7 @@ public sealed partial class Simulation
         if(political || civil)
         {
             victor.Reserves+=loser.Reserves*.42;
-            foreach(var unit in loser.Armies.Take(Math.Max(1,loser.Armies.Count/2)))
+            foreach(var unit in loser.Armies.Where(u=>u.Retreat==null).Take(Math.Max(1,loser.Armies.Count/2)))
             {
                 ResetOrder(unit);unit.Org=.4;
                 unit.Name=loser.Name+" · "+unit.Name;
@@ -248,6 +248,7 @@ public sealed partial class Simulation
         }
         loser.WartimeSeat=0;loser.Column=null;
         loser.Wings.Clear();
+        foreach(var unit in loser.Armies)CloseColumn(unit);
         loser.Armies.Clear();loser.Recruits.Clear();loser.Building.Clear();
         loser.Exists=surrender && !civil;
         loser.Defeated=true; loser.DefeatedDay=D;loser.Occupied=surrender;loser.VictoryLoss=1;

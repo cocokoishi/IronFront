@@ -22,6 +22,8 @@ public sealed class LandRetreat : WithdrawalLog
 public sealed partial class Engagement
 {
     public List<WithdrawalLog> Retreats=[];
+    public int Rearguard;
+    public double RearDelay;
 }
 
 public sealed partial class Army
@@ -66,7 +68,8 @@ public sealed partial class Simulation
     {
         double screen=ExitScreen(side,C(e.Attacker),to);
         double cover=Limit((forced?.04:.17)+.13*u.Dig+.12*u.Org+.09*u.Experience+
-            .41*screen+(e.Garrison.Tactic=="elastic"?.10:0)+.12*(Map[to].Difficulty-1)-
+            .41*screen+(e.Garrison.Tactic switch {"elastic"=>.10,"screen" when e.Directions>1=>.08,_=>0})+
+            .12*(Map[to].Difficulty-1)-
             .05*Math.Max(0,e.Directions-1)-(Pinned(to)?.13:0),0,.92);
         bool rallied=Commander(side,u)?.Using("rally",D)==true;
         int gather=Math.Clamp((forced?4:2)+(u.Org<.22?1:0)+(u.Supply<.42?1:0)-
@@ -141,6 +144,13 @@ public sealed partial class Simulation
         if(i>=0)e.Retreats[i]=r;
     }
 
+    private void CloseColumn(Army u)
+    {
+        if(u.Retreat is not {} r)return;
+        r.Outcome="disbanded";
+        UpdateWithdrawal(r);
+    }
+
     private void ConsumeRetreatRations(Country side,Army u)
     {
         u.Issued=0;
@@ -176,7 +186,7 @@ public sealed partial class Simulation
         double gap=r.Road*(day-r.Start)/(r.Arrival-r.Start)-tail;
         if(reach<=gap)return 0;
         double penetration=Limit((reach-gap)/Math.Max(10,reach));
-        double force=Limit(point.Men/Math.Max(1,fleeing.Men),.25,1.5);
+        double force=Limit(point.Men/Math.Max(1,fleeing.Men),.08,1.5);
         return (.26+.74*penetration)*(1-r.Cover)*force*(r.Forced?1:.46);
     }
 
@@ -219,6 +229,9 @@ public sealed partial class Simulation
         {
             point!.LastCombat=point.LastPursuit=D;
             point.Org=Limit(point.Org-.022);point.Prepared=Limit(point.Prepared-.03);
+            double fuel=point.Divisions*(point.Needs.Tanks*point.ArmorFleet*.0031+
+                point.Needs.Trucks*point.MotorPool*.00085);
+            enemy.Fuel=Math.Max(0,enemy.Fuel-fuel);
             point.RestUntil=Math.Max(point.RestUntil,D+1);
             r.Caught=D;
             u.Org=Limit(u.Org-.115*pressure,.04,1);
@@ -290,7 +303,7 @@ public sealed partial class Simulation
             // Passage ended peacefully. Use the ordinary repatriation
             // procedure, never book prisoners to a closed war.
             r.Outcome="returned";
-            ResetOrder(u);ReturnForces(side);
+            ResetOrder(u);ReturnForce(side,u);
             if(!AI(side))u.Order="hold";
             return;
         }

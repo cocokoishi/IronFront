@@ -230,17 +230,18 @@ public sealed partial class Simulation
 
     private void ReturnForces(Country c)
     {
-        foreach(var army in c.Armies)
-        {
-            if(army.Afloat || army.Retreat!=null || Friendly(c,army.At))continue;
-            int next=Lands(c.Tag).MinByOrDefault(i=>Distance(army.At,i));
-            ResetOrder(army);
-            if(next<=0)continue;
-            // Repatriation follows a truce or the withdrawal of military
-            // access. Units remain unavailable while travelling back.
-            int days=(int)Math.Ceiling(Distance(army.At,next)/65);
-            Rebase(c,army,next,"return");army.RestUntil=Math.Max(army.RestUntil,D+days);
-        }
+        foreach(var army in c.Armies)ReturnForce(c,army);
+    }
+    private void ReturnForce(Country c,Army army)
+    {
+        if(army.Afloat || army.Retreat!=null || Friendly(c,army.At))return;
+        int next=Lands(c.Tag).MinByOrDefault(i=>Distance(army.At,i));
+        ResetOrder(army);
+        if(next<=0)return;
+        // Repatriation follows a truce or the withdrawal of military
+        // access. Units remain unavailable while travelling back.
+        int days=(int)Math.Ceiling(Distance(army.At,next)/65);
+        Rebase(c,army,next,"return");army.RestUntil=Math.Max(army.RestUntil,D+days);
     }
     public int LegDays(Country c,Army unit,int from,int next)
     {

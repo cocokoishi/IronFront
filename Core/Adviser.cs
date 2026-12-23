@@ -171,6 +171,7 @@ public sealed partial class Desk
             case "portexit":
                 var lift=Game.SeaExit(Me,Loc(1),Arg(2)==""?0:Loc(2));
                 return Reply.Yes(lift.Summary,lift);
+            case "retreats":return RetreatDesk();
             case "breakoff":return Game.BreakOff(Me,Loc(1),Arg(2)==""?0:Loc(2));
             case "combatlog":
                 string side=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;

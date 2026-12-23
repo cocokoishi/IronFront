@@ -321,13 +321,13 @@ public sealed partial class Simulation
                 (p.Longitude< -4 && p.Latitude>40) || p.Latitude<35.5)
                 Transfer(i,rebel.Tag,true);
         }
-        foreach(var a in c.Armies.Take(Math.Max(1,c.Armies.Count/2)).ToArray())
+        foreach(var a in c.Armies.Where(u=>!u.Withdrawing(D)).Take(Math.Max(1,c.Armies.Count/2)).ToArray())
         {
             c.Armies.Remove(a);
             a.At=rebel.Capital;
             ResetOrder(a);PlaceUnderCommand(rebel,a);rebel.Armies.Add(a);
         }
-        foreach(var a in c.Armies)if(R(a.At).Control!=c.Tag)a.At=c.Capital;
+        foreach(var a in c.Armies)if(!a.Withdrawing(D) && R(a.At).Control!=c.Tag)a.At=c.Capital;
         UpdateIndustry(c);UpdateIndustry(rebel);
         Report("civil","SPA","SPR",rebel.Capital);
         OpenWar(rebel,c,"西班牙内战",false,true);

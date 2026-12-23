@@ -163,6 +163,7 @@ public sealed partial class Simulation
                 _axes.Add(u.At);
             }
         }
+        double screen=0;e.Rearguard=0;
         AddGarrison(b);
         foreach(var tag in a.Rivals)
         {
@@ -172,10 +173,18 @@ public sealed partial class Simulation
         void AddGarrison(Country c)
         {
             foreach(var u in c.Armies)
-                if(!u.Afloat && u.At==e.To && u.Strength>.015 && u.Org>.06 && u.LastRetreat<D &&
-                    !u.Withdrawing(D) && u.LastPursuit<D)
-                    defensive.Add(new(c,u,"defend"));
+            {
+                if(u.At!=e.To || u.Afloat || u.Retreat!=null || u.Strength<=.015 || u.Org<=.06 ||
+                    u.LastRetreat>=D || u.LastPursuit>=D)continue;
+                if(!u.Regrouping(D)){defensive.Add(new(c,u,"defend"));continue;}
+                // Reassembled stragglers can block a road after a night on
+                // site. They cannot join the firing line until fully ready.
+                if(u.LastMoved>=D || u.Org<.17 || u.Strength<.24 || u.Supply<.21 || u.Usable<.35)continue;
+                e.Rearguard+=u.Divisions;
+                screen+=u.Divisions*u.Strength*u.Usable*u.Org*(.5+.5*u.Supply);
+            }
         }
+        e.RearDelay=defensive.Count>0?0:Math.Min(.55,screen/(screen+1+leader.Divisions*leader.Strength*.5));
         e.Directions=_axes.Count;
         int basic=BaseWidth(e.To);
         e.Width=e.Landing?Math.Min(54,basic):basic+Math.Min(3,e.Directions-1)*basic/3;

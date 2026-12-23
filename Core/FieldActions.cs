@@ -12,8 +12,19 @@ public sealed partial class Simulation
         S.BattleReports.Add(e);
         if(S.BattleReports.Count>144)
         {
-            int remove=S.Player==""?-1:S.BattleReports.FindIndex(b=>!b.Involves(S.Player));
-            S.BattleReports.RemoveAt(remove<0?0:remove);
+            // Keep the report while a column is still on the road. Within
+            // each group retain the player's reports and expire oldest first.
+            int remove=0,lowest=4;
+            for(int i=0;i<S.BattleReports.Count;i++)
+            {
+                var entry=S.BattleReports[i];
+                bool player=S.Player!="" && (entry.Involves(S.Player) || entry.Retreats.Exists(r=>r.Tag==S.Player));
+                int rank=(entry.Retreats.Exists(r=>r.Outcome=="marching")?2:0)+(player?1:0);
+                if(rank>=lowest)continue;
+                lowest=rank;remove=i;
+                if(rank==0)break;
+            }
+            S.BattleReports.RemoveAt(remove);
         }
     }
 
@@ -218,7 +229,8 @@ public sealed partial class Simulation
         if(e==null)return Result.No("指定地块没有本国参与的战斗");
         if(e.Attacker==c.Tag)
         {
-            foreach(var u in c.Armies.Where(a=>e.Attacking(a.Id) || a.Order is "attack" or "support" && a.Objective==tile))
+            foreach(var u in c.Armies.Where(a=>!a.Withdrawing(D) &&
+                (e.Attacking(a.Id) || a.Order is "attack" or "support" && a.Objective==tile)))
             {
                 ResetOrder(u);u.Order="hold";u.RestUntil=D+2;
             }
