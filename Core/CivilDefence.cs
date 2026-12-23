@@ -29,6 +29,9 @@ public sealed partial class Simulation
     {
         var host=Controller(tile);
         if(host==c)return IsCore(c.Tag,tile);
+        if(c.Tag=="CHI" && host.Tag=="SIC" && c.Hostile("JAP") &&
+            (c!=Player || Note("sichuan")!=null))
+            return tile==YangtzeOffices.Chongqing && Signed("sichuan") && MayReceiveCabinet(c,host);
         return host.Active && AI(host) && Allies(c,host) && !c.Hostile(host.Tag) &&
             host.Rivals.Any(c.Hostile) && host.Capital!=tile &&
             host.Opinion(c.Tag)>=45 && host.VictoryLoss<.25 && host.Stability>=22 &&
@@ -135,7 +138,7 @@ public sealed partial class Simulation
         }
         if(c.WartimeSeat>0)
         {
-            if(!Allies(c,Controller(c.WartimeSeat)) || !Controller(c.WartimeSeat).Active)
+            if(!Allies(c,Controller(c.WartimeSeat)) || !Controller(c.WartimeSeat).Active || OfficeHostChanged(c,c.WartimeSeat))
             {
                 Report("disperse",c.Tag,at:c.WartimeSeat,note:"临时驻地丧失，机关转由后方司令部接管。");
                 c.WartimeSeat=0;c.Stability=Limit(c.Stability-6,1,100);S.Revision++;
@@ -148,14 +151,15 @@ public sealed partial class Simulation
                 !(AI(c) || c.Tag==S.Player) || c.Def.Civil<6 || !Ready("relocate/"+c.Tag,180))return;
             var warning=CapitalAlert(c);
             if(warning.Axis==0 || warning.FrontDays>130+warning.Margin)return;
-            var option=RefugeSites(c).FirstOrDefault();
+            var option=FirstOffice(c,RefugeSites(c));
             if(option==null || !CapitalAlert(c,option.Days).Urgent)return;
             if(AI(c))Evacuate(c,option.At);
             else AddIncident(c,"relocate",option.At,option.Host==c.Tag?"":option.Host);
             return;
         }
         if(column.Transport>0){TrackCabinet(c,column);return;}
-        if(!Controller(column.At).Active || !Controller(column.Goal).Active || !Allies(c,Controller(column.At)) || !Allies(c,Controller(column.Goal)))
+        if(!Controller(column.At).Active || !Controller(column.Goal).Active || !Allies(c,Controller(column.At)) ||
+            !Allies(c,Controller(column.Goal)) || OfficeHostChanged(c,column.Goal))
         {
             StopColumn(c,"车队位置或目的地已失去友方控制。");return;
         }

@@ -10,7 +10,7 @@ public sealed partial class Simulation
         internal const string Breach="wanping/movement",Cabinet="wanping/authorised",Cooling="wanping/closed";
     }
 
-    private static bool SinoJapaneseIssue(string key)=>key is "wanping" or "northchina" or "huangpu" or "songhu";
+    private static bool SinoJapaneseIssue(string key)=>key is "wanping" or "northchina" or "huangpu" or "songhu" or "sichuan" or "riverseat";
 
     private bool AlongRailway(Country owner,Country observer,Army u,int radius)=>
         !InTransit(u) && !u.Withdrawing(D) && !InAction(u.Id) && u.Strength>.3 &&
@@ -55,6 +55,7 @@ public sealed partial class Simulation
 
     private NegotiatingPosition SinoJapaneseTerms(Negotiation terms)
     {
+        if(terms.Key is "sichuan" or "riverseat")return GovernmentTerms(terms);
         if(terms.Key is "huangpu" or "songhu")return RiverTerms(terms);
         int site=BeipingDistrict.Bridge;
         var japan=C("JAP");var china=C("CHI");
@@ -98,6 +99,7 @@ public sealed partial class Simulation
 
     private (bool Yes,string Why) SinoJapaneseInitiative(Negotiation t)
     {
+        if(t.Key is "sichuan" or "riverseat")return (true,"确保后方机关与战区交通能继续运作");
         if(t.Key is "huangpu" or "songhu")return (true,"提交内阁审核沿海行动");
         var side=C(t.From);
         return side.VictoryLoss<.16 && side.Stability>=21 && side.Fatigue<62
@@ -106,6 +108,7 @@ public sealed partial class Simulation
 
     private (bool Yes,string Why) SinoJapaneseChoice(Negotiation t)
     {
+        if(t.Key is "sichuan" or "riverseat")return GovernmentChoice(t);
         if(t.Key is "huangpu" or "songhu")return RiverChoice(t);
         var japan=C("JAP");var china=C("CHI");
         if(t.Key=="wanping")
@@ -137,6 +140,7 @@ public sealed partial class Simulation
 
     private void SinoJapaneseAction(Negotiation t,DiplomaticNote n,bool accepted)
     {
+        if(t.Key is "sichuan" or "riverseat"){GovernmentAction(t,n,accepted);return;}
         if(t.Key is "huangpu" or "songhu"){RiverAction(t,n,accepted);return;}
         var japan=C("JAP");var china=C("CHI");
         if(t.Key=="wanping")
@@ -194,7 +198,7 @@ public sealed partial class Simulation
 
     private void ReviewSinoJapanese()
     {
-        if(D%7==0)ReviewRiverActions();
+        if(D%7==0){ReviewRiverActions();ReviewGovernmentPassage();}
         var local=Note("wanping");
         bool observing=local is {State:NoteStatus.Signed} && D-local.Closed<=71 && !WanpingBroken(local);
         if(D%7!=0 && !observing)return;
