@@ -61,7 +61,11 @@ public partial class IronFront
         if(_screen==Screen.Setup){Pick(country);return;}
         if(_panel=="supply" && _order=="")
         {
-            if(Game.Friendly(Side,i))OpenSupplies(i);
+            if(Game.Friendly(Side,i))
+            {
+                if(_tab==2)OpenTransport(i);
+                else OpenSupplies(i);
+            }
             else Notify("这里没有本国的通行权。请选己方或盟军地块。",true);
             return;
         }

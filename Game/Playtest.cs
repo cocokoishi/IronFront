@@ -635,6 +635,14 @@ public partial class IronFront
             Check(_panel=="supply" && _tab==0 && Game.TraceSupply(Side,Find("卢沟桥")).Share<1);
             OpenSupplies(Find("卢沟桥"),true);
         });
+        Step("motor transport desk",()=>{Send("add_equipment 500 trucks",false);Tap("汽车运输");});
+        Step("assign a truck company",()=>{Check(_tab==2);Tap("派出 1 连");});
+        Step("column in transit",()=>
+        {
+            Check(Game.PostStatus(Side,_area) is {Companies:1,Days:>0,Capacity:0});
+            Tap("撤回车队");
+        });
+        Step("return to station",()=>{Check(Side.Columns[_area].Returning);Tap("查看本站线路");});
         Step("order track",()=>Tap("铺轨"));
         Step("open rail work list",()=>
         {
