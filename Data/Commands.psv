@@ -179,6 +179,7 @@
 研判|fueluse [TAG]|分列现役装甲车辆和卡车数量、各军种与运输车队的每日燃料需求|fueluse USA|burn
 研判|lineup 地块 [场次]|查交战双方逐师正面、集结时间、组织度与损失|lineup 但泽|frontage
 研判|rotation 军号 auto/priority/reserve/swap [师序号]|指定本军参战顺序，或命令一个前线师与可用预备师轮换|rotation 1 priority|relieve
+研判|battleair 地块 [场次]|查看最近一次交火中基地分配、支援架次、损失与用油|battleair 但泽|cas airbattle
 研判|combatdays 地块 [场次]|查询该地块的逐日交战记录，场次从最近的一场向前数|combatdays 但泽|daylog
 研判|tactics [地块]|查询全部战术，或列出指定战斗可下达的命令和不可用原因|tactics 但泽|maneuvers
 研判|tactic 地块 战术代号|在当前交战中消耗指挥点和随军储备，次日开始执行战术|tactic 但泽 probe|maneuver

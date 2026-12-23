@@ -32,9 +32,16 @@ public sealed partial class Simulation
             if(c.Posture=="rapid" && c.AtWar)tempo*=1.11;
             ground+=(unit.Divisions*.067*unit.Strength+armor*.0031+motor*.00085)*tempo;
         }
-        double ready=ReadyPlanes(c),flying=ready;
-        if(c.AirMission=="reserve")flying=Math.Min(ready,c.Wings.Where(w=>w.Mission!="reserve").Sum(w=>w.Size));
-        else if(c.Wings.Count>0)flying=Math.Max(0,ready-c.Wings.Where(w=>w.Mission=="reserve").Sum(w=>w.Size));
+        double ready=ReadyPlanes(c),free=ready,flying=0;
+        // Prioritize the same wings as SortiePlan when damaged runways
+        // leave fewer positions than there are nominal aircraft.
+        foreach(var wing in c.Wings)
+        {
+            double assigned=Math.Min(free,wing.Size);
+            if(wing.Mission!="reserve")flying+=assigned;
+            free-=assigned;
+        }
+        if(c.AirMission!="reserve")flying+=free;
         double air=(.18*ready+.82*flying)*.0022*(c.AtWar?1.06:.27);
         double patrol=c.SeaMission switch { "reserve"=>.28,"supremacy"=>1.21,"raid"=>1.12,_=>1 };
         double fleet=c.Ships*.089*patrol*(c.AtWar?1.1:.31);
@@ -43,6 +50,7 @@ public sealed partial class Simulation
         if(c.RationDays>0)civilian*=.35;
         return new(ground*save,air*save,fleet*save,TransportFuel(c),civilian,tanks,trucks);
     }
+    private static double FlightFuelRate(Country c)=>.82*.0022*(c.AtWar?1.06:.27)*(c.Has("conservation")?.85:1);
     public static double Burn(Country c)=>FuelUse(c).Total;
 
     private bool Alarm(Country c)=>c.AtWar || S.Tension>34 && c.Def.GreatPower ||

@@ -11,6 +11,7 @@ public sealed record EquipmentProfile(int Width,double Soft,double Hard,double G
 
 public sealed partial class Contingent
 {
+    public GearLoss Materiel;
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
     public string Tag="",Name="",Type="",Role="",Officer="",Template="";
     public double Kit=1;
@@ -23,6 +24,8 @@ public sealed class BattleWing
     public int Width,Divisions,Reserve;
     public double Supply,Strength,Org,Armor,Pierce,Soft,Hard,Hardness,Fire,Cover,ArmorFactor=1,
         Kit,Command=1,Planning=1,Weather=1,Position=1,Air=1,AirPower,Encirclement=1,Coordination=1,Pressure;
+    public GearLoss Materiel;
+    public AirAction Aviation=new();
     public bool CutOff,Countered;
     public string Tactic="";
     public double TacticalFire=1,Tempo=1,Risk=1;
@@ -34,6 +37,8 @@ public sealed record EngagementDay(int Day,double Advance,double Attack,double D
     double AttackerStock,double DefenderStock,int CommittedA,int CommittedB,double LostA,double LostB,int Prisoners,
     string Weather,string AttackOrder,string DefenseOrder)
 {
+    public GearLoss GearA,GearB;
+    public AirSummary? AirA,AirB;
     [JsonIgnore] public double Share=>Attack/(Attack+Defense+.01);
 }
 
@@ -288,11 +293,7 @@ public sealed partial class Simulation
         var xWing=e.Assault=MeasureWing(e,_assault,true);
         var yWing=e.Garrison=MeasureWing(e,_defenders,false);
         var p=Map[e.To];
-        var airA=AirCover(a,e.To);var airB=AirCover(b,e.To);
-        xWing.AirPower=airA.Power;yWing.AirPower=airB.Power;
-        double advantage=(airA.Power-airB.Power)/(airA.Power+airB.Power+185);
-        xWing.Air=SupportFactor(a,airA,advantage);
-        yWing.Air=SupportFactor(b,airB,-advantage);
+        AirSupport(e,a,b);
         int elapsed=D-w.Start;
         double surprise=w.A==a.Tag?w.Surprise*Limit(1-elapsed/100.0):0;
         double doctrine=a.Doctrine switch {"机动"=>1.12,"纵深"=>.99,"筑垒"=>.92,"游击"=>.95,_=>1};

@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 264 条共享命令和 187 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 265 条共享命令和 189 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -275,6 +275,7 @@
 | `fueluse [TAG]` | 分列现役装甲车辆和卡车数量、各军种与运输车队的每日燃料需求 | `fueluse USA` | `burn` |
 | `lineup 地块 [场次]` | 查交战双方逐师正面、集结时间、组织度与损失 | `lineup 但泽` | `frontage` |
 | `rotation 军号 auto/priority/reserve/swap [师序号]` | 指定本军参战顺序，或命令一个前线师与可用预备师轮换 | `rotation 1 priority` | `relieve` |
+| `battleair 地块 [场次]` | 查看最近一次交火中基地分配、支援架次、损失与用油 | `battleair 但泽` | `cas`  `airbattle` |
 | `combatdays 地块 [场次]` | 查询该地块的逐日交战记录，场次从最近的一场向前数 | `combatdays 但泽` | `daylog` |
 | `tactics [地块]` | 查询全部战术，或列出指定战斗可下达的命令和不可用原因 | `tactics 但泽` | `maneuvers` |
 | `tactic 地块 战术代号` | 在当前交战中消耗指挥点和随军储备，次日开始执行战术 | `tactic 但泽 probe` | `maneuver` |

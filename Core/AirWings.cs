@@ -179,14 +179,17 @@ public sealed partial class Simulation
         return priority*(1-.48*Math.Pow(km/group.Range,2));
     }
 
-    public LocalAir AirCover(Country c,int tile)
+    public LocalAir AirCover(Country c,int tile)=>AirFor(c,tile,null);
+    private LocalAir AirFor(Country c,int tile,AirAction? report)
     {
         if(tile<=0 || tile>=Map.Length || ReadyPlanes(c)<.1 || FuelReadiness(c,3)<.12)return default;
         var plan=SortiePlan(c);
+        double weather=report?.Weather??FlyingWeather(Weather(tile));
+        double readiness=Math.Min(c.FuelFulfilled,.28+.72*FuelReadiness(c,6))*weather;
         double aircraft=0,power=0,support=0,bombers=0;
         foreach(var group in plan.Groups)
         {
-            if(group.Mission=="recon")continue;
+            if(group.Mission=="recon" || report!=null && group.Mission=="bomb")continue;
             double weight=ReachFactor(group,tile);
             if(weight<=0)continue;
             // A base serving several live contacts must divide its sorties.
@@ -198,35 +201,30 @@ public sealed partial class Simulation
                 if(ReachFactor(group,battle.To)>0)contacts++;
             }
             double used=group.Planes*weight/contacts;
+            if(report!=null && used>0)report.Flights.Add(new(group.Home,group.Wing,group.Mission,used*readiness,0));
             aircraft+=used;
             power+=used*(group.Mission=="superiority"?1.28:group.Mission=="bomb"?.27:.87);
             if(group.Mission=="support")support+=used;
             if(group.Mission=="bomb")bombers+=used;
         }
-        if(plan.Decks>.1 && c.SeaMission!="reserve")
+        if(plan.Decks>.1 && c.SeaMission!="reserve" && c.AirMission is "support" or "superiority")
         {
-            int zone=Oceans.Harbor[tile];
-            if(zone<0 && Map[tile].Coastal)zone=Oceans.Nearest(Map[tile].Longitude,Map[tile].Latitude).Id;
+            static int FlightZone(int site)=>Oceans.Harbor[site]<0 && Map[site].Coastal?
+                Oceans.Nearest(Map[site].Longitude,Map[site].Latitude).Id:Oceans.Harbor[site];
+            int zone=FlightZone(tile);
             if(zone>=0 && zone<c.FleetShare.Length)
             {
                 int sorties=1;
                 foreach(var e in S.Battles)
-                    if(e.To!=tile && e.Involves(c.Tag) && Oceans.Harbor[e.To]==zone)sorties++;
+                    if(e.To!=tile && e.Involves(c.Tag) && FlightZone(e.To)==zone)sorties++;
                 double deck=plan.Decks*c.FleetShare[zone]/sorties;
+                if(report!=null && deck>0)report.Flights.Add(new(0,0,c.AirMission,deck*readiness,0));
                 power+=deck;aircraft+=deck;
                 if(c.AirMission=="support")support+=deck;
             }
         }
-        double weather=Weather(tile) switch {"严寒"=>.76,"季风"=>.64,"泥泞"=>.86,"暴雪"=>.48,_=>1};
-        double readiness=(.28+.72*FuelReadiness(c,6))*weather;
         double tech=(c.Has("fighter")?1.2:1)*(c.Has("interceptor")?1.22:1)*(c.Has("jets")?1.35:1)*(c.Has("aviation")?1.12:1);
         return new LocalAir(aircraft*readiness,power*tech*readiness,support*readiness,bombers*readiness);
-    }
-
-    private static double SupportFactor(Country c,LocalAir air,double advantage)
-    {
-        double share=air.Support/Math.Max(1,air.Aircraft);
-        return 1+Math.Max(0,advantage)*(.075+share*(c.Has("closeair")?.2:.11));
     }
 
     private void AirOperations()
@@ -243,10 +241,6 @@ public sealed partial class Simulation
                 c.AirMission=raid && (!fight || c.Blockade<.2 && c.VictoryLoss<.07 && D/36%3==0)?"bomb":
                     ReadyPlanes(c)<enemies*.68?"superiority":"support";
             }
-            var detachment=SortiePlan(c);
-            foreach(var wing in c.Wings)
-                if(wing.Ready<=D && wing.Mission is not ("reserve" or "recon"))
-                    wing.Sorties+=detachment.Groups.Find(g=>g.Wing==wing.Id).Planes;
             // Every group strikes at most one target per operational cycle.
             foreach(var wing in c.Wings)
             {
@@ -273,7 +267,6 @@ public sealed partial class Simulation
                     Raid(c,Controller(set.Key),group,set.Key,null,count);
                 }
             }
-            if(c.AirMission!="reserve" || c.Wings.Any(w=>w.Mission is "support" or "superiority"))AirCombat(c);
         }
     }
 
@@ -314,7 +307,7 @@ public sealed partial class Simulation
         double lost=Math.Min(ready,ready*(.006+.051*ratio+aa*.002)*Range(.6,1.33));
         double intercept=Math.Min(defense,Math.Min(ready,defense)*Range(.001,.009));
         AirLoss(c,lost,false);AirLoss(enemy,intercept,true);
-        if(wing!=null)wing.Losses+=lost;
+        if(wing!=null){wing.Sorties+=ready;wing.Losses+=lost;}
         double damage=Limit((ready-lost)/2800,0,.24)*(1-.81*ratio)*(c.Has("bomber")?1.4:1)*
             (enemy.Has("dispersion")?.6:1)/(1+.22*aa);
         damage=Math.Min(1-r.Damage,damage);
@@ -325,26 +318,6 @@ public sealed partial class Simulation
         if(damage>.045 && Mark("bomb/"+enemy.Tag,107))Report("bomb",c.Tag,enemy.Tag,target,$"设施受损 {r.Damage:P0}，本次损失 {lost:0} 架飞机。");
     }
 
-    private void AirCombat(Country c)
-    {
-        foreach(var battle in S.Battles)
-        {
-            if(battle.Attacker!=c.Tag)continue;
-            var other=C(battle.Defender);
-            double ours=AirCover(c,battle.To).Power;
-            double theirs=AirCover(other,battle.To).Power;
-            if(ours<5)continue;
-            double common=Math.Min(ours,theirs);
-            double lostA=Math.Min(ours,common*Range(.01,.035)+R(battle.To).Flak*.68);
-            double lostB=Math.Min(theirs,common*Range(.01,.031)/(1+R(battle.To).Flak*.05));
-            AirLoss(c,lostA,false);AirLoss(other,lostB,true);
-            if(lostA+lostB>2)
-                S.Strikes.Add(new Strike{At=battle.To,Day=D,Side=c.Tag,Target=other.Tag,Kind="intercept",Attack=ours,
-                    Defense=theirs,Lost=lostA,Intercepted=lostB});
-            if(lostA+lostB>28 && Mark("air/"+battle.War,168))
-                Report("air",c.Tag,other.Tag,battle.To,$"两军合计损失 {lostA+lostB:0} 架飞机。");
-        }
-    }
 }
 
 public sealed partial class Desk

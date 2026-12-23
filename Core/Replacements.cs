@@ -31,6 +31,12 @@ public sealed partial class Army
     }
 }
 
+public readonly record struct GearLoss(double Guns,double Tanks,double Trucks)
+{
+    public static GearLoss operator +(GearLoss x,GearLoss y)=>new(x.Guns+y.Guns,x.Tanks+y.Tanks,x.Trucks+y.Trucks);
+    [JsonIgnore] public string Text=>$"武器 {Guns:N0}   坦克 {Tanks:0.0}   卡车 {Trucks:0.0}";
+}
+
 public readonly record struct Shortfalls(double Men,double Weapons,double Tanks,double Trucks);
 
 public sealed partial class Simulation
@@ -61,13 +67,17 @@ public sealed partial class Simulation
     // The field stock is distinct from the national depot. Combat losses
     // remove equipment from the engaged share. Only actual replacement
     // deliveries are deducted from a country's production inventory.
-    private static void DamageKit(Country c,Army unit,double engagedFraction,double loss)
+    private static GearLoss DamageKit(Country c,Army unit,double engagedFraction,double loss)
     {
+        double rifles=unit.Rifles,armor=unit.ArmorFleet,motor=unit.MotorPool;
         double fraction=engagedFraction*loss*(1.28-.26*unit.Experience);
         double maintenance=c.Has("repair")?.71:1;
         unit.Rifles=Limit(unit.Rifles-fraction*(c.Has("tooling")?.84:1));
         if(unit.Needs.Tanks>0)unit.ArmorFleet=Limit(unit.ArmorFleet-fraction*maintenance*1.28);
         if(unit.Needs.Trucks>0)unit.MotorPool=Limit(unit.MotorPool-fraction*maintenance*.91);
+        int n=unit.Divisions;
+        return new((rifles-unit.Rifles)*n*unit.Needs.Guns,(armor-unit.ArmorFleet)*n*unit.Needs.Tanks,
+            (motor-unit.MotorPool)*n*unit.Needs.Trucks);
     }
 
     private static void Deliver(ref double stock,ref double ratio,double daily,double total)

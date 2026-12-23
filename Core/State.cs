@@ -201,7 +201,7 @@ public sealed class Movement { public int Id, From, To, End, Start; public strin
 public sealed class Strike
 {
     public string Side="",Target="",Kind="";
-    public int At,Day,From,Wing;
+    public int At,Day,From,Wing,Battle;
     public double Damage,Attack,Defense,Lost,Intercepted;
 }
 public sealed class Relation

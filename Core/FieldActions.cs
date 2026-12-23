@@ -50,6 +50,7 @@ public sealed partial class Simulation
     {
         if(S.Battles.Count==0)return;
         var fighting=S.Battles.ToArray();
+        AssignFlights(fighting);
         foreach(var e in fighting)
         {
             if(!e.Active)continue;
@@ -59,11 +60,14 @@ public sealed partial class Simulation
             {
                 double lossA=e.LossA,lossB=e.LossB;int taken=e.Prisoners;
                 Fight(conflict!,e);
+                ReturnFlights(e);
                 var a=e.Assault;var b=e.Garrison;
                 e.DailyLog.Add(new(D,e.Progress,e.Attack,e.Defense,a.Org,b.Org,a.Supply,b.Supply,
-                    a.Divisions,b.Divisions,e.LossA-lossA,e.LossB-lossB,e.Prisoners-taken,e.Weather,a.Tactic,b.Tactic));
+                    a.Divisions,b.Divisions,e.LossA-lossA,e.LossB-lossB,e.Prisoners-taken,e.Weather,a.Tactic,b.Tactic)
+                    {GearA=a.Materiel,GearB=b.Materiel,AirA=AirSummary.Of(a.Aviation),AirB=AirSummary.Of(b.Aviation)});
             }
         }
+        _flightOrders.Clear();
         foreach(var e in fighting)if(e.Active && (e.Begin==D || e.Garrison.Divisions==0 || D%3==0))Respond(e);
         foreach(var e in fighting)
             if(e.Active && !ClearToFight(e,Conflict(e.Attacker,e.Defender)))Record(e,"cancel","接触中断");
@@ -75,6 +79,7 @@ public sealed partial class Simulation
     {
         var wing=offense?e.Assault:e.Garrison;
         if(wing.Divisions==0 || received<=0)return;
+        var aircraft=(offense?e.Garrison:e.Assault).Aviation;
         double hazard=Limit(received/wing.Divisions/15,.03,4);
         double pace=offense && C(e.Attacker).Posture=="rapid"?1.1:1;
         double volume=Range(.91,1.09)*(w.Type=="civil"?.74:1)*pace*wing.Risk;
@@ -94,14 +99,23 @@ public sealed partial class Simulation
             if(commander?.Trait=="scout")loss*=.95;
             if(push)loss*=1.24;
             double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1)*(side.Has("health")?.93:1);
-            double raw=unit.Establishment*loss*medical*(unit.Design?.MedicalFactor??1);
-            if(S.ProtectGround && side.Tag==S.Player){raw=0;shock=0;}
+            // A low-level strike can disorganize a column even behind
+            // effective ground cover. Armour, earthworks and dispersion
+            // reduce exposure. The reserve is away from the target area.
+            double exposure=aircraft.Intensity*(1-.39*unit.Dig)*(unit.Type=="armor"?.7:1)*
+                (side.Has("dispersion")?.81:1);
+            double extra=.00072*exposure;
+            double airShock=.018*exposure;
+            double raw=unit.Establishment*(loss+extra)*medical*(unit.Design?.MedicalFactor??1);
+            if(S.ProtectGround && side.Tag==S.Player){raw=0;shock=airShock=0;}
             double lost=0,depletion=0;
             foreach(var part in t.Line)
             {
                 if(!part.OnLine)continue;
                 double taken=Math.Min(part.Strength*unit.Establishment,raw);
-                double drop=Math.Min(part.Org,volume*shock);
+                double drop=Math.Min(part.Org,volume*shock+airShock);
+                aircraft.GroundLoss+=taken*extra/(loss+extra);
+                aircraft.Shock+=Math.Max(0,drop-volume*shock);
                 part.LastShock=drop;
                 part.Org=Limit(part.Org-drop);
                 part.LastLoss=taken;
@@ -125,7 +139,11 @@ public sealed partial class Simulation
             var action=side.Tag==w.A || side.Tag==w.B?w:Conflict(side.Tag,e.Attacker);
             if(action!=null)BookLoss(action,side,lost);
             if(offense)e.LossA+=lost;else e.LossB+=lost;
-            if(lost>0)DamageKit(side,unit,t.Committed/(double)unit.Divisions,loss);
+            if(lost>0)
+            {
+                var broken=DamageKit(side,unit,t.Committed/(double)unit.Divisions,loss+extra*1.84);
+                t.Materiel+=broken;wing.Materiel+=broken;
+            }
         }
     }
 

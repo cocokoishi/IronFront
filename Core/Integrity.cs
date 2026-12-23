@@ -18,6 +18,21 @@ public sealed partial class Simulation
         static bool Land(int pos)=>pos>0 && pos<Map.Length;
         static bool Fraction(double n)=>n is >=0 and <=1.00001;
         static bool Useful(double n)=>double.IsFinite(n) && n>=-.01;
+        static bool Gear(GearLoss kit)=>Useful(kit.Guns) && Useful(kit.Tanks) && Useful(kit.Trucks);
+        static bool Sorties(AirSummary? a,double casualties)=>a==null ||
+            Useful(a.Sorties) && Useful(a.Support) && Useful(a.OnTarget) && Useful(a.Lost) &&
+            Useful(a.GroundLoss) && Useful(a.Shock) && Useful(a.Fuel) && a.GroundLoss<=casualties+.01 &&
+            a.OnTarget<=a.Support+.01 && a.Support<=a.Sorties+.01 && a.Lost<=a.Sorties+.01;
+        static bool Aviation(AirAction? a)=>a!=null && a.Flights!=null && Index(a.MainBase) &&
+            Useful(a.Sorties) && Useful(a.Support) && Useful(a.OnTarget) && Useful(a.Disrupted) &&
+            Useful(a.Airframes) && Useful(a.CrewLoss) && Useful(a.Fuel) && Useful(a.GroundLoss) &&
+            Useful(a.Shock) && Fraction(a.Intensity) && a.Control is >=-1 and <=1 && Fraction(a.Weather) &&
+            Useful(a.AirDefense) && a.OnTarget+a.Disrupted<=a.Support+.01 &&
+            a.Flights.All(f=>Index(f.Base) && f.Wing>=0 && f.Mission is "support" or "superiority" &&
+                Useful(f.Sorties) && Useful(f.Lost) && f.Lost<=f.Sorties+.01) &&
+            Math.Abs(a.Flights.Sum(f=>f.Sorties)-a.Sorties)<.01 &&
+            Math.Abs(a.Flights.Sum(f=>f.Lost)-a.Airframes)<.01 &&
+            Math.Abs(a.Flights.Sum(f=>f.Mission=="support"?f.Sorties:0)-a.Support)<.01;
         static void CheckPlan(Offensive op)
         {
             Need(Index(op.Goal) && Index(op.Staging) && Fraction(op.Preparation) &&
@@ -154,6 +169,8 @@ public sealed partial class Simulation
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
+            Need(Aviation(b.Assault.Aviation) && Aviation(b.Garrison.Aviation) &&
+                Gear(b.Assault.Materiel) && Gear(b.Garrison.Materiel),"航空支援与装备损失");
             int previous=b.Begin-1;
             foreach(var sample in b.DailyLog)
             {
@@ -161,7 +178,8 @@ public sealed partial class Simulation
                     Fraction(sample.AttackerOrg) && Fraction(sample.DefenderOrg) && Fraction(sample.AttackerStock) &&
                     Fraction(sample.DefenderStock) && Useful(sample.Attack) && Useful(sample.Defense) &&
                     Useful(sample.LostA) && Useful(sample.LostB) && sample.Prisoners>=0 &&
-                    sample.CommittedA>=0 && sample.CommittedB>=0 &&
+                    Gear(sample.GearA) && Gear(sample.GearB) && Sorties(sample.AirA,sample.LostB) &&
+                    Sorties(sample.AirB,sample.LostA) && sample.CommittedA>=0 && sample.CommittedB>=0 &&
                     (sample.AttackOrder=="" || FieldMethods.TryGetValue(sample.AttackOrder,out var atk) && atk.Attack) &&
                     (sample.DefenseOrder=="" || FieldMethods.TryGetValue(sample.DefenseOrder,out var def) && !def.Attack),
                     "逐日战况");
@@ -180,7 +198,7 @@ public sealed partial class Simulation
                 (t.Left<0 || t.Left>=t.Joined && t.Left<=D)),"参战编组");
             foreach(var t in b.Troops)
             {
-                Need(t.Line!=null && t.Rotation is "auto" or "priority" or "reserve" && t.Swap>=0 && t.Swap<=t.Line.Length &&
+                Need(Gear(t.Materiel) && t.Line!=null && t.Rotation is "auto" or "priority" or "reserve" && t.Swap>=0 && t.Swap<=t.Line.Length &&
                     t.LastRelief<=D && t.Reliefs>=0,"轮换指令");
                 // Earlier saves have only corps averages. The first muster
                 // after loading builds their roster from those averages.

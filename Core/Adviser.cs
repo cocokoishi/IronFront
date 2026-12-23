@@ -230,6 +230,23 @@ public sealed partial class Desk
                     }
                 }
                 return Reply.Yes(string.Join("\n",lineup),new{roster.Id,roster.To,roster.Last,roster.Width,roster.Troops});
+            case "battleair":
+                int airTile=Loc(1),which=Number(2,1,145,1);
+                var airBattle=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+                    .Where(b=>b.To==airTile).Skip(which-1).FirstOrDefault();
+                if(airBattle==null)return Reply.No("没有找到对应场次的战斗记录");
+                var red=airBattle.Assault.Aviation;var blue=airBattle.Garrison.Aviation;
+                static string ReportOf(string tag,AirAction air)
+                {
+                    string title=$"{tag}   出动 {air.Sorties:0.0} 架次   对地 {air.OnTarget:0.0}   损失 {air.Airframes:0.00} 架   "+
+                        $"油料 {air.Fuel:0.00}   造成伤亡 {air.GroundLoss:0} 人";
+                    var groups=air.Flights.Select(f=>$"  {(f.Base==0?"航母":Map[f.Base].Name)}  "+
+                        (f.Wing==0?"统调":$"联队 #{f.Wing}")+$"  {f.Mission}  {f.Sorties:0.0} 架次   损失 {f.Lost:0.00}");
+                    return title+"\n"+string.Join("\n",groups);
+                }
+                return Reply.Yes($"{Format(airBattle.Last)}    {Map[airTile].Name}\n"+
+                    ReportOf(airBattle.Attacker,red)+"\n"+ReportOf(airBattle.Defender,blue),
+                    new{airBattle.Id,airBattle.To,airBattle.Last,airBattle.Attacker,airBattle.Defender,assault=red,garrison=blue});
             case "combatdays":
                 int point=Loc(1);
                 int index=Number(2,1,145,1);
@@ -238,7 +255,8 @@ public sealed partial class Desk
                 if(item==null)return Reply.No("没有找到对应场次的战斗记录");
                 var logs=item.DailyLog.Select(d=>
                     $"{Format(d.Day)}  {d.Weather}  进度 {d.Advance:P0}  火力 {d.Attack:0.0}/{d.Defense:0.0}  "+
-                    $"投入 {d.CommittedA}/{d.CommittedB} 师  当日损失 {d.LostA:0}/{d.LostB:0} 人");
+                    $"投入 {d.CommittedA}/{d.CommittedB} 师  当日损失 {d.LostA:0}/{d.LostB:0} 人  架次 {d.AirA?.Sorties??0:0}/{d.AirB?.Sorties??0:0}\n"+
+                    $"  攻方损失 {d.GearA.Text}    守方损失 {d.GearB.Text}");
                 return Reply.Yes(item.DailyLog.Count==0?"这场战斗没有逐日战况":string.Join("\n",logs),
                     new{item.Id,item.Attacker,item.Defender,item.To,item.Outcome,item.DailyLog});
             case "tactics":
