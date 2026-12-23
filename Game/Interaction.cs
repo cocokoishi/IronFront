@@ -46,7 +46,7 @@ public partial class IronFront
     }
     private void Select(int i)
     {
-        if(DrawsFront && Unit!=null){LinePoint(i);return;}
+        if(DrawsFront && _order is not ("guard" or "border") && Unit!=null){LinePoint(i);return;}
         if(i==0)
         {
             if(_screen==Screen.Campaign && (_order=="navy" || _order=="" && _map.Mode==WarTable.NavalMode))
@@ -73,7 +73,8 @@ public partial class IronFront
         if(_order!="")
         {
             var pending=_order;
-            if(pending=="border" && Unit!=null){Mark($"borderplan {Ids} {country}");return;}
+            if(pending=="border" && Unit!=null){AssignFront(i);return;}
+            if(pending=="guard" && Unit!=null){AssignDistrict(i);return;}
             if(pending is "wingbase" or "airgoal" or "rebasewing"){AviationPoint(i);return;}
             if(pending=="relief"){ReliefTarget(i);return;}
             if(pending=="rallypoint")
@@ -85,7 +86,7 @@ public partial class IronFront
             else if(pending=="air")RunFor($"air {Side.AirMission} {i}");
             else if(pending=="navy")RunFor($"navy {Side.SeaMission} {i}");
             else if(pending=="priority")RunFor("priority "+i);
-            else if(Unit!=null)GroupOrder(pending,i);
+            else if(Unit!=null){GroupOrder(pending,i);return;}
             _order="";_map.Selected=i;_map.Dirty=true;
             RequestRedraw();return;
         }
@@ -98,7 +99,7 @@ public partial class IronFront
     private void Alternate(int i)
     {
         if(_screen==Screen.Setup)return;
-        if(i<=0){Panel("");return;}
+        if(i<=0){if(_panel is "army" or "forecast" && Unit!=null)Notify("请指定陆地或港口，原命令已保留",true);else Panel("");return;}
         if(_panel is "army" or "forecast" && Unit!=null)
         {
             if(_instantMove)
@@ -106,9 +107,9 @@ public partial class IronFront
                 if(Player==null || !Game.Friendly(Player,i)){Notify("瞬移要求友方地块",true);return;}
                 foreach(var a in Chosen)RunFor($"tp {a.Id} {i}");
             }
-            else if(_extend)RunFor($"waypoint {Ids} {i}");
+            else if(_extend)SendFieldOrder($"waypoint {Ids} {i}","waypoint",i);
             else if(_singleClick && Side.Hostile(Game.R(i).Control))GroupOrder("support",i);
-            else GroupOrder("move",i);
+            else GroupOrder(_order is "attack" or "support" or "land"?_order:"move",i);
             if(_panel=="forecast")Panel("army");
             return;
         }
@@ -117,7 +118,13 @@ public partial class IronFront
     }
     private void Order(string command)
     {
-        _lineStart=0;_order=_order==command?"":command;
+        if(Unit!=null && _panel=="army" && Chosen.Any(u=>!CanRetask(u)))
+        {
+            Notify("所选部队含海运或撤退中的编组，请先选择可调动部队",true);return;
+        }
+        bool clear=_order==command;
+        ClearArmyTool();
+        if(!clear)_order=command;
         RequestRedraw();
     }
 
@@ -244,6 +251,7 @@ public partial class IronFront
         if(ev is not InputEventMouseButton m)return;
         _pointer=m.Position;
         _extend=m.ShiftPressed;_singleClick=m.CtrlPressed;
+        if(!m.Pressed && ReleaseFront(m))return;
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _drawingLine)
         {
@@ -318,6 +326,7 @@ public partial class IronFront
                 _orbit=m.ShiftPressed && m.ButtonIndex==MouseButton.Middle;
                 return;
             }
+            if(ArmyTools && ArmyMapTool(m,marker?.Tile??_map.Pick(m.Position)))return;
             if(m.ButtonIndex==MouseButton.Left && Player!=null && !_atlasOnly)
             {
                 if(DrawsFront && Unit!=null)

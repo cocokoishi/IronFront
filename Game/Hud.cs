@@ -21,7 +21,7 @@ public partial class IronFront
         else TheaterList();
         CommandStrip();
         MapTools();
-        if(_order!="")
+        if(_order!="" && _panel!="army")
         {
             Bevel(570,669,500,36,Op(Ink,.97f),Gold);
             Badge(19,592,687,22);

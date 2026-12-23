@@ -52,12 +52,16 @@ public partial class IronFront
         if(!extend)_team.Clear();
         foreach(int id in requested)_team.Add(id);
         if(_team.Count==0){Panel("");return;}
+        ClearArmyTool();
         _army=requested.FirstOrDefault(_team.First());
         Panel("army");
         if(Unit is not {} lead){Panel("military");return;}
         _area=lead.At;
         if(lead.Leader>0)_leader=lead.Leader;
-        if(center)CenterOn(lead.At);
+        int position=Side.Armies.Select(a=>a.Leader).Distinct().OrderBy(id=>id==0?int.MaxValue:id)
+            .ToList().IndexOf(lead.Leader);
+        _armyPage=Math.Max(0,position/7);
+        if(center)LocateSelection(Chosen);
     }
     private void SelectCommand(int id)
     {
@@ -102,9 +106,9 @@ public partial class IronFront
         if(Player==null || Unit==null)return;
         string ids=_team.Count>0?Ids:_army.ToString();
         string line="order "+ids+" "+instruction+(goal>0?" "+goal:"");
-        RunFor(line);_order="";_lineStart=0;
+        SendFieldOrder(line,instruction,goal);
     }
-    private bool DrawsFront=>_order is "line" or "plan" or "thrust";
+    private bool DrawsFront=>_order is "line" or "plan" or "thrust" or "border" or "guard";
     private bool AttackLine=>_order is "plan" or "thrust";
     private FieldPlan? ActivePlan()
     {

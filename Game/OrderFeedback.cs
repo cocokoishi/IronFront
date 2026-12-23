@@ -1,0 +1,136 @@
+using Godot;
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+namespace IronFront.Game;
+
+public partial class IronFront
+{
+    private readonly record struct FieldQuery(GameState World,int Day,int Revision,int Army,int Target,
+        int Start,string Tool,bool Extend,bool Support);
+    private readonly record struct FieldAnswer(string Text,bool Allowed=true,int[]? Path=null);
+    private FieldQuery? _lastQuery;
+    private FieldAnswer _lastAnswer;
+    private void OrderFeedback(Army[] troops)
+    {
+        if(!ArmyTools || Unit is not {} lead || troops.Length==0)return;
+        int index=HitAt(_pointer);
+        int target=index>=0 && (_borderStart==0 || _hits[index].Tile==0)?_hits[index].Tile:_map.Pick(_pointer);
+        bool extend=Input.IsKeyPressed(Key.Shift);
+        var query=new FieldQuery(S,S.Day,S.Revision,lead.Id,target,_borderStart>0?_borderStart:_lineStart,
+            _order,extend,Input.IsKeyPressed(Key.Ctrl));
+        string text=_order switch
+        {
+            "border"=>"左键点邻国展开整段前线    右键拖动划定一段",
+            "line"=>_lineStart==0?"在友军陆地按住左键拖出防御线":"松开左键或点击终点，完成防御线",
+            "guard"=>"左键点本国地区守备要地    Shift 加点可追加地区",
+            "plan"=>"点击或拖出目标线，再点执行推进",
+            "thrust"=>"点选纵深目标，准备集中突破",
+            "move"=>"左键指定目的地，向敌方移动将发起进攻",
+            "attack"=>"点击交战国控制的地块进攻",
+            "support"=>"点击相邻战场提供火力支援，胜利后留在原地",
+            "land"=>"点选敌方港口准备登陆",
+            _=>"右键移动或进攻    Ctrl + 右键支援    Shift + 右键追加"
+        };
+        bool allowed=true;
+        if(troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
+        else if(_order=="" && troops.Any(u=>Game.Encounter(u.Id)!=null))
+            text="部队正在交火，点「查看战斗」可指挥或撤出";
+        else if(target>0 && !_moving && !_selecting &&
+            (_order!="" || _hoverSince<0 || _now-_hoverSince>.16))
+        {
+            if(query!=_lastQuery)
+            {
+                _lastAnswer=InspectFieldOrder(query,lead,troops);
+                _lastQuery=query;
+            }
+            text=_lastAnswer.Text;allowed=_lastAnswer.Allowed;
+            var color=allowed?PlanGold:Red;
+            if(_lastAnswer.Path is {Length:>0} path)
+            {
+                if(_order=="border")FrontStroke(path,color,true);
+                else if(_order=="guard")GuardMarks(path,color,true);
+                else if(!DrawsFront)
+                {
+                    int start=extend?lead.Route.LastOrDefault(lead.At):lead.At;
+                    var left=_map.Project(start);
+                    foreach(int next in path)
+                    {
+                        var end=_map.Project(next);
+                        if(left.DistanceTo(end)<1700 && (VisibleMap.HasPoint(left) || VisibleMap.HasPoint(end)))
+                            _pen.DrawDashedLine(left,end,Op(color,.85f),2.1f,7,true,true);
+                        left=end;
+                    }
+                    if(VisibleMap.HasPoint(left))Ring(left.X,left.Y,12,color,2.25f);
+                }
+            }
+        }
+        bool active=_order!="";
+        string count=$"{troops.Length} 军  {troops.Sum(a=>a.Divisions)} 师";
+        Bevel(OrdersLeft,705,OrdersWidth,31,Op(Ink,.96f),allowed?Line:Rust);
+        Box(OrdersLeft+2,707,4,27,allowed?active?Gold:Green:Red);
+        LabelAt(OrdersLeft+13,710,count,15,Gold,113,_bold);
+        LabelAt(OrdersLeft+123,710,text,15,allowed?Bone:Red,active?544:627);
+        if(active)Right(OrdersLeft+OrdersWidth-11,711,"Esc 取消",14,Muted,_zh,76);
+    }
+
+    private FieldAnswer InspectFieldOrder(FieldQuery q,Army lead,Army[] group)
+    {
+        int target=q.Target;
+        string name=AtName(target);
+        var host=Game.Controller(target);
+        bool friendly=Game.Friendly(Side,target),war=Side.Hostile(host.Tag);
+        if(q.Tool=="border")
+        {
+            var opponent=q.Start>0 && _borderTarget!=""?Game.C(_borderTarget):Game.FrontOpponent(Side,target);
+            if(opponent==null)return new("请从共同陆地边界开始，或点选相邻国家",false);
+            var cells=Game.FrontSector(Side,opponent,q.Start>0?q.Start:target,q.Start>0?target:0);
+            if(cells.Length==0)return new("两端需要位于同一段可通行的国境线上",false);
+            return new($"{opponent.Name}方向   {cells.Length} 格   "+(q.Start==0?"左键部署整段，右键拖动可缩小范围":"松开右键部署所选段"),true,cells);
+        }
+        if(q.Tool=="guard")
+        {
+            if(host!=Side)return new("区域防卫只能选本国控制的陆地",false);
+            var previous=(_addingDistrict || q.Extend) && ActivePlan() is {Kind:"guard"} p?p.Anchors:[];
+            int[] sites=Game.GuardSites(Side,[..previous,target],group.Length);
+            return new($"{Map[target].DistrictName}   预计设 {sites.Length} 个哨位   Shift 可追加地区",true,sites);
+        }
+        if(q.Tool=="line")return friendly?new($"防御线   {name}   按住左键拖到另一友军地块"):
+            new("防御线需要画在可通行的友军陆地上",false);
+        if(q.Tool is "plan" or "thrust")return Game.Allies(Side,host) ||
+            q.Start>0 && Game.Controller(q.Start)!=host?new("目标线须位于同一个非盟国境内",false):
+            new($"{host.Name}   {name}   "+(war?"标绘后由你决定何时执行":"尚未交战，执行后只集结"));
+        if(q.Tool=="land")
+        {
+            bool open=war && Game.R(target).Port>0 && group.All(a=>Game.R(a.At).Port>0);
+            return open?new($"{name}   登陆准备需舰队和运输船"):new("登陆须从己方港口出发，以敌方港口为目标",false);
+        }
+        if(q.Tool=="support" || q.Tool=="" && q.Support && war && !q.Extend)
+        {
+            if(!war || group.Any(a=>!Map[a.At].Adjacent.Contains(target)))return new("支援部队必须与敌方目标相邻",false);
+            return new($"支援 {name}   胜利后留在原阵地",true,[target]);
+        }
+        if(q.Tool=="attack" && !war)return new("请选择交战国控制的目标",false);
+        if(!friendly && !war)return new($"{name}   缺少通行权，无法进入中立地区",false);
+        if(war && group.Any(a=>a.Org<=.14 || a.Strength<=.08))
+            return new($"{name}   可登记命令，部分部队须先恢复组织度或兵力",false);
+        bool append=q.Extend && q.Tool=="";
+        int start=append?lead.Route.LastOrDefault(lead.At):lead.At;
+        if(start==target)return new($"{name}   部队已在此地或正在前往");
+        if(war && !append && group.All(a=>Map[a.At].Adjacent.Contains(target)) &&
+            Game.Estimate(Side,group.Select(a=>a.Id).ToArray(),target,out var battle).Ok && battle!=null)
+            return new($"{name}   预计火力占比 {battle.Forecast:P0}   左键评估   右键进攻",true,[target]);
+        var path=Game.Route(Side,start,target,war);
+        if(path.Count==0)return new($"{name}   主选部队没有连续可用的路线",false);
+        int days=Math.Max(1,lead.RestUntil-S.Day);
+        bool sea=false;
+        foreach(int next in path)
+        {
+            if(!Game.Friendly(Side,next))break;
+            sea|=!Map[start].Adjacent.Contains(next);
+            days+=Game.LegDays(Side,lead,start,next);start=next;
+        }
+        string kind=append?"追加":war?"进攻":sea?"海运":"行军";
+        var label=append?$"新路段 {path.Count} 格":$"主选约 {days} 天"+(war?"接敌":"抵达");
+        return new($"{kind} → {name}   {label}"+(sea?"   需可用运力":""),true,[..path]);
+    }
+}

@@ -158,6 +158,69 @@ public partial class IronFront
             SelectForces(Side.Armies.Take(2).Select(u=>u.Id));
             _map.Focus(Find("柏林"),2.1f,new(794,407));
         });
+        int frontier=0,limit=0,rivalCell=0;
+        Vector2 FieldPoint(int tile,bool onGround=false)
+        {
+            var center=_map.Project(tile);
+            for(int r=0;r<=54;r+=2)
+            for(int y=-r;y<=r;y+=2)
+            for(int x=-r;x<=r;x+=2)
+            {
+                if(Math.Max(Math.Abs(x),Math.Abs(y))!=r)continue;
+                var pt=center+new Vector2(x,y);
+                int hit=HitAt(pt);
+                if(hit>=0 && _hits[hit].Tile<=0)continue;
+                if((hit>=0 && !onGround?_hits[hit].Tile:_map.Pick(pt))==tile)return pt;
+            }
+            throw new Exception("No uncovered cell "+tile+" near "+center);
+        }
+        Step("field command strip",()=>
+        {
+            var rival=Game.C("POL");
+            var sector=Game.Lands(Side.Tag).Where(i=>Map[i].Adjacent.Any(n=>Game.Controller(n)==rival))
+                .Select(i=>Game.FrontSector(Side,rival,i)).MaxBy(line=>line.Length)!;
+            frontier=sector.First(i=>Game.FrontOpponent(Side,i)==rival && Map[i].Adjacent.Any(sector.Contains));
+            limit=Map[frontier].Adjacent.First(sector.Contains);
+            rivalCell=Map[frontier].Adjacent.First(n=>Game.Controller(n)==rival);
+            _map.Focus(frontier,5.3f,new(854,410));
+            Tap("前线");Check(_order=="border");
+        });
+        Step("one click connected front",()=>
+        {
+            Click(FieldPoint(rivalCell));
+            Check(ActivePlan() is {Kind:"border",Line.Length:>2} && !Side.AtWar);
+        });
+        Step("right drag restricted front",()=>
+        {
+            Tap("前线");
+            var from=FieldPoint(frontier,true);var to=FieldPoint(limit,true);
+            _Input(new InputEventMouseButton{Position=from,ButtonIndex=MouseButton.Right,Pressed=true});
+            _Input(new InputEventMouseMotion{Position=to,Relative=to-from});
+            _Input(new InputEventMouseButton{Position=to,ButtonIndex=MouseButton.Right,Pressed=false});
+            Check(ActivePlan() is {Kind:"border",Line.Length:2} span &&
+                span.Line[0]==frontier && span.Line[^1]==limit);
+            _map.Focus(Find("柏林"),3.5f,new(853,410));
+        });
+        Step("area defense sites",()=>
+        {
+            Tap("区域防卫");Click(FieldPoint(Find("柏林")));
+            Check(ActivePlan() is {Kind:"guard",Anchors.Length:1});
+        });
+        Step("extend defense area",()=>
+        {
+            Tap("追加守备区");Click(FieldPoint(Find("马格德堡")));
+            Check(ActivePlan() is {Kind:"guard",Anchors.Length:2} &&
+                Chosen.Select(u=>Map[u.Station].District).Distinct().Count()==2);
+            Tap("停止");
+        });
+        Step("right click movement",()=>
+        {
+            int goal=Find("德累斯顿");
+            Click(FieldPoint(goal),MouseButton.Right);
+            Check(ActivePlan()==null && Chosen.All(u=>u.At==goal || u.Route.Last()==goal));
+            Tap("停止");
+            _map.Focus(Find("柏林"),2.1f,new(794,407));
+        });
         Step("defensive line tool",()=>{Tap("布置防线");Check(_order=="line");});
         Step("draw deployment",()=>
         {
@@ -520,7 +583,7 @@ public partial class IronFront
             Check(_panel=="army" && _team.SetEquals([64]),"Contact inspection lost the previous selection");
             Press(Key.Escape);RequestRedraw();
         });
-        Step("open war room",()=>Press(Key.U));
+        Step("open war room",()=>Press(Key.U,alt:true));
         Step("active theatre map",()=>
         {
             Check(_modal=="war" && _mappedWar?.Involves("EHB")==true && _contactAreas.Contains(Find("通县")));
@@ -980,6 +1043,7 @@ public partial class IronFront
         if(part=="")return;
         (string start,string stop)=part switch
         {
+            "orders"=>("country titles","view"),
             "keys"=>("classic offices","open a two-axis battle"),
             "industry"=>("protect aircraft share","add line"),
             "battle"=>("open a two-axis battle","restore original world"),

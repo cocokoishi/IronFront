@@ -26,7 +26,10 @@ public partial class IronFront
             float opacity=selected?.96f:.74f;
             var destination=plan.Running?new Color("e47d53"):PlanGold;
             int start=plan.Line[plan.Line.Length/2];
-            Trail(plan.Line,Op(ink,opacity),false);
+            if(plan.Kind=="guard")GuardMarks(plan.Line,Op(ink,opacity),false);
+            else if(plan.Kind=="border" || plan.Line.Zip(plan.Line.Skip(1)).Any(p=>!Map[p.First].Adjacent.Contains(p.Second)))
+                FrontStroke(plan.Line,Op(ink,opacity),false);
+            else Trail(plan.Line,Op(ink,opacity),false);
             if(plan.Offensive && plan.Goals.Length!=0)
             {
                 int aim=plan.Goals[plan.Goals.Length/2];
@@ -43,7 +46,8 @@ public partial class IronFront
             var anchor=_map.Project(start);
             if(!VisibleMap.HasPoint(anchor))continue;
             var status=Game.Inspect(plan);
-            string caption=$"#{plan.Id}   {status.Phase}   {status.Divisions} 师   {status.Preparation:P0}";
+            string caption=plan.Kind=="guard"?$"区域防卫   {status.Ready}/{status.Divisions} 师就位":
+                $"#{plan.Id}   {status.Phase}   {status.Divisions} 师   {status.Preparation:P0}";
             float w=Measure(_bold,14,caption)+26;
             var slot=Slot(anchor,w,29,Vector2.Down,3);
             if(slot.Size.X==0)continue;
@@ -57,6 +61,44 @@ public partial class IronFront
                 if(_order!=""){Select(start);return;}
                 if(plan.Tag==S.Player)ChoosePlan(status);else CenterOn(start);
             },$"{status.Mode} · {status.Title}\n{status.Note}",()=>Alternate(start),start);
+        }
+    }
+
+    private void GuardMarks(int[] sites,Color ink,bool preview)
+    {
+        foreach(int id in sites)
+        {
+            var delta=_map.Project(id);
+            if(!VisibleMap.HasPoint(delta))continue;
+            float radius=Math.Clamp(15+_map.Zoom*1.8f,16,33);
+            Ring(delta.X,delta.Y,radius,Op(Black,.76f),4.5f);
+            Ring(delta.X,delta.Y,radius,ink,2.2f);
+            if(preview)Icon("shield",delta.X,delta.Y,23,ink);
+        }
+    }
+
+    private void FrontStroke(int[] ids,Color color,bool drafting)
+    {
+        if(ids.Length==0)return;
+        var cells=ids.ToHashSet();
+        foreach(int id in ids)
+        {
+            var left=_map.Project(id);
+            foreach(int next in Map[id].Adjacent)
+            {
+                if(next<=id || !cells.Contains(next))continue;
+                var right=_map.Project(next);
+                if(left.DistanceTo(right)>1700 || !VisibleMap.Grow(120).HasPoint(left) && !VisibleMap.Grow(120).HasPoint(right))continue;
+                _pen.DrawLine(left,right,Op(Black,.78f),8,true);
+                _pen.DrawLine(left,right,color,4.6f,true);
+                if(drafting)_pen.DrawDashedLine(left,right,White,1.4f,7,true,true);
+            }
+            if(!VisibleMap.HasPoint(left))continue;
+            if(id==ids[0] || id==ids[^1])
+            {
+                Ring(left.X,left.Y,8,Black,4);Ring(left.X,left.Y,8,color,2);
+            }
+            else Dot(left.X,left.Y,3.5f,color);
         }
     }
 

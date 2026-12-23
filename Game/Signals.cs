@@ -113,6 +113,7 @@ public partial class IronFront
             }
             var front=battalions.Where(a=>a.FieldPlan==0 && a.Order is "front" or "plan" && a.Front>0).ToArray();
             if(front.Length>=2 && _order!="line")DrawDeployment(front);
+            if(ArmyTools)OrderFeedback(battalions);
         }
         if(_map.Zoom>.57f && _map.Mode!=WarTable.NavalMode)
         foreach(var marker in _flares)
