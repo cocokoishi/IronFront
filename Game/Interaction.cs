@@ -168,7 +168,7 @@ public partial class IronFront
                 case Key.Comma:SetMode((_map.Mode+WarTable.Modes.Length-1)%WarTable.Modes.Length);break;
                 case Key.Tab:SetMode((_map.Mode+1)%WarTable.Modes.Length);break;
                 case Key.F2:TogglePanel("nation");break;
-                case Key.F3:TogglePanel("industry");break;
+                case Key.F3:ToggleDesk("industry");break;
                 case Key.F4:TogglePanel("research");break;
                 case Key.F5:SaveSlot("quick");break;
                 case Key.F6:TogglePanel("military");break;
@@ -258,6 +258,10 @@ public partial class IronFront
         if(m.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp)
         {
             bool up=m.ButtonIndex==MouseButton.WheelUp;
+            if(_modal=="" && FactoryOpen && m.Position.Y>104 && m.Position.X<824)
+            {
+                ShiftProduction(m.Position,up?1:-1);RequestRedraw();GetViewport().SetInputAsHandled();return;
+            }
             if(_modal=="console")
             {
                 if(m.Position.X>=645 && m.Position.X<1036)_indexTop+=up?-3:3;

@@ -191,9 +191,26 @@ public partial class IronFront
         Step("projects",()=>Tap("国家任务"));
         Step("choose program",()=>Tap("重整军备"));
         Step("industry",()=>{Check(Side.Focus=="arsenal");Tap("生产");});
-        Step("redistribute",()=>TapHint("增加 5 个百分点"));
-        Step("apply",()=>Tap("确认生产配比"));
-        Step("construction",()=>{Check(Side.Production[0]==38);Tap("建设");});
+        Step("protect aircraft share",()=>Tap("锁定"));
+        Step("redistribute",()=>{Check(_lockedLine[3]);TapHint("增加 5 个百分点");});
+        Step("adjust civilian shipping",()=>
+        {
+            Check(_mix[0]==38 && _mix[3]==19 && _mix.Sum()==100 && Side.Production[0]==33);
+            Tap("调至 65%");
+        });
+        Step("fine tune contract",()=>
+        {
+            Check(_shipping==65 && Side.MerchantShare==50);
+            Click(new Vector2(410,664),MouseButton.WheelDown);
+        });
+        Step("inspect rubber trade",()=>{Check(_shipping==64);Tap("橡胶进口");});
+        Step("return to the draft",()=>{Check(_tab==1 && _goods=="rubber");Tap("生产线");});
+        Step("apply",()=>{Check(_mix[0]==38 && _mix[3]==19 && _shipping==64);Tap("确认生产配比");});
+        Step("construction",()=>
+        {
+            Check(Side.Production[0]==38 && Side.Tooling[0]<1 && Side.Tooling[3]==1 && Side.MerchantShare==64);
+            Tap("建设");
+        });
         Step("add line",()=>Tap("在柏林开工"));
         Step("queue",()=>{Check(Side.Building.Count==1);Tap("查看施工队列");});
         Step("land command",()=>Tap("陆军"));

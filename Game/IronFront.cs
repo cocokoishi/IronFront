@@ -288,8 +288,9 @@ public partial class IronFront : Control
             }
             _beforeSupply=-1;_returnUnits=[];
         }
-        _panel=name;_tab=_page=_offset=0;_category="";_order="";
-        if(name=="industry")_mix=[..Side.Production];
+        _tab=_page=_offset=0;_category="";_order="";
+        if(name=="industry" && _panel!=name)ResetProduction();
+        _panel=name;
         if(name!="forecast")_projection=null;
         if(name is not ("army" or "command" or "forecast")){_army=0;_team.Clear();}
         _lineStart=0;_selecting=false;
@@ -329,7 +330,7 @@ public partial class IronFront : Control
             }
             else
             {
-                if(commandName=="production")_mix=[..Side.Production];
+                if(commandName is "production" or "dockyards")ResetProduction(false);
                 if(priorRevision!=S.Revision || commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace" or "rununtil"
                     or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller" or "coordinate" or "decide")_map.Recolor(Game);
                 if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();

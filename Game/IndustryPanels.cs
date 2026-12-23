@@ -6,20 +6,6 @@ namespace IronFront.Game;
 public partial class IronFront
 {
     private int _quantity=4;
-    private static readonly string[] Lines=["步兵装备","装甲车辆","后勤卡车","战斗机"];
-    private static readonly string[] LineIcons=["army","tank","trade","air"];
-    private void AdjustMix(int index,int diff)
-    {
-        int amount=Math.Clamp(_mix[index]+diff,0,100)-_mix[index];
-        if(amount==0)return;
-        int direction=amount>0?-1:1;
-        for(int k=0;k<Math.Abs(amount);k++)
-        {
-            int other=Enumerable.Range(0,4).Where(j=>j!=index).MaxBy(j=>-direction*_mix[j]);
-            _mix[other]+=direction;
-        }
-        _mix[index]+=amount;
-    }
     private void IndustryPane()
     {
         var c=Side;
@@ -39,27 +25,6 @@ public partial class IronFront
             Button(Left,806,Pane,47,"安排进口",()=>{_tab=1;_page=0;},active:true,glyph:"trade");
             return;
         }
-        Section(Left,236,Pane,"军工厂分配",c.Mills+" MIL");
-        Small(Left,276,"调整一条生产线时，其余产线会自动平衡。",Muted,Pane);
-        double[] output=Simulation.Output(c);
-        for(int i=0;i<4;i++)
-        {
-            int line=i;float y=315+i*91;
-            Bevel(Left,y,Pane,83,Gun,Line);
-            Icon(LineIcons[i],Left+25,y+27,23,Brass);
-            LabelAt(Left+50,y+12,Lines[i],18,Paper,175,_bold);
-            LabelAt(Left+51,y+43,$"当前 +{output[i]:0.0} / 日",14,Green,152,_zh);
-            Button(End-177,y+13,41,36,"",()=>AdjustMix(line,-5),"减少 5 个百分点",glyph:"minus");
-            CenterText(End-133,y+20,74,_mix[i]+"%",17,White,_mono);
-            Button(End-56,y+13,41,36,"",()=>AdjustMix(line,5),"增加 5 个百分点",glyph:"plus");
-            Meter(Left+15,y+68,Pane-30,6,_mix[i]/100.0,Brass);
-        }
-        KeyValue(690,"生产效率",$"{c.Efficiency:P0}  /  {c.IndustryHealth:P0} 完好率",Green);
-        KeyValue(730,"可用船坞",$"{c.Yards:0} 座 · 自动造舰");
-        bool changed=!_mix.SequenceEqual(c.Production);
-        Small(Left,772,changed?"调整产线有磨合成本，比例确认后生效。":"当前配比已经生效。",changed?Gold:Muted,Pane);
-        Button(Left,812,125,45,"还原",changed?()=>_mix=[..c.Production]:null);
-        Button(Left+135,812,Pane-135,45,"确认生产配比",changed?()=>RunFor("production "+string.Join(' ',_mix)):null,active:changed,glyph:"check");
     }
     private void TradePane(bool aid)
     {
