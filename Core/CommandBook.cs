@@ -109,6 +109,7 @@ public sealed partial class Desk
             ("rotation",2)=>["auto","priority","reserve","swap"],
             ("stance",2)=>["rapid","balanced","cautious"],
             ("occupation",1)=>["local","standard","guard"],
+            ("partisans" or "airdrop" or "restoregov",1)=>Game.ResistanceFiles().Select(r=>r.Tag),
             ("move" or "attack" or "front" or "plan" or "land" or "hold" or "auto" or "execute" or
                 "split" or "stance" or "order" or "line" or "unit" or "assign" or "unassign" or "rename" or "org" or
                 "forecast" or "teleport" or "disband" or "setstrength" or "deleteunit",1) or ("merge",1 or 2)=>ids,

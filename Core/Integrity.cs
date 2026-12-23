@@ -88,6 +88,11 @@ public sealed partial class Simulation
         foreach(var c in S.Countries.Values)
         {
             Need(c.Jurisdiction.All(Land) && c.Jurisdiction.Distinct().Count()==c.Jurisdiction.Length,"政权辖区");
+            if(c.Drop is {} drop)
+                Need(Tag(drop.Home) && drop.Home!=c.Tag && Land(drop.From) && Land(drop.To) &&
+                    Map[drop.To].Tag==drop.Home && drop.Depart>=0 && drop.Depart<=D && drop.Return>D &&
+                    drop.Return-drop.Depart is 3 or 4 && drop.Planes==DropPlanes &&
+                    drop.Cargo==DropCargo && drop.Fuel is >0 and <=40,"敌后空运任务");
             Need(Index(c.WartimeSeat) && (c.WartimeSeat==0 || Map[c.WartimeSeat].IsHub),"战时驻地");
             if(c.Column is {} moving)
             {
@@ -371,7 +376,8 @@ public sealed partial class Simulation
             m.People is >=0 and <=160000 && m.Weapons is >=0 and <=1000000 && m.Received>=0 &&
             m.Organization is >=0 and <=100 && m.Actions>=0 && m.LastAction>=-1 && m.LastAction<=D &&
             m.LastDrop>=-1 && m.LastDrop<=D && Index(m.Hideout) && Index(m.LastAt) &&
-            (m.Hideout==0 || Map[m.Hideout].Tag==m.Home) && (m.LastAt==0 || Map[m.LastAt].Tag==m.Home)),
+            (m.Hideout==0 || Map[m.Hideout].Tag==m.Home) &&
+            (m.Actions==0?m.LastAt==0 && m.LastAction<0:m.LastAction>=m.Formed && m.LastAt>0 && Map[m.LastAt].Tag==m.Home)),
             "占领区抵抗记录");
         var issues=S.News.Select(a=>a.Id).ToHashSet();
         Need(issues.Count==S.News.Count && S.Clippings.All(issues.Contains) &&

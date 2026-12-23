@@ -94,7 +94,8 @@ public partial class IronFront
     {
         var sites=Game.Lands(c.Tag).Where(i=>Game.R(i).Owner!=c.Tag)
             .OrderByDescending(i=>Game.R(i).Resistance).ThenByDescending(i=>Map[i].Value).ToArray();
-        Section(Left,242,Pane,"后方守备","GARRISONS");
+        Section(Left,242,Pane-155,"后方守备","GARRISONS");
+        Button(End-141,236,141,40,"敌后联络",()=>{_tab=5;_authorizeReturn="";_page=0;},"联络占领区抵抗组织，安排空运或恢复当地政府",glyph:"flag",size:16);
         KeyValue(288,"占领区估算人口",K(c.OccupiedPopulation));
         KeyValue(323,"标准守备需求",K(c.SecurityNeed)+" 人");
         KeyValue(358,"抽调野战兵力",$"{K(c.Fielded*c.SecurityFraction)} 人   /   {c.SecurityFraction:P1}",Gold);
@@ -130,6 +131,7 @@ public partial class IronFront
     {
         Tabs("部队","组建","训练","指令","守备");
         var c=Side;
+        if(_tab==5){ResistancePanel();return;}
         if(_tab==4){SecurityPane(c);return;}
         if(_tab==1){RecruitPane();return;}
         if(_tab==2)

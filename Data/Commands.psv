@@ -57,6 +57,9 @@
 内政|cancel 类别 编号|取消 train、build、research、deal 或 justify|cancel build 1|
 内政|prioritize 序号|将施工队列中的项目移到队首|prioritize 2|
 内政|train 编制 [师数] [地块]|扣留人力和装备，开训新部队|train infantry 1 南京|recruit
+内政|partisans [TAG]|查阅占领区抵抗行动、空运和政府回迁条件|partisans|underground
+内政|airdrop TAG|向敌后组织空运 240 单位步兵装备，动用 12 架飞机与 12 政治点|airdrop YUG|
+内政|restoregov TAG|交还已收复及守住的首都和相连地块，需 24 政治点|restoregov YUG|liberate
 内政|occupation [local/standard/guard]|查询或调整后方占领政策|occupation guard|
 贸易|suppliers 原料|按交付能力列出原料供应国|suppliers oil|
 贸易|corridors [TAG或 all]|查看原料通道、转运量和损失|corridors GER|

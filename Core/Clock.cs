@@ -32,6 +32,8 @@ public sealed partial class Simulation
                 if(AI(c) && Every(c,52))Shopping(c);
             }
             if(D%7==0)Maintenance();
+            ReviewLiberation();
+            ResistanceFlights();
             ReviewNotes();
             Decisions();
             ForeignAffairs();

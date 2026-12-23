@@ -146,6 +146,7 @@ public sealed partial class Desk
                     var jobs=Me.Building; int position=Number(1,1,jobs.Count)-1; var job=jobs[position];
                     jobs.RemoveAt(position); jobs.Insert(0,job);return Reply.Yes("工程已调至队首");
                 case "trade":return Game.Buy(Me,NationAt(1),Key(2),Number(3,1,200));
+                case "partisans" or "airdrop" or "restoregov":return ResistanceDesk(verb);
                 case "relays":return AidDesk(true);
                 case "aid" or "lendlease":return AidDesk(false);
                 case "embargo":return Game.Embargo(Me,NationAt(1));

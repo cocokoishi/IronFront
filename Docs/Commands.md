@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 276 条共享命令和 199 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 279 条共享命令和 201 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -85,6 +85,9 @@
 | `cancel 类别 编号` | 取消 train、build、research、deal 或 justify | `cancel build 1` |  |
 | `prioritize 序号` | 将施工队列中的项目移到队首 | `prioritize 2` |  |
 | `train 编制 [师数] [地块]` | 扣留人力和装备，开训新部队 | `train infantry 1 南京` | `recruit` |
+| `partisans [TAG]` | 查阅占领区抵抗行动、空运和政府回迁条件 | `partisans` | `underground` |
+| `airdrop TAG` | 向敌后组织空运 240 单位步兵装备，动用 12 架飞机与 12 政治点 | `airdrop YUG` |  |
+| `restoregov TAG` | 交还已收复及守住的首都和相连地块，需 24 政治点 | `restoregov YUG` | `liberate` |
 | `occupation [local/standard/guard]` | 查询或调整后方占领政策 | `occupation guard` |  |
 | `roadmap research [preview/add/first/remove/clear] [项目]` | 查看、预览、追加、优先或移除科研目标，自动排入所需技术 | `roadmap research add jets` | `programqueue` |
 | `refuges [TAG]` | 列出可选战时驻地、行程、车队位置和设备接收地 | `refuges CHI` | `seats` |

@@ -33,14 +33,14 @@ public sealed partial class Simulation
     }
 
     public int AvailableRoom(Country c,int site,int moving=0)=>Math.Max(0,RunwayCapacity(c,site)-
-        c.Wings.Where(w=>w.Home==site && w.Id!=moving).Sum(w=>w.Size));
+        c.Wings.Where(w=>w.Home==site && w.Id!=moving).Sum(w=>w.Size)-(c.Drop is {} flight && flight.From==site?flight.Planes:0));
 
     public Result DeployWing(Country c,int site,int count,string mission,int target=0)
     {
         if(!AirOrders.Contains(mission))return Result.No("无效空中任务");
         if(count<10 || count>1000 || c.Wings.Count>=48)return Result.No("每联队 10 至 1000 架，最多 48 支独立联队");
         if(AvailableRoom(c,site)<count)return Result.No("机场不属己方或可用机位不足");
-        if(c.Wings.Sum(w=>w.Size)+count>Math.Min(c.Aircraft,c.Crews))
+        if(c.Wings.Sum(w=>w.Size)+count+(c.Drop?.Planes??0)>Math.Min(c.Aircraft,c.Crews))
             return Result.No("没有足够未分配的飞机或受训机组");
         if(!ValidSortie(c,site,target,mission))return Result.No("目标超出这项任务的作战半径");
         var group=new AirWing{Id=c.NextWing++,Home=site,Target=mission=="reserve"?0:target,
@@ -109,7 +109,7 @@ public sealed partial class Simulation
         foreach(int id in Lands(c.Tag))
         {
             if(R(id).Airfield<=0)continue;
-            int capacity=RunwayCapacity(c,id);
+            int capacity=Math.Max(0,RunwayCapacity(c,id)-(c.Drop is {} flight && flight.From==id?flight.Planes:0));
             space+=capacity;plan.Free[id]=capacity;
         }
         foreach(var wing in c.Wings)

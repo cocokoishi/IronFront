@@ -256,7 +256,7 @@ public sealed partial class Simulation
             victor.Population+=loser.Population;
         }
         loser.WartimeSeat=0;loser.Column=null;
-        loser.Wings.Clear();
+        loser.Wings.Clear();loser.Drop=null;
         foreach(var unit in loser.Armies)CloseColumn(unit);
         loser.Armies.Clear();loser.Recruits.Clear();loser.Building.Clear();
         loser.Exists=surrender && !civil;

@@ -86,6 +86,7 @@ public sealed class Country
     public int NextWing=1,NextDesign=1;
     public List<DivisionDesign> Designs=[];
     public List<AirWing> Wings=[];
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public SupplyFlight? Drop;
     public double SecurityNeed, SecurityFraction, OccupiedPopulation;
     public string Occupation="standard";
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",

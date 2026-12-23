@@ -10,7 +10,7 @@ public sealed partial class Simulation
     }
 
     public static double ReadyPlanes(Country c)
-        =>Math.Max(0,Math.Min(c.Aircraft,Math.Min(AirCapacity(c),c.Crews)));
+        =>Math.Max(0,Math.Min(c.Aircraft,Math.Min(AirCapacity(c),c.Crews))-(c.Drop?.Planes??0));
 
     private double Stations(Country c)
     {

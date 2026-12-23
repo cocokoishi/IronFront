@@ -1063,6 +1063,47 @@ public partial class IronFront
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
         if(part=="")return;
+        if(part=="resistance")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            Step("start an occupation",()=>
+            {
+                Close();Check(Send("ai off",false).Ok);
+                Check(Game.Declare(Game.C("GER"),Game.C("YUG"),true).Ok);
+                Check(Game.Annex(Game.C("GER"),Game.C("YUG"),"defeat").Ok);
+                foreach(int i in Origins["YUG"])Game.R(i).Resistance=46;
+                Check(Send("step 7",false).Ok);Close();Panel("military");
+            });
+            Step("open security",()=>Tap("守备"));
+            Step("read activity",()=>Tap("敌后联络"));
+            Step("check occupier intelligence",()=>
+            {
+                Check(_tab==5 && _districtReports is [{Arms:null,Occupier:true,EnRoute:null}]);
+                Tap("检查守备任务");
+            });
+            Step("change to Britain",()=>
+            {
+                Check(_tab==4 && Send("tag ENG",false).Ok);
+                Check(Game.Declare(Side,Game.C("GER"),true).Ok);
+                Side.Guns=15000;Side.Power=180;Side.Fuel=9000;Game.R(48).Airfield=3;
+                Close();Panel("military");_tab=4;
+            });
+            Step("make contact",()=>Tap("敌后联络"));
+            Step("supply the movement",()=>Tap("安排空运    −12 政治点"));
+            Step("inspect the departure field",()=>{Check(Side.Drop!=null && Side.Guns==14760);Tap("定位起飞机场");});
+            Step("secure Belgrade",()=>
+            {
+                Check(_area==Side.Drop!.From && Send("step 5",false).Ok);Close();
+                var band=S.Resistance["YUG"];Check(band.Received>0);
+                band.Organization=62;
+                Check(Game.Reassign(Side,Origins["YUG"],false).Ok && Game.MoveNow(Side,Side.Armies[0],989).Ok);
+                Panel("military");_tab=5;
+            });
+            Step("review terms of transfer",()=>Tap("恢复政府    −24 政治点"));
+            Step("hand over the capital",()=>{Check(_paused && !Game.C("YUG").Active);Tap("确认交还 · "+Name("YUG"));});
+            Step("check new authority",()=>{Check(Game.C("YUG").Active && Game.R(989).Control=="YUG");Game.Validate();});
+            return;
+        }
         if(part=="aid")
         {
             _testSteps=new(_testSteps.Take(4));

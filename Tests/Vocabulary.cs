@@ -32,6 +32,20 @@ internal static class Vocabulary
                     }
                     switch(entry.Name)
                     {
+                        case "airdrop":case "restoregov":
+                            Need("ai off");Need("declarewar GER YUG");
+                            if(!sim.Annex(sim.C("GER"),sim.C("YUG"),"defeat").Ok)throw new Exception("Missing occupation");
+                            foreach(int i in Origins["YUG"])sim.R(i).Resistance=42;
+                            Need("step 7");Need("tag ENG");Need("declarewar ENG GER");Need("pp 160");
+                            sim.C("ENG").Fuel=9000;sim.C("ENG").Guns=14000;sim.R(48).Airfield=3;
+                            if(entry.Name=="restoregov")
+                            {
+                                var cache=sim.S.Resistance["YUG"];cache.Organization=55;
+                                var bn=sim.C("ENG");
+                                if(!sim.Reassign(bn,Origins["YUG"],false).Ok ||
+                                    !sim.MoveNow(bn,bn.Armies[0],989).Ok)throw new Exception("Missing control");
+                            }
+                            break;
                         case "negotiate":
                             Need("annex AUS");Need("allowdiplo on");Need("ally ITA");
                             Need("ally ROM");Need("declarewar ITA GRE");break;
