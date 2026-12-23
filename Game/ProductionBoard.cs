@@ -16,6 +16,7 @@ public partial class IronFront
     private void ResetProduction(bool clearLocks=true)
     {
         _mix=[..Side.Production];_shipping=Side.MerchantShare;
+        _factoryOrder=[.._mix];_yardOrder=_shipping;_engineers=-1;
         _shellDraft=-1;_shellPage=0;_agreement=null;_supplier=null;
         _lastAdjusted=-1;
         if(clearLocks)Array.Clear(_lockedLine);
@@ -57,12 +58,13 @@ public partial class IronFront
     private void ProductionBoard()
     {
         var c=Side;
+        SynchronizeShifts(c);
         bool changed=!_mix.SequenceEqual(c.Production) || _shipping!=c.MerchantShare;
         Plate(14,104,806,781);
         HitArea(Rect(14,104,806,781),"");
         Casting(22,112,790,54,Iron,true);
         Badge(4,51,139,36);
-        LabelAt(80,121,_tab switch {1=>"对外贸易",2=>"协定与运输",3=>"物资库存",4=>"弹药调配",5=>"装备收支",_=>"军工生产"},22,Paper,136,_bold);
+        LabelAt(80,121,_tab switch {1=>"对外贸易",2=>"协定与运输",3=>"物资库存",4=>"弹药调配",5=>"装备收支",6=>"军需建议",_=>"军工生产"},22,Paper,136,_bold);
         LabelAt(222,126,$"{c.Mills} 座军工厂    /    {c.Yards:0} 座船坞",17,Bone,233,_bold);
         Right(680,126,$"生产效率 {c.Efficiency:P0}   完好率 {c.IndustryHealth:P0}",16,c.IndustryHealth<.85?Gold:Muted,_zh,262);
         Flag(c.Tag,696,124,50,31);
@@ -71,12 +73,13 @@ public partial class IronFront
         {
             if(_tab==4){IndustryTabs();AmmunitionBoard(c);}
             else if(_tab==5){IndustryTabs();EquipmentPanel(c);}
+            else if(_tab==6){IndustryTabs();ProcurementPanel(c);}
             else {IndustryPane();ExchangeDetails(c);}
             return;
         }
         IndustryTabs();
-        Button(462,180,340,37,$"弹药 {c.Ordnance.Share}%    ·    装备产线分配余下 {100-c.Ordnance.Share}%",OpenAmmunition,
-            "打开弹药调配。四条装备产线按剩余军工比例分配，点击刻度或滚动微调。",glyph:"target",size:15);
+        Button(462,180,340,37,$"{(c.AutoIndustry?"军需托管":"军需建议")}  ›   弹药 {c.Ordnance.Share}%   工程 {c.Engineering}%",OpenRequirements,
+            "查看装备需求，安排按需生产和工程支援。\n军工先分配弹药，余下工时可支援工程，再按四条产线的配比分配。",glyph:"factory",size:15);
         var plan=Game.PreviewIndustry(c,_mix,_shipping);
         for(int i=0;i<4;i++)Workshop(i,222+i*97,plan.Lines[i]);
         DockyardBoard(plan);
@@ -86,7 +89,9 @@ public partial class IronFront
         }
         else {RawCard(29,711,plan.Steel);RawCard(421,711,plan.Rubber);}
 
-        string info=changed?"尚未下达。原有工人保留熟练度，转入的工人需要磨合。":"已生效。预计产量按当前厂况、贸易到货和工人熟练度计算。";
+        string info=changed?c.AutoIndustry?"更改装备线将停止托管。新调入的工人需要磨合。":"尚未下达。转入新产线的工人需要磨合。":
+            c.Engineering==100?"工时已全部调出。点「军需建议」可调回装备线。":
+            c.Engineering>0?$"弹药分配后，{c.Engineering}% 的工时支援工程，其余生产装备。":"按当前厂况、上日到货和工人熟练度估算。";
         LabelAt(34,802,changed?"调整草案":"执行中",18,changed?Gold:Green,139,_bold);
         Small(34,836,info,Muted,450);
         Button(494,805,104,51,"还原",changed?()=>ResetProduction(false):null,"放弃本次草案，恢复已下达的配比");

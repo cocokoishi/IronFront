@@ -15,7 +15,8 @@ public partial class IronFront
     {
         var rows=Simulation.Statements(c);
         var selected=rows[_ledgerRow];
-        Right(797,184,c.Ledger.Day>=0?$"结算日期    {Format(c.Ledger.Day)}":"尚未结算，推进一天后查看",17,Muted,_bold,329);
+        Button(462,180,159,37,"军需建议",OpenRequirements,"按缺额、近期损失和拟征训数量安排生产。",glyph:"factory",size:16);
+        Right(798,185,c.Ledger.Day>=0?$"结算 {Format(c.Ledger.Day)}":"待首次结算",16,Muted,_bold,174);
         void Column(int x,string text)=>Right(x,236,text,15,Muted,_zh,103);
         LabelAt(44,236,"装备",15,Muted,118);
         Column(265,"现有");Column(359,"生产");Column(463,"净援入");

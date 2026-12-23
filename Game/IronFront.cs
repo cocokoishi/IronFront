@@ -368,7 +368,7 @@ public partial class IronFront : Control
             }
             else
             {
-                if(commandName is "production" or "dockyards")ResetProduction(false);
+                if(commandName is "production" or "dockyards" || commandName=="procure" && command.Trim().Contains(' '))ResetProduction(false);
                 if(priorRevision!=S.Revision || commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace" or "rununtil"
                     or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller" or "coordinate" or "decide")_map.Recolor(Game);
                 if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();
