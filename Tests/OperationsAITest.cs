@@ -12,6 +12,35 @@ internal static class OperationsAITest
         return unit;
     }
 
+    private static void CoastalShortcut(Action<bool,string> check)
+    {
+        var game=new Simulation(514,"GER");
+        var own=game.Player!;var foe=game.C("POR");
+        foreach(var side in game.S.Countries.Values)side.Auto=false;
+        game.S.InvasionAI=false;
+        int origin=Find("波尔多"),north=Find("汉堡"),paris=Find("巴黎");
+        int[] corridor=game.Lands("FRA").Where(i=>Distance(i,paris)<900).ToArray();
+        int enclave=Map[north].Adjacent.First(i=>game.Controller(i)==own && !Map[i].IsHub);
+        check(game.Reassign(own,corridor,false).Ok && game.Reassign(foe,[enclave],false).Ok,
+            "A friendly land corridor connects the Atlantic depot with the threatened northern coast");
+        game.Declare(own,foe,true);
+        game.RemoveUnits(own,0,false);game.RemoveUnits(foe,0,false);
+        own.Auto=true;own.Convoys=4;
+        var unit=Put(game,own,foe,origin,"armor",2,true);
+        unit.Theatre="";
+        game.Advance(4);
+        bool LandOnly(List<int> route)=>route.Prepend(origin).Zip(route).All(step=>
+            Map[step.First].Adjacent.Contains(step.Second));
+        check(unit.Front!=0 && unit.Route.Count>0 && Map[unit.Front].Adjacent.Contains(enclave) &&
+            Simulation.HullsRequired(unit)>own.Convoys && !LandOnly(game.Route(own,origin,unit.Front)) &&
+            LandOnly(unit.Route),
+            "When the map suggests a quicker sea route but there are too few hulls the corps marches overland");
+        game.Advance(1);
+        check(unit.To!=0 && !unit.Afloat && Map[origin].Adjacent.Contains(unit.To),
+            "The column starts its first road leg without waiting at the quay");
+        game.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
         var game=new Simulation(513,"GER");
@@ -80,5 +109,6 @@ internal static class OperationsAITest
         check(op.Active && !op.Advancing && op.Preparation<1 && op.FuelCost==fuel && op.Goal==shoulder,
             "Losing the entire spearhead pauses the operation and its fuel surcharge without erasing a priority");
         distant.Validate();reserveGame.Validate();orders.Validate();
+        CoastalShortcut(check);
     }
 }

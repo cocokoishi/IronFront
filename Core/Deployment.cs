@@ -81,6 +81,71 @@ public sealed partial class Simulation
         Distribute(side,enemy,edges,reserves,true);
     }
 
+    // The cheapest map route can include a coastal voyage even when the
+    // two stations are connected by road. Compare its actual ship, fuel and
+    // escort requirements with the road before putting a corps on the quay.
+    private List<int> TransferRoute(Country side,Army unit,int to,ref Reception? berths)
+    {
+        int from=unit.At;
+        bool inland=Connected(from,to);
+        int hulls=HullsRequired(unit);
+        if(inland && (side.Convoys<hulls || side.SeaAccess<.47))
+            return Route(side,from,to,false,false);
+        var path=Route(side,from,to);
+        int last=from;
+        double risk=0,fuel=0;
+        bool sea=false,closed=false;
+        foreach(int next in path)
+        {
+            if(!Map[last].Adjacent.Contains(next))
+            {
+                var voyage=InspectPassage(side,unit,last,next);
+                sea=true;
+                risk=Math.Max(risk,voyage.Danger);
+                fuel+=voyage.Fuel;
+                if(voyage.Route.Length==0 || Pinned(last) || Pinned(next))closed=true;
+            }
+            last=next;
+        }
+        if(!sea)return path;
+        closed|=risk>=.83 || fuel>side.Fuel || !HasLift(side,unit,path);
+        // A hull already assigned to a waiting embarkation cannot be
+        // promised to a second corps if it has a clear road alternative.
+        int booked=hulls;
+        foreach(var other in side.Armies)
+        {
+            if(other==unit || other.Afloat || other.Retreat!=null || other.Route.Count==0)continue;
+            int position=other.At;
+            foreach(int step in other.Route)
+            {
+                if(!Map[position].Adjacent.Contains(step)){booked+=HullsRequired(other);break;}
+                position=step;
+            }
+        }
+        bool exposed=risk>.53 || side.SeaAccess<.47 || side.Convoys<booked;
+        bool nearby=inland || Distance(from,to)<3700;
+        if((closed || exposed) && nearby)
+        {
+            var road=Route(side,from,to,false,false);
+            if(road.Count>0)return road;
+        }
+        if(closed)return [];
+        if((berths??=new Reception(this,side)).Approve(unit,path))return path;
+        return !exposed && nearby?Route(side,from,to,false,false):[];
+    }
+
+    // A passage can close after the order was issued. An automatic column
+    // still waiting on the pier may take a road to the same destination.
+    private void DivertAtPort(Country side,Army u)
+    {
+        if(u.Order!="auto" || u.To!=0 || u.Route.Count==0 || u.RestUntil>D ||
+            Map[u.At].Adjacent.Contains(u.Route[0]) || !Connected(u.At,u.Route[^1]) ||
+            Pinned(u.At) || InAction(u.Id))return;
+        if(InspectPassage(side,u,u.At,u.Route[0]).Issue=="")return;
+        var road=Route(side,u.At,u.Route[^1],false,false);
+        if(road.Count>0)u.Route=road;
+    }
+
     private void Distribute(Country side,Country foe,List<Edge> edges,IEnumerable<Army> source,bool assembling)
     {
         var units=source.Where(u=>!u.Afloat && !u.Withdrawing(D)).ToArray();
@@ -106,6 +171,7 @@ public sealed partial class Simulation
         {
             if(u.Afloat || u.Retreat!=null)continue;
             if(!pool.Contains(u)){Account(u,false);continue;}
+            DivertAtPort(side,u);
             if(!InTransit(u) && u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At))continue;
             Account(u,true);pool.Remove(u);
         }
@@ -244,14 +310,8 @@ public sealed partial class Simulation
                 {
                     estimate.Add(army.At,army);continue;
                 }
-                var path=Route(side,army.At,pick);
+                var path=TransferRoute(side,army,pick,ref berths);
                 if(path.Count==0){estimate.Add(army.At,army);continue;}
-                if(!Connected(army.At,pick) && !(berths??=new Reception(this,side)).Approve(army,path))
-                {
-                    // A full wharf must not stop a valid overland redeployment.
-                    if(Distance(army.At,pick)>3700 || (path=Route(side,army.At,pick,false,false)).Count==0)
-                    {estimate.Add(army.At,army);continue;}
-                }
                 army.Route=path;
             }
             estimate.Add(pick,army);
