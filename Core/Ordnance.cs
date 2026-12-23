@@ -81,7 +81,7 @@ public sealed partial class Simulation
         int share=proposal??store.Share;
         double rate=MillRate(c);
         double day=ShellRate(c,rate,share,c.SteelSupply);
-        double need=SteelNeed(rate,c.Yards,c.Production,share);
+        double need=SteelNeed(c,rate,c.Production,share);
         double full=0,issued=0;
         int below=0;
         foreach(var a in c.Armies)

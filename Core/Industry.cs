@@ -110,7 +110,12 @@ public sealed partial class Simulation
     private static double CivilRate(Country c,int economy,int levy,double stability)=>Math.Max(.5,c.Factories*(.56+.075*economy)-c.TradeSlots)
         * (1+(c.Has("construction")?.16:0)+(c.Has("cranes")?.18:0))
         * Limit(c.IndustryHealth,.18,1.55) * (.65+.0045*stability)
-        * (1-.042*Math.Max(0,levy-1));
+        * (1-.042*Math.Max(0,levy-1))
+        +EngineeringCapacity(c,MillRate(c,economy,levy,stability),c.Engineering);
+    private static double EngineeringCapacity(Country c,double rate,int share)=>
+        rate*(1-c.Ordnance.Share*.01)*share*.01*.39*(.28+.72*c.SteelSupply);
+    public static double EngineeringCapacity(Country c,int? share=null)=>
+        EngineeringCapacity(c,MillRate(c),share??c.Engineering);
     public static double BuildCost(Build b) => Buildings[b.Kind].Cost;
     private void Construction(Country c)
     {
@@ -262,8 +267,8 @@ public sealed partial class Simulation
             (.71+.004*stability)*(1-.04*Math.Max(0,levy-2))*(1-c.Fatigue*.0025);
     }
     public static double Demand(Country c,string item) => item switch {
-        "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production,c.Ordnance.Share),
-        "rubber"=>RubberNeed(MillRate(c),c.Production,c.Ordnance.Share),
+        "oil"=>c.Consumption,"steel"=>SteelNeed(c,MillRate(c),c.Production,c.Ordnance.Share),
+        "rubber"=>RubberNeed(c,MillRate(c),c.Production,c.Ordnance.Share),
         "coal"=>c.Refineries*CoalPerPlant,
         _=>0 };
     public static double Extraction(Country c,string item)=>SourceOutput(c,item).Net;

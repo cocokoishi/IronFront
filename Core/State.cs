@@ -91,6 +91,8 @@ public sealed class Country
     public double MaritimeStress;
     public List<SeaApproach> Approaches=[];
     public double Planning, AidQuantity;
+    public int Engineering;
+    public bool AutoIndustry;
     public int[] Production = [45,15,20,20];
     public double[] Tooling=[1,1,1,1];
     public int MerchantShare=50;
@@ -222,6 +224,7 @@ public sealed class Relation
     public string Kind = "", A = "", B = "", Goods = "";
     public int Start, Until = -1;
     public double Amount, Delivered, Shipped, Average;
+    public bool Relief;
     public string Route="";
     public bool Matches(string a,string b) => (A==a && B==b) || (A==b && B==a);
 }

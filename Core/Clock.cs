@@ -27,6 +27,7 @@ public sealed partial class Simulation
                 EconomyDay(c);
                 RouteColumns(c);
                 Cabinet(c);
+                ReviewPlayerWorkshops(c);
                 CommandDay(c);
                 if(AI(c) && Every(c,52))Shopping(c);
             }

@@ -90,8 +90,8 @@ public sealed partial class Simulation
             var from=r.Kind=="aid"?a:b;
             var to=r.Kind=="aid"?b:a;
             if(r.Kind=="trade" && Refuses(from,to)){Cancel(r);continue;}
-            if(r.Kind=="aid" && r.Goods=="planes" && AI(from) &&
-                (from.Aircraft<ReadyPlanes(from)*1.18 || !to.AtWar || to.Aircraft>AirCapacity(to)*1.15))
+            if(r.Relief && (!to.AtWar || !Allies(from,to) || D-r.Start>=60 ||
+                from.Stock(r.Goods)<r.Amount*10 || D-r.Start>10 && r.Average<r.Amount*.1))
             {Cancel(r);continue;}
             double stock=from.Stock(r.Goods);
             double reserve=r.Kind=="aid"?0:Demand(from,r.Goods)*5;

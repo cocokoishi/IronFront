@@ -167,6 +167,7 @@ public sealed partial class Simulation
                 c.Recruits.All(job=>Land(job.At) && Divisions.ContainsKey(job.Kind) && job.Count>0),"训练和工程");
             Need(c.Occupation is "standard" or "local" or "guard" && c.Posture is "rapid" or "balanced" or "hold" or "cautious" &&
                 Fraction(c.SecurityFraction) && Fraction(c.FuelFulfilled),"指挥设置");
+            Need(c.Engineering is >=0 and <=100,"军工支援比例");
             Need(c.Ledger!=null && c.Ledger.Valid(D),"装备收支");
             Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
                 Useful(c.Rubber) && Useful(c.Steel) && Useful(c.Coal) && Fraction(c.CoalSupply) &&
@@ -275,6 +276,7 @@ public sealed partial class Simulation
         Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
             Index(q.At)),"内阁议题");
         Need(S.Agreements.All(r=>Tag(r.A) && Tag(r.B) && r.A!=r.B && Useful(r.Amount) &&
+            (!r.Relief || r.Kind=="aid" && Products.Contains(r.Goods)) &&
             (r.Kind switch { "trade"=>Raw.Contains(r.Goods),
                 "aid"=>r.Goods is "guns" or "planes" or "trucks" or "tanks" or "oil",
                 "pact" or "truce" or "access"=>true,_=>false })),"外交协议");

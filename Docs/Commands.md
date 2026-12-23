@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 269 条共享命令和 191 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 270 条共享命令和 192 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -70,6 +70,7 @@
 | `doctrine 学说` | 花费陆军经验更换军事学说 | `doctrine 纵深` |  |
 | `ammo [TAG]` | 查看弹药产量、库存、实际开火与低库存编组 | `ammo GER` | `munitions`  `ordnance` |
 | `ammoquota auto/占比` | 将军工产能的 0 到 60% 用于弹药，输入 auto 恢复自动调配 | `ammoquota 15` | `shellquota` |
+| `procure [auto/apply/manual/works 百分比]` | 按前线缺额和损失建议配比，可单次采用、托管、固定或调拨剩余工时支援工程 | `procure` | `procurement` |
 | `industry` | 查看工业、训练、资源、模板、建设和生产数据 | `industry` | `queue` |
 | `production [枪 坦克 卡车 飞机 [运输船]]` | 按百分比分配军工并可同时设定运输船份额 | `production 40 25 15 20` | `produce` |
 | `factoryplan [枪 坦克 卡车 飞机 [运输船]]` | 试算调厂后日产、30 天产量、装备需求与原料短缺 | `factoryplan 40 25 15 20 60` | `output` |

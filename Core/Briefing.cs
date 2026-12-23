@@ -109,6 +109,14 @@ public sealed partial class Desk
             progress=c.Studies.Find(t=>t.Id==p.Id)?.Progress??0}).ToArray();
         return Reply.Yes(string.Join("  ",entries.Where(t=>t.available).Select(t=>t.Id+" "+t.Name)),entries);
     }
+    private Reply WorkshopReport()
+    {
+        var c=Me;var p=Game.Procurement(c);
+        string header=$"当前{(c.AutoIndustry?"按需托管":"手动分配")}   工程 {c.Engineering}%   {p.Reason}";
+        return Reply.Yes(header+"\n"+string.Join("\n",p.Needs.Select(n=>$"{Simulation.Goods(n.Item)}   可用 {n.Stock:N0}  "+
+            $"目标 {n.Target:N0}  待补 {n.Missing:N0}  预计征训 {n.Training:N0}  建议占比 {n.Share}%"))+
+            $"\n建议拨出 {p.Engineering}% 支援工程，预计增加建设能力 {p.Construction:N1}",p);
+    }
     private Reply FactoryDesk(string verb)
     {
         var c=Me;
@@ -136,7 +144,7 @@ public sealed partial class Desk
         return Reply.Yes($"建设产能 {Game.CivilCapacity(c):0.0} · 工程 {c.Building.Count} · 训练 {c.Recruits.Count}",new
         {
             c.Factories,c.Mills,c.Yards,construction=Game.CivilCapacity(c),schedule=Game.ConstructionSchedule(c),c.Building,c.Recruits,c.Production,
-            inventory=Simulation.Statements(c),output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),ammo=Simulation.Munitions(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Refineries,c.CoalSupply,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
+            c.AutoIndustry,c.Engineering,engineeringWork=Simulation.EngineeringCapacity(c),inventory=Simulation.Statements(c),output=Simulation.Output(c),c.Tooling,c.MerchantShare,plan=Game.PreviewIndustry(c),ammo=Simulation.Munitions(c),c.Efficiency,c.FactoryFlow,c.TradeSlots,c.Imports,c.Exports,c.Refineries,c.CoalSupply,c.Consumption,c.FuelFulfilled,oilRisk=Simulation.OilRisk(c),
             resources=Simulation.Raw.Select(x=>new {id=x,stock=c.Stock(x),supply=Simulation.Extraction(c,x),source=Simulation.SourceOutput(c,x),demand=Simulation.Demand(c,x)}),
             buildings=Simulation.Buildings.Values,templates=Simulation.Divisions
         });

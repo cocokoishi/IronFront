@@ -20,14 +20,15 @@ public sealed partial class Simulation
 
     // Retain the trained staff on the existing share. Only the newly assigned
     // capacity has to learn the layout, fixtures and inspection procedures.
-    private static double[] Retool(Country c,int[] mix)
+    private static double[] Retool(Country c,int[] mix,int? engineering=null)
     {
         var adjusted=(double[])c.Tooling.Clone();
         double start=LineStart(c);
         for(int i=0;i<4;i++)
         {
-            int moved=mix[i]-c.Production[i];
-            if(moved>0)adjusted[i]+=(start-adjusted[i])*moved/mix[i];
+            int newLine=mix[i]*(100-(engineering??c.Engineering));
+            int moved=newLine-c.Production[i]*(100-c.Engineering);
+            if(moved>0)adjusted[i]+=(start-adjusted[i])*moved/newLine;
         }
         return adjusted;
     }
@@ -36,6 +37,7 @@ public sealed partial class Simulation
         if(!ValidMix(mix))return Result.No("步兵、装甲、运输、飞机四条生产线之和必须为 100");
         if(merchant is <0 or >100)return Result.No("运输船占比应在 0 至 100 之间");
         if(merchant.HasValue && merchant!=c.MerchantShare && c.Yards<=0)return Result.No("本国没有可用船坞");
+        if(!mix.SequenceEqual(c.Production))c.AutoIndustry=false;
         c.Tooling=Retool(c,mix);
         c.Production=[..mix];
         c.MerchantShare=merchant??c.MerchantShare;
@@ -47,10 +49,18 @@ public sealed partial class Simulation
         for(int i=0;i<4;i++)
             if(mix[i]>0)tooling[i]=Math.Min(1,tooling[i]+growth);
     }
-    private static double SteelNeed(double rate,double yards,int[] mix,int shells)=>
-        rate*(1-shells*.01)*(.82*mix[0]+1.34*mix[1]+.93*mix[2]+1.04*mix[3])*.01+yards*.29+rate*shells*.0126;
-    private static double RubberNeed(double rate,int[] mix,int shells)=>
-        rate*(1-shells*.01)*(mix[2]+mix[3]+mix[1]*.42)*.003;
+    // Shell shops get their budget first. A workshop lent to engineering
+    // still needs steel while a construction or repair queue is active.
+    private static double SteelNeed(Country c,double rate,int[] mix,int shells)
+    {
+        double available=rate*(1-shells*.01);
+        double equipment=(.82*mix[0]+1.34*mix[1]+.93*mix[2]+1.04*mix[3])*.01;
+        double engineering=c.Building.Count>0?.31:0;
+        return available*(equipment*(1-c.Engineering*.01)+engineering*c.Engineering*.01)+
+            c.Yards*.29+rate*shells*.0126;
+    }
+    private static double RubberNeed(Country c,double rate,int[] mix,int shells)=>
+        rate*(1-shells*.01)*(1-c.Engineering*.01)*(mix[2]+mix[3]+mix[1]*.42)*.003;
     private static double SteelStorage(Country c)=>1200+c.Mills*60+c.BaseSteel*35;
     private static double RubberStorage(Country c)=>600+c.Mills*20+c.BaseRubber*40;
     private static double TakeMaterial(ref double stock,double demand,double capacity)
@@ -69,7 +79,7 @@ public sealed partial class Simulation
     // and existing parts allow reduced output even when an input is scarce.
     private static Batch RunShifts(Country c,double rate,int[] mix,double[] tooling,int merchant,double steel,double rubber)
     {
-        double work=rate*.01*(1-c.Ordnance.Share*.01);
+        double work=rate*.01*(1-c.Ordnance.Share*.01)*(1-c.Engineering*.01);
         double infantry=work*mix[0]*tooling[0]*(.51+.49*steel);
         double armor=work*mix[1]*tooling[1]*(.35+.47*steel+.18*rubber);
         double motor=work*mix[2]*tooling[2]*(.40+.22*steel+.38*rubber);
@@ -84,12 +94,12 @@ public sealed partial class Simulation
 
     private static void Manufacture(Country c)
     {
-        TrainShifts(c.Production,c.Tooling,LineRecovery(c));
+        if(c.Engineering<100)TrainShifts(c.Production,c.Tooling,LineRecovery(c));
         double rate=MillRate(c);
         c.Steel+=Extraction(c,"steel");
         c.Rubber+=Extraction(c,"rubber");
-        c.SteelSupply=TakeMaterial(ref c.Steel,SteelNeed(rate,c.Yards,c.Production,c.Ordnance.Share),SteelStorage(c));
-        c.RubberSupply=TakeMaterial(ref c.Rubber,RubberNeed(rate,c.Production,c.Ordnance.Share),RubberStorage(c));
+        c.SteelSupply=TakeMaterial(ref c.Steel,SteelNeed(c,rate,c.Production,c.Ordnance.Share),SteelStorage(c));
+        c.RubberSupply=TakeMaterial(ref c.Rubber,RubberNeed(c,rate,c.Production,c.Ordnance.Share),RubberStorage(c));
         Batch batch=RunShifts(c,rate,c.Production,c.Tooling,c.MerchantShare,c.SteelSupply,c.RubberSupply);
         var depot=c.Ordnance;
         depot.Produced=ShellRate(c,rate,depot.Share,c.SteelSupply);
@@ -130,14 +140,14 @@ public sealed partial class Simulation
         double steelSource=Extraction(c,"steel"),rubberSource=Extraction(c,"rubber");
         double foreignSteel=ContractBalance(c,"steel"),foreignRubber=ContractBalance(c,"rubber");
         double rate=MillRate(c);
-        double needSteel=SteelNeed(rate,c.Yards,mix,c.Ordnance.Share),needRubber=RubberNeed(rate,mix,c.Ordnance.Share);
+        double needSteel=SteelNeed(c,rate,mix,c.Ordnance.Share),needRubber=RubberNeed(c,rate,mix,c.Ordnance.Share);
         double maxSteel=SteelStorage(c),maxRubber=RubberStorage(c);
         double firstSteel=1,firstRubber=1,ships=0,convoys=0;
         int lowSteel=0,lowRubber=0,lowCoal=0;
         Batch first=default;
         for(int day=1;day<=30;day++)
         {
-            TrainShifts(mix,trained,growth);
+            if(c.Engineering<100)TrainShifts(mix,trained,growth);
             steel=Math.Max(0,steel+foreignSteel)+steelSource;
             coal=Math.Max(0,coal+foreignCoal)+coalSource;
             double supply=TakeMaterial(ref coal,needCoal,maxCoal);
@@ -156,8 +166,8 @@ public sealed partial class Simulation
         double[] missing=[gaps.Weapons,gaps.Tanks,gaps.Trucks,Math.Max(0,Math.Min(AirCapacity(c),c.Crews)-c.Aircraft)];
         var rows=new ProductionLine[4];
         var daily=first.Equipment();
-        for(int i=0;i<4;i++)rows[i]=new(Products[i],mix[i],c.Mills*mix[i]*.01*(1-c.Ordnance.Share*.01),start[i],
-            current[i],daily[i],month[i],c.Stock(Products[i]),missing[i],mix[i]>0?(int)Math.Ceiling((1-start[i])/growth):0);
+        for(int i=0;i<4;i++)rows[i]=new(Products[i],mix[i],c.Mills*mix[i]*.01*(1-c.Ordnance.Share*.01)*(1-c.Engineering*.01),start[i],
+            current[i],daily[i],month[i],c.Stock(Products[i]),missing[i],mix[i]>0 && c.Engineering<100?(int)Math.Ceiling((1-start[i])/growth):0);
         return new(rows,share,first.Ships,first.Convoys,ships,convoys,
             new("steel",c.Steel,steelSource,foreignSteel,needSteel,firstSteel,steel,lowSteel),
             new("rubber",c.Rubber,rubberSource,foreignRubber,needRubber,firstRubber,rubber,lowRubber),c.Efficiency,

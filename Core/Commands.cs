@@ -85,6 +85,12 @@ public sealed partial class Desk
                 case "ammoquota":
                     if(_args.Length!=2)return Reply.No("ammoquota auto 或 ammoquota 0 至 60");
                     return Game.AmmunitionPolicy(Me,Key(1)=="auto"?null:Number(1,0,Simulation.AmmunitionLimit));
+                case "procure":
+                    if(_args.Length==1)return WorkshopReport();
+                    if(_args.Length==2 && Key(1) is "auto" or "apply" or "manual")
+                        return Game.ProcurementPolicy(Me,Key(1));
+                    if(_args.Length==3 && Key(1)=="works")return Game.ProcurementPolicy(Me,"works",Number(2,0,100));
+                    return Reply.No("procure [auto / apply / manual / works 百分比]");
                 case "production" or "factoryplan" or "dockyards":return FactoryDesk(verb);
                 case "warehouses":
                     var proposals=Game.WarehouseOptions(Arg(1)==""?Me:NationAt(1));
