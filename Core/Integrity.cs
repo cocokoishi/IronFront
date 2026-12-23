@@ -58,6 +58,11 @@ public sealed partial class Simulation
             }
             Need(Index(c.Besieged) && c.IsolationDay<=D && Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
                 Index(c.SeaTarget) && Index(c.AirTarget) && Optional(c.Overlord) && Optional(c.Aim),"地图目标");
+            Need(c.NextDesign>=1 && c.Designs.Count<=32 && c.Designs.All(d=>d.Valid && d.Id.StartsWith('d') &&
+                int.TryParse(d.Id.AsSpan(1),out int key) && key>0 && key<c.NextDesign) &&
+                c.Designs.DistinctBy(d=>d.Id).Count()==c.Designs.Count &&
+                c.Armies.All(a=>a.Design==null || a.Design.Valid && a.Design.Type==a.Type) &&
+                c.Recruits.All(a=>a.Design==null || a.Design.Valid && a.Design.Type==a.Kind),"师编制");
             Need(c.NextWing>=1 && c.Wings.Count<=48 && c.Wings.DistinctBy(w=>w.Id).Count()==c.Wings.Count &&
                 c.Wings.All(w=>w.Id>0 && w.Id<c.NextWing && Land(w.Home) && Index(w.Target) &&
                     w.Size is >=10 and <=1000 && AirOrders.Contains(w.Mission) && w.Ready>=0 &&

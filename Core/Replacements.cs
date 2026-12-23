@@ -4,8 +4,11 @@ namespace IronFront.Core;
 
 public sealed partial class Army
 {
-    [JsonIgnore] public int Establishment=>Size(Type);
-    [JsonIgnore] public DivisionSpec Needs=>Simulation.Divisions[Type];
+    [JsonIgnore] public int Establishment=>Design?.Men??Size(Type);
+    [JsonIgnore] public DivisionSpec Needs=>Design?.Model??Simulation.Divisions[Type];
+    [JsonIgnore] public string ModelName=>Design?.Name??Simulation.UnitName(Type)+"师";
+    [JsonIgnore] public int Width=>Design?.Width??Simulation.Equipment[Type].Width;
+    [JsonIgnore] public double Demand=>Design?.Cargo??(Type=="armor"?1.5:Type=="motor"?1.22:Type=="militia"?.7:1);
     [JsonIgnore] public double Kit
     {
         get

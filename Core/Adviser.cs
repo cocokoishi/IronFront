@@ -142,7 +142,7 @@ public sealed partial class Desk
         string title=$"#{b.Id} · {Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   推进 {b.Progress:P0}";
         string line=$"{b.Ground} · {b.Weather} · {b.Directions} 个方向 · 正面 {b.Assault.Width}/{b.Width} 对 {b.Garrison.Width}/{b.Width}";
         var units=b.Troops.Where(t=>t.Left<0).Select(t=>
-            $"{t.Tag} #{t.Unit} {t.Name} {t.Committed}/{t.Divisions} 师  组织 {t.Org:P0}  兵力 {t.Strength:P0}  补给 {t.Supply:P0}  损失 {t.Loss:0}");
+            $"{t.Tag} #{t.Unit} {t.Name} {t.Committed}/{t.Divisions} 师  组织 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}  损失 {t.Loss:0}");
         return title+"\n"+line+"\n"+string.Join("\n",units);
     }
 
@@ -170,9 +170,11 @@ public sealed partial class Desk
                 return Reply.Yes(reports.Length==0?"暂无战报":string.Join("\n",reports.Select(e=>
                     $"#{e.Id} {Format(e.Finish)}  {e.Attacker} → {Map[e.To].Name}  {e.Defender}  {e.Reason}  双方损失 {e.LossA:0}/{e.LossB:0}  被俘 {e.Prisoners}")),reports);
             case "combatstats":
-                var type=One(1,Simulation.UnitKinds);var armyOwner=Arg(2)==""?Me:NationAt(2);
-                var stats=Game.Characteristics(armyOwner,type);
-                return Reply.Yes($"{armyOwner.Tag} · {Simulation.UnitName(type)}师  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
+                var armyOwner=Arg(2)==""?Me:NationAt(2);
+                var design=armyOwner.Designs.Find(d=>d.Id==Key(1));
+                var type=design?.Type??One(1,Simulation.UnitKinds);
+                var stats=Game.Characteristics(armyOwner,type,design);
+                return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
             case "battle":
                 int tile=Loc(1);
                 var at=S.Battles.Where(b=>b.To==tile || b.From==tile).ToArray();
@@ -201,7 +203,8 @@ public sealed partial class Desk
                 return Reply.Yes(string.Join("\n",ranking.Take(20).Select((r,i)=>$"{i+1}. {r.Name} {r.Tag}   {r.value:N0}")),ranking);
             case "templates":
                 var models=Simulation.Divisions.Select(pair=>new{type=pair.Key,name=Simulation.UnitName(pair.Key),
-                    men=Army.Size(pair.Key),equipment=pair.Value}).ToArray();
+                    men=Army.Size(pair.Key),equipment=pair.Value}).Concat(Game.Player?.Designs.Select(d=>
+                    new{type=d.Id,name=d.Name,men=d.Men,equipment=d.Model})??[]).ToArray();
                 return Reply.Yes(string.Join("\n",models.Select(m=>$"{m.type} {m.name}  {m.men:N0} 人 · {m.equipment.Days} 天")),models);
             case "buildings":
                 int where=_args.Length>1?Loc(1):0;
@@ -230,9 +233,9 @@ public sealed partial class Desk
                 return Reply.Yes($"{c.Name} · 工程 {jobs.Length}\n"+string.Join("\n",jobs.Select(b=>
                     $"{b.index}  {Simulation.Buildings[b.Kind].Name} · {Map[b.At].Name} · {b.Done:0}/{b.cost:0}")),jobs);
             case "training":
-                var recruits=c.Recruits.Select((r,n)=>new{index=n+1,r.Kind,r.Count,r.At,r.Days,finish=Format(Game.D+r.Days)}).ToArray();
+                var recruits=c.Recruits.Select((r,n)=>new{index=n+1,r.Kind,r.Count,r.At,r.Days,r.Design,finish=Format(Game.D+r.Days)}).ToArray();
                 return Reply.Yes($"{c.Name} · 训练 {recruits.Length}\n"+string.Join("\n",recruits.Select(r=>
-                    $"{r.index}  {Simulation.UnitName(r.Kind)} ×{r.Count} · {Map[r.At].Name} · {r.finish}")),recruits);
+                    $"{r.index}  {r.Design?.Name??Simulation.UnitName(r.Kind)} ×{r.Count} · {Map[r.At].Name} · {r.finish}")),recruits);
             case "laws":
                 return Reply.Yes($"征兵法 {c.Conscription} · {Simulation.DraftNames[c.Conscription]}\n经济法 {c.Economy} · {Simulation.EconomyNames[c.Economy]}",
                     new{c.Economy,c.Conscription,Simulation.DraftNames,Simulation.DraftRates,Simulation.EconomyNames});

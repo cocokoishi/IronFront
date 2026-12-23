@@ -112,7 +112,7 @@ public partial class IronFront
             {
                 int n=k+first;var r=items[n];int y=290+k*85;
                 Bevel(Left,y,Pane,75,Gun,Line);
-                LabelAt(Left+12,y+7,$"{Simulation.UnitName(r.Kind)} × {r.Count} 师  /  {AtName(r.At)}",17,White,280,_bold);
+                LabelAt(Left+12,y+7,$"{r.Design?.Name??Simulation.UnitName(r.Kind)} × {r.Count} 师  /  {AtName(r.At)}",17,White,280,_bold);
                 Small(Left+12,y+35,$"余 {r.Days} 天",Muted,270);
                 Meter(Left+12,y+61,268,7,1-(double)r.Days/Simulation.Divisions[r.Kind].Days,Green);
                 Button(End-102,y+19,90,35,"取消",()=>RunFor("cancel train "+(n+1)),"退还预留人力和装备");
@@ -168,13 +168,22 @@ public partial class IronFront
     private void RecruitPane()
     {
         var c=Side;
+        var custom=c.Designs.Find(d=>d.Id==_recruit);
+        if(custom==null && !Simulation.Divisions.ContainsKey(_recruit))_recruit="infantry";
         var labels=Simulation.UnitNames;
-        Selector(241,labels,text=>_recruit=Simulation.UnitKinds[Array.IndexOf(labels,text)],Simulation.UnitName(_recruit),3,40);
-        var spec=Simulation.Divisions[_recruit];
+        Selector(241,labels,text=>_recruit=Simulation.UnitKinds[Array.IndexOf(labels,text)],custom==null?Simulation.UnitName(_recruit):"",3,40);
+        Button(Left+276,286,134,40,"师编制设计",()=>OpenDesigner(false,_recruit),"设计新方案或载入自定义部队",custom!=null,"policy",15);
+        var spec=custom?.Model??Simulation.Divisions[_recruit];
         Picture(_recruit=="marines"?4:2,Rect(Left,344,Pane,133));
-        Section(Left,499,Pane,"编制需求",spec.Days+" DAYS");
+        if(custom!=null)
+        {
+            Box(Left,424,Pane,53,Op(Black,.84f));
+            LabelAt(Left+12,436,custom.Name,20,Paper,245,_bold);
+            Right(End-13,440,$"{custom.Battalions} 营   ·   正面 {custom.Width}",16,Gold,_zh,168);
+        }
+        Section(Left,499,Pane,"编制需求",spec.Days+" 天");
         void Stock(int y,string name,double need,double stock)=>KeyValue(y,name,$"{K(need*_batches)} / {K(stock)}",stock>=need*_batches?Green:Red);
-        Stock(537,"后备人员",Army.Size(_recruit),c.Reserves);
+        Stock(537,"后备人员",custom?.Men??Army.Size(_recruit),c.Reserves);
         Stock(571,"步兵装备",spec.Guns,c.Guns);Stock(605,"坦克",spec.Tanks,c.Tanks);
         Stock(639,"卡车",spec.Trucks,c.Trucks);
         if(spec.Requires!="" && !c.Has(spec.Requires))Small(Left,688,"需要  "+Simulation.Techs[spec.Requires].Name,Red);

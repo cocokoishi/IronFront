@@ -187,7 +187,9 @@ public sealed partial class Simulation
         var o=Commander(c,unit);
         double talent=o?.Trait switch {
             "supply"=>1.08,"scout"=>1.12,"mountain" when Map[next].Terrain is "山地" or "丘陵"=>1.2,_=>1};
-        return (unit.Type is "armor" or "motor"?47*(.46+.54*unit.Mobility):31*(.92+.08*unit.Mobility))*(c.Has("motorpool")?1.15:1)*Limit(unit.Supply,.45)*
+        double speed=unit.Design is {} d && (d.Infantry+d.Marine>0 || d.Artillery>1)?31:
+            unit.Type is "armor" or "motor"?47:31;
+        return speed*(speed>31?.46+.54*unit.Mobility:.92+.08*unit.Mobility)*(c.Has("motorpool")?1.15:1)*Limit(unit.Supply,.45)*
             talent*(o?.Using("march",D)==true?1.45:1);
     }
 }

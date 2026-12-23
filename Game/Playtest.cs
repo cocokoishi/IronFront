@@ -535,7 +535,37 @@ public partial class IronFront
         Step("back to service",()=>{Check(Side.Wings.Count==0);Tap("返回空军任务");});
         Step("surface operations",()=>Tap("封锁"));
         Step("naval planning",()=>{Check(_tab==3);Tap("登陆");});
-        Step("final state",()=>{Check(_modal=="" && _tab==4);Game.Validate();});
+        Step("military administration",()=>{Check(_modal=="" && _tab==4);Tap("陆军");});
+        Step("training roster",()=>Tap("组建"));
+        Step("open division editor",()=>Tap("师编制设计"));
+        Step("set draft name",()=>
+        {
+            Check(_modal=="designer" && _input.Visible);
+            _input.Text="战地教导师";
+            TapHint("移除步兵营");
+        });
+        Step("save edited pattern",()=>
+        {
+            Check(DraftDivision() is {Infantry:8,Name:"战地教导师",Width:16});
+            TapHint("保存后不会更改");
+        });
+        Step("use pattern",()=>{Check(Side.Designs.Count==1);Tap("选用此编制");});
+        Step("train an edited formation",()=>
+        {
+            Check(_modal=="" && _panel=="military" && _tab==1 && _recruit=="d1");
+            Tap("开始训练");
+        });
+        Step("inspect supply priorities",()=>
+        {
+            Check(Side.Recruits.Any(r=>r.Design?.Id=="d1"));
+            SelectArmy(Side.Armies[0].Id);
+        });
+        Step("read equipment",()=>Tap("补充"));
+        Step("reserve stock",()=>Tap("优先补充"));
+        Step("open refit page",()=>{Check(Unit?.Replacement=="first");Tap("编制与姿态");});
+        Step("edit a serving formation",()=>Tap("改编"));
+        Step("return to corps",()=>{Check(_converting && _modal=="designer");Press(Key.Escape);});
+        Step("final state",()=>{Check(_modal=="" && Unit!=null);Game.Validate();});
     }
 }
 

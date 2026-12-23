@@ -87,7 +87,7 @@ public sealed partial class Simulation
             if(commander?.Trait=="scout")loss*=.95;
             if(push)loss*=1.24;
             double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1)*(side.Has("health")?.93:1);
-            double raw=t.Committed*unit.Establishment*loss*medical;
+            double raw=t.Committed*unit.Establishment*loss*medical*(unit.Design?.MedicalFactor??1);
             if(S.ProtectGround && side.Tag==S.Player){raw=0;shock=0;}
             double lost=Math.Min(unit.Men,raw);
             if(lost>0 && unit.Men-lost<unit.Divisions*50)lost=unit.Men;

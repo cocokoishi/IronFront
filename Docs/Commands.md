@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 236 条共享命令和 157 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 241 条共享命令和 162 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -123,6 +123,11 @@
 | `front 军号 地块` | 进驻指定防线或向敌方最近边境集结 | `front 1 汉堡` |  |
 | `plan 军号 地块` | 准备攻势，待执行命令 | `plan 1 华沙` |  |
 | `execute 军号` | 执行或暂停已编制的前线计划 | `execute 1` |  |
+| `draftdesign 名称 步兵 炮兵 装甲 摩托 陆战 [支援连列表]` | 预览师编制、数据、军备成本和缺少的科技 | `draftdesign 机动预备队 3 0 3 4 0 radio` | `previewdivision` |
+| `design 名称 步兵 炮兵 装甲 摩托 陆战 [支援连列表]` | 花费陆军经验保存方案，支援连用逗号分隔 | `design 摩托化步兵 4 0 0 5 0 radio` | `savedivision` |
+| `designs [TAG]` | 列出自定义方案、火力、装备与补给消耗 | `designs GER` | `mytemplates` |
+| `refit 军号列表 编制` | 将驻守编组改编为现有方案，按实际差额结算人力和装备 | `refit 1 d1` | `convertdivision` |
+| `retiretemplate 编制` | 移除自定义方案，保留现役部队和在训队列的原有编制 | `retiretemplate d1` | `removedivision` |
 | `deficits [TAG]` | 查各军人员、步兵装备、坦克和车辆的实际缺口 | `deficits GER` | `shortfalls` |
 | `replacements 军号列表 first/standard/hold` | 让所选编组优先、正常或暂停接收补员和装备 | `replacements 1 first` | `replenish` |
 | `land 军号 敌港` | 从己方港口开始登陆准备 | `land 4 多佛` |  |

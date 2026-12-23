@@ -80,6 +80,11 @@
 军事|front 军号 地块|进驻指定防线或向敌方最近边境集结|front 1 汉堡|
 军事|plan 军号 地块|准备攻势，待执行命令|plan 1 华沙|
 军事|execute 军号|执行或暂停已编制的前线计划|execute 1|
+军事|draftdesign 名称 步兵 炮兵 装甲 摩托 陆战 [支援连列表]|预览师编制、数据、军备成本和缺少的科技|draftdesign 机动预备队 3 0 3 4 0 radio|previewdivision
+军事|design 名称 步兵 炮兵 装甲 摩托 陆战 [支援连列表]|花费陆军经验保存方案，支援连用逗号分隔|design 摩托化步兵 4 0 0 5 0 radio|savedivision
+军事|designs [TAG]|列出自定义方案、火力、装备与补给消耗|designs GER|mytemplates
+军事|refit 军号列表 编制|将驻守编组改编为现有方案，按实际差额结算人力和装备|refit 1 d1|convertdivision
+军事|retiretemplate 编制|移除自定义方案，保留现役部队和在训队列的原有编制|retiretemplate d1|removedivision
 军事|deficits [TAG]|查各军人员、步兵装备、坦克和车辆的实际缺口|deficits GER|shortfalls
 军事|replacements 军号列表 first/standard/hold|让所选编组优先、正常或暂停接收补员和装备|replacements 1 first|replenish
 军事|land 军号 敌港|从己方港口开始登陆准备|land 4 多佛|

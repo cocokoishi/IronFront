@@ -275,6 +275,12 @@ public sealed partial class Simulation
         double fuel=FuelReadiness(c,12);
         return Limit(LocalStores(c,i)*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
+    public double UnitSupply(Country c,Army unit)
+    {
+        double ratio=SupplyAt(c,unit.At);
+        if(unit.Design==null || ratio<=.12)return ratio;
+        return Limit(ratio/(ratio+(1-ratio)*unit.Demand),.12,1);
+    }
     public double TransitKm(Country c,int i) => Friendly(c,i)?Network(c)[i]:double.PositiveInfinity;
 
     private void SupplyArmies(Country c)
@@ -287,7 +293,7 @@ public sealed partial class Simulation
         var network=Network(c);
         foreach(var a in c.Armies)
         {
-            a.Supply=SupplyAt(c,a.At);
+            a.Supply=UnitSupply(c,a);
             if(double.IsFinite(network[a.At]) && Commander(c,a)?.Trait=="supply")a.Supply+=(1-a.Supply)*.20;
             a.Distance=Math.Min(40000,network[a.At]);
             if(!c.AtWar || a.Supply>.5)continue;

@@ -65,6 +65,7 @@ public sealed partial class Desk
                 case "check":Game.Validate();return Reply.Yes("状态一致性检查通过");
                 case "decide":return Game.Decide(Number(1,1),One(2,"a","b"));
                 case "build" or "construct":return Game.Construct(Me,Key(1),Loc(2),Number(3,1,10,1));
+                case "design" or "draftdesign" or "retiretemplate" or "refit" or "designs":return DesignDesk(verb);
                 case "train" or "recruit":return Game.Enlist(Me,Key(1),Number(2,1,24,1),_args.Length>3?Loc(3):0);
                 case "production" or "produce":
                     if(Arg(1)=="")return Industry();

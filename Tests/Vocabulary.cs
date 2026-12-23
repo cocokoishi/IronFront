@@ -44,6 +44,8 @@ internal static class Vocabulary
                             Need("split 1");
                             command="merge 1 "+sim.Player!.Armies.Last().Id;break;
                         case "evacuate":Need("tag CHI");Need("declarewar JAP CHI");Need("coordinate JAP");break;
+                        case "retiretemplate":case "refit":
+                            Need("design 轻步兵 7 0 0 0 0");break;
                         case "coordinate":Need("tag CHI");Need("declarewar JAP CHI");break;
                         case "assist":case "recall":
                             Need("tag SIC");Need("declarewar JAP CHI");Need("coordinate JAP");

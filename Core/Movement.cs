@@ -163,7 +163,7 @@ public sealed partial class Simulation
     public Result Merge(Country c,int first,int second)
     {
         var a=c.Armies.Find(a=>a.Id==first);var b=c.Armies.Find(a=>a.Id==second);
-        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0 || InAction(first) || InAction(second))
+        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Design!=b.Design || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0 || InAction(first) || InAction(second))
             return Result.No("部队须同地、同类、停止移动且合计不超过 24 师");
         if(a.Leader!=b.Leader && Commander(c,a) is {} officer && Assigned(c,a.Leader)+b.Divisions>officer.Capacity)
             return Result.No("合并会超出指挥官的带兵上限");

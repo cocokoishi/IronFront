@@ -12,7 +12,7 @@ public sealed record EquipmentProfile(int Width,double Soft,double Hard,double G
 public sealed class Contingent
 {
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
-    public string Tag="",Name="",Type="",Role="",Officer="";
+    public string Tag="",Name="",Type="",Role="",Officer="",Template="";
     public double Kit=1;
     public double Strength,Org,Supply,Experience,DugIn,Prepared,Fire,Cover,Armor,Pierce,Loss,OrgLost;
     [JsonIgnore] public int Reserve=>Divisions-Committed;
@@ -58,9 +58,9 @@ public sealed partial class Simulation
             _=>p.Value>=7?60:90
         };
     }
-    public EquipmentProfile Characteristics(Country c,string type)
+    public EquipmentProfile Characteristics(Country c,string type,DivisionDesign? design=null)
     {
-        var eq=Equipment[type];
+        var eq=design?.Profile??Equipment[type];
         double infantry=c.Has("infantry")?1.10:1;
         double auto=c.Has("automatic")?1.11:1;
         double artillery=c.Has("artillery")?1.11:1;
@@ -168,7 +168,7 @@ public sealed partial class Simulation
                 Officer=Commander(unit.Side,a)?.Name??"未任命",Divisions=a.Divisions,Joined=D};
             e.Troops.Add(found);
         }
-        found.Role=unit.Role;found.Org=a.Org;found.Strength=a.Strength;
+        found.Template=a.ModelName;found.Role=unit.Role;found.Org=a.Org;found.Strength=a.Strength;
         found.DugIn=a.Dig;found.Prepared=a.Prepared;found.Experience=a.Experience;
         return found;
     }
@@ -183,13 +183,13 @@ public sealed partial class Simulation
         Span<int> slots=stack.Count<=48?stackalloc int[stack.Count]:new int[stack.Count];
         slots.Clear();
         bool advanced=true;
-        while(advanced && available>=14)
+        while(advanced && available>=8)
         {
             advanced=false;
             for(int j=0;j<stack.Count;j++)
             {
                 var u=stack[j].Army;
-                int width=Equipment[u.Type].Width;
+                int width=u.Width;
                 if(slots[j]>=u.Divisions || width>available)continue;
                 slots[j]++;available-=width;advanced=true;
             }
@@ -200,7 +200,7 @@ public sealed partial class Simulation
             var unit=stack[j];
             var a=unit.Army;var c=unit.Side;
             var t=Join(e,unit);
-            var kit=Characteristics(c,a.Type);
+            var kit=Characteristics(c,a.Type,a.Design);
             t.Kit=a.Kit;
             double guns=Limit(a.Rifles/Math.Max(.15,a.Strength));
             double mechanized=Limit(a.ArmorFleet/Math.Max(.18,a.Strength));
@@ -211,7 +211,7 @@ public sealed partial class Simulation
             int deployed=slots[j];
             t.Committed=deployed;t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
-            t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):SupplyAt(c,a.At);
+            t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):UnitSupply(c,a);
             if(Commander(c,a)?.Trait=="supply" && t.Supply>.12)t.Supply+=(1-t.Supply)*.20;
             wing.Reserve+=a.Divisions-deployed;
             if(deployed==0)continue;
@@ -227,6 +227,11 @@ public sealed partial class Simulation
             double position=attack?1:1+.28*a.Dig;
             if(attack && e.Landing)position*=(a.Type=="marines"?1.07:.72)*(c.Has("landing")?1:.72);
             if(attack && a.Type=="armor" && e.Ground is "山地" or "丛林")position*=.75;
+            if(a.Design is {} template)
+            {
+                if(template.Includes(DivisionDesign.Engineers) && attack && (e.River || e.Fort>0))position*=1.14;
+                if(template.Includes(DivisionDesign.Signals) && attack)plan*=1.055;
+            }
             if(attack && a.Stance=="rapid")position*=1.09;
             if(attack && a.Stance=="cautious")position*=.94;
             double strength=combat*leader*plan*weather*position;

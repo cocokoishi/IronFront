@@ -57,6 +57,7 @@ public partial class IronFront
     {
         switch(_modal)
         {
+            case "designer":DivisionEditor();break;
             case "programs":ProgramChart();break;
             case "school":School();break;
             case "score":LessonResult();break;

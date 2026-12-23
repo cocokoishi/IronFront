@@ -44,25 +44,33 @@ public sealed partial class Simulation
     public Result Enlist(Country c,string kind,int count=1,int at=0)
     {
         if(at==0)at=c.Capital;
-        if(!Divisions.TryGetValue(kind,out var div))return Result.No("未知编制");
+        var design=c.Designs.Find(d=>d.Id==kind);
+        if(design==null && !Divisions.ContainsKey(kind))return Result.No("未知编制");
+        if(design!=null)
+        {
+            if(design.Missing(c).Length>0)return Result.No("自定义方案需要的科技尚未解锁");
+            kind=design.Type;
+        }
+        var div=design?.Model??Divisions[kind];
+        int personnel=design?.Men??Army.Size(kind);
         if(count<1 || count>24 || c.Recruits.Count>=20)return Result.No("每次可训练 1 至 24 个师，最多 20 条队列");
         if(div.Requires!="" && !c.Has(div.Requires))return Result.No("需要 "+Techs[div.Requires].Name);
         if(at<1 || at>=Map.Length || R(at).Control!=c.Tag)return Result.No("请选择己方部署区");
-        if(c.Reserves<Army.Size(kind)*count)return Result.No("后备人力不足");
+        if(c.Reserves<personnel*count)return Result.No("后备人力不足");
         if(c.Guns<div.Guns*count || c.Tanks<div.Tanks*count || c.Trucks<div.Trucks*count)
             return Result.No($"每师需要步兵装备 {div.Guns}、坦克 {div.Tanks}、卡车 {div.Trucks}");
-        c.Reserves-=Army.Size(kind)*count;
+        c.Reserves-=personnel*count;
         c.Guns-=div.Guns*count; c.Tanks-=div.Tanks*count; c.Trucks-=div.Trucks*count;
-        c.Recruits.Add(new Recruit{Kind=kind,Count=count,At=at,Days=div.Days,Raised=D});
-        return Result.Yes($"开始训练 {count} 个{UnitName(kind)}师 · {div.Days} 天");
+        c.Recruits.Add(new Recruit{Kind=kind,Design=design,Count=count,At=at,Days=div.Days,Raised=D});
+        return Result.Yes($"开始训练 {count} 个{design?.Name??UnitName(kind)+"师"} · {div.Days} 天");
     }
 
     public Result CancelRecruit(Country c,int index)
     {
         if(index<0||index>=c.Recruits.Count)return Result.No("队列不存在");
         var r=c.Recruits[index];
-        var def=Divisions[r.Kind];
-        c.Reserves+=Army.Size(r.Kind)*r.Count;
+        var def=r.Design?.Model??Divisions[r.Kind];
+        c.Reserves+=(r.Design?.Men??Army.Size(r.Kind))*r.Count;
         c.Guns+=def.Guns*r.Count; c.Tanks+=def.Tanks*r.Count; c.Trucks+=def.Trucks*r.Count;
         c.Recruits.RemoveAt(index);
         return Result.Yes("训练取消，人员与预留装备已退回");
@@ -332,17 +340,22 @@ public sealed partial class Simulation
             if(--r.Days>0 && !((S.FastTraining || S.InstantBuild) && S.Player==c.Tag))continue;
             if(R(r.At).Control!=c.Tag) r.At=c.Capital;
             if(R(r.At).Control!=c.Tag)continue;
-            var target=c.Armies.Where(a=>a.Type==r.Kind && a.Order=="auto" && a.Divisions+r.Count<=10 && !InAction(a.Id) &&
+            int personnel=r.Design?.Men??Army.Size(r.Kind);
+            var target=c.Armies.Where(a=>a.Type==r.Kind && a.Design==r.Design && a.Order=="auto" && a.Divisions+r.Count<=10 && !InAction(a.Id) &&
                 (!c.AtWar || a.At==r.At)).OrderBy(a=>Distance(a.At,r.At)).FirstOrDefault();
             if(target!=null)
             {
                 target.BlendEquipment(r.Count/(double)(target.Divisions+r.Count));
-                target.Strength=Limit((target.Men+r.Count*Army.Size(r.Kind))/((target.Divisions+r.Count)*Army.Size(r.Kind)));
+                target.Strength=Limit((target.Men+r.Count*personnel)/((target.Divisions+r.Count)*personnel));
                 target.Divisions+=r.Count;
                 target.Org*=.91;
             }
-            else Raise(c,r.Kind,r.Count,r.At);
-            c.Mobilized+=Army.Size(r.Kind)*r.Count;
+            else
+            {
+                var unit=Raise(c,r.Kind,r.Count,r.At);unit.Design=r.Design;
+                if(r.Design!=null)unit.Name=$"第 {unit.Id} {r.Design.Name}";
+            }
+            c.Mobilized+=personnel*r.Count;
             c.Recruits.RemoveAt(j);
             if(c.Tag==S.Player) Report("train",c.Tag,at:r.At,note:$"编制为 {r.Count} 个{UnitName(r.Kind)}师。");
         }

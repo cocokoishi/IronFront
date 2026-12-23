@@ -204,6 +204,7 @@ public partial class IronFront : Control
             SelectForces(selection);_tab=Math.Clamp(int.Parse(Opt("tab","0")),0,3);
         }
         if(initial && Has("dismiss") && _modal is "article" or "decision")Close();
+        if(initial && Has("designer"))OpenDesigner(_panel=="army" && _team.Count>0,Opt("designer"));
         if(initial && Has("airbase"))OpenAirDesk(Find(Opt("airbase")));
         if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab","0"));}
@@ -217,7 +218,7 @@ public partial class IronFront : Control
     private void Modal(string name)
     {
         _modal=name;_modalPage=0;_returnTo="";
-        if(_input!=null)_input.Visible=false;
+        if(_input!=null){_input.MaxLength=320;_input.Visible=false;}
         if(name is "console" or "search" or "archive")
         {
             _input!.Position=name=="console"?new Vector2(70,688):new Vector2(522,266);
@@ -315,7 +316,7 @@ public partial class IronFront : Control
                 if(priorRevision!=S.Revision || commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace" or "rununtil"
                     or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller" or "coordinate" or "decide")_map.Recolor(Game);
                 if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();
-                if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air" or "wing" or "requestforces" or "assist" or "recall" or "coordinate")
+                if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air" or "wing" or "refit" or "replacements" or "requestforces" or "assist" or "recall" or "coordinate")
                 {
                     _map.Invalidate();_team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
                     if(_army>0 && Unit==null)_army=_team.FirstOrDefault();
@@ -331,6 +332,7 @@ public partial class IronFront : Control
     }
     private void Submitted(string input)
     {
+        if(_modal=="designer"){_input.ReleaseFocus();RequestRedraw();return;}
         if(_modal=="archive")
         {
             _archiveQuery=input.Trim();_page=0;Close();return;

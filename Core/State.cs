@@ -69,7 +69,8 @@ public sealed class Country
     public int BaseOil, BaseSteel, BaseRubber;
     public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;
     public double Crews=-1, AirStations;
-    public int NextWing=1;
+    public int NextWing=1,NextDesign=1;
+    public List<DivisionDesign> Designs=[];
     public List<AirWing> Wings=[];
     public double SecurityNeed, SecurityFraction, OccupiedPopulation;
     public string Occupation="standard";
@@ -132,6 +133,7 @@ public sealed class Country
 
 public sealed partial class Army
 {
+    public DivisionDesign? Design;
     public double Rifles=1,ArmorFleet=1,MotorPool=1;
     public string Replacement="standard";
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay,PlanDay;
@@ -155,13 +157,13 @@ public sealed partial class Army
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;PlanDay=order.PlanDay;
         To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;
     }
-    [JsonIgnore] public double Men => Divisions * Strength * Size(Type);
+    [JsonIgnore] public double Men => Divisions * Strength * Establishment;
     public static int Size(string type) => type switch { "armor"=>12000,"motor"=>13000, "militia"=>8000, "marines"=>10000, _=>14000 };
 }
 
 public sealed class Study { public string Id = ""; public double Progress; }
 public sealed class Build { public string Kind = ""; public int At; public double Done; }
-public sealed class Recruit { public string Kind = ""; public int Count, At, Days, Raised; }
+public sealed class Recruit { public string Kind = ""; public DivisionDesign? Design; public int Count, At, Days, Raised; }
 public sealed class War
 {
     public int Id, Start, End = -1, LastBattle, LastAdvance, LastNote, Peak, Trigger;

@@ -260,8 +260,9 @@ public partial class IronFront
 
     private void CompositionSheet(Army[] units,Army lead)
     {
-        Section(Left,362,Pane,"主选部队 · "+Simulation.UnitName(lead.Type)+"师","× "+lead.Divisions);
-        var profile=Game.Characteristics(Side,lead.Type);
+        Section(Left,362,Pane-111,lead.ModelName,"× "+lead.Divisions);
+        Button(End-104,355,104,34,"改编",()=>OpenDesigner(true,lead.Design?.Id??lead.Type),"查看目标编制与改编物资差额",glyph:"army",size:15);
+        var profile=Game.Characteristics(Side,lead.Type,lead.Design);
         void Row(int y,string name,string value,string hint)
         {
             if(HitArea(Rect(Left,y,Pane,30),name,null,hint))Box(Left,y,Pane,30,Worn);
@@ -282,11 +283,11 @@ public partial class IronFront
                 units.All(u=>u.Stance==key),size:16);
         }
         var match=units.Length==2?units.First(u=>u!=lead):
-            Side.Armies.FirstOrDefault(u=>u!=lead && u.At==lead.At && u.Type==lead.Type && u.Divisions+lead.Divisions<=24);
+            Side.Armies.FirstOrDefault(u=>u!=lead && u.At==lead.At && u.Type==lead.Type && u.Design==lead.Design && u.Divisions+lead.Divisions<=24);
         bool able=Game.Encounter(lead.Id)==null && lead.To==0;
         Button(Left,584,201,46,"拆分",able && lead.Divisions>=2?()=>RunFor("split "+lead.Id):null,
             "将主选部队一分为二，分出的部队就地驻守",size:16);
-        Button(Left+209,584,201,46,"合并同类",able && match!=null && match.At==lead.At && match.Type==lead.Type?
+        Button(Left+209,584,201,46,"合并同类",able && match!=null && match.At==lead.At && match.Type==lead.Type && match.Design==lead.Design?
             ()=>RunFor($"merge {lead.Id} {match.Id}"):null,"同地、同类型的两支部队最多合并为 24 师",size:16);
     }
 }
