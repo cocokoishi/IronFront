@@ -70,13 +70,16 @@ public partial class IronFront
             Right(End-12,y+30,row.Isolated?row.Breach>0?"发现解围方向":"暂无直接通道":$"距后方 {row.Depth} 格",14,Muted,_zh,165);
         }
         Pager(Left,410,Pane,_page,reports.Length,2,v=>{_page=v;InspectPocket(reports[v*2].At);});
-        RetreatVitals(risk);
+        var exit=risk.Pinned && !risk.Isolated?Game.InspectRetreat(Side,risk.At,risk.Exit):null;
+        RetreatVitals(risk,exit);
         Section(Left,581,Pane,risk.Name,RiskTitle(risk));
         string way=risk.Isolated?risk.Advice:string.Join("  →  ",risk.Route.Take(3).Select(AtName))+(risk.Depth>3?" …":"");
         LabelAt(Left+2,622,way,17,Paper,Pane-4,_bold);
         string explain=risk.Isolated?risk.Breach>0?"夺回目标可以打通一条道路。先核对能投入的邻接部队和战前火力。":
             "没有一步即可打通的道路。需要从外部逐段推进，注意随军库存。":
-            risk.Pinned?"守军正在交战。脱离接触将退至相邻地块，付出组织度后整顿。":
+            exit!=null?$"撤到{AtName(exit.To)}后还要整编 {exit.Gather} 天。掩护 {exit.Cover:P0}，"+
+                (exit.Pinned?"接收地正在交火，须防退路被截。":"途中依靠随军储备，可能遭到追击。"):
+            risk.Pinned?"交战中的守军需要向参战方控制的相邻地块撤退。":
             "撤退命令会取代当地部队的旧任务。部队要逐格行军，敌军仍然能封锁退路。";
         Para(Left+2,661,Pane-4,explain,15,Muted,3);
         Button(Left,745,199,44,"选中当地部队",Player==null?null:()=>SelectForces(risk.Units,true),glyph:"army",size:15);
@@ -93,15 +96,15 @@ public partial class IronFront
             Player==null?null:()=>
             {
                 if(Send($"fallback {risk.At}").Ok)SelectForces(risk.Units,true);
-            },$"向此地的 {risk.Units.Length} 个编组下达撤退命令",active:Player!=null,glyph:"prev");
+            },exit?.Summary??$"向此地的 {risk.Units.Length} 个编组下达撤退命令",active:Player!=null,glyph:"prev");
     }
-    private void RetreatVitals(PocketRisk risk)
+    private void RetreatVitals(PocketRisk risk,LandExit? exit)
     {
         Bevel(Left,456,Pane,106,Inset,Line,true);
         bool hot=HitArea(Rect(Left,456,Pane,106),"补给与行程",()=>OpenSupplies(risk.At,true),
             "运输按目前可以到达的货量计算，断路时记为零。\n随军储备按满负荷战斗天数折算，行军时间不含途中交战。\n点击打开线路。");
         float x=Left+14;
-        string march=risk.Isolated?"通道中断":risk.Pinned?"须先脱离":risk.Slowest==risk.Fastest?
+        string march=risk.Isolated?"通道中断":exit!=null?$"约 {exit.Days} 天":risk.Pinned?"须先脱离":risk.Slowest==risk.Fastest?
             $"约 {risk.Slowest} 天":$"{risk.Fastest} – {risk.Slowest} 天";
         LabelAt(x,466,"外部运输",15,Muted,94);
         LabelAt(x+141,466,"随军储备",15,Muted,106);

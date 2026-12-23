@@ -71,6 +71,11 @@ public partial class IronFront
         else if(single)FormationSheet(lead);
         else FormationList(units);
 
+        if(units.Any(u=>u.Withdrawing(S.Day)))
+        {
+            WithdrawalActions(units);
+            return;
+        }
         var b=units.Select(u=>Game.Encounter(u.Id)).FirstOrDefault(b=>b!=null);
         if(b!=null)
             Button(Left,664,Pane,42,"查看战斗    "+AtName(b.To)+"    "+b.Progress.ToString("P0"),
@@ -88,6 +93,11 @@ public partial class IronFront
             Button(Left,664,201,42,"沿界布防",()=>Order("border"),"再点击邻国，在共同边界集结",_order=="border","shield",16);
             Button(Left+209,664,201,42,"布置防线",()=>Order("line"),"在友方陆地上拖出集结线   X",_order=="line","flag",16);
         }
+        if(b!=null && b.Attacker!=Side.Tag && units.All(u=>u.At==b.To))
+        {
+            DepartureOrders(b);
+            return;
+        }
         string[] keys=["move","attack","support","plan","thrust","land"];
         string[] labels=["移动","进攻","支援进攻","进攻线","集中突破","两栖登陆"];
         string[] tips=["右键目的地，Shift 加右键追加路径点","选择一个接壤或可沿友方领土抵达的敌方地块",
@@ -102,8 +112,10 @@ public partial class IronFront
         Button(Left,821,201,41,"保持阵地",()=>GroupOrder("hold"),"暂停当前行动并留在原地   H",glyph:"shield",size:16);
         Button(Left+209,821,201,41,"自动调度",()=>GroupOrder("auto"),"交还参谋部。主动进攻需要在陆军指令里开启委托",glyph:"policy",size:16);
     }
-    private static string UnitTask(Army a)
+    private string UnitTask(Army a)
     {
+        if(a.Retreat is {} r)return r.Diverted>0?"改道撤退":r.Forced?"溃退":"撤离中";
+        if(a.Regrouping(S.Day))return "撤后整编";
         if(a.Convoy is {} sea)return "海运 · "+Oceans.Waters[sea.Zone].Name;
         if(a.Order=="auto" && a.Duty=="expedition")return "增援盟军战线";
         if(a.Order=="auto" && a.Duty=="recover")return "轮换休整";
@@ -126,7 +138,7 @@ public partial class IronFront
             Box(Left+1,y+1,4,47,Ribbon(u.Leader));
             UnitMark(u.Type,Left+27,y+24,22,Paper);
             LabelAt(Left+48,y+1,u.Name,16,Bone,212,_bold);
-            LabelAt(Left+48,y+23,AtName(u.At)+" · "+UnitTask(u),14,Muted,222);
+            LabelAt(Left+48,y+23,(u.Retreat!=null?"→ "+AtName(u.To):AtName(u.At))+" · "+UnitTask(u),14,Muted,222);
             Right(End-10,y+2,u.Divisions+" 师",15,Gold,_bold);
             Meter(End-134,y+26,123,7,u.Org,Green);Meter(End-134,y+36,123,7,u.Strength,Gold);
         }
@@ -144,6 +156,7 @@ public partial class IronFront
 
     private void FormationSheet(Army a)
     {
+        if(a.Withdrawing(S.Day)){WithdrawalSheet(a);return;}
         var captain=Simulation.Commander(Side,a);
         Section(Left,361,Pane,UnitTask(a),"#"+a.Id);
         UnitMark(a.Type,Left+15,410,25,Paper);
@@ -293,10 +306,10 @@ public partial class IronFront
         }
         var match=units.Length==2?units.First(u=>u!=lead):
             Side.Armies.FirstOrDefault(u=>u!=lead && u.At==lead.At && u.Type==lead.Type && u.Design==lead.Design && u.Divisions+lead.Divisions<=24);
-        bool able=Game.Encounter(lead.Id)==null && lead.To==0;
+        bool able=Game.Encounter(lead.Id)==null && lead.To==0 && !lead.Withdrawing(S.Day);
         Button(Left,584,201,46,"拆分",able && lead.Divisions>=2?()=>RunFor("split "+lead.Id):null,
             "将主选部队一分为二，分出的部队就地驻守",size:16);
-        Button(Left+209,584,201,46,"合并同类",able && match!=null && match.At==lead.At && match.Type==lead.Type && match.Design==lead.Design?
+        Button(Left+209,584,201,46,"合并同类",able && match!=null && match.To==0 && !match.Withdrawing(S.Day) && match.At==lead.At && match.Type==lead.Type && match.Design==lead.Design?
             ()=>RunFor($"merge {lead.Id} {match.Id}"):null,"同地、同类型的两支部队最多合并为 24 师",size:16);
     }
 }
