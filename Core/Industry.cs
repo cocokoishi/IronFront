@@ -78,7 +78,7 @@ public sealed partial class Simulation
         if(index<0||index>=c.Recruits.Count)return Result.No("队列不存在");
         var r=c.Recruits[index];
         var def=r.Design?.Model??Divisions[r.Kind];
-        c.Reserves+=(r.Design?.Men??Army.Size(r.Kind))*r.Count;
+        ReleasePersonnel(c,(r.Design?.Men??Army.Size(r.Kind))*r.Count);
         c.Guns+=def.Guns*r.Count; c.Tanks+=def.Tanks*r.Count; c.Trucks+=def.Trucks*r.Count;
         c.Recruits.RemoveAt(index);
         return Result.Yes("训练取消，人员与预留装备已退回");
@@ -86,35 +86,30 @@ public sealed partial class Simulation
 
     public Result ChangeLaw(Country c,bool draft,int level)
     {
-        int old=draft?c.Conscription:c.Economy;
         if(level<0 || level>=(draft?DraftRates.Length:EconomyNames.Length))return Result.No("法律等级错误");
-        if(old==level)return Result.No("已经实施该法令");
-        int cost=35+15*Math.Abs(level-old);
-        if(c.Power<cost)return Result.No($"法案需要 {cost} 政治点");
-        if(level>=3 && !c.AtWar && c.Support<65 && !S.FreeDiplomacy)return Result.No("需要战争支持度 65 或处于战争中");
-        if(level>old && level>=4 && !c.AtWar && !S.FreeDiplomacy)return Result.No("只有战争期间能全面动员");
+        var offer=Bill(c,draft,level);
+        if(!offer.Available)return Result.No(offer.Restriction);
         if(draft)
         {
-            c.Reserves=Math.Max(0,c.Reserves+(DraftRates[level]-DraftRates[old])*c.Population);
-            c.Conscription=level;
-            c.LastDraft=D;
-            c.Stability=Limit(c.Stability-2.3*(level-old),5,98);
+            c.Reserves=offer.Reserves;
+            c.DraftBalance=offer.Pending-offer.OverQuota;
+            c.DraftBatch=offer.Pending;
+            c.Conscription=level;c.LastDraft=D;
         }
-        else
-        {
-            c.Economy=level;
-            c.Stability=Limit(c.Stability-1.7*(level-old),5,98);
-        }
-        c.Power-=cost;
-        string desc=(draft?DraftNames:EconomyNames)[level];
+        else c.Economy=level;
+        c.Stability=offer.Stability;c.Power-=offer.Cost;
+        string desc=offer.Name;
+        if(draft && offer.Pending>0)desc+=$" · 征召 {offer.Pending:N0} 人，预计 {offer.Days} 天到齐";
+        if(draft && offer.OverQuota>0)desc+=$" · 超出新名额 {offer.OverQuota:N0} 人，暂停新增征召";
         if(c.Tag==S.Player || c.Def.GreatPower && level>=3)
             Report(draft?"mobilize":"economy",c.Tag,note:"现行法令为“"+desc+"”。");
         return Result.Yes("法令生效 · "+desc);
     }
-    public double CivilCapacity(Country c) => Math.Max(.5,c.Factories*(.56+.075*c.Economy)-c.TradeSlots)
+    public double CivilCapacity(Country c)=>CivilRate(c,c.Economy,c.Conscription,c.Stability);
+    private static double CivilRate(Country c,int economy,int levy,double stability)=>Math.Max(.5,c.Factories*(.56+.075*economy)-c.TradeSlots)
         * (1+(c.Has("construction")?.16:0)+(c.Has("cranes")?.18:0))
-        * Limit(c.IndustryHealth,.18,1.55) * (.65+.0045*c.Stability)
-        * (1-.042*Math.Max(0,c.Conscription-1));
+        * Limit(c.IndustryHealth,.18,1.55) * (.65+.0045*stability)
+        * (1-.042*Math.Max(0,levy-1));
     public static double BuildCost(Build b) => Buildings[b.Kind].Cost;
     private void Construction(Country c)
     {
@@ -257,11 +252,12 @@ public sealed partial class Simulation
         c.Supply=divs>0?weighted/divs:1;
     }
 
-    public static double MillRate(Country c)
+    public static double MillRate(Country c)=>MillRate(c,c.Economy,c.Conscription,c.Stability);
+    private static double MillRate(Country c,int economy,int levy,double stability)
     {
         double technology=1+(c.Has("machine")?.09:0)+(c.Has("assembly")?.12:0)+(c.Has("tooling")?.12:0)+(c.Has("mobilize")?.1:0);
-        return c.Mills*c.Efficiency*c.IndustryHealth*technology*(.61+c.Economy*.17)*
-            (.71+.004*c.Stability)*(1-.04*Math.Max(0,c.Conscription-2))*(1-c.Fatigue*.0025);
+        return c.Mills*c.Efficiency*c.IndustryHealth*technology*(.61+economy*.17)*
+            (.71+.004*stability)*(1-.04*Math.Max(0,levy-2))*(1-c.Fatigue*.0025);
     }
     public static double Demand(Country c,string item) => item switch {
         "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production),
@@ -285,7 +281,7 @@ public sealed partial class Simulation
         c.Bank=Limit(c.Bank+.07*c.Factories-.015*c.Mills,0,20000);
         c.Training=Limit(c.Training+.000033,.18,1);
         c.Efficiency=Limit(c.Efficiency+.00066,.35,.98);
-        c.Reserves+=c.Population*.000023*c.DraftFraction;
+        Enroll(c);
         if(c.AtWar)
         {
             c.WarDays++; c.PeaceDays=0;

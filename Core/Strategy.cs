@@ -302,6 +302,9 @@ public sealed partial class Simulation
         c.Decisions.Add("civil");
         rebel.Population=c.Population*.42; c.Population*=.58;
         rebel.Reserves=c.Reserves*.44; c.Reserves*=.56;
+        rebel.DraftBalance=c.DraftBalance*.42;c.DraftBalance*=.58;
+        rebel.DraftBatch=c.DraftBatch*.42;c.DraftBatch*=.58;
+        rebel.Reporting=c.Reporting*.42;c.Reporting*=.58;
         rebel.Guns=c.Guns*.46; c.Guns*=.54;
         rebel.Ships=c.Ships*.38;c.Ships*=.62;
         rebel.Aircraft=c.Aircraft*.41;c.Aircraft*=.59;

@@ -228,6 +228,7 @@ public sealed partial class Simulation
         loser.Armies.Clear();loser.Recruits.Clear();loser.Building.Clear();
         loser.Exists=surrender && !civil;
         loser.Defeated=true; loser.DefeatedDay=D;loser.Occupied=surrender;loser.VictoryLoss=1;
+        loser.Reporting=loser.DraftBalance=loser.DraftBatch=0;
         loser.Guns=loser.Tanks=loser.Trucks=loser.Fuel=loser.Reserves=0;
         victor.Captures++;
         victor.LastFall=D;

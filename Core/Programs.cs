@@ -88,7 +88,10 @@ public sealed partial class Simulation
             case "housing":c.Stability+=9;c.Fatigue=Math.Max(0,c.Fatigue-8);break;
             case "health":c.Stability+=5;break;
             case "unity":c.Support+=9;c.Stability+=4;c.Unity=Limit(c.Unity+.06);break;
-            case "service":c.Reserves+=c.Population*.006;break;
+            case "service":
+                c.DraftBalance+=c.Population*.006;
+                c.DraftBatch=Math.Max(0,c.DraftBalance);
+                break;
             case "contacts":c.Convoys+=30;break;
             case "concert":
                 foreach(var t in Neighbors(c.Tag).Where(t=>!c.Hostile(t)))

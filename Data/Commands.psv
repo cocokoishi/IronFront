@@ -37,6 +37,7 @@
 内政|focus [编号或 cancel]|查看、立项或取消国家任务|focus works|national_focus
 内政|tech|列出研究状态和科技编号|tech|technologies
 内政|research [编号或 all]|安排研究项目，all 直接解锁全部科技|research logistics|
+内政|mobilization [TAG]|查看后备、在训、待报到、超额服役和三十天人力估计|mobilization GER|muster mobilisation
 内政|law draft/economy 等级|调整征兵法或经济动员|law economy 2|
 内政|doctrine 学说|花费陆军经验更换军事学说|doctrine 纵深|
 内政|industry|查看工业、训练、资源、模板、建设和生产数据|industry|queue

@@ -115,7 +115,7 @@ public sealed partial class Simulation
             if(!recover)continue;
             var spec=a.Needs;
             double salvage=a.Divisions*.82;
-            c.Reserves+=a.Men;
+            ReleasePersonnel(c,a.Men);
             c.Guns+=spec.Guns*salvage*a.Rifles;c.Tanks+=spec.Tanks*salvage*a.ArmorFleet;
             c.Trucks+=spec.Trucks*salvage*a.MotorPool;
         }

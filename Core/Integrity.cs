@@ -88,6 +88,8 @@ public sealed partial class Simulation
                         p.To==t.First && p.From==t.Second)) &&
                     sea.Started>=0 && sea.Started<=u.Depart && u.Depart<D+1 && u.Arrive>D && sea.Stranded<=D &&
                     sea.Diverted<=D && u.Route.FirstOrDefault()==u.To,"部队海运");
+            Need(double.IsFinite(c.DraftBalance) && Useful(c.Reporting) && Useful(c.DraftBatch) &&
+                c.DraftBalance<=c.DraftBatch+.001,"征召批次");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&

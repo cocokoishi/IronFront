@@ -335,8 +335,12 @@ public sealed partial class Desk
                 return Reply.Yes($"{c.Name} · 训练 {recruits.Length}\n"+string.Join("\n",recruits.Select(r=>
                     $"{r.index}  {r.Design?.Name??Simulation.UnitName(r.Kind)} ×{r.Count} · {Map[r.At].Name} · {r.finish}")),recruits);
             case "laws":
-                return Reply.Yes($"征兵法 {c.Conscription} · {Simulation.DraftNames[c.Conscription]}\n经济法 {c.Economy} · {Simulation.EconomyNames[c.Economy]}",
-                    new{c.Economy,c.Conscription,Simulation.DraftNames,Simulation.DraftRates,Simulation.EconomyNames});
+                var bills=Game.LawOptions(c);
+                return Reply.Yes($"征兵法 {c.Conscription} · {Simulation.DraftNames[c.Conscription]}\n经济法 {c.Economy} · {Simulation.EconomyNames[c.Economy]}"+
+                    string.Concat(bills.Select(b=>$"\n{(b.Draft?"draft":"economy")} {b.Level}  {b.Name}   "+
+                        (b.Available?b.Cost+" 政治点":b.Restriction)+$"   稳定 {b.Stability:0.#}   民工 {b.Civil:N1}  军工 {b.Military:N1}"+
+                        (b.Draft?$"   待报到 {b.Pending:N0}  约 {b.Days} 天":""))),
+                    new{c.Economy,c.Conscription,Simulation.DraftNames,Simulation.DraftRates,Simulation.EconomyNames,options=bills});
             case "peaceoffers":
                 var options=c.Rivals.Select(tag=>Game.C(tag)).Select(x=>new{x.Tag,x.Name,x.Fatigue,x.VictoryLoss,
                     accepts=S.FreeDiplomacy || x.Fatigue+x.VictoryLoss*65>=35}).ToArray();

@@ -67,7 +67,7 @@ public sealed partial class Desk
         c.Tag,c.Name,c.Active,c.Government,c.Bloc,c.Overlord,c.Popularity,c.Autonomy,c.Defeated,c.DefeatedDay,c.Auto,c.Capital,
         capitalName=Map[c.Capital].Name,c.GovernmentAt,seatName=Map[c.GovernmentAt].Name,c.Column,c.Doctrine,c.Posture,c.Rivals,c.Guarantees,c.Policies,c.Technologies,
         territories=Game.Lands(c.Tag).Count,stability=I(c.Stability),support=I(c.Support),pp=I(c.Power),
-        cp=I(c.CommandPower),xp=I(c.Experience),manpower=I(c.Reserves),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
+        cp=I(c.CommandPower),xp=I(c.Experience),manpower=I(c.Reserves),pending=I(Math.Max(0,c.DraftBalance)),overQuota=I(Math.Max(0,-c.DraftBalance)),deployed=I(c.Fielded),losses=I(c.Losses),divisions=c.Divisions,
         readiness=Math.Round(c.Readiness,3),supply=Math.Round(c.Supply,3),casualtyFatigue=Math.Round(c.Fatigue,2),
         c.Economy,c.Conscription,c.Factories,c.Mills,yards=I(c.Yards),c.Production,efficiency=Math.Round(c.Efficiency,3),
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),

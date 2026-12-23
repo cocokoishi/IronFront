@@ -16,7 +16,7 @@ public sealed partial class Simulation
         {
             if(ChangeLaw(c,false,c.Economy+Math.Sign(economy-c.Economy)).Ok)c.LastPolicy=D;
         }
-        if(c.Power>=86 && D-c.LastDraft>120 && c.Reserves<Math.Max(c.Population*.003,20000) &&
+        if(c.Power>=86 && D-c.LastDraft>120 && c.Reserves+Math.Max(0,c.DraftBalance)<Math.Max(c.Population*.003,20000) &&
             (c.AtWar || threatened || c.Def.Expansionist) && c.Conscription<(c.AtWar?4:2))
             ChangeLaw(c,true,c.Conscription+1);
         if(c.Power>118 && c.Stability<46 && (c.Tag!="SPR" || c.AtWar || c.Power>200)){c.Power-=52;c.Stability+=4;}

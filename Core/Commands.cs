@@ -104,6 +104,8 @@ public sealed partial class Desk
                     if(Arg(1)=="")return ProgramsView(true);
                     if(Key(1)=="cancel")return Game.CancelProject(Me,true,Me.Focus);
                     return Game.StartFocus(Me,Key(1));
+                case "mobilization":
+                    var roster=Game.Personnel(NationAt(1,Game.Player));return Reply.Yes(roster.Summary,roster);
                 case "law":return Game.ChangeLaw(Me,One(1,"draft","economy")=="draft",Number(2,0,5));
                 case "doctrine":
                     var doctrine=One(1,"机动","筑垒","纵深","制海","步兵","游击");

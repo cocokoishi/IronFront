@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 263 条共享命令和 185 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 264 条共享命令和 187 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -65,6 +65,7 @@
 | `focus [编号或 cancel]` | 查看、立项或取消国家任务 | `focus works` | `national_focus` |
 | `tech` | 列出研究状态和科技编号 | `tech` | `technologies` |
 | `research [编号或 all]` | 安排研究项目，all 直接解锁全部科技 | `research logistics` |  |
+| `mobilization [TAG]` | 查看后备、在训、待报到、超额服役和三十天人力估计 | `mobilization GER` | `muster`  `mobilisation` |
 | `law draft/economy 等级` | 调整征兵法或经济动员 | `law economy 2` |  |
 | `doctrine 学说` | 花费陆军经验更换军事学说 | `doctrine 纵深` |  |
 | `industry` | 查看工业、训练、资源、模板、建设和生产数据 | `industry` | `queue` |

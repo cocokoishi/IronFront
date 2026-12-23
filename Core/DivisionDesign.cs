@@ -94,7 +94,7 @@ public sealed partial class Simulation
         double trucks=count*model.Trucks-group.Sum(u=>u.Divisions*u.Needs.Trucks*u.MotorPool);
         if(c.Reserves<men || c.Guns<guns || c.Tanks<tanks || c.Trucks<trucks)
             return Result.No($"改编尚缺人员 {Math.Max(0,men-c.Reserves):N0}、步兵装备 {Math.Max(0,guns-c.Guns):N0}、坦克 {Math.Max(0,tanks-c.Tanks):N0}、车辆 {Math.Max(0,trucks-c.Trucks):N0}");
-        c.Reserves-=men;c.Mobilized=Math.Max(0,c.Mobilized+men);
+        ReleasePersonnel(c,-men);c.Mobilized=Math.Max(0,c.Mobilized+men);
         c.Guns-=guns;c.Tanks-=tanks;c.Trucks-=trucks;
         foreach(var unit in group)
         {
