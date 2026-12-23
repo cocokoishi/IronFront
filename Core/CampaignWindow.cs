@@ -117,10 +117,11 @@ public sealed partial class Simulation
         }
         front/=samples;average/=samples;
         int ready=0;
+        var staging=LandApproaches(actor,edges,250);
         double cargo=0;
         foreach(var unit in units)
         {
-            if(!edges.Any(e=>Distance(unit.At,e.From)<=215))continue;
+            if(!staging.Contains(unit.At))continue;
             if(unit.Supply<.38 || unit.Issued<.29 && unit.Stocks<2)continue;
             ready+=unit.Divisions;
             cargo+=unit.Divisions*(.70*unit.Issued+.30*Limit(unit.Stocks/4));

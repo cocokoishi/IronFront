@@ -65,11 +65,11 @@ public sealed partial class Simulation
         int needed=Math.Clamp((int)Math.Ceiling(StaffEstimate(c,enemy).Divisions.Estimate*.37),2,15);
         if(edges.Count==0)return (0,needed);
         int count=0;
+        var staging=LandApproaches(c,edges,195);
         foreach(var u in c.Armies)
         {
             if(u.Afloat || u.Withdrawing(D) || u.Org<.36 || u.Strength<.48 || u.Supply<.35 ||
-                u.RestUntil>D || InAction(u.Id) || !edges.Any(edge=>Distance(u.At,edge.From)<=170 &&
-                    Connected(u.At,edge.From) && double.IsFinite(TransitKm(c,edge.From))))continue;
+                u.RestUntil>D || InAction(u.Id) || !staging.Contains(u.At))continue;
             count+=u.Divisions;
         }
         return (count,needed);

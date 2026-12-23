@@ -66,14 +66,48 @@ public sealed partial class Simulation
         }
     }
 
+    // Trace short approaches backwards from the actual departure fields.
+    // Passage through a friendly host is valid, a nearby shore across a
+    // strait is not. The march is costed along the road in its forward direction.
+    private HashSet<int> LandApproaches(Country side,List<Edge> line,double limit)
+    {
+        var visited=new HashSet<int>();
+        var price=new Dictionary<int,double>();
+        var open=new PriorityQueue<int,double>();
+        var network=Network(side);
+        foreach(var edge in line)
+            if(double.IsFinite(network[edge.From]) && Friendly(side,edge.From) && price.TryAdd(edge.From,0))
+                open.Enqueue(edge.From,0);
+        while(open.TryDequeue(out int tile,out double cost))
+        {
+            if(!visited.Add(tile))continue;
+            foreach(int from in Map[tile].Adjacent)
+            {
+                if(visited.Contains(from) || !double.IsFinite(network[from]) || !Friendly(side,from))continue;
+                double travel=cost+RoadCost(from,tile);
+                if(travel>limit || price.TryGetValue(from,out double old) && travel>=old)continue;
+                price[from]=travel;open.Enqueue(from,travel);
+            }
+        }
+        return visited;
+    }
+
     private void StageReserves(Country side,Country enemy,List<Edge> edges,double share)
     {
-        // Scale a new commitment to the opposing mobilization. A minor
-        // border dispute should never empty the principal theatre.
-        double group=side.Divisions/(double)Math.Max(1,side.Armies.Count);
-        int opposition=1+(int)Math.Ceiling(Intelligence(side,enemy).Divisions.Estimate*1.45/Math.Max(2,group));
-        int amount=Math.Clamp((int)Math.Ceiling(side.Armies.Count*share),1,opposition);
-        if(amount<1 || edges.Count==0)return;
+        if(edges.Count==0 || side.Divisions==0)return;
+        // Budget divisions, including committed columns still travelling.
+        // Counting only the available corps would reissue the same call-up
+        // every month until even a small frontier absorbed the entire army.
+        int opposition=3+(int)Math.Ceiling(Intelligence(side,enemy).Divisions.Estimate*1.45);
+        int amount=Math.Clamp((int)Math.Ceiling(side.Divisions*share),1,opposition);
+        var stations=edges.Select(e=>e.From).ToHashSet();
+        foreach(var u in side.Armies)
+        {
+            if(u.Theatre!=enemy.Tag || u.Withdrawing(D))continue;
+            bool committed=InTransit(u) || u.Order!="auto" || u.FieldPlan>0 || Posted(u,D) && !AtDisposal(u);
+            if(committed && stations.Contains(u.Route.LastOrDefault(u.At)))amount-=u.Divisions;
+        }
+        if(amount<=0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
         var candidates=side.Armies.Where(a=>!InTransit(a) && !a.Regrouping(D) && a.Order=="auto" &&
                 a.FieldPlan==0 && a.RestUntil<=D && (!Posted(a,D) || AtDisposal(a)) && !InAction(a.Id) && !Pinned(a.At))
@@ -82,6 +116,8 @@ public sealed partial class Simulation
         List<Army> reserves=[];
         foreach(var unit in candidates)
         {
+            if(unit.Theatre!="" && unit.Theatre!=enemy.Tag && !side.Hostile(unit.Theatre) &&
+                !Ready("reserved/"+side.Tag+"/"+unit.Theatre,26))continue;
             if(side.Hostile(unit.Theatre) && Map[unit.At].Adjacent.Any(j=>R(j).Control==unit.Theatre))
             {
                 // Pull only the second echelon. Never count two withdrawing
@@ -92,7 +128,8 @@ public sealed partial class Simulation
                         StandingGuard(u) && u.Divisions>=2 && u.Route.Count==0))continue;
             }
             reserves.Add(unit);
-            if(reserves.Count==amount)break;
+            amount-=unit.Divisions;
+            if(amount<=0)break;
         }
         foreach(var a in reserves)
         {

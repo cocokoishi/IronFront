@@ -44,5 +44,42 @@ internal static class ContinentalTest
         Require(g.Guarantee(west,east,true));
         check(g.Evaluate(west,depth).Value==0,"A new guarantee closes the contingency study");
         g.Validate();
+        CheckCallUp(Simulation.Deserialize(original),check);
+    }
+
+    private static void CheckCallUp(Simulation g,Action<bool,string> check)
+    {
+        var west=g.C("GER");var east=g.C("SOV");
+        g.S.Agreements.RemoveAll(r=>r.Matches("GER","SOV"));
+        foreach(var i in Simulation.Interests)
+            if(i.Actor=="SOV" || i.Actor=="GER" && i.Target!="SOV")g.C(i.Actor).Cooldown[i.Target]=g.D+210;
+        var fields=g.Lands("GER").Where(i=>Map[i].Adjacent.Any(j=>g.Controller(j)==east)).ToArray();
+        int front=fields[0];
+        int opposite=Map[front].Adjacent.First(i=>g.Controller(i)==east);
+        Require(g.Reassign(west,Origins["POL"],true));
+        foreach(int tile in fields.Take(4))Require(g.Spawn(west,"infantry",tile,2));
+        foreach(var u in west.Armies.Where(u=>u.At==west.Capital))Require(g.Direct(west,u.Id,"auto"));
+        int rear=Find("海参崴");
+        foreach(var u in east.Armies)
+        {
+            Require(g.MoveNow(east,u,rear));
+            Require(g.Direct(east,u.Id,"auto"));
+        }
+        Require(g.MoveNow(east,east.Armies[^1],opposite));
+        east.Auto=west.Auto=true;
+        int committed=0;
+        for(int pass=0;pass<3;pass++)
+        {
+            g.S.Pressures["GER/SOV"]=239;
+            west.Readiness=.94;west.Supply=1;
+            g.Advance(28);
+            int count=east.Armies.Where(u=>u.Theatre=="GER").Sum(u=>u.Divisions);
+            committed=Math.Max(committed,count);
+            check(count<east.Divisions*.72,$"Warning {pass+1} includes formations that are already on the railway");
+        }
+        check(committed>0 && east.Armies.Any(u=>u.At==rear && u.Theatre!="GER") &&
+            east.Armies.Any(u=>u.Theatre=="GER" && u.Route.Count>0),
+            "Successive warnings send a real contingent without stripping the opposite border");
+        g.Validate();
     }
 }
