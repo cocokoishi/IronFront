@@ -13,6 +13,7 @@ public sealed class Contingent
 {
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
     public string Tag="",Name="",Type="",Role="",Officer="";
+    public double Kit=1;
     public double Strength,Org,Supply,Experience,DugIn,Prepared,Fire,Cover,Armor,Pierce,Loss,OrgLost;
     [JsonIgnore] public int Reserve=>Divisions-Committed;
 }
@@ -21,7 +22,7 @@ public sealed class BattleWing
 {
     public int Width,Divisions,Reserve;
     public double Supply,Strength,Org,Armor,Pierce,Soft,Hard,Hardness,Fire,Cover,ArmorFactor=1,
-        Command=1,Planning=1,Weather=1,Position=1,Air=1,AirPower,Encirclement=1,Coordination=1,Pressure;
+        Kit,Command=1,Planning=1,Weather=1,Position=1,Air=1,AirPower,Encirclement=1,Coordination=1,Pressure;
     public bool CutOff;
 }
 
@@ -200,6 +201,13 @@ public sealed partial class Simulation
             var a=unit.Army;var c=unit.Side;
             var t=Join(e,unit);
             var kit=Characteristics(c,a.Type);
+            t.Kit=a.Kit;
+            double guns=Limit(a.Rifles/Math.Max(.15,a.Strength));
+            double mechanized=Limit(a.ArmorFleet/Math.Max(.18,a.Strength));
+            if(a.Needs.Tanks>0 && mechanized<1)
+                kit=kit with {Armor=kit.Armor*mechanized,Hardness=kit.Hardness*mechanized,
+                    Hard=kit.Hard*(.15+.85*mechanized),Piercing=kit.Piercing*(.35+.65*mechanized)};
+            if(guns<1)kit=kit with {Piercing=kit.Piercing*(.32+.68*guns)};
             int deployed=slots[j];
             t.Committed=deployed;t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
@@ -207,9 +215,10 @@ public sealed partial class Simulation
             if(Commander(c,a)?.Trait=="supply" && t.Supply>.12)t.Supply+=(1-t.Supply)*.20;
             wing.Reserve+=a.Divisions-deployed;
             if(deployed==0)continue;
+            wing.Kit+=a.Kit*deployed;
             wing.Width+=t.Width;wing.Divisions+=deployed;
             double skill=(.55+.62*c.Training)*(.79+.26*c.Readiness)*(.87+.002*c.Support);
-            double combat=deployed*a.Strength*(.55+.45*a.Org)*(.87+.34*a.Experience)*skill*Capacity(t.Supply);
+            double combat=deployed*a.Strength*(.19+.81*a.Usable)*(.55+.45*a.Org)*(.87+.34*a.Experience)*skill*Capacity(t.Supply);
             double fuel=FuelReadiness(c,7);
             if(a.Type is "motor" or "armor")combat*=.55+.45*fuel;
             double leader=attack?AttackCommand(c,a,e,Map[e.To]):DefenseCommand(c,a);
@@ -231,6 +240,7 @@ public sealed partial class Simulation
             wing.Weather+=(weather-1)*deployed;wing.Position+=(position-1)*deployed;
         }
         int div=Math.Max(1,wing.Divisions);
+        wing.Kit/=div;
         wing.Supply/=div;wing.Strength/=div;wing.Org/=div;wing.Hardness/=div;
         wing.Pierce=.55*maxPierce+.45*wing.Pierce/div;wing.Armor=.42*maxArmor+.58*wing.Armor/div;
         wing.Command=1+(wing.Command-1)/div;wing.Planning=1+(wing.Planning-1)/div;

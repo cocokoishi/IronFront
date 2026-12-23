@@ -80,6 +80,8 @@
 军事|front 军号 地块|进驻指定防线或向敌方最近边境集结|front 1 汉堡|
 军事|plan 军号 地块|准备攻势，待执行命令|plan 1 华沙|
 军事|execute 军号|执行或暂停已编制的前线计划|execute 1|
+军事|deficits [TAG]|查各军人员、步兵装备、坦克和车辆的实际缺口|deficits GER|shortfalls
+军事|replacements 军号列表 first/standard/hold|让所选编组优先、正常或暂停接收补员和装备|replacements 1 first|replenish
 军事|land 军号 敌港|从己方港口开始登陆准备|land 4 多佛|
 军事|hold 军号|停止行军和进攻，留守现地|hold 1|stop
 军事|auto 军号|交回参谋部调度，清除手动命令|auto 1|

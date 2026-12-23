@@ -110,10 +110,11 @@ public sealed partial class Simulation
         {
             c.Mobilized=Math.Max(0,c.Mobilized-a.Men);
             if(!recover)continue;
-            var spec=Divisions[a.Type];
-            double salvage=a.Strength*a.Divisions*.82;
+            var spec=a.Needs;
+            double salvage=a.Divisions*.82;
             c.Reserves+=a.Men;
-            c.Guns+=spec.Guns*salvage;c.Tanks+=spec.Tanks*salvage;c.Trucks+=spec.Trucks*salvage;
+            c.Guns+=spec.Guns*salvage*a.Rifles;c.Tanks+=spec.Tanks*salvage*a.ArmorFleet;
+            c.Trucks+=spec.Trucks*salvage*a.MotorPool;
         }
         var removed=units.Select(a=>a.Id).ToHashSet();
         c.Armies.RemoveAll(a=>removed.Contains(a.Id));

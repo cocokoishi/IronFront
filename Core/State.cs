@@ -130,8 +130,10 @@ public sealed class Country
     }
 }
 
-public sealed class Army
+public sealed partial class Army
 {
+    public double Rifles=1,ArmorFleet=1,MotorPool=1;
+    public string Replacement="standard";
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay,PlanDay;
     public int FieldPlan,Station;
     public int LastCombat=-100,LastRetreat=-100,Post,Until;

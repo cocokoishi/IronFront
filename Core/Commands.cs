@@ -150,6 +150,14 @@ public sealed partial class Desk
                 case "execute" or "auto" or "stop" or "hold":return Game.Direct(Me,Number(1,1),verb);
                 case "split":return Game.Split(Me,Number(1,1));
                 case "merge":return Game.Merge(Me,Number(1,1),Number(2,1));
+                case "replacements":
+                    return Game.SetReplacements(Me,ListOfUnits(1),One(2,"first","standard","hold"));
+                case "deficits":
+                    var equipmentCountry=NationAt(1,Game.Player);
+                    var shortage=Simulation.Missing(equipmentCountry.Armies);
+                    return Reply.Yes($"{equipmentCountry.Name}   缺员 {shortage.Men:N0}    步兵装备 {shortage.Weapons:N0}    坦克 {shortage.Tanks:N0}    车辆 {shortage.Trucks:N0}",
+                        new{shortage,units=equipmentCountry.Armies.Select(u=>new{u.Id,u.Name,u.Replacement,u.Kit,u.Rifles,u.ArmorFleet,u.MotorPool,
+                            missing=Simulation.Missing([u])}).ToArray()});
                 case "priority":Me.Priority=Key(1)=="off"?0:Loc(1);return Reply.Yes("主攻目标 · "+(Me.Priority==0?"无":Map[Me.Priority].Name));
                 case "posture":Me.Posture=One(1,"hold","rapid","balanced","cautious");return Reply.Yes("全军姿态 · "+Me.Posture);
                 case "crossings":

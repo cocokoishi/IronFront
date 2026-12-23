@@ -141,7 +141,7 @@ public sealed partial class Simulation
         }
     }
 
-    private static double UnitWeight(Army a) => a.Divisions*a.Strength*(.53+.47*a.Org)*
+    private static double UnitWeight(Army a) => a.Divisions*a.Strength*(.27+.73*a.Usable)*(.53+.47*a.Org)*
         (.89+.23*a.Experience)*(a.Type switch {"armor"=>1.36,"motor"=>1.13,"militia"=>.64,"marines"=>1.07,_=>1});
     private double Effective(Country c, Country opponent,War w, List<Edge> edges)
     {

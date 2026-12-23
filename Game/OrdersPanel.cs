@@ -58,15 +58,16 @@ public partial class IronFront
         Readiness(Left,"组织度",Mean(u=>u.Org),Green,"组织度过低会停止进攻，留在补给充足的阵地能恢复组织度");
         Readiness(Left+139,"兵力",Mean(u=>u.Strength),Gold,"已上阵人员占编制人数的比例。脱离交战后从后备人力和库存补入");
         Readiness(Left+278,"补给",Mean(u=>u.Supply),Blue,"修复铁路和港口、保持交通线畅通。过低时无法持续作战");
-        string[] tabs=["部队","作战计划","编制与姿态"];
-        for(int i=0;i<3;i++)
+        string[] tabs=["部队","作战计划","编制与姿态","补充"];
+        for(int i=0;i<tabs.Length;i++)
         {
             int index=i;
-            Button(Left+139*i,310,132,36,tabs[i],()=>{_tab=index;_page=0;},active:_tab==i,size:16);
+            Button(Left+104*i,310,98,36,tabs[i],()=>{_tab=index;_page=0;},active:_tab==i,size:15);
         }
         var plan=ActivePlan();
         if(_tab==1)PlanSheet(plan,units);
         else if(_tab==2)CompositionSheet(units,lead);
+        else if(_tab==3)Replenishment(units);
         else if(single)FormationSheet(lead);
         else FormationList(units);
 
@@ -153,9 +154,11 @@ public partial class IronFront
             LabelAt(Left+2,y,label,15,Muted,94);Meter(Left+88,y+6,237,10,ratio,ink);
             Right(End-3,y,ratio.ToString("P0"),15,Paper,_mono);
         }
-        Stat(467,"战斗经验",a.Experience,Brass);
-        Stat(498,"计划准备",a.Prepared,Green);
-        Stat(529,"阵地掘壕",a.Dig,Blue);
+        Stat(459,"装备齐备",a.Kit,a.Kit<.62?Rust:Brass);
+        HitArea(Rect(Left,456,Pane,25),"查看装备缺口",()=>_tab=3,"点击检查装备、人员或调整补充优先级");
+        Stat(485,"战斗经验",a.Experience,Brass);
+        Stat(511,"计划准备",a.Prepared,Green);
+        Stat(537,"阵地掘壕",a.Dig,Blue);
         if(a.Supply<.38)
         {
             Button(Left,571,Pane,48,"补给不足    查看运输网络",()=>SetMode(3),"检查被切断的路线和损坏设施",true,"target",16,Rust.Darkened(.32f));
@@ -221,6 +224,38 @@ public partial class IronFront
     {
         SelectForces(status.Units);_tab=1;
         CenterOn(status.Line[status.Line.Length/2]);
+    }
+
+    private void Replenishment(Army[] units)
+    {
+        var demand=Simulation.Missing(units);var c=Side;
+        Section(Left,362,Pane,"选中部队的缺额",units.Sum(u=>u.Divisions)+" 师");
+        void Row(int y,string name,double required,double missing,double stock)
+        {
+            float x=Left;
+            double holding=required>0?1-missing/required:0;
+            if(HitArea(Rect(x,y,Pane,40),name,null,required>0?
+                $"编制需求 {required:N0}   实有 {required-missing:N0}   国家库存 {stock:N0}":"当前编制无需该类物资"))
+                Box(x,y,Pane,40,Worn);
+            LabelAt(x+5,y+4,name,16,White,97);
+            if(required<=0){Small(x+114,y+5,"无需配备",Dim,209);return;}
+            Meter(x+95,y+13,128,8,holding,holding<.60?Red:Green);
+            Right(x+282,y+5,holding.ToString("P0"),15,White,_mono,58);
+            Right(End-5,y+4,missing>=.5?$"缺 {missing:N0}":"齐备",16,missing>stock?Red:missing>=.5?Gold:Green,_zh,123);
+        }
+        Row(397,"现役人员",units.Sum(u=>u.Divisions*u.Establishment),demand.Men,c.Reserves);
+        Row(435,"步兵装备",units.Sum(u=>u.Divisions*u.Needs.Guns),demand.Weapons,c.Guns);
+        Row(473,"坦克",units.Sum(u=>u.Divisions*u.Needs.Tanks),demand.Tanks,c.Tanks);
+        Row(511,"车辆",units.Sum(u=>u.Divisions*u.Needs.Trucks),demand.Trucks,c.Trucks);
+        string[] codes=["first","standard","hold"],labels=["优先补充","正常补充","暂停补充"];
+        for(int i=0;i<codes.Length;i++)
+        {
+            string code=codes[i];
+            Button(Left+139*i,555,132,38,labels[i],()=>RunFor($"replacements {Ids} {code}"),
+                "从仓库实际扣除已送达的装备。交战、补给不足或被包围时暂停。",units.All(u=>u.Replacement==code),size:15);
+        }
+        int blocked=units.Count(u=>u.Supply<.21 || u.Distance>=39999 || S.Day-u.LastCombat<=1);
+        Small(Left+4,607,blocked>0?$"{blocked} 个编组因战斗或断供无法接收补充":"补充速度受补给、运输距离与行军状态影响",blocked>0?Gold:Muted,Pane-8);
     }
 
     private void CompositionSheet(Army[] units,Army lead)

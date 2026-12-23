@@ -87,7 +87,7 @@ public sealed partial class Simulation
             if(commander?.Trait=="scout")loss*=.95;
             if(push)loss*=1.24;
             double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1)*(side.Has("health")?.93:1);
-            double raw=t.Committed*Army.Size(t.Type)*loss*medical;
+            double raw=t.Committed*unit.Establishment*loss*medical;
             if(S.ProtectGround && side.Tag==S.Player){raw=0;shock=0;}
             double lost=Math.Min(unit.Men,raw);
             if(lost>0 && unit.Men-lost<unit.Divisions*50)lost=unit.Men;
@@ -95,7 +95,7 @@ public sealed partial class Simulation
             unit.LastCombat=D;
             unit.Org=Limit(org-volume*shock*Math.Sqrt(t.Committed/(double)t.Divisions));
             t.OrgLost+=org-unit.Org;
-            unit.Strength=Limit(unit.Strength-lost/(unit.Divisions*Army.Size(unit.Type)));
+            unit.Strength=Limit(unit.Strength-lost/(unit.Divisions*unit.Establishment));
             unit.Experience=Limit(unit.Experience+lost/(unit.Divisions*47000));
             t.Loss+=lost;t.Strength=unit.Strength;t.Org=unit.Org;
             unit.Dig=Limit(unit.Dig-(offense?.17:.021));
@@ -108,10 +108,7 @@ public sealed partial class Simulation
             var action=side.Tag==w.A || side.Tag==w.B?w:Conflict(side.Tag,e.Attacker);
             if(action!=null)BookLoss(action,side,lost);
             if(offense)e.LossA+=lost;else e.LossB+=lost;
-            double factor=side.Has("repair")?.65:1;
-            if(unit.Type=="armor")side.Tanks=Math.Max(0,side.Tanks-lost*.013*factor);
-            side.Trucks=Math.Max(0,side.Trucks-lost*(unit.Type is "armor" or "motor"?.016:.004)*factor);
-            side.Guns=Math.Max(0,side.Guns-lost*(side.Has("tooling")?.078:.09));
+            if(lost>0)DamageKit(side,unit,t.Committed/(double)unit.Divisions,loss);
         }
     }
 

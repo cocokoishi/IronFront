@@ -292,8 +292,16 @@ public sealed partial class Simulation
             a.Distance=Math.Min(40000,network[a.At]);
             if(!c.AtWar || a.Supply>.5)continue;
             double lack=.5-a.Supply;
-            double vehicles=(a.Type is "motor" or "armor"?2.2:1)*a.Divisions*lack*(c.Has("repair")?.65:1);
-            c.Trucks=Math.Max(0,c.Trucks-vehicles);
+            double wear=lack*(c.Has("repair")?.65:1);
+            if(a.Needs.Trucks>0)a.MotorPool=Limit(a.MotorPool-wear*.012);
+            if(a.Needs.Tanks>0)a.ArmorFleet=Limit(a.ArmorFleet-wear*.007);
+            a.Rifles=Limit(a.Rifles-wear*.002);
+            if(a.Supply<.26 && a.Distance>=39999 && a.Strength>.36)
+            {
+                double casualties=Math.Min(a.Men*.0015,a.Men*(.26-a.Supply)*.008);
+                a.Strength=Limit(a.Strength-casualties/(a.Divisions*a.Establishment));
+                c.Losses+=casualties;
+            }
             if(a.Supply<.29)a.Org=Limit(a.Org-.05,.05,1);
         }
     }

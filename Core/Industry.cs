@@ -234,15 +234,8 @@ public sealed partial class Simulation
             a.Org=Limit(a.Org+recovery-(a.Supply<.33?.012:0),.04,1);
             double dig=.022*(commander?.Trait=="fort"?1.4:1)*(commander?.Using("stand",D)==true?2:1);
             a.Dig=Limit(a.Dig+(quiet && a.To==0 && !engaged?dig:-.04));
-            if(engaged || a.Supply<.21 || a.Strength>=.998 || c.Reserves<=0 || c.Guns<1)continue;
-            double complement=a.Divisions*Army.Size(a.Type);
-            double room=(1-a.Strength)*complement;
-            double reinforcements=Math.Min(Math.Min(room,c.Reserves),Math.Min(c.Guns*3.5,complement*(c.AtWar?.006:.002)*a.Supply));
-            c.Reserves-=reinforcements;
-            c.Guns-=reinforcements/3.5;
-            a.Strength=Limit(a.Strength+reinforcements/complement);
-            c.Mobilized+=reinforcements;
         }
+        ReplaceLosses(c,D);
         c.Supply=divs>0?weighted/divs:1;
     }
 
@@ -343,6 +336,7 @@ public sealed partial class Simulation
                 (!c.AtWar || a.At==r.At)).OrderBy(a=>Distance(a.At,r.At)).FirstOrDefault();
             if(target!=null)
             {
+                target.BlendEquipment(r.Count/(double)(target.Divisions+r.Count));
                 target.Strength=Limit((target.Men+r.Count*Army.Size(r.Kind))/((target.Divisions+r.Count)*Army.Size(r.Kind)));
                 target.Divisions+=r.Count;
                 target.Org*=.91;

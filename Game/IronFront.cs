@@ -201,7 +201,7 @@ public partial class IronFront : Control
         if(initial && Has("select") && Player!=null)
         {
             var selection=Opt("select").Split(',').Select(value=>int.TryParse(value,out int n)?n:0);
-            SelectForces(selection);_tab=Math.Clamp(int.Parse(Opt("tab","0")),0,2);
+            SelectForces(selection);_tab=Math.Clamp(int.Parse(Opt("tab","0")),0,3);
         }
         if(initial && Has("dismiss") && _modal is "article" or "decision")Close();
         if(initial && Has("airbase"))OpenAirDesk(Find(Opt("airbase")));

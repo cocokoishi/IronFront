@@ -211,7 +211,7 @@ public partial class IronFront
                     {"lead"=>"主攻","attack"=>"协攻","support"=>"支援",_=>"防守"};
                 bool hot=HitArea(Rect(x,y,247,53),t.Name,()=>CenterOn(u?.At??t.At),
                     $"{t.Name} · {t.Officer}   {AtName(t.At)}\n投入 {t.Committed} / {t.Divisions} 师 · 正面 {t.Width}  损失 {t.Loss:N0} 人\n"+
-                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  补给 {t.Supply:P0}\n点击定位"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
+                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}\n点击定位"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
                     t.Tag==S.Player && u!=null?()=>SelectArmy(t.Unit,true):null);
                 Bevel(x,y,247,53,hot?Worn:Inset,hot?Brass:Black);
                 Box(x+1,y+1,3,51,west?AttackInk:DefenseInk);
@@ -238,13 +238,14 @@ public partial class IronFront
             ("协同",Delta(l.Coordination),Delta(r.Coordination),"由攻击方向、学说、部署准备、优先方向与奇袭等因素共同决定"),
             ("空中支援",Delta(l.Air),Delta(r.Air),$"本地航空力量 {l.AirPower:N0} / {r.AirPower:N0}，场站距离和任务会影响覆盖"),
             ("装甲 / 穿甲",$"{l.Armor:0} / {l.Pierce:0}",$"{r.Armor:0} / {r.Pierce:0}","对方穿甲能力不足时，装甲同时保护部队、提高火力"),
+            ("装备齐备",l.Kit.ToString("P0"),r.Kit.ToString("P0"),"实际投入部队的枪械、坦克和车辆配备比例，缺少装甲会降低硬度、穿甲与掩护"),
             ("补给线",l.CutOff?"中断":"可用",r.CutOff?"中断":"可用",$"隔绝后的战力修正 {Delta(l.Encirclement)} / {Delta(r.Encirclement)}")
         ];
         for(int i=0;i<lines.Length;i++)
         {
-            var (key,left,right,tip)=lines[i];float y=571+i*29;
-            bool over=HitArea(Rect(31,y,503,28),key,null,tip);
-            Box(31,y,503,28,over?Worn:i%2==0?Inset:Op(Black,.25f));
+            var (key,left,right,tip)=lines[i];float y=571+i*25;
+            bool over=HitArea(Rect(31,y,503,24),key,null,tip);
+            Box(31,y,503,24,over?Worn:i%2==0?Inset:Op(Black,.25f));
             Color Shade(string label)=>label.StartsWith("−") || label=="中断"?Red:label.StartsWith('+')?Green:Paper;
             CenterText(37,y+2,139,left,15,Shade(left),_bold);
             CenterText(184,y+2,197,key,15,Muted);
