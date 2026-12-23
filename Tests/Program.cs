@@ -19,6 +19,7 @@ if(args.FirstOrDefault()=="northsea"){NorthSeaTest.Run(Check);return;}
 if(args.FirstOrDefault()=="baltic"){BalticTest.Run(Check);return;}
 if(args.FirstOrDefault()=="central"){CentralEuropeTest.Run(Check);return;}
 if(args.FirstOrDefault()=="france"){FrenchSettlementTest.Run(Check);return;}
+if(args.FirstOrDefault()=="underground"){ResistanceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="balkans"){BalkanTest.Run(Check);return;}
 if(args.FirstOrDefault()=="belts"){FortificationsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="eastern"){EasternPolandTest.Run(Check);return;}
@@ -75,6 +76,7 @@ StrategyTest.Run(Check);
 EasternPolandTest.Run(Check);
 FortificationsTest.Run(Check);
 BalkanTest.Run(Check);
+ResistanceTest.Run(Check);
 FrenchSettlementTest.Run(Check);
 CentralEuropeTest.Run(Check);
 IndochinaTest.Run(Check);

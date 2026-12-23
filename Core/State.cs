@@ -26,6 +26,7 @@ public sealed class GameState
     public List<DiplomaticNote> Notes=[],PriorNotes=[];
     public List<Relation> Agreements = [];
     public List<Order> Orders = [];
+    public Dictionary<string,ResistanceMovement> Resistance=[];
     public List<Month> History = [];
     public Dictionary<string,int> Timers = [];
     public Dictionary<string,double> Pressures = [];

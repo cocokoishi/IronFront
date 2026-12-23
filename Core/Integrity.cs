@@ -363,6 +363,16 @@ public sealed partial class Simulation
                 "pact" or "truce" or "access"=>true,"base"=>Optional(r.Goods) && r.A!=r.Goods && r.B!=r.Goods &&
                     (r.Stations.Length==0 || r.Goods=="" && r.Stations.All(i=>Land(i) && Map[i].IsHub) &&
                         r.Stations.Distinct().Count()==r.Stations.Length),_=>false })),"外交协议");
+        Need(S.Resistance!=null && S.Resistance.All(row=>row.Value is {} m && Tag(row.Key) &&
+            m.Home==row.Key && Tag(m.Invader) && m.Home!=m.Invader && Optional(m.Sponsor) &&
+            m.Participants is {Length:>0} && m.Participants.Length<=Nations.Count &&
+            m.Participants.All(t=>Tag(t) && t!=m.Home) && m.Participants.Contains(m.Invader) &&
+            m.Participants.Distinct().Count()==m.Participants.Length && m.Formed>=0 && m.Formed<=D &&
+            m.People is >=0 and <=160000 && m.Weapons is >=0 and <=1000000 && m.Received>=0 &&
+            m.Organization is >=0 and <=100 && m.Actions>=0 && m.LastAction>=-1 && m.LastAction<=D &&
+            m.LastDrop>=-1 && m.LastDrop<=D && Index(m.Hideout) && Index(m.LastAt) &&
+            (m.Hideout==0 || Map[m.Hideout].Tag==m.Home) && (m.LastAt==0 || Map[m.LastAt].Tag==m.Home)),
+            "占领区抵抗记录");
         var issues=S.News.Select(a=>a.Id).ToHashSet();
         Need(issues.Count==S.News.Count && S.Clippings.All(issues.Contains) &&
             S.Clippings.Distinct().Count()==S.Clippings.Count,"收藏夹");

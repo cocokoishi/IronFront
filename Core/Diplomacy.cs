@@ -238,6 +238,8 @@ public sealed partial class Simulation
             foreach(var p in Map.Skip(1).Where(p=>R(p.Id).Owner==loser.Tag))
                 Transfer(p.Id,victor.Tag,true);
         }
+        if(surrender && !civil)Disperse(loser,victor);
+        else S.Resistance.Remove(loser.Tag);
         victor.Guns+=loser.Guns*(political?.7:.26);
         victor.Tanks+=loser.Tanks*(political?.64:.15);
         victor.Trucks+=loser.Trucks*(political?.57:.15);
@@ -289,6 +291,7 @@ public sealed partial class Simulation
         var cores=Origins[b.Tag].Where(i=>R(i).Control==a.Tag).ToArray();
         if(cores.Length==0)return Result.No("未控制该国本土");
         foreach(int i in cores)Transfer(i,b.Tag,true);
+        S.Resistance.Remove(b.Tag);
         if(b.Tag==S.Player)b.Auto=false;
         b.Defeated=false;b.DefeatedDay=-1;b.Occupied=false;b.Exists=true;
         b.Capital=cores.MaxBy(i=>Map[i].Value);

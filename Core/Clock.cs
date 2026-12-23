@@ -74,6 +74,7 @@ public sealed partial class Simulation
                 if(Mark("resist/"+r.Control,105))Report("resist",r.Control,r.Owner,p.Id,$"当地抵抗强度为 {r.Resistance:0}%。");
             }
         }
+        ResistanceWeek();
         S.Movements.RemoveAll(m=>m.End<D);
         S.Strikes.RemoveAll(m=>m.Day<D-42);
     }
