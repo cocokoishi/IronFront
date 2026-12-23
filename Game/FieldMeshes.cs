@@ -50,12 +50,6 @@ internal sealed partial class ModelBuilder
                 b.Rod(new(x,.41f,side*1.22f),new(x,.41f,side*1.26f),.174f,"aaa787",7);
                 b.Rod(new(x,.41f,side*1.25f),new(x,.41f,side*1.29f),.087f,"454638",6);
             }
-            for(int i=0;i<19;i++)
-            {
-                float x=(i-9)*.211f;
-                b.Block(x,.014f,side*.91f,.12f,.114f,.60f,"40423b");
-                b.Block(x,.745f,side*.91f,.14f,.075f,.59f,"484a43");
-            }
             b.Block(-1.29f,1.02f,side*1.07f,.89f,.29f,.36f,"6e6a4f",.94f);
             b.Block(-1.29f,1.11f,side*1.07f,.95f,.06f,.38f,"484130");
             b.Rod(new(1.47f,1.02f,side*.93f),new(1.79f,1.02f,side*.93f),.094f,"383c31");
@@ -138,14 +132,7 @@ internal sealed partial class ModelBuilder
         {
             b.Block(.085f,.21f,s*.32f,.209f,.21f,.117f,"67533b");
             b.Rod(new(.221f,.35f,s*.093f),new(.191f,.865f,s*.239f),.031f,"4d4230",5);
-            float reach=s==1?.392f:.721f;
-            b.Rod(new(.012f,.762f,s*.28f),new(.129f,.415f,s*.378f),.132f,paint,7,.84f);
-            b.Rod(new(.129f,.418f,s*.378f),new(reach,.641f,.124f),.113f,paint,7,.72f);
-            b.Rod(new(reach,.641f,.14f),new(reach+.04f,.69f,.1f),.09f,"b88f70",7);
         }
-        b.Rod(new(.123f,.642f,.264f),new(.96f,.738f,-.09f),.079f,"62422b",6,.87f);
-        b.Rod(new(.79f,.744f,-.014f),new(1.54f,.813f,-.327f),.042f,"28312e",6);
-        b.Block(.575f,.562f,.064f,.123f,.16f,.078f,"40392e");
         return b.Make();
     }
     public static ArrayMesh Helmet(string paint)
@@ -199,12 +186,5 @@ internal sealed partial class ModelBuilder
         b.Rod(start,end,radius,paint,6);
         return b.Make();
     }
-    public static ArrayMesh Silk(string color)
-    {
-        var b=new ModelBuilder();
-        b.Block(.112f,-.66f,0,.235f,.66f,.026f,color);
-        b.Block(.112f,-.634f,0,.236f,.053f,.036f,"e4c481");
-        b.Block(.112f,-.075f,0,.236f,.053f,.036f,"dddac5");
-        return b.Make();
-    }
+
 }

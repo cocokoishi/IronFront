@@ -11,31 +11,44 @@ public sealed partial class FieldStage
     private sealed class Instances
     {
         private readonly MultiMesh _mesh;
-        private readonly List<Transform3D> _frame=[];
-        private int _count;
+        private int _capacity=4,_count,_next;
+        private float[] _matrices=new float[12*4];
         public Instances(Node parent,ArrayMesh geometry)
         {
-            _mesh=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=geometry,InstanceCount=4};
+            _mesh=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,Mesh=geometry,InstanceCount=_capacity};
             parent.AddChild(new MultiMeshInstance3D{Multimesh=_mesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         }
-        public void Place(Transform3D tr)=>_frame.Add(tr);
+        public void Place(Transform3D tr)
+        {
+            // Godot stores each 3D instance as three affine rows. Accumulate
+            // them directly so a whole squad shares a single native upload.
+            int i=12*_next++;
+            if(i==_matrices.Length)Array.Resize(ref _matrices,i*2);
+            var m=_matrices;
+            var a=tr.Basis.Row0;
+            var b=tr.Basis.Row1;
+            var c=tr.Basis.Row2;
+            m[i]=a.X;m[i+1]=a.Y;m[i+2]=a.Z;m[i+3]=tr.Origin.X;
+            m[i+4]=b.X;m[i+5]=b.Y;m[i+6]=b.Z;m[i+7]=tr.Origin.Y;
+            m[i+8]=c.X;m[i+9]=c.Y;m[i+10]=c.Z;m[i+11]=tr.Origin.Z;
+        }
         public void Finish()
         {
-            int count=_frame.Count;
-            if(count==0 && _count==0)return;
-            if(_mesh.InstanceCount<count)_mesh.InstanceCount=(int)System.Numerics.BitOperations.RoundUpToPowerOf2((uint)count);
-            for(int i=0;i<count;i++)_mesh.SetInstanceTransform(i,_frame[i]);
-            if(count!=_count || _mesh.VisibleInstanceCount!=count)_mesh.VisibleInstanceCount=count;
-            _count=count;
-            _frame.Clear();
+            if(_capacity<_next)_mesh.InstanceCount=_capacity=_matrices.Length/12;
+            if(_next>0)_mesh.Buffer=_matrices;
+            if(_count!=_next)_mesh.VisibleInstanceCount=_next;
+            _count=_next;
+            _next=0;
         }
     }
 
-    private sealed class ServiceKit(string tone,string pennant)
+    private sealed class ServiceKit(string tone,string pennant,string tag)
     {
         public readonly ArrayMesh Hull=ModelBuilder.Hull(tone),Turret=ModelBuilder.Turret(tone,pennant),
             Coat=ModelBuilder.Coat(tone),Head=ModelBuilder.Helmet(tone),Thigh=ModelBuilder.Thigh(tone),
-            Shin=ModelBuilder.Shin(tone),Lorry=ModelBuilder.Lorry(tone),Cloth=ModelBuilder.Silk(pennant);
+            Shin=ModelBuilder.Shin(tone),Lorry=ModelBuilder.Lorry(tone),
+            Upper=ModelBuilder.Sleeve(tone,true),Lower=ModelBuilder.Sleeve(tone,false);
+        public readonly ArrayMesh[] Cloth=Enumerable.Range(0,5).Select(i=>ModelBuilder.Pennant(tag,pennant,i)).ToArray();
     }
     private readonly Dictionary<ArrayMesh,Instances> _batches=[];
     private readonly Dictionary<string,ServiceKit> _kits=[];
@@ -94,7 +107,7 @@ public sealed partial class FieldStage
             _=>_map.Tint(tag).Lerp(new Color("77775b"),.75f).ToHtml(false)
         };
         var trim=_map.Tint(tag).Lerp(new Color("c6ae78"),.13f).ToHtml(false);
-        return _kits[tag]=new(body,trim);
+        return _kits[tag]=new(body,trim,tag);
     }
     private static Transform3D Place(Vector3 p,float size=1,float yaw=0,float roll=0,float pitch=0)
     {
@@ -147,6 +160,7 @@ public sealed partial class FieldStage
         {
             if(_map.Mode!=WarTable.NavalMode)
             {
+                _modeledFire.Clear();
                 if(_map.Zoom>=2.56f)FormUp(game);
                 Aircraft(game);
                 FireAndIndustry(game);

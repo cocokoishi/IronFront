@@ -23,7 +23,7 @@ public sealed partial class FieldStage
             var line=source.DirectionTo(dest);
             if(line==Vector2.Zero)line=Vector2.Right;
             float t=Cycle(_time*.56f+battle.Lead*.348f);
-            if(t<.32f && source.DistanceTo(dest)<152)
+            if(!_modeledFire.Contains(battle.Id) && t<.32f && source.DistanceTo(dest)<152)
             {
                 float u=t/.32f;
                 var point=source.Lerp(dest,u);
@@ -31,7 +31,8 @@ public sealed partial class FieldStage
                 Show(_shot,shell*Stretch(default,3.6f,2.65f,2.65f));
                 Show(_light,shell*Place(new(3.71f,0,0),.17f));
             }
-            SmokeAt(dest,battle.To,3,.9f);
+            bool close=_map.Zoom>5.2f;
+            SmokeAt(dest,battle.To,close?2:3,close?.49f:.87f);
         }
         foreach(var strike in sim.S.Strikes)
         {
@@ -47,7 +48,8 @@ public sealed partial class FieldStage
         {
             if(!Window.HasPoint(_map.Project(id)))continue;
             var site=sim.R(id);
-            if(site.Damage>.2)SmokeAt(At(id),id,2,.52f);
+            if(site.Damage>.2 && (Friendly(sim,sim.Controller(id)) || sim.InSight(sim.Player!,sim.Controller(id),id)))
+                SmokeAt(At(id),id,2,.52f);
             if(site.Damage>.72 || _map.Zoom<3.9f && Map[id].Value<7)continue;
             var steam=Place(origin,1.08f);
             for(int i=0;i<8;i++)
@@ -135,8 +137,8 @@ public sealed partial class FieldStage
         {
             if(!InView(At(port.Id),156))continue;
             var c=game.Controller(port.Id);
-            if(c.Ships<7 || _activeFleets.Contains(c.Tag) || game.S.Fog && game.Player!=null &&
-               !game.Allies(game.Player,c) && !game.Player.Hostile(c.Tag))continue;
+            if(c.Ships<7 || _activeFleets.Contains(c.Tag) || !Friendly(game,c) &&
+                !game.InSight(game.Player!,c,port.Id))continue;
             var (origin,run,heading)=Anchorage(port.Id);
             if(run<15)continue;
             _activeFleets.Add(c.Tag);
