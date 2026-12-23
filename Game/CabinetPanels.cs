@@ -95,7 +95,8 @@ public partial class IronFront
     private void CabinetPane()
     {
         var c=Side;
-        Tabs("概况","局势","法令","内阁","战时");
+        Tabs("概况","局势","法令","内阁","战时","后方");
+        if(_tab==5){HospitalPanel(c);return;}
         if(_tab==4){EvacuationPane();return;}
         if(_tab==1){CouncilList(c);return;}
         if(_tab==2){LawPanel();return;}

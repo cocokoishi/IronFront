@@ -1022,6 +1022,9 @@ public partial class IronFront
         {
             Check(Side.Reporting>0 && Side.DraftBalance<Side.DraftBatch);Tap("内阁");
         });
+        Step("inspect home service",()=>{Check(_tab==3);Tap("后方");});
+        Step("inspect recovery schedule",()=>{Check(_tab==5);Tap("查看兵役法令");});
+        Step("cabinet ledger",()=>{Check(_tab==2);Tap("内阁");});
         Step("inspect a monthly series",()=>{Check(_tab==3);Tap("燃料");});
         Step("map overview",()=>
         {

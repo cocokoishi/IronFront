@@ -68,8 +68,9 @@ public partial class IronFront
         Row(290,"守备与治安占用",$"{c.SecurityFraction:P1}");
         Row(323,"工业运行率",$"{c.IndustryHealth:P1}");
         Row(356,"补足缺员后余量",K(report.Balance30)+" 人",report.Balance30<0?Red:Green);
-        HitArea(Rect(476,351,325,36),"后备预计",null,"按现有到队速度推算未来 30 天，并扣除现有缺员。未包含未来伤亡和新训练。");
-        Button(477,402,323,43,"调整征兵与经济法令",()=>_tab=2,glyph:"policy",size:16);
+        HitArea(Rect(476,351,325,36),"后备预计",null,"按现有到队速度和医院的出院计划推算未来 30 天，并扣除现有缺员。未包含未来伤亡和新训练。");
+        Button(477,402,156,43,"兵役法令",()=>_tab=2,glyph:"policy",size:16);
+        Button(640,402,160,43,"战伤后送",()=>_tab=5,glyph:"truck",size:16);
         var wars=Game.Fighting.Where(w=>w.Involves(c.Tag)).OrderByDescending(w=>w.LossA+w.LossB).ToArray();
         Section(476,477,325,"正在进行的战争",wars.Length.ToString());
         if(wars.Length==0)

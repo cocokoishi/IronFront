@@ -28,7 +28,7 @@
 
 按 U 打开战区态势，直接在战区图上查看正在交火的地块。K 窗口的「逐日战况」可以对比推进、组织度与每天的损失。点顶部「补给」追踪运输拥堵并安排沿线施工。
 
-[从选军到战报](Docs/FieldCommand.md) · [完整命令表](Docs/Commands.md)
+[从选军到战报](Docs/FieldCommand.md) · [内阁与战伤后送](Docs/HomeFront.md) · [完整命令表](Docs/Commands.md)
 
 ![作战标绘与编组](Docs/Screenshots/advance.png)
 

@@ -32,6 +32,7 @@ public partial class IronFront
             case 2:BillDetails(c);break;
             case 3:CabinetReports(c);break;
             case 4:DomesticFront(c);break;
+            case 5:HospitalCalendar(c);break;
         }
     }
 
