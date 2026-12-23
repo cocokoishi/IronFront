@@ -66,8 +66,8 @@ public sealed partial class Simulation
             Need(c.Armies.All(a=>a.Leader>=0 && a.Leader<=c.Officers.Count && a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
                 Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
                 (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
-                Optional(a.Theatre) && Index(a.Station) && (a.FieldPlan==0 || Land(a.Station) &&
-                S.FieldPlans.Any(p=>p.Id==a.FieldPlan && p.Tag==c.Tag)) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "front" or "plan" or "land"),
+                Optional(a.Theatre) && Optional(a.Host) && (a.Host=="" || a.Order=="assist" && Tag(a.Theatre) && Land(a.Front)) && Index(a.Station) && (a.FieldPlan==0 || Land(a.Station) &&
+                S.FieldPlans.Any(p=>p.Id==a.FieldPlan && p.Tag==c.Tag)) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "assist" or "front" or "plan" or "land"),
                 "部队命令");
         }
         foreach(var r in S.Regions)

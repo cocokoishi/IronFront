@@ -238,18 +238,7 @@ public sealed partial class Simulation
         }
         if(ger.Hostile("USA") && usa.Hostile("JAP") && AI(italy) && Allies(italy,ger) && italy.Active)
             OpenWar(italy,usa,"大西洋和地中海联合作战",false);
-        if(japan.Hostile("CHI"))
-        {
-            var chi=C("CHI");
-            if(AI(chi) && chi.Bloc=="")chi.Bloc="统一战线";
-            foreach(string tag in new[]{"SHX","GXC","YUN","PRC","XSM","NIN","YUE","SIC"})
-            {
-                var c=C(tag);
-                if(!AI(c) || !c.Active || c.Bloc!="" || !chi.Active || c.Hostile("CHI") || chi.Bloc!="统一战线")continue;
-                Ally(chi,c,true);
-                if(Contact(c,japan) || c.Tag is "SHX" or "GXC")OpenWar(c,japan,"共同抗战",false);
-            }
-        }
+        if(japan.Hostile("CHI"))DefenseCouncil(C("CHI"),japan);
         if(brit.Active && brit.Hostile("GER") && AI(brit))
         {
             foreach(var c in Active.Where(x=>x.Bloc==brit.Bloc && x!=brit && AI(x) && x.Tag!="FRA"))

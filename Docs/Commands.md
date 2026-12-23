@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 219 条共享命令和 140 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 224 条共享命令和 145 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -89,6 +89,11 @@
 
 | 语法 | 用途 | 示例 | 别名 |
 | --- | --- | --- | --- |
+| `coordinate 共同对手` | 协调中央与地方防务，在外部入侵时加入统一战线 | `coordinate JAP` | `unitedfront` |
+| `assist 军号列表 受援国 共同对手 [地块]` | 派出部队协防盟友，沿可用陆路前进 | `assist all CHI JAP 武汉` | `expedition` |
+| `recall 军号列表` | 撤回本国派出的协防部队 | `recall all` | `recallforces` |
+| `requestforces 盟友 共同对手 [地块]` | 花费 12 政治点请求盟军协防指定目标 | `requestforces AUS ITA 柏林` | `callforces` |
+| `expeditions [TAG]` | 查派出和接收的援军、实际位置和抵达状态 | `expeditions CHI` | `relief` |
 | `relations [TAG]` | 列出外交关系和约定 | `relations ENG` | `diplomacy` |
 | `improve TAG` | 消耗政治点改善双边关系 | `improve USA` |  |
 | `ally TAG` | 邀请对方结盟 | `ally ITA` |  |

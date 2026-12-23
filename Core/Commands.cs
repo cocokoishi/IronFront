@@ -94,6 +94,17 @@ public sealed partial class Desk
                 case "aid" or "lendlease":return Game.Lend(Me,NationAt(1),Key(2),Number(3,1,5000));
                 case "embargo":return Game.Embargo(Me,NationAt(1));
                 case "improve":return Game.Improve(Me,NationAt(1));
+                case "coordinate":return Game.Coordinate(Me,NationAt(1));
+                case "assist":return Game.AidForces(Me,NationAt(2),NationAt(3),ListOfUnits(1),Arg(4)==""?0:Loc(4));
+                case "recall":return Game.RecallAid(Me,Arg(1)=="all"?Me.Armies.Where(u=>u.Host!="").Select(u=>u.Id).ToArray():ListOfUnits(1));
+                case "requestforces":return Game.AskForces(Me,NationAt(1),NationAt(2),Arg(3)==""?0:Loc(3));
+                case "expeditions":
+                    string owner=Arg(1)==""?S.Player:NationAt(1).Tag;
+                    var aid=Game.Active.SelectMany(side=>side.Armies.Where(u=>u.Host!="" &&
+                        (owner=="" || owner==side.Tag || owner==u.Host)).Select(u=>new{side.Tag,u.Id,u.Name,u.Host,
+                        opponent=u.Theatre,u.Divisions,u.At,u.Front,u.To,u.Arrive,u.Route,arrived=u.At==u.Front,blocked=u.At!=u.Front && u.Route.Count==0})).ToArray();
+                    return Reply.Yes(aid.Length==0?"暂无跨国协防部队":string.Join("\n",aid.Select(d=>
+                        $"{d.Tag} #{d.Id} → {d.Host}   {d.Divisions} 师  {Map[d.At].Name} → {Map[d.Front].Name}   "+(d.arrived?"到达":d.blocked?"道路中断":"在途"))),aid);
                 case "ally":return Game.Ally(Me,NationAt(1));
                 case "pact":return Game.Pact(Me,NationAt(1));
                 case "guarantee":return Game.Guarantee(Me,NationAt(1));

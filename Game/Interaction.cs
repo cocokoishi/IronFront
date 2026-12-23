@@ -64,6 +64,7 @@ public partial class IronFront
         {
             var pending=_order;
             if(pending=="border" && Unit!=null){Mark($"borderplan {Ids} {country}");return;}
+            if(pending=="relief"){ReliefTarget(i);return;}
             if(pending=="build")RunFor($"build {_build} {i}");
             else if(pending=="air")RunFor($"air {Side.AirMission} {i}");
             else if(pending=="navy")RunFor($"navy {Side.SeaMission} {i}");

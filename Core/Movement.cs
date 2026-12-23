@@ -73,7 +73,7 @@ public sealed partial class Simulation
 
     public static void ResetOrder(Army a)
     {
-        a.FieldPlan=a.Station=0;
+        a.FieldPlan=a.Station=0;a.Host="";
         a.Order="auto";a.Objective=a.Front=a.To=a.Depart=a.Arrive=a.From=0;
         a.Executing=false;a.Route.Clear();a.Theatre="";CancelPost(a);
     }
@@ -230,7 +230,8 @@ public sealed partial class Simulation
             int next=a.Route[0];
             if(!Friendly(c,next))
             {
-                if(!c.Hostile(R(next).Control) || a.Objective!=next)ResetOrder(a);
+                if(a.Host!="")a.Route.Clear();
+                else if(!c.Hostile(R(next).Control) || a.Objective!=next)ResetOrder(a);
                 continue;
             }
             bool water=!Map[a.At].Adjacent.Contains(next);

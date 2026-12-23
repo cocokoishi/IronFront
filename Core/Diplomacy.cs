@@ -101,6 +101,7 @@ public sealed partial class Simulation
             Report(topic,a.Tag,b.Tag,initial,"冲突缘由为"+reason+"。",severity:topic!="war"?4:call?3:2);
         }
         if(!civil && a.Overlord=="")RallySubjects(a,b);
+        if(!civil && call && b.Tag=="CHI" && a.Tag=="JAP")DefenseCouncil(b,a);
         if(call)
         {
             // A defense commitment never forces the human into an offensive war.
@@ -148,6 +149,12 @@ public sealed partial class Simulation
         war.End=D; war.Winner=winner;
         C(war.A).Rivals.Remove(war.B); C(war.B).Rivals.Remove(war.A);
         foreach(var e in S.Battles.Where(b=>b.War==war.Id).ToArray())Record(e,"cancel","交战方停战");
+        S.Choices.RemoveAll(q=>q.Key is "joint" or "joinfront" && war.Involves("CHI") && q.Other==war.Other("CHI"));
+        foreach(var source in Active)
+            foreach(var unit in source.Armies)
+                if(unit.Host!="" && war.Involves(unit.Theatre) &&
+                    (war.Other(unit.Theatre)==unit.Host || war.Other(unit.Theatre)==source.Tag))
+                    StandDownAid(source,unit);
         foreach(var c in new[]{C(war.A),C(war.B)})
         {
             foreach(var army in c.Armies.Where(a=>a.Theatre==war.Other(c.Tag)))

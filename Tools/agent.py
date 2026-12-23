@@ -56,6 +56,8 @@ def decide(sim):
             "election": bool(status["building"]),
             "shelter": status["stock"]["fuel"] > 500,
             "ration": status["stock"]["fuel"] < 900,
+            "joint": status["pp"] >= 25,
+            "joinfront": not status["rivals"] and status["stability"] >= 25,
             "ultimatum": True,
         }.get(key, issue["decision"]["default"] == "a")
         sim.act(f"decide {issue['id']} {'a' if first else 'b'}")

@@ -126,7 +126,7 @@ public sealed class Army
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
     public int FieldPlan,Station;
     public int LastCombat=-100,LastRetreat=-100,Post,Until;
-    public string Duty="";
+    public string Duty="",Host="";
     public double Prepared;
     public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
     public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
@@ -139,7 +139,7 @@ public sealed class Army
     internal void Accept(Army order)
     {
         FieldPlan=order.FieldPlan;Station=order.Station;
-        Post=order.Post;Until=order.Until;Duty=order.Duty;
+        Post=order.Post;Until=order.Until;Duty=order.Duty;Host=order.Host;
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;
         To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;

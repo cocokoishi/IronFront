@@ -165,6 +165,7 @@ public partial class IronFront : Control
         if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
+        _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
         _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
         _map.Selected=-1;
@@ -307,9 +308,9 @@ public partial class IronFront : Control
             {
                 if(commandName=="production")_mix=[..Side.Production];
                 if(priorRevision!=S.Revision || commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace" or "rununtil"
-                    or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller")_map.Recolor(Game);
+                    or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller" or "coordinate" or "decide")_map.Recolor(Game);
                 if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();
-                if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air")
+                if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air" or "requestforces" or "assist" or "recall" or "coordinate")
                 {
                     _map.Invalidate();_team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
                     if(_army>0 && Unit==null)_army=_team.FirstOrDefault();

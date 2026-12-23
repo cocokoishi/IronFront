@@ -7,7 +7,7 @@ public partial class IronFront
 {
     private int _batches=1;
     private static readonly Dictionary<string,string> Orders=new(){
-        ["auto"]="参谋调度",["support"]="支援攻击",["attack"]="直接进攻",["move"]="移动",["plan"]="作战计划",
+        ["auto"]="参谋调度",["assist"]="友军协防",["support"]="支援攻击",["attack"]="直接进攻",["move"]="移动",["plan"]="作战计划",
         ["front"]="前线集结",["hold"]="保持阵地",["land"]="两栖登陆"
     };
 

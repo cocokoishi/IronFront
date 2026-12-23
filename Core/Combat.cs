@@ -7,6 +7,7 @@ public sealed partial class Simulation
     private const int Pulse=4;
     partial void Operations()
     {
+        if(D%7==0)MaintainAid();
         GuidePlans();
         foreach(var c in Active)Travel(c);
         DirectContacts();

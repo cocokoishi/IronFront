@@ -7,7 +7,8 @@ public partial class IronFront
     private void DiplomacyPane()
     {
         var b=Selected;var a=Side;
-        Tabs("外交","各国","研判","援助");
+        Tabs("外交","各国","研判","援助","协防");
+        if(_tab==4){CoalitionPane();return;}
         if(_tab==1)
         {
             var countries=Game.Active.OrderByDescending(x=>x.Def.GreatPower).ThenBy(x=>x.Tag).ToArray();
