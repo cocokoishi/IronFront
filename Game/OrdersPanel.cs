@@ -149,8 +149,22 @@ public partial class IronFront
         if(a.Retreat is {} r)return r.Diverted>0?"改道撤退":r.Forced?"溃退":"撤离中";
         if(a.Regrouping(S.Day))return "撤后整编";
         if(a.Convoy is {} sea)return "海运 · "+Oceans.Waters[sea.Zone].Name;
-        if(Game.Encounter(a.Id) is {} e)return e.Attacker!=Side.Tag?"阵地防御":a.Order=="support"?"火力支援":"主攻";
-        if(Game.FormationPlan(a) is {Kind:"guard"})return "区域防卫";
+        if(Game.Encounter(a.Id) is {} e)
+        {
+            if(e.Attacker!=Side.Tag)return "阵地防御";
+            if(e.Troops.Any(t=>t.Unit==a.Id && t.Left<0 && t.Role=="support"))return "火力支援";
+            return e.Lead==a.Id?"主攻":"协同进攻";
+        }
+        if(Game.FormationPlan(a) is {} plan)
+        {
+            if(plan.Finished>=0)return "计划结束";
+            if(plan.Kind=="guard")return "区域防卫";
+            if(plan.ContactLost)return "战线中断";
+            if(a.Route.Count>0 && a.Front!=a.Station)return "沿线补位";
+            if(plan.Started>=0 && !plan.Running)return "暂停推进";
+            if(plan.Running && a.At==a.Front && !plan.Line.Contains(a.At) &&
+                Map[a.At].Adjacent.Any(n=>Side.Hostile(Game.Controller(n).Tag)))return "掩护侧翼";
+        }
         if(a.Order=="auto" && a.Duty=="expedition")return "增援盟军战线";
         if(a.Order=="auto" && a.Duty=="recover")return "轮换休整";
         if(a.Order=="auto" && a.Duty=="reserve")return "二线待命";
@@ -195,7 +209,8 @@ public partial class IronFront
         var captain=Simulation.Commander(Side,a);
         Section(Left,361,Pane,UnitTask(a),"#"+a.Id);
         UnitMark(a.Type,Left+15,410,25,Paper);
-        LabelAt(Left+39,396,AtName(a.At)+(a.Objective>0 && a.Objective!=a.At?"   →   "+AtName(a.Objective):""),
+        int target=a.Order=="front" && a.FieldPlan>0?a.Front:a.Objective;
+        LabelAt(Left+39,396,AtName(a.At)+(target>0 && target!=a.At?"   →   "+AtName(target):""),
             18,Bone,356,_bold);
         string path=a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive)} 到达":
             Game.Encounter(a.Id) is {} contact?"交战第 "+(S.Day-contact.Begin+1)+" 天   ·   "+AtName(contact.To):

@@ -13,6 +13,24 @@ public partial class IronFront
         if(_map.Mode==5)return true;
         return plan.Tag==S.Player && (_team.Count==0 || members.Any(u=>_team.Contains(u.Id)));
     }
+    // The static arrow and its moving chevrons share one live objective.
+    // A multi-tile operation must not point back at a liberated centre.
+    private (int start,int goal) PlanAxis(FieldPlan plan,Army[] members)
+    {
+        int goal=0,center=plan.Goals.Length/2,best=int.MaxValue;
+        for(int i=0;i<plan.Goals.Length;i++)
+        {
+            int delta=Math.Abs(i-center);
+            if(delta>=best || Game.Controller(plan.Goals[i]).Tag!=plan.Enemy)continue;
+            goal=plan.Goals[i];best=delta;
+        }
+        int start=plan.Line[plan.Line.Length/2];
+        if(plan.Running && goal>0)
+            foreach(var u in members)
+                if(u.To==0 && !u.Withdrawing(S.Day) && plan.Line.Contains(u.At) &&
+                    Distance(u.At,goal)<Distance(start,goal))start=u.At;
+        return (start,goal);
+    }
     private void FieldInk()
     {
         if(_map.Zoom<.55 || S.FieldPlans.Count==0)return;
@@ -32,21 +50,18 @@ public partial class IronFront
             else Trail(plan.Line,Op(ink,opacity),false);
             if(plan.Offensive && plan.Goals.Length!=0)
             {
-                int aim=plan.Goals[plan.Goals.Length/2];
-                if(plan.Running)
-                {
-                    var lead=members.MinBy(u=>Distance(u.At,aim))!;
-                    if(Distance(lead.At,aim)<Distance(start,aim))start=lead.At;
-                }
-                var a=_map.Project(start);var b=_map.Project(aim);
-                CampaignArrow(a,b,Op(destination,opacity),plan.Kind=="thrust",selected);
-                Trail(plan.Goals,Op(destination,opacity),true);
+                var axis=PlanAxis(plan,members);
+                start=axis.start;
+                if(axis.goal>0 && plan.Finished<0 && !plan.ContactLost)
+                    CampaignArrow(_map.Project(start),_map.Project(axis.goal),Op(destination,opacity),plan.Kind=="thrust",selected);
+                Trail(plan.Goals,Op(axis.goal==0?PlanGreen:destination,opacity),true);
             }
             if(!selected && _map.Zoom<1.55)continue;
             var anchor=_map.Project(start);
             if(!VisibleMap.HasPoint(anchor))continue;
             var status=Game.Inspect(plan);
             string caption=plan.Kind=="guard"?$"区域防卫   {status.Ready}/{status.Divisions} 师就位":
+                plan.Offensive && plan.Started>=0?$"#{plan.Id}   {status.Phase}   {status.Divisions} 师   目标 {status.Taken}/{status.Goals.Length}":
                 $"#{plan.Id}   {status.Phase}   {status.Divisions} 师   {status.Preparation:P0}";
             float w=Measure(_bold,14,caption)+26;
             var slot=Slot(anchor,w,29,Vector2.Down,3);
@@ -177,12 +192,11 @@ public partial class IronFront
         if(_map.Zoom<.55f || S.FieldPlans.Count==0 || Player==null)return;
         foreach(var p in S.FieldPlans)
         {
-            if(p.Tag!=S.Player || !p.Running || p.Goals.Length==0 || !Player.Hostile(p.Enemy))continue;
+            if(p.Tag!=S.Player || !p.Running || p.ContactLost || p.Goals.Length==0 || !Player.Hostile(p.Enemy))continue;
             var members=Side.Armies.Where(a=>a.FieldPlan==p.Id).ToArray();
             if(!ShouldShowPlan(p,members))continue;
-            int goal=p.Goals[p.Goals.Length/2],start=p.Line[p.Line.Length/2];
-            var lead=members.MinBy(u=>Distance(u.At,goal))!;
-            if(Distance(lead.At,goal)<Distance(start,goal))start=lead.At;
+            var (start,goal)=PlanAxis(p,members);
+            if(goal==0)continue;
             var a=_map.Project(start);var b=_map.Project(goal);
             float length=a.DistanceTo(b);
             if(length<66 || length>2600)continue;
