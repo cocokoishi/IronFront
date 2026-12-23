@@ -3,7 +3,7 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    private static bool AdriaticIssue(string key)=>key is "friendship" or "backa" or "ljubljana" or "hellas" or "crete";
+    private static bool AdriaticIssue(string key)=>key is "friendship" or "backa" or "ljubljana" or "hellas" or "crete" or "thessaly";
 
     private Relation? HungarianPledge()
     {
@@ -57,6 +57,20 @@ public sealed partial class Simulation
         var a=C(t.From);var b=C(t.To);var yug=C("YUG");
         switch(t.Key)
         {
+            case "thessaly":
+                // The Italian push can close every Bulgarian crossing before
+                // the German staff has assembled. Ask Rome for access to the
+                // *current* front, including positions captured in Greece.
+                var h=C("GRE");
+                if(!GreekFront() || !Allies(a,b) || !b.Hostile(h.Tag) || !MayFight(a,h) ||
+                    LaunchRight(a,b,h) || Agreement(b.Tag,h.Tag,"truce") ||
+                    MainlandOccupied() || !Held("ITA",999) && !Held("ITA",993))
+                    return new("需要意军仍在希腊作战并掌握萨洛尼卡或斯科普里，德方仍能介入","",999,[]);
+                var bases=Border(b,h).Where(e=>Map[e.From].Tag is "GRE" or "ALB" or "YUG" &&
+                    Friendly(a,e.From) && double.IsFinite(TransitKm(a,e.From))).Select(e=>e.From).Distinct().ToArray();
+                if(bases.Length==0)return new("意军前沿没有可达的补给通路","",999,[]);
+                int terminal=Held("ITA",999)?999:993;
+                return new("",$"意军掌握 {bases.Length} 处可达的前沿阵地。进攻仍需德军实际集结和内阁授权。",terminal,[]);
             case "crete":return IslandRefuge(a);
             case "friendship":
                 bool offer=Signed("budapest") && BalkanPressure() && a.Overlord=="" && b.Overlord=="" &&
@@ -94,6 +108,12 @@ public sealed partial class Simulation
             bool safe=sailing is {Issue:"",Danger:<.63} && a.SeaAccess>.32;
             return (safe,safe?"大陆纵深不足，岛上能继续维持指挥":"船队风险过高，暂留大陆");
         }
+        if(t.Key=="thessaly")
+        {
+            bool stretched=b.Rivals.Count>1 || b.Supply<.72 || b.Fatigue>15 || HasStation(C("ENG"),C("GRE"));
+            bool open=stretched && b.Opinion(a.Tag)>10 && b.Stability>25 && b.VictoryLoss<.16;
+            return (open,open?"多线作战需要盟军增援，意军保留当地指挥权":"罗马决定自行指挥希腊战事，暂不开放前线");
+        }
         if(t.Key=="friendship")
         {
             bool agree=b.Opinion(a.Tag)>-56 && !Allies(b,ger) && b.Stability>23;
@@ -118,6 +138,9 @@ public sealed partial class Simulation
         var a=C(t.From);var b=C(t.To);var yug=C("YUG");
         switch(t.Key)
         {
+            case "thessaly":
+                BaseRight(a.Tag,b.Tag,"GRE");
+                Report(t.Key,a.Tag,b.Tag,n.At);break;
             case "crete":EmbarkCabinet(a);break;
             case "friendship":
                 S.Agreements.Add(new Relation{A=a.Tag,B=b.Tag,Kind="pact",Start=D,Until=D+540});

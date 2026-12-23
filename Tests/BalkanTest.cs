@@ -69,6 +69,27 @@ internal static class BalkanTest
             "Observer mode retains the full decision record");
     }
 
+    private static void CheckForwardBase(Simulation g,Action<bool,string> check)
+    {
+        var ger=g.C("GER");var ita=g.C("ITA");var gre=g.C("GRE");
+        foreach(var r in g.S.Agreements.Where(r=>r.Kind=="base" && r.A=="GER" && r.B=="BUL").ToArray())g.Cancel(r);
+        check(!g.Conference("thessaly").Available,"An Italian request needs a forward position on the Greek front");
+        Require(g.Reassign(ita,[999],false));
+        check(!g.Conference("thessaly").Available,"An isolated port is insufficient without a reachable line to the battlefield");
+        Require(g.Reassign(ita,Origins["GRE"].Where(i=>Map[i].Hub==999).ToArray(),false));
+        var veto=Simulation.Deserialize(g.Serialize());
+        Answer(veto,"thessaly",false);
+        check(!veto.LaunchRight(veto.C("GER"),veto.C("ITA"),veto.C("GRE")) &&
+            !veto.Conference("marita").Available,"Italy can withhold its forward line without cancelling the alliance");
+        Answer(g,"thessaly");
+        check(g.LaunchRight(ger,ita,gre) && !ger.Hostile("GRE") && !g.Conference("marita").Available &&
+            !g.LaunchRight(ger,ita,g.C("TUR")),"The joint front is neither a declaration of war nor general authority to attack a third country");
+        foreach(var group in ger.Armies.Take(4))Require(g.MoveNow(ger,group,999));
+        Answer(g,"marita");
+        check(ger.Hostile("GRE") && g.Controller(999)==ita && !g.C("BUL").Hostile("GRE"),
+            "An Italian salient can sustain the separate German intervention after it bypasses the Bulgarian border");
+    }
+
     private static void CheckCrete(Action<bool,string> check)
     {
         var g=Quiet("GRE");var greek=g.C("GRE");var enemy=g.C("GER");
@@ -305,6 +326,7 @@ internal static class BalkanTest
         check(g.C("CRO").Active && g.C("CRO").Overlord=="GER" && g.R(990).Owner=="YUG" &&
             g.R(990).Control=="CRO" && g.R(990).Resistance>=20 && g.R(989).Control=="GER" &&
             g.R(997).Control=="HUN" && g.R(993).Control=="BUL","The occupation creates a dependent administration, distinct sectors and local resistance");
+        CheckForwardBase(Simulation.Deserialize(g.Serialize()),check);
         var saved=g.Serialize();var replay=Simulation.Deserialize(saved);
         check(replay.Serialize()==saved && replay.C("CRO").Jurisdiction.Length!=0 &&
             new Desk(replay).Run("talks history").Message.Contains("贝尔格莱德"),"The archive and new government round trip without changing any forces or decisions");

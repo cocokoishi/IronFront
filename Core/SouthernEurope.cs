@@ -78,7 +78,8 @@ public sealed partial class Simulation
     private bool SouthAlarm()=>GreekFront() && !C("GER").Hostile("SOV") &&
         (Signed("regency") || Declined("belgrade"));
     private bool SouthernAccess()=>Signed("sofia") && HasStation(C("GER"),C("BUL")) ||
-        Contact(C("GER"),C("GRE"));
+        Contact(C("GER"),C("GRE")) || LaunchRight(C("GER"),C("ITA"),C("GRE")) &&
+        C("ITA").Hostile("GRE") && Contact(C("ITA"),C("GRE"));
     private bool LostDistrict(Country owner,string to)=>Origins[owner.Tag].Any(i=>R(i).Control==to);
     private bool EastFront(Country c)
     {
