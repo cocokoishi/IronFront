@@ -12,7 +12,9 @@ public sealed partial class Simulation
         // Only read parents with a finite distance in the current network.
         // Zero terminates a land source. BySea terminates a maritime source.
         public readonly ushort[] Parent=new ushort[Map.Length];
-        public readonly Dictionary<int,double> Loads=[];
+        public readonly Dictionary<int,double> Loads=[],Demand=[],Depots=[];
+        public readonly Dictionary<int,FreightRun> Detours=[];
+        public readonly List<int> Wharves=[];
         public double Shipped;
         public bool Dirty=true;
     }
@@ -26,12 +28,13 @@ public sealed partial class Simulation
     {
         var tree=_routesByNation[c.Index]!;
         if(!tree.Dirty)return tree;
-        tree.Loads.Clear();tree.Shipped=0;
+        tree.Loads.Clear();tree.Demand.Clear();tree.Detours.Clear();tree.Shipped=0;
         foreach(var unit in c.Armies)
         {
             if(!double.IsFinite(network[unit.At]))continue;
             double load=unit.Demand*unit.Divisions;
             int id=unit.At;
+            tree.Demand[id]=tree.Demand.GetValueOrDefault(id)+load;
             while(id is >0 and <BySea)
             {
                 tree.Loads[id]=tree.Loads.GetValueOrDefault(id)+load;
@@ -39,6 +42,7 @@ public sealed partial class Simulation
             }
             if(id==BySea)tree.Shipped+=load;
         }
+        if(tree.Demand.Count>=2 && tree.Loads.Count>=4)RelieveTraffic(c,tree,network);
         tree.Dirty=false;
         return tree;
     }
@@ -56,7 +60,7 @@ public sealed partial class Simulation
         else
         {
             double branch=9+3.85*r.Rail;
-            if(parent==0)
+            if(parent==0 || _routesByNation[c.Index]!.Depots.ContainsKey(id))
             {
                 // A repaired railhead or national depot can sort freight for
                 // multiple outgoing branches. Only one offload at this hub.
@@ -101,6 +105,12 @@ public sealed partial class Simulation
         {
             if(!double.IsFinite(_km[place]))return;
             double weight=unit.Demand*unit.Divisions*direction;
+            if(_tree.Detours.TryGetValue(place,out var alt))
+            {
+                foreach(int i in alt.Stops)_load[i]=_load.GetValueOrDefault(i)+weight;
+                if(alt.Sea)_load[BySea]+=weight;
+                return;
+            }
             for(int i=place;i>0;i=_tree.Parent[i])
             {
                 _load[i]=_load.GetValueOrDefault(i)+weight;
@@ -110,6 +120,11 @@ public sealed partial class Simulation
         public IEnumerable<int> Upstream(int tile)
         {
             if(!double.IsFinite(_km[tile]))yield break;
+            if(_tree.Detours.TryGetValue(tile,out var alt))
+            {
+                for(int n=1;n<Math.Min(8,alt.Stops.Length);n++)yield return alt.Stops[n];
+                yield break;
+            }
             int id=_tree.Parent[tile];
             for(int step=0;step<7 && id is >0 and <BySea;step++)
             {
@@ -121,6 +136,17 @@ public sealed partial class Simulation
         {
             if(!double.IsFinite(_km[place]))return 0;
             double ratio=1;
+            if(_tree.Detours.TryGetValue(place,out var alt))
+            {
+                foreach(int i in alt.Stops)
+                {
+                    double amount=weight+_load.GetValueOrDefault(i);
+                    if(amount>0)ratio=Math.Min(ratio,_world.Handling(_country,i,_tree.Parent[i])/amount);
+                }
+                if(alt.Sea && _load[BySea]+weight>0)
+                    ratio=Math.Min(ratio,_world.ConvoyCapacity(_country)/(_load[BySea]+weight));
+                return ratio;
+            }
             for(int i=place;i>0;i=_tree.Parent[i])
             {
                 if(!_limits.TryGetValue(i,out var space))
@@ -152,9 +178,9 @@ public sealed partial class Simulation
 
     // Return the tightest share along the route. Multiplying shares at
     // successive stations would ration the same shipment more than once.
-    private double AvailableFraction(Country c,int at,double[] network)
+    private double AvailableFraction(Country c,int at,SupplyTree tree)
     {
-        var tree=LoadLines(c,network);
+        if(tree.Detours.TryGetValue(at,out var alt))return FlowShare(c,tree,alt.Stops,alt.Sea,0);
         double share=1;
         for(int id=at;id>0;id=tree.Parent[id])
         {
@@ -176,6 +202,7 @@ public sealed partial class Simulation
     }
     public sealed record SupplyLine(int Destination,string Country,double Delivery,double? Distance,SupplyStop[] Stations)
     {
+        public double ExtraKm { get; init; }
         public bool Linked=>Distance.HasValue;
         public int Source=>Linked?Stations.First(s=>s.At>0).At:0;
         public SupplyStop? Bottleneck=>Stations.Where(s=>s.Shortage>0).MinBy(s=>s.Share);
@@ -185,7 +212,7 @@ public sealed partial class Simulation
     {
         var r=R(id);
         int next=tree.Parent[id];
-        string name=next==BySea?"海运接卸":next>0?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
+        string name=next==BySea?"海运接卸":next>0 && !tree.Depots.ContainsKey(id)?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
         return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next));
     }
     public SupplyLine TraceSupply(Country c,int at)
@@ -194,6 +221,12 @@ public sealed partial class Simulation
         if(!double.IsFinite(distance))return new(at,c.Tag,SupplyAt(c,at),null,[]);
         var tree=LoadLines(c,Network(c));
         var list=new List<SupplyStop>();
+        if(tree.Detours.TryGetValue(at,out var detour))
+        {
+            if(detour.Sea)list.Add(ShippingPool(c,tree));
+            for(int n=detour.Stops.Length-1;n>=0;n--)list.Add(Station(c,tree,detour.Stops[n]));
+            return new(at,c.Tag,SupplyAt(c,at),distance,list.ToArray()){ExtraKm=detour.Km-Network(c)[at]};
+        }
         int id=at;
         while(id is >0 and <BySea)
         {

@@ -62,7 +62,9 @@ public partial class IronFront
             var line=Game.TraceSupply(c,at);
             stops=line.Stations;
             LabelAt(Left+13,235,line.Linked?AtName(line.Source)+" → "+AtName(at):AtName(at)+" · 线路中断",
-                19,line.Linked?White:Red,389,_bold);
+                19,line.Linked?White:Red,line.ExtraKm>.05?237:389,_bold);
+            if(line.ExtraKm>.05)
+                Right(End-12,238,$"绕行 {line.ExtraKm:0.#} km",15,Green,_bold,141);
             string status=line.Bottleneck is {} key?$"受阻于{key.Name}  通过 {line.Share:P0}":
                 line.Linked?$"折算距离 {line.Distance:0} km":"请打通通道或恢复港口";
             Small(Left+13,275,$"送达 {line.Delivery:P0}    "+status,line.Linked && line.Share>=1?Bone:Gold,385);

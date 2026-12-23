@@ -125,13 +125,41 @@ public sealed partial class Simulation
         return new(id,At(id),region.Rail,link,broad,days,double.IsFinite(km)?Math.Round(km):null,status);
     }
 
+    private double SupplyCost(Country c,Link link,int serial,bool gauge)
+    {
+        int j=link.To;
+        ref var f=ref _factors[j];
+        if(f.Stamp!=serial)
+        {
+            var r=R(j);
+            double surcharge=1;
+            bool domestic=_holder[j]==c;
+            int age=D-r.LastChange;
+            if(domestic && r.Owner!=c.Tag)
+            {
+                surcharge+=Math.Max(0,1-age/180.0)*(gauge?.18:.37);
+                if(NeedsConversion(j,c))
+                {
+                    double convert=Limit(1-age/(gauge?175.0:360.0));
+                    surcharge*=1+.07+convert*(gauge?.11:.29);
+                }
+            }
+            if(domestic && r.Owner==c.Tag && age<60)
+                surcharge*=1+(.23+r.Damage)*Limit(1-age/60.0);
+            f.Damage=1+r.Damage*.72+r.Resistance*.003;
+            f.Track=1.24-.067*r.Rail;f.River=Map[j].River?1.07:1;
+            f.Transition=surcharge;f.Occupation=domestic?1:1.17;f.Stamp=serial;
+        }
+        return link.Base*f.Damage*f.Track*f.River*f.Transition*f.Occupation;
+    }
+
     private double[] Network(Country c)
     {
         if(_networks.TryGetValue(c.Tag,out var known))return known;
         var km=_distanceTables[c.Index]??=new double[Map.Length];
         Array.Fill(km,double.PositiveInfinity);
         var routes=_routesByNation[c.Index]??=new SupplyTree();
-        routes.Dirty=true;
+        routes.Dirty=true;routes.Depots.Clear();routes.Wharves.Clear();
         var q=_railQueue;q.Clear();
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
@@ -141,6 +169,11 @@ public sealed partial class Simulation
         {
             if(score>=km[id])return;
             km[id]=score;routes.Parent[id]=origin;
+            if(origin==BySea)
+            {
+                routes.Depots.Remove(id);routes.Wharves.Add(id);
+            }
+            else routes.Depots[id]=score;
             q.Enqueue(id,score);
         }
         foreach(int id in _areas[c.Tag])
@@ -174,29 +207,7 @@ public sealed partial class Simulation
                 if(km[j]<=price || !_access[_holder[j].Index])continue;
                 // All incoming arcs share the same rail, damage and gauge
                 // adjustment. Build it once on first visit in this search.
-                ref var f=ref _factors[j];
-                if(f.Stamp!=serial)
-                {
-                    var r=R(j);
-                    double surcharge=1;
-                    bool domestic=_holder[j]==c;
-                    int age=D-r.LastChange;
-                    if(domestic && r.Owner!=c.Tag)
-                    {
-                        surcharge+=Math.Max(0,1-age/180.0)*(gauge?.18:.37);
-                        if(NeedsConversion(j,c))
-                        {
-                            double convert=Limit(1-age/(gauge?175.0:360.0));
-                            surcharge*=1+.07+convert*(gauge?.11:.29);
-                        }
-                    }
-                    if(domestic && r.Owner==c.Tag && age<60)
-                        surcharge*=1+(.23+r.Damage)*Limit(1-age/60.0);
-                    f.Damage=1+r.Damage*.72+r.Resistance*.003;
-                    f.Track=1.24-.067*r.Rail;f.River=Map[j].River?1.07:1;
-                    f.Transition=surcharge;f.Occupation=domestic?1:1.17;f.Stamp=serial;
-                }
-                double total=price+link.Base*f.Damage*f.Track*f.River*f.Transition*f.Occupation;
+                double total=price+SupplyCost(c,link,serial,gauge);
                 if(total>=km[j])continue;
                 km[j]=total;routes.Parent[j]=(ushort)id;q.Enqueue(j,total);
             }
@@ -271,12 +282,14 @@ public sealed partial class Simulation
         var network=Network(c);
         double km=network[i];
         if(!double.IsFinite(km))return .12;
+        var tree=LoadLines(c,network);
+        if(tree.Detours.TryGetValue(i,out var alternate))km=alternate.Km;
         var r=R(i);
         double local=.8+r.Rail*.036-r.Damage*.28-r.Resistance*.001;
         double route=1/(1+Math.Pow(km/SupplyReach(c),2.08)*.77);
         double stock=c.Guns<Math.Max(40,c.Divisions*18)?.83:1;
         double fuel=FuelReadiness(c,12);
-        double share=AvailableFraction(c,i,network);
+        double share=AvailableFraction(c,i,tree);
         return Limit(LocalStores(c,i)*share*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
     public double UnitSupply(Country c,Army unit)
@@ -285,7 +298,13 @@ public sealed partial class Simulation
         if(unit.Design==null || ratio<=.12)return ratio;
         return Limit(ratio/(ratio+(1-ratio)*unit.Demand),.12,1);
     }
-    public double TransitKm(Country c,int i) => Friendly(c,i)?Network(c)[i]:double.PositiveInfinity;
+    public double TransitKm(Country c,int i)
+    {
+        if(!Friendly(c,i))return double.PositiveInfinity;
+        var km=Network(c);
+        if(double.IsFinite(km[i]) && LoadLines(c,km).Detours.TryGetValue(i,out var alt))return alt.Km;
+        return km[i];
+    }
 
     public static double StorageLimit(Country c,Army u)
     {

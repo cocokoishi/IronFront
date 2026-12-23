@@ -195,7 +195,8 @@ public sealed partial class Desk
             case "supplyline":
                 int site=Loc(1);var serving=NationAt(2,Game.Controller(site));
                 var flow=Game.TraceSupply(serving,site);
-                string heading=$"{serving.Name} → {Map[site].Name} · 补给 {flow.Delivery:P0}";
+                string heading=$"{serving.Name} → {Map[site].Name} · 补给 {flow.Delivery:P0}"+
+                    (flow.ExtraKm>.01?$" · 避开拥堵，绕行 {flow.ExtraKm:0.#} km":"");
                 return Reply.Yes(!flow.Linked?heading+" · 补给网不通":
                     heading+$" · 线路通过率 {flow.Share:P0} · 运量折合步兵师/日\n"+
                     string.Join("\n",flow.Stations.Select(StationText)),flow);

@@ -44,6 +44,36 @@ internal static class SupplyTest
         check(game.TraceSupply(side,other).Share>heavy.Share,
             "Removing divisions releases reservations immediately");
 
+        var parallel=new Simulation(35,"GER");
+        var country=parallel.Player!;
+        parallel.RemoveUnits(country,0,false);
+        var freights=Origins[country.Tag].Where(i=>!Map[i].IsHub)
+            .Select(i=>parallel.TraceSupply(country,i)).Where(l=>l.Stations.Length>=3 && l.Stations[0].At>0)
+            .GroupBy(l=>l.Stations[1].At).OrderByDescending(g=>g.Count()).First().Take(7).ToArray();
+        foreach(var line in freights)
+            parallel.Spawn(country,"infantry",line.Destination,7);
+        var loaded=freights.Select(l=>parallel.TraceSupply(country,l.Destination)).ToArray();
+        var common=freights[0].Stations[1];
+        double singleTrack=common.Capacity/(7*freights.Length);
+        check(loaded.All(line=>line.Share>singleTrack),
+            "Parallel routing delivers a larger fraction than concentrating every consignment on the original track");
+        check(loaded.Any(l=>l.ExtraKm>.01) && loaded.All(l=>l.Linked && l.Stations[^1].At==l.Destination),
+            "Idle rails can take a longer route to bypass a saturated junction");
+        var claims=new Dictionary<int,double>();
+        foreach(var line in loaded)
+        {
+            var track=line.Stations.Select(x=>x.At).ToArray();
+            check(track.Distinct().Count()==track.Length &&
+                track.Zip(track.Skip(1)).All(pair=>Map[pair.First].Adjacent.Contains(pair.Second)),
+                "A diverted supply run uses connected track with no repeated stop");
+            foreach(int stop in track)claims[stop]=claims.GetValueOrDefault(stop)+7;
+        }
+        var active=parallel.BusyStations(country);
+        check(active.Length==claims.Count && active.All(s=>s.Demand==claims[s.At]),
+            "Summing the route manifests reproduces all station reservations after diversions");
+        var copyLines=Simulation.Deserialize(parallel.Serialize());
+        check(loaded.All(line=>copyLines.TraceSupply(copyLines.Player!,line.Destination).Distance==line.Distance),
+            "Diversion choices survive a save boundary without storing the forecast");
         var sea=new Simulation(14,"JAP");var japan=sea.Player!;
         sea.S.GlobalAI=false;
         sea.RemoveUnits(japan,0,false);japan.Convoys=10;
