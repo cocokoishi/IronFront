@@ -92,7 +92,10 @@ public sealed partial class Desk
             ("spawn" or "train",1)=>Simulation.UnitKinds,
             ("cancel",1)=>["build","research","train","deal","justify"],
             ("cancel",2) when parts[1]=="research"=>c?.Studies.Select(t=>t.Id)??[],
-            ("add_equipment",2) or ("stock",1) or ("aid",2)=>goods,
+            ("add_equipment",2) or ("stock",1)=>goods,
+            ("relays" or "aid",2)=>["guns","oil","trucks","tanks","planes"],
+            ("aid",4) when c!=null && S.Countries.TryGetValue(parts[1].ToUpperInvariant(),out var recipient)=>
+                Game.RegionalAidRoutes(c,recipient).Select(r=>r.Code).Prepend("direct"),
             ("trade",2) or ("freight",2) or ("suppliers",1)=>Simulation.Raw,
             ("delegate",1) or ("instantconstruction",1) or ("instanttraining",1) or
             ("ai_invasion",1) or ("fow",1) or ("tdebug",1) or ("research_on_icon_click",1) or
@@ -131,7 +134,7 @@ public sealed partial class Desk
             ("decide",1)=>S.Choices.Select(q=>q.Id.ToString()),
             ("decide",2)=>["a","b"],
             ("setowner" or "setcontroller" or "set_state_owner" or "set_state_controller" or "tag" or
-                "forced_ai" or "freight" or "trade" or "aid" or "annex" or "deleteallunits" or
+                "forced_ai" or "freight" or "trade" or "relays" or "aid" or "annex" or "deleteallunits" or
                 "add_autonomy" or "add_opinion" or "remove_from_faction" or "free",1)=>tags,
             ("ai",1)=>new[]{"on","off"}.Concat(tags),
             ("declarewar" or "giveguarantee" or "diplomatic_status" or "puppet" or "add_to_faction" or "border" or

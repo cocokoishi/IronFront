@@ -150,7 +150,10 @@ public sealed partial class Simulation
             var from=C(trade?deal.B:deal.A);var to=C(trade?deal.A:deal.B);
             var relay=deal.Relay==""?null:deal==extra && trial!=null?trial:
                 RegionalAidRoutes(from,to).FirstOrDefault(r=>r.Code==deal.Relay);
-            var path=deal.Relay==""?Freight.Path(from,to,extra!=null):RelayPath(from,to,relay);
+            var path=deal.Relay==""?Freight.Path(from,to,extra!=null):
+                relay==null?FreightPath.Closed with{Failure="中转许可或通行条件失效",
+                    RelayName=deal.Freight is {RelayName.Length:>0} prior?prior.RelayName:deal.Relay}:
+                RelayPath(from,to,relay);
             var job=new Consignment(deal,from,to,path);
             all.Add(job);
             if(path.Efficiency<=0){job.Stop=path.Failure;job.At=path.BlockedAt;return;}

@@ -60,6 +60,20 @@ internal static class IndochinaTest
             invoice.RelayTrack.Contains(160) && invoice.Received==deal.Delivered &&
             invoice.Loaded==deal.Shipped && france.Ledger.Outward.Guns>=invoice.Loaded &&
             china.Ledger.Inward.Guns>=invoice.Received,"Signed transit actually dispatches French inventory through Haiphong");
+        var preview=Simulation.Deserialize(g.Serialize());preview.Switch("FRA");
+        var desk=new Desk(preview);string stamp=preview.Serialize();
+        var offer=desk.Run("relays CHI trucks 1");
+        check(offer.Ok && offer.Data is AidOption[] candidates && candidates.Any(x=>
+            x.Code=="yunnanrail" && x.Forecast is {Received:>0} && x.Block=="") &&
+            desk.Complete("aid CHI trucks 1 yunn").Contains("aid CHI trucks 1 yunnanrail") &&
+            !desk.Run("aid CHI trucks 1 unknown").Ok && !desk.Run("aid CHI trucks 1 yunnanrail junk").Ok &&
+            preview.Serialize()==stamp,"Console route previews and incorrect codes never dispatch or fall back to ordinary transport");
+        check(desk.Run("aid CHI trucks 1 yunnanrail").Ok && !desk.Run("aid CHI trucks 1").Ok &&
+            desk.Run("relays CHI trucks 20").Data is AidOption[] existing && existing is [{Existing:true,Amount:1}] &&
+            desk.Run("freight").Message.Contains("yunnanrail"),"Commands and the aid panel identify the same outstanding shipment and daily commitment");
+        preview.Advance(1);
+        check(preview.S.Agreements.Single(r=>r.Goods=="trucks" && r.Relay=="yunnanrail").Freight is
+            {RelayName:"滇越铁路",Received:>0},"A selected aid route reaches the ordinary daily logistics board");
         var old=Simulation.Deserialize(g.Serialize());
         old.R(162).Port=0;old.Advance(1);
         check(old.S.Agreements.Single(r=>r.Relay=="yunnanrail").Delivered==0 && invoiceStatus(g)>0,
@@ -81,6 +95,8 @@ internal static class IndochinaTest
         g.Advance(22);
         check(!north.Afloat && north.At==162 && deal.Delivered==0 && g.R(162).Owner=="FRA" &&
             !g.LaunchRight(japan,france,china),"Inspection starts after the sea crossing with no annexation or offensive rights");
+        check(deal.Freight is {RelayName:"滇越铁路",Received:0,Constraint:"中转许可或通行条件失效"} &&
+            !new Desk(g).Run("aid CHI tanks 1 yunnanrail").Ok,"A suspended order still names the interrupted route and refuses new dispatches");
         var second=g.C("VEN");Require(g.Embargo(second,japan));Vote(g,"camranh");
         check(g.Friendly(japan,161) && !g.Friendly(japan,121) && !g.Conference("pacificban").Available,
             "The second signature extends only to the southern districts and cannot trigger a ban before deployment");
@@ -124,6 +140,13 @@ internal static class IndochinaTest
             through.Itinerary().Contains("海防"),"The Haiphong approach crosses the actual frontier near Hekou. "+through?.Status);
         check(trucks is {Received:>0,Hulls:0} && trucks.RelayTrack.Contains(927) && trucks.Km==trucks.RoadKm,
             "The overland aid survey through Xinjiang and the Gansu corridor needs no ships. "+trucks?.Status);
+        cn.SeaAccess=.06;
+        var stillOpen=g.QuoteRelay(us,cn,"guns",250,convoy);
+        g.C("FRA").SeaAccess=.3;
+        var restricted=g.QuoteRelay(us,cn,"guns",250,convoy);
+        check(stillOpen!.Received==through!.Received && restricted!.Received<through.Received*.4,
+            "A blockade of Chinese ports cannot stop foreign transshipment but the actual port operator's blockade can");
+        cn.SeaAccess=g.C("FRA").SeaAccess=1;
         int road=across!.RelayTrack[across.RelayTrack.Length/2];
         Require(g.Reassign(g.C("JAP"),[road],false));
         check(g.QuoteRelay(us,cn,"guns",250,rail) is {Received:0} cutoff && cutoff.At==road &&

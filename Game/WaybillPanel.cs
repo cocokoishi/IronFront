@@ -13,6 +13,7 @@ public partial class IronFront
     private bool _futureFreight;
     private Vector2[] _cargoPath=[];
     private int[] _cargoStops=[];
+    private int _seaEnd;
     private bool WaybillOpen=>_screen==Screen.Campaign && _panel=="industry" && !_atlasOnly && _tab==7;
     private Simulation.Seller[] Sources(Country c)
     {
@@ -50,7 +51,7 @@ public partial class IronFront
     {
         if(_mappedBill!=bill)
         {
-            _mappedBill=bill;_cargoPath=[];_cargoStops=[];
+            _mappedBill=bill;_cargoPath=[];_cargoStops=[];_seaEnd=0;
             if(bill==null || bill.Stations.Length==0)return;
             static Vector2 PlaceAt(int id)=>new(Map[id].X,Map[id].Y);
             var points=new List<Vector2>();
@@ -61,6 +62,7 @@ public partial class IronFront
                 points.Add(PlaceAt(bill.Stations[0]));
                 foreach(var p in sail.Points)points.Add(new((float)p.X,(float)p.Y));
                 points.Add(PlaceAt(bill.Stations[1]));
+                _seaEnd=points.Count-1;
             }
             else if(bill.RelayTrack.Length==0)foreach(int id in bill.Stations)points.Add(PlaceAt(id));
             foreach(int site in bill.RelayTrack)points.Add(PlaceAt(site));
@@ -91,8 +93,8 @@ public partial class IronFront
             if(limits.HasPoint(first) || limits.HasPoint(last) || limits.Intersects(new Rect2(first,last-first).Abs()))
             {
                 _pen.DrawLine(first,last,Op(Black,.8f),6.0f,true);
-                if(bill.Waters.Length>0)_pen.DrawLine(first,last,ink,2.7f,true);
-                else _pen.DrawDashedLine(first,last,ink,2.9f,7,true,true);
+                if(i<=_seaEnd)_pen.DrawLine(first,last,ink,2.7f,true);
+                else _pen.DrawDashedLine(first,last,bill.Loaded<=.001?Red:Gold,2.9f,7,true,true);
                 if(bill.Loaded>0)
                 for(float d=start;d<length;d+=65)
                 {
@@ -169,8 +171,18 @@ public partial class IronFront
         if(bill.Stations.Length>0)
         {
             int first=bill.Stations[0];int last=bill.RelayStops.LastOrDefault(bill.Stations[^1]);
-            Button(Left,632,202,42,Map[first].Name,()=>FrameCargo(first),"放大始发口岸",glyph:"target",size:15);
-            Button(241,632,202,42,Map[last].Name,()=>FrameCargo(last),"放大到达口岸",glyph:"target",size:15);
+            if(bill.Waters.Length!=0 && bill.RelayStops.Length!=0)
+            {
+                int transfer=bill.RelayStops[0];
+                Button(Left,632,132,42,Map[first].Name,()=>FrameCargo(first),"放大始发口岸",glyph:"target",size:15);
+                Button(Left+138,632,132,42,Map[transfer].Name,()=>FrameCargo(transfer),"查看海陆中转站",glyph:"target",size:15);
+                Button(Left+276,632,132,42,Map[last].Name,()=>FrameCargo(last),"放大到达口岸",glyph:"target",size:15);
+            }
+            else
+            {
+                Button(Left,632,202,42,Map[first].Name,()=>FrameCargo(first),"放大始发口岸",glyph:"target",size:15);
+                Button(241,632,202,42,Map[last].Name,()=>FrameCargo(last),"放大到达口岸",glyph:"target",size:15);
+            }
         }
         double military=Game.MilitaryConvoys(c);
         if(bill.Waters.Length>0)

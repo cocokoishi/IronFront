@@ -6,6 +6,8 @@ namespace IronFront.Core;
 // need a route through their actual stations and the ordinary freight budget.
 public sealed record AidRelay(string Code,string Name,int Port,int[] Stops,string[] Permits,double Capacity);
 
+public sealed record AidOption(string Code,string Name,Waybill? Forecast,string Block,double Amount,bool Existing=false);
+
 public sealed partial class Simulation
 {
     partial void ChineseRelays(Country source,Country target,List<AidRelay> routes);
@@ -18,6 +20,31 @@ public sealed partial class Simulation
         ChineseRelays(source,target,list);
         MaritimeRelays(source,target,list);
         return list.ToArray();
+    }
+
+    public AidOption[] AidOptions(Country source,Country target,string item,int rate)
+    {
+        var current=S.Agreements.FirstOrDefault(r=>r.Kind=="aid" && r.A==source.Tag && r.B==target.Tag && r.Goods==item);
+        var lines=RegionalAidRoutes(source,target);
+        if(current!=null)
+        {
+            var next=QuoteFreight(current);
+            var route=lines.FirstOrDefault(r=>r.Code==current.Relay);
+            return [new(current.Relay==""?"direct":current.Relay,
+                current.Relay==""?"常规运输":route?.Name??current.Freight?.RelayName??current.Relay,
+                next,"已有同种援助计划",current.Amount,true)];
+        }
+        AidOption Preview(AidRelay? relay)
+        {
+            string code=relay?.Code??"direct",name=relay?.Name??"常规运输";
+            var next=QuoteFreight(new(){A=source.Tag,B=target.Tag,Kind="aid",Goods=item,Amount=rate,Relay=relay?.Code??"",Start=D});
+            string block=source==target?"请选择其他受援国":!source.Active || !target.Active || source.Hostile(target.Tag)?"无法援助该国":
+                item=="oil" && RestrictsOil(source,target)?"本国正在限制石油出口":
+                source.Stock(item)<rate?"库存不足，请减少每日数量":next==null?"无法发运":
+                next.Received<=0?next.Status:"";
+            return new(code,name,next,block,rate);
+        }
+        return lines.Select(r=>Preview(r)).Prepend(Preview(null)).ToArray();
     }
 
     private static bool UsableRelay(AidRelay line)=>line.Code.Length is >0 and <40 && line.Name.Length>0 &&
@@ -122,7 +149,9 @@ public sealed partial class Simulation
         {
             if(R(first).Port<1 || R(first).Damage>.65)return Block(first,"接卸港停用");
             var ports=Harbors(source).Where(i=>Connected(source.Capital,i) && !Pinned(i)).ToList();
-            sea=CoastalPath(source,target,ports,[first]);
+            // The ship unloads under the port government's protection.
+            // A blockade at the inland recipient's own coast cannot sink it.
+            sea=CoastalPath(source,Controller(first),ports,[first]);
             if(sea==null || sea.Efficiency<=0)return Block(first,"航道或装运港关闭");
             roads.InsertRange(0,sea.Stations);
         }

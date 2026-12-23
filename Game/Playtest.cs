@@ -1063,6 +1063,40 @@ public partial class IronFront
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
         if(part=="")return;
+        if(part=="aid")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            Step("obtain a transit permit",()=>
+            {
+                Close();
+                foreach(string cmd in new[]{"ai off","tag CHI","declarewar JAP CHI","allowdiplo on","ally YUN",
+                    "negotiate yunnanrail","tag FRA","step 1"})
+                {
+                    var reply=Send(cmd,false);Check(reply.Ok,cmd+" "+reply.Message);
+                }
+                var vote=S.Choices.Single(q=>q.Brief=="yunnanrail");
+                Check(Send("decide "+vote.Id+" a",false).Ok && Game.Signed("yunnanrail"));
+                Close();_foreign="CHI";_quantity=1;Panel("diplomacy");
+            });
+            Step("open aid",()=>Tap("援助"));
+            Step("choose trucks",()=>Tap("卡车"));
+            Step("choose rail",()=>{Check(_tab==3 && _aidOffers.Length==2);Tap("滇越铁路");});
+            Step("dispatch one truck",()=>
+            {
+                Check(_aidChoice=="yunnanrail" && _aidOffers[1].Forecast is {Received:>0});
+                Tap("确认援助 中国");
+            });
+            Step("open the bill",()=>Tap("查看现有援助货单"));
+            Step("focus the transfer port",()=>
+            {
+                Check(WaybillOpen && _mappedBill is {RelayName:"滇越铁路",Received:>0} &&
+                    _seaEnd>0 && _seaEnd<_cargoPath.Length-2);
+                Tap("海防");
+            });
+            Step("verify exact port",()=>{Check(_map.Selected==162);Tap("返回合同");});
+            Step("check aid contract",()=>{Check(_tab==2 && _agreement is {Relay:"yunnanrail",Goods:"trucks"});Game.Validate();});
+            return;
+        }
         if(part=="negotiations")
         {
             _testSteps=new(_testSteps.Take(4));

@@ -40,6 +40,36 @@ public partial class IronFront
             return;
         }
     }
+    private (GameState State,int Day,int Revision,int Contracts,string Side,string To,string Item,int Amount) _aidKey;
+    private AidOption[] _aidOffers=[];
+    private string _aidChoice="";
+    private AidOption AidPane(Country donor)
+    {
+        var key=(S,S.Day,S.Revision,S.Agreements.Count,donor.Tag,_foreign,_goods,_quantity);
+        if(key!=_aidKey)
+        {
+            if(_aidKey.Side!=donor.Tag || _aidKey.To!=_foreign || _aidKey.State!=S)_aidChoice="";
+            _aidOffers=Game.AidOptions(donor,Selected,_goods,_quantity);
+            _aidKey=key;
+        }
+        var choice=_aidOffers.FirstOrDefault(o=>o.Code==_aidChoice)??_aidOffers[0];
+        Flag(_foreign,Left+3,310,76,46);
+        LabelAt(Left+96,305,Selected.Name,21,Paper,Pane-97,_bold);
+        LabelAt(Left+96,337,donor.Name+"库存  "+K(donor.Stock(_goods)),16,Muted,Pane-97);
+        Section(Left,383,Pane,choice.Existing?"履约线路":"运输线路","ROUTE");
+        var titles=_aidOffers.Select(o=>o.Name).ToArray();
+        Selector(426,titles,title=>_aidChoice=_aidOffers[Array.IndexOf(titles,title)].Code,choice.Name,3,35);
+        var quote=choice.Forecast;
+        KeyValue(483,"预计每日签收",quote==null?"—":$"{quote.Received:0.##}  /  {choice.Amount:0.##}",
+            quote is {Received:>0}?Green:Gold);
+        KeyValue(518,"运输船占用",quote==null?"—":$"{quote.Hulls:0.##} 艘");
+        string status=choice.Block!="" && !choice.Existing?choice.Block:quote?.Status??"当前无法履约";
+        LabelAt(Left+3,557,status,17,quote is {Constraint:""} && (choice.Block=="" || choice.Existing)?Green:Gold,Pane-6,_bold);
+        string details=quote?.Itinerary()??"请检查交战关系、禁运和过境许可。";
+        Para(Left+3,596,Pane-6,details,15,Bone,3);
+        HitArea(Rect(Left,587,Pane,88),"预计线路",null,details+"\n每天从现有库存装货。途中损失和船只占用随战局变化。");
+        return choice;
+    }
     private void TradePane(bool aid)
     {
         var c=Side;
@@ -48,6 +78,7 @@ public partial class IronFront
         var names=raw.Select(Simulation.Goods).ToArray();
         Selector(246,names,t=>{_goods=raw[Array.IndexOf(names,t)];_page=0;},Simulation.Goods(_goods),5);
         bool eligible=Player is {Active:true};
+        AidOption? offer=null;
         if(!aid)
         {
             KeyValue(302,"国内每日产出",Simulation.Extraction(c,_goods).ToString("0.0"));
@@ -76,21 +107,32 @@ public partial class IronFront
         }
         else
         {
-            Picture(4,Rect(Left,308,Pane,161));
-            KeyValue(502,"受援方",Selected.Name);
-            KeyValue(540,"现有库存",K(c.Stock(_goods)));
-            Para(Left,590,Pane,"援助将每天从我方库存中扣除。缺货时只发出可用数量，海运途中还可能发生损失。",16,Muted,3);
+            offer=AidPane(c);
+            eligible&=offer.Existing || offer.Block=="";
+        }
+        if(offer is {Existing:true})
+        {
+            Section(Left,684,Pane,"每日数量","AID");
+            KeyValue(730,"持续发运",offer.Amount.ToString("0.##"));
+            Button(Left,795,Pane,53,"查看现有援助货单",()=>
+            {
+                var order=S.Agreements.First(r=>r.Kind=="aid" && r.A==c.Tag && r.B==_foreign && r.Goods==_goods);
+                Panel("industry");
+                _page=S.Agreements.TakeWhile(r=>r!=order).Count(r=>r.A==c.Tag || r.B==c.Tag)/6;
+                OpenWaybill(order);
+            },active:true,glyph:"trade");
+            return;
         }
         Section(Left,684,Pane,"每日数量",aid?"AID":"TRADE");
         Button(Left,726,44,36,"",()=>_quantity=Math.Max(1,_quantity-1),"减少 1，右键减少 10",glyph:"minus",secondary:()=>_quantity=Math.Max(1,_quantity-10));
         CenterText(Left+48,731,85,_quantity.ToString(),19,Paper,_mono);
         Button(Left+137,726,44,36,"",()=>_quantity=Math.Min(200,_quantity+1),"增加 1，右键增加 10",glyph:"plus",secondary:()=>_quantity=Math.Min(200,_quantity+10));
         Right(End,732,aid?"持续发运":"占用 "+Simulation.SlotCost(_goods,_quantity)+" 座民用厂",15,Muted);
-        string action=Player==null?"观察模式":aid?"确认援助 "+Selected.Name:_supplier==null?"暂无可用通道":_supplier.Existing?"已有合同，点击右侧查看":
+        string action=Player==null?"观察模式":aid?eligible?"确认援助 "+Selected.Name:"当前无法发运":_supplier==null?"暂无可用通道":_supplier.Existing?"已有合同，点击右侧查看":
             Simulation.FreeContracts(c)==0?"没有空闲贸易额度":!eligible?"订购量超出可用额度":"从"+Name(_source)+"进口"+Simulation.Goods(_goods);
         Button(Left,795,Pane,53,action,eligible?()=>
         {
-            if(aid){RunFor($"aid {_foreign} {_goods} {_quantity}");return;}
+            if(offer!=null){RunFor($"aid {_foreign} {_goods} {_quantity} {offer.Code}");return;}
             if(Send($"trade {_source} {_goods} {_quantity}").Ok)ShowInvoice(c,_source,_goods);
         }:null,active:eligible,glyph:"trade");
     }
@@ -112,7 +154,7 @@ public partial class IronFront
             Bevel(Left,y,Pane,76,_agreement==r?Olive:hot?Steel:Gun,_agreement==r?Gold:Line);
             LabelAt(Left+10,y+8,label+"    "+Name(r.A==c.Tag?r.B:r.A),17,Paper,292,_bold);
             string direction=r.Kind=="trade"?r.A==c.Tag?"进口":"出口":r.A==c.Tag?"援出":"接收";
-            Small(Left+10,y+40,rate?$"{direction}{Simulation.Goods(r.Goods)} · {(r.Route==""?"待发运":r.Route)}   {r.Delivered:0.#} / {r.Amount:0.#}":r.Kind=="base"?Simulation.BaseClause(r):"生效于 "+Format(r.Start),Muted,280);
+            Small(Left+10,y+40,rate?$"{direction}{Simulation.Goods(r.Goods)} · {(r.Freight is {RelayName.Length:>0} f?f.RelayName:r.Route==""?"待发运":r.Route)}   {r.Delivered:0.#} / {r.Amount:0.#}":r.Kind=="base"?Simulation.BaseClause(r):"生效于 "+Format(r.Start),Muted,280);
             if(rate || r.Kind is "access" or "base")Button(End-93,y+19,81,35,"终止",()=>RunFor($"cancel deal {n+1}"),size:15);
         }
         if(list.Length==0)Small(Left,325,"尚无有效协定。");
