@@ -23,7 +23,7 @@ public sealed partial class Simulation
             foreach(var u in army.Armies)
             {
                 if(u.Afloat || u.Retreat!=null || !line.Contains(u.At) && !behind.Contains(u.At))continue;
-                if(!InSight(observer,army,u.At))continue;
+                if(army!=foe && !SharesDefence(army,foe,observer,u.At) || !InSight(observer,army,u.At))continue;
                 if(army==foe)identified+=u.Divisions;
                 double type=u.Type switch{"militia"=>.68,"armor"=>1.24,"motor"=>1.10,_=>1};
                 local+=u.Divisions*type;

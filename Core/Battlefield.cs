@@ -177,7 +177,7 @@ public sealed partial class Simulation
         foreach(var tag in a.Rivals)
         {
             var ally=C(tag);
-            if(ally!=b && SharesDefence(ally,b,a))AddGarrison(ally);
+            if(ally!=b && SharesDefence(ally,b,a,e.To))AddGarrison(ally);
         }
         void AddGarrison(Country c)
         {

@@ -94,7 +94,7 @@ public sealed partial class Simulation
         bool Capable(Army u)=>u!=unit && Stationed(u,at) && u.Supply>=.37;
         int replacements=side.Armies.Where(Capable).Sum(u=>u.Divisions);
         var host=Controller(at);
-        if(host!=side && SharesDefence(side,host,foe))
+        if(host!=side && SharesDefence(side,host,foe,at))
             replacements+=host.Armies.Where(Capable).Sum(u=>u.Divisions);
         bool relieved=replacements>=(ValuablePost(at) || R(at).Fort>=3?2:1);
         if(!relieved && (unit.Divisions<3 || at==side.Capital || ValuablePost(at) || R(at).Fort>=3 ||

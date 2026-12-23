@@ -27,6 +27,7 @@ internal static class NileTest
 
     public static void Run(Action<bool,string> check)
     {
+        NileScopeTest.Run(check);
         var g=new Simulation(414,"ENG");
         g.S.GlobalAI=false;
         var britain=g.C("ENG");var egypt=g.C("EGY");var italy=g.C("ITA");

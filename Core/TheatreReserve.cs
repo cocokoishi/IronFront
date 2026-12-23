@@ -32,7 +32,7 @@ public sealed partial class Simulation
         double partners=0;
         foreach(var partner in CoBelligerents(side,enemy))
             foreach(var unit in partner.Armies)
-                if(posts.Contains(unit.At) && StandingGuard(unit))
+                if(posts.Contains(unit.At) && StandingGuard(unit) && SharesDefence(side,partner,enemy,unit.At))
                     partners+=Math.Min(unit.Divisions,FieldWeight(partner,unit));
         double threat=Math.Max(seen,Math.Min(estimate,landing?3+Math.Min(lift,width*2.1):6+width*2.15))+visitors;
         double screen=3+Math.Min(1.3*width,threat+.4*width);

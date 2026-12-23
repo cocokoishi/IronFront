@@ -176,7 +176,7 @@ public sealed partial class Simulation
         foreach(int n in Map[tile].Adjacent)
         {
             var host=Controller(n);
-            if(host!=side && !SharesDefence(side,host,attacker))continue;
+            if(host!=side && !SharesDefence(side,host,attacker,n))continue;
             double weight=(host==side?0:22)+Distance(side.Capital,n)-Map[n].Value*9-R(n).Rail*4;
             // Prefer an exit whose supply route will survive losing the
             // current field. Spread withdrawing columns across usable roads.

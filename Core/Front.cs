@@ -18,10 +18,10 @@ public sealed partial class Simulation
             if(subject.Overlord==a.Tag && subject.Active && (!war || subject.Hostile(b.Tag)))
                 result.AddRange(Border(subject,b));
         foreach(var station in S.Agreements)
-            if(station.Kind=="base" && station.A==a.Tag && station.Goods==b.Tag &&
+            if(station.Kind=="base" && station.A==a.Tag && station.Goods==b.Tag && (station.Until<0 || station.Until>D) &&
                 LaunchRight(a,C(station.B),b) && (C(station.B).Overlord!=a.Tag || war && !C(station.B).Hostile(b.Tag)))
                 foreach(var edge in Border(C(station.B),b))
-                    if(!result.Contains(edge))result.Add(edge);
+                    if(InGrant(station,edge.From) && !result.Contains(edge))result.Add(edge);
         // Expeditionary forces can attack from an active coalition partner.
         if(war)foreach(var army in a.Armies)
         {
@@ -58,7 +58,7 @@ public sealed partial class Simulation
             {
                 if(u.Afloat || u.Retreat!=null)continue;
                 var host=_holder[u.At];
-                if(host==visitor || !SharesDefence(visitor,host,c) || !Contact(c,host))continue;
+                if(host==visitor || !SharesDefence(visitor,host,c,u.At) || !Contact(c,host))continue;
                 if(!Map[u.At].Adjacent.Any(n=>_holder[n]==c) || !InSight(c,visitor,u.At))continue;
                 visiting[host.Tag]=visiting.GetValueOrDefault(host.Tag)+u.Divisions;
                 hosted.Add(visitor.Tag);
@@ -374,7 +374,7 @@ public sealed partial class Simulation
         {
             foreach(var u in defenders.Armies)
                 if(!u.Afloat && u.Retreat==null && u.Org>.06 && u.LastRetreat<D && contacts.Contains(u.At) &&
-                    Controller(u.At)==b && InSight(a,defenders,u.At))
+                    Controller(u.At)==b && (defenders==b || SharesDefence(defenders,b,a,u.At)) && InSight(a,defenders,u.At))
                     guards[u.At]=guards.GetValueOrDefault(u.At)+FieldWeight(defenders,u)*(1+.28*u.Dig);
         }
         Screen(b);

@@ -361,7 +361,7 @@ public sealed partial class Simulation
             (r.Kind switch { "trade"=>Raw.Contains(r.Goods),
                 "aid"=>r.Goods is "guns" or "planes" or "trucks" or "tanks" or "oil",
                 "pact" or "truce" or "access"=>true,"base"=>Optional(r.Goods) && r.A!=r.Goods && r.B!=r.Goods &&
-                    (r.Stations.Length==0 || r.Goods=="" && r.Stations.All(i=>Land(i) && Map[i].IsHub) &&
+                    (r.Stations.Length==0 || r.Stations.All(i=>Land(i) && Map[i].IsHub) &&
                         r.Stations.Distinct().Count()==r.Stations.Length),_=>false })),"外交协议");
         Need(S.Resistance!=null && S.Resistance.All(row=>row.Value is {} m && Tag(row.Key) &&
             m.Home==row.Key && Tag(m.Invader) && m.Home!=m.Invader && Optional(m.Sponsor) &&

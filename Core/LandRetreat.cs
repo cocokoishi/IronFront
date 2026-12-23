@@ -53,7 +53,7 @@ public sealed partial class Simulation
         foreach(var tag in enemy.Rivals)
         {
             var host=C(tag);
-            if(host!=side && !SharesDefence(side,host,enemy) && !SharesDefence(host,side,enemy))continue;
+            if(host!=side && !SharesDefence(side,host,enemy,exit) && !SharesDefence(host,side,enemy,exit))continue;
             foreach(var u in host.Armies)
             {
                 if(u.At!=exit || u.To!=0 || u.Route.Count>0 || u.Withdrawing(D) || u.Afloat ||

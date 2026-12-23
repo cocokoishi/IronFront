@@ -41,19 +41,26 @@ public sealed partial class Simulation
         return open[host.Index] || partial[host.Index] && HasStation(side,host,at);
     }
 
-    public bool LaunchRight(Country guest,Country host,Country target)
+    // Omitting the origin asks whether a commitment exists. A concrete
+    // operation additionally requires the host to control its departure.
+    public bool LaunchRight(Country guest,Country host,Country target,int at=0)=>
+        (at==0 || at>0 && at<Map.Length && Controller(at)==host) && CombatGrant(guest,host,target,at);
+
+    private bool CombatGrant(Country guest,Country host,Country target,int at)
     {
         if(!host.Active || guest==target || host==target || guest.Hostile(host.Tag) || Allies(host,target))return false;
         foreach(var r in S.Agreements)
-            if(r.Kind=="base" && r.A==guest.Tag && r.B==host.Tag && r.Goods==target.Tag && (r.Until<0 || r.Until>D))
+            if(r.Kind=="base" && r.A==guest.Tag && r.B==host.Tag && r.Goods==target.Tag &&
+                (r.Until<0 || r.Until>D) && InGrant(r,at))
                 return !Agreement(host.Tag,target.Tag,"pact") && !Agreement(host.Tag,target.Tag,"truce");
         return false;
     }
     private bool StagingFront(Country actor,Country target)
     {
         foreach(var r in S.Agreements)
-            if(r.Kind=="base" && r.A==actor.Tag && r.Goods==target.Tag &&
-                Contact(C(r.B),target) && LaunchRight(actor,C(r.B),target))return true;
+            if(r.Kind=="base" && r.A==actor.Tag && r.Goods==target.Tag && (r.Until<0 || r.Until>D) &&
+                Contact(C(r.B),target) && LaunchRight(actor,C(r.B),target) &&
+                (r.Stations.Length==0 || Border(C(r.B),target).Any(e=>InGrant(r,e.From))))return true;
         return false;
     }
     private void BaseRight(string guest,string host,string foe="",params int[] districts)

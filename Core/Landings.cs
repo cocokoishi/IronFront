@@ -223,7 +223,7 @@ public sealed partial class Simulation
             .Where(t=>t.SeaAccess>=.3).SelectMany(Harbors)))
         {
             var source=R(id);
-            if(source.Port==0 || Pinned(id) || Controller(id)!=side && D-source.LastChange<15)continue;
+            if(source.Port==0 || Pinned(id) || Controller(id)!=side && (D-source.LastChange<15 || !HostileBase(side,enemy,id)))continue;
             if(riverStudy && !AI(side) && !side.Armies.Any(u=>u.At==id && LandingReserve(side,u,enemy.Tag)))continue;
             double assembly=Distance(id,side.Capital)*.16;
             bool forward=side.Armies.Any(u=>u.At==id && LandingReserve(side,u,enemy.Tag));

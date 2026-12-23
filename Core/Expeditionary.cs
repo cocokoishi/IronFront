@@ -26,7 +26,7 @@ public sealed partial class Simulation
         foreach(var ally in CoBelligerents(c,enemy))
         {
             if(!Contact(ally,enemy) || ally.SeaAccess<.17)continue;
-            foreach(var district in Border(ally,enemy).GroupBy(e=>Landmass(e.From)))
+            foreach(var district in Border(ally,enemy).Where(e=>HostileBase(c,enemy,e.From)).GroupBy(e=>Landmass(e.From)))
             {
                 int area=district.Key;
                 if(Distance(area,c.Capital)<800 && c.Doctrine!="制海")continue;
@@ -35,7 +35,7 @@ public sealed partial class Simulation
                 int choice=0;
                 foreach(int id in Harbors(ally))
                 {
-                    if(!Connected(area,id) || R(id).Port<1 || Pinned(id))continue;
+                    if(!Connected(area,id) || R(id).Port<1 || Pinned(id) || !HostileBase(c,enemy,id))continue;
                     double sea=BerthDistance(c,home,id);
                     if(!double.IsFinite(sea))continue;
                     double rail=edges.Min(x=>Distance(x.From,id));
@@ -82,7 +82,7 @@ public sealed partial class Simulation
         var line=new HashSet<Edge>(initial);
         foreach(int anchor in sectors)
             foreach(var edge in Border(_holder[anchor],enemy))
-                if(Connected(edge.From,anchor))line.Add(edge);
+                if(Connected(edge.From,anchor) && HostileBase(side,enemy,edge.From))line.Add(edge);
         return line.Count==initial.Count?initial:line.OrderBy(e=>e.From).ThenBy(e=>e.To).ToList();
     }
 

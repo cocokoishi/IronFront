@@ -9,14 +9,14 @@ public sealed partial class Simulation
     private bool HostileBase(Country a,Country b,int tile)
     {
         var host=Controller(tile);
-        return host==a || Allies(host,a) && host.Hostile(b.Tag) || LaunchRight(a,host,b);
+        return host==a || Allies(host,a) && host.Hostile(b.Tag) || LaunchRight(a,host,b,tile);
     }
     // Defensive cooperation is directional. A launch clause covers the host's
     // troops and visiting forces against that foe only if both are at war.
     // A plain transit pass or a neutral host cannot create a co-belligerent.
-    private bool SharesDefence(Country guest,Country host,Country enemy)=>
+    private bool SharesDefence(Country guest,Country host,Country enemy,int at=0)=>
         guest.Active && host.Active && guest.Hostile(enemy.Tag) && host.Hostile(enemy.Tag) &&
-        (Allies(guest,host) || LaunchRight(guest,host,enemy));
+        (Allies(guest,host) || CombatGrant(guest,host,enemy,at));
 
     private void RallySubjects(Country senior,Country enemy)
     {
@@ -277,7 +277,7 @@ public sealed partial class Simulation
                 {
                     if(u.Afloat || u.Retreat!=null)continue;
                     int tile=u.Route.LastOrDefault(u.At);
-                    partners[tile]=partners.GetValueOrDefault(tile)+u.Divisions;
+                    if(SharesDefence(side,ally,foe,tile))partners[tile]=partners.GetValueOrDefault(tile)+u.Divisions;
                 }
         for(int k=0;k<cells.Length;k++)
         {
