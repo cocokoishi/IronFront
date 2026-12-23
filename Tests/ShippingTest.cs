@@ -44,6 +44,16 @@ internal static class ShippingTest
         int stranded=garrison.Armies.Where(u=>u.Theatre=="USA" && u.Order=="auto").Sum(u=>u.Divisions);
         check(faced.Controller(gate).Tag=="FRA" && stranded==0 && garrison.Armies.Any(u=>u.Theatre=="FRA" && u.Front>0),
             $"Visiting armies at a host border draw a screen at the host front, with {stranded} divisions chasing an inaccessible axis");
+        var remnants=WesternTheatre("FRA");
+        var partner=remnants.C("USA");var host=remnants.C("FRA");
+        int pier=Find("布雷斯特");
+        var friends=partner.Armies.Take(2).ToArray();
+        foreach(var u in friends)remnants.MoveNow(partner,u,pier);
+        check(remnants.Annex(remnants.C("GER"),host,"defeat").Ok && remnants.Controller(pier)==partner &&
+            remnants.R(pier).Owner=="FRA" && friends.All(u=>u.At==pier && remnants.Friendly(partner,pier)) &&
+            Map[pier].Adjacent.All(id=>remnants.Controller(id)!=partner),
+            "Only the actual allied garrison retains its field when the host capitulates");
+        remnants.Validate();
         var west=WesternTheatre("FRA");var usa=west.C("USA");
         int home=usa.Divisions;
         west.Advance(12);

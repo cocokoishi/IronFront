@@ -181,6 +181,24 @@ public sealed partial class Simulation
         var defeatedAt=loser.Capital;
         int lost=loser.Divisions;
         var surrenderedArea=Lands(loser.Tag).ToArray();
+        var guards=new Dictionary<int,(Country army,double force)>();
+        if(surrender && !civil)
+        {
+            // Only the capitulating nation's forces lay down their arms.
+            // A co-belligerent actually holding the site retains that ground;
+            // no surrounding land or corridor to a port is granted with it.
+            foreach(var side in Active)
+            {
+                if(side==loser || side==victor || !side.Hostile(victor.Tag))continue;
+                foreach(var u in side.Armies)
+                {
+                    if(u.Afloat || u.Strength<=.00001 || _holder[u.At]!=loser)continue;
+                    double strength=FieldWeight(side,u);
+                    if(!guards.TryGetValue(u.At,out var incumbent) || strength>incumbent.force)
+                        guards[u.At]=(side,strength);
+                }
+            }
+        }
         foreach(var war in Fighting.Where(w=>w.Involves(loser.Tag)).ToArray())
             EndWar(war,war.Other(loser.Tag));
         foreach(var r in S.Agreements.Where(r=>r.A==loser.Tag||r.B==loser.Tag).ToArray())Cancel(r);
@@ -189,6 +207,11 @@ public sealed partial class Simulation
         foreach(int i in surrenderedArea)
         {
             var r=R(i);
+            if(guards.TryGetValue(i,out var remaining))
+            {
+                Transfer(i,remaining.army.Tag);
+                continue;
+            }
             // The capitulation of an occupier restores still viable local governments.
             if(r.Owner!=loser.Tag && C(r.Owner).Active && surrender)
             {
@@ -240,7 +263,8 @@ public sealed partial class Simulation
             if(c.Overlord==loser.Tag)c.Overlord="";
             c.Guarantees.Remove(loser.Tag);
         }
-        Report(mode,victor.Tag,loser.Tag,defeatedAt,$"本次交接涉及 {surrenderedArea.Length} 个地区，{lost} 个师结束独立指挥。");
+        string pockets=guards.Count==0?"":$"仍在抵抗的外国驻军继续控制 {guards.Count} 处阵地。";
+        Report(mode,victor.Tag,loser.Tag,defeatedAt,$"本次交接涉及 {surrenderedArea.Length} 个地区，{lost} 个师结束独立指挥。"+pockets);
         S.Tension=Limit(S.Tension+(political?7:3),0,100);
         UpdateIndustry(victor);
         return Result.Yes($"{victor.Name}接管了{loser.Name}");
