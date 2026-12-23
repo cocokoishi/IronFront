@@ -184,7 +184,8 @@ public sealed partial class Simulation
         if(c.AtWar)
         {
             for(int i=0;i<Oceans.Gates.Length;i++)
-                if(c.Hostile(R(Oceans.Gates[i]).Control))mask|=1<<i;
+                if(c.Hostile(R(Oceans.Gates[i]).Control) || Oceans.Gates[i]==Suez && CanalClosedTo(c))
+                    mask|=1<<i;
         }
         return mask;
     }

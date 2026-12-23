@@ -5,6 +5,7 @@ public sealed partial class Simulation
 {
     private (bool Yes,string Why) Initiative(Negotiation t)
     {
+        if(NileIssue(t.Key))return NileInitiative(t);
         if(SinoJapaneseIssue(t.Key))return SinoJapaneseInitiative(t);
         var c=C(t.From);
         // A government can wait for the outcome of the campaign in France
@@ -41,6 +42,7 @@ public sealed partial class Simulation
 
     private (bool Yes,string Why) Response(Negotiation t)
     {
+        if(NileIssue(t.Key))return NileChoice(t);
         if(SinoJapaneseIssue(t.Key))return SinoJapaneseChoice(t);
         var a=C(t.From);var b=C(t.To);var ger=C("GER");
         var rom=C("ROM");var ita=C("ITA");

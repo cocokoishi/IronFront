@@ -13,6 +13,7 @@ if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="trunks"){TrunkRailwaysTest.Run(Check);return;}
 if(args.FirstOrDefault()=="indochina"){IndochinaTest.Run(Check);return;}
 if(args.FirstOrDefault()=="continental"){ContinentalTest.Run(Check);return;}
+if(args.FirstOrDefault()=="nile"){NileTest.Run(Check);return;}
 if(args.FirstOrDefault()=="china"){SinoJapaneseTest.Run(Check);return;}
 if(args.FirstOrDefault()=="northsea"){NorthSeaTest.Run(Check);return;}
 if(args.FirstOrDefault()=="baltic"){BalticTest.Run(Check);return;}
@@ -79,6 +80,7 @@ CentralEuropeTest.Run(Check);
 IndochinaTest.Run(Check);
 ContinentalTest.Run(Check);
 NorthSeaTest.Run(Check);
+NileTest.Run(Check);
 SinoJapaneseTest.Run(Check);
 BalticTest.Run(Check);
 TrunkRailwaysTest.Run(Check);
