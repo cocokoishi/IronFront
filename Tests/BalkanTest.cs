@@ -196,6 +196,16 @@ internal static class BalkanTest
         check(early.Lands("ALB").Count(i=>early.R(i).Port>0 && Oceans.Harbor[i]>=0)==3 &&
             Find("都拉斯")==Find("地拉那") && Find("弗洛勒")>0 && early.R(Find("萨兰达")).Port>0,
             "Albania has usable approaches at Durres, Vlore and Sarande without changing old tile IDs");
+        check(early.R(1006).Port==3 && early.R(1006).Rail==1 && early.R(7064).Port==2 &&
+            early.R(1007).Port==1 && early.R(998).Port>early.R(1006).Port &&
+            Map.Where(p=>p.Port).All(p=>early.R(p.Id).Port==Simulation.ChartedPort(p.Id)) &&
+            !Map.Where(p=>!p.Port).Any(p=>Simulation.ChartedPort(p.Id)!=0),
+            "Port facilities and rail access in Albania follow the shipping survey, independently of the capital's victory score");
+        var changed=Simulation.Deserialize(early.Serialize());
+        changed.R(1006).Port=7;changed.R(7064).Port=0;
+        var portsReloaded=Simulation.Deserialize(changed.Serialize());
+        check(portsReloaded.R(1006).Port==7 && portsReloaded.R(7064).Port==0 && Simulation.ChartedPort(1006)==3,
+            "Port improvements and closures survive reload without leaking into the public baseline");
         check(early.ControlOf("罗得")=="ITA" && early.ControlOf("阿斯蒂帕莱阿")=="ITA" &&
             early.ControlOf("阿莫尔戈斯")=="GRE" && Simulation.IsOverseas(early.C("ITA"),1003) &&
             early.R(1003).Port>0 && Oceans.Harbor[1003]>=0 && early.R(1000).Owner=="GRE",

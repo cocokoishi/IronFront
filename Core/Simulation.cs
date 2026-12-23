@@ -67,7 +67,7 @@ public sealed partial class Simulation
             Owner=p.Tag,Control=p.Tag,
             Rail=SurveyRail(p),
             Fort=InitialFortLevel(p.Id),
-            Port=p.Port?Math.Clamp(p.Value,2,8):0,
+            Port=ChartedPort(p.Id),
             Airfield=p.Capital?4:p.Value>=5?2:0
         }).ToArray();
         foreach(var n in Nations.Values) S.Countries.Add(n.Tag,Create(n));
@@ -317,7 +317,7 @@ public sealed partial class Simulation
         if(!S.AdriaticPorts)
         {
             foreach(int i in Origins["ALB"])
-                if(Map[i].Port && R(i).Port==0 && R(i).LastChange<0 && R(i).Damage==0)R(i).Port=Math.Clamp(Map[i].Value,2,8);
+                if(Map[i].Port && R(i).Port==0 && R(i).LastChange<0 && R(i).Damage==0)R(i).Port=ChartedPort(i);
             S.AdriaticPorts=true;
         }
         if(!s.CoalLedger)RestoreCoalSurvey();

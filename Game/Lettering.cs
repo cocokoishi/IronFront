@@ -42,7 +42,7 @@ public partial class IronFront
         {
             if(p.Id==0 || !p.Port || !VisibleMap.Grow(100).HasPoint(_map.Project(p.Id)))continue;
             bool shared=Game.SharesGround(Game.Controller(p.Id));
-            int level=shared?Game.R(p.Id).Port:Math.Clamp(p.Value,2,8);
+            int level=shared?Game.R(p.Id).Port:Simulation.ChartedPort(p.Id);
             if(level<threshold)continue;
             var coast=Mooring(p);
             if(coast==Vector2.Zero)continue;

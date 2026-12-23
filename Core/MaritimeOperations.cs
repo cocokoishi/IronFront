@@ -4,7 +4,28 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    private static int ChartedPort(int at)=>Map[at].Port?Math.Clamp(Map[at].Value,2,8):0;
+    // Administrative importance (VP) is not a measure of wharf space.
+    // Naval staff use the public survey, never an unseen live port upgrade.
+    private static class PortSurvey
+    {
+        internal static readonly int[] Level=new int[Map.Length];
+        static PortSurvey()
+        {
+            foreach(var row in Rows("PortLevels"))
+            {
+                int level=int.Parse(row[0]);
+                foreach(int id in row[1].Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(int.Parse))
+                {
+                    if(id<=0 || id>=Level.Length || !Map[id].Port || Level[id]!=0 || level is <1 or >8)
+                        throw new InvalidDataException($"港口表记录错误  {id} · {level}");
+                    Level[id]=level;
+                }
+            }
+            foreach(var p in Map)
+                if(p.Port && Level[p.Id]==0)Level[p.Id]=2;
+        }
+    }
+    public static int ChartedPort(int at)=>PortSurvey.Level[at];
     private readonly int[] _expeditionDay=new int[Nations.Count];
     private readonly War?[] _expedition=new War?[Nations.Count];
 

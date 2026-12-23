@@ -18,6 +18,12 @@
 
 1936 年新局将罗得和阿斯蒂帕莱阿列入意大利的爱琴海属地。邻近的阿莫尔戈斯仍属希腊，罗得港可用于补给和登陆。地图保留原地块编号，部分较小岛屿合并显示。载入旧档时保留已经记录的所有权、控制权与港口等级。可对照[战后意希领土条款的逐岛清单](https://history.state.gov/historicaldocuments/frus1946v04/d178)。
 
+### 阿尔巴尼亚的卸货能力
+
+开局港口采用 [PortLevels.psv](../Data/PortLevels.psv) 的独立等级，全图共 484 个沿海接卸点。都拉斯（地拉那地块）、弗洛勒、萨兰达分别为 3、2、1 级。后来扩建、受损或被封闭的设施按当前存档结算。未侦察地区的参谋图使用开局资料，不能提前得知对方扩建了哪些码头。
+
+阿尔巴尼亚的陆路开局为最低等级，部队仍可经公路前进。港口和道路等级是游戏中的相对运量。可参阅意大利海军关于[都拉斯和弗洛勒的码头拥堵及劳力问题](https://www.marina.difesa.it/media-cultura/editoria/bollettino/Documents/2012/giugno/4_Peluso_La_tp_Fabrizi_pg_39_70.pdf#page=8)的记述及[阿尔巴尼亚铁路史](https://rtsh.al/rti/en/history-of-rail-transport-in-albania/)。
+
 ## 改变结局的条件
 
 * **亚得里亚海**　意大利先评估本土压力、余留兵力与海运能力。阿尔巴尼亚可以允许监督，也可以拒绝。拒绝后罗马仍需作第二次决定，登陆使用正常舰队、运输船、战斗和补给。都拉斯港使用地拉那地块的海岸，弗洛勒、萨兰达各有独立地块。背景见[地拉那发出的美国外交电文](https://history.state.gov/historicaldocuments/frus1939v02/d325)。
