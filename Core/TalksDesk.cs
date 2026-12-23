@@ -8,7 +8,7 @@ public sealed partial class Desk
         string topic=Key(1);
         if(Simulation.Negotiations.TryGetValue(topic,out var t))
         {
-            var v=Game.Conference(t.Key);var n=v.Note;
+            var v=Game.ReadConference(t.Key);var n=v.Note;
             string owner=t.Internal?Name(t.From):Name(t.From)+" → "+Name(t.To);
             string outcome=n==null?v.Available?$"用 negotiate {t.Key} 提交":v.Block:
                 n.Pending?$"截止 {Format(n.Due)}"+(n.Notice>0?" · 议题 #"+n.Notice:""):
@@ -20,12 +20,12 @@ public sealed partial class Desk
         bool history=topic=="history";
         string tag=history?Arg(2).ToUpperInvariant():topic=="all"?"":topic==""?S.Player:Arg(1).ToUpperInvariant();
         if(tag!="" && !S.Countries.ContainsKey(tag))return Reply.No("用 talks [国家代码|议题代码|all|history] 查看交涉");
-        var files=Game.Conferences(tag,history)
+        var files=Game.ReadConferences(tag,history)
             .OrderByDescending(x=>history?x.Note?.Closed:x.Note?.Pending==true?2:x.Available?1:0).ToArray();
         string Line(ConferenceView x)
         {
             var t=x.Terms;var n=x.Note;
-            string cause=history?$"{Format(n!.Closed)}  {n.Outcome}":
+            string cause=x.PublicOnly && n==null?"":history?$"{Format(n!.Closed)}  {n.Outcome}":
                 n is {Pending:true}?"截止 "+Format(n.Due):x.Available?t.Cost+" 政治点":x.Block;
             return $"{t.Key}   {t.From}"+(t.Internal?"":" → "+t.To)+$"   {t.Title}   {x.State}   {cause}";
         }

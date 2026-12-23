@@ -7,27 +7,31 @@ public partial class IronFront
 {
     private string _noteKey="",_signing="";
     private int _talkSet;
-    private (GameState State,int Day,int Revision,string Subject,int Filter,int Records,int Choices) _talkStamp;
+    private (GameState State,int Day,int Revision,string Subject,string Other,int Filter,int Records,int Choices) _talkStamp;
     private ConferenceView[] _negotiations=[];
 
     private void TalksPanel()
     {
-        string[] filters=[Player==null?"观察国":"本国","世界","已归档"];
+        string tag=Side.Tag,opposite=Selected.Tag;
+        bool other=opposite!=tag;
+        var filters=new (int Id,string Title)[]{(0,Player==null?"观察国":"本国"),
+            (3,other?opposite:"选国家"),(1,"世界"),(2,"已归档")};
+        if(!other && _talkSet==3)_talkSet=0;
         for(int i=0;i<filters.Length;i++)
         {
-            int k=i;
-            Button(Left+138*k,231,133,34,filters[k],()=>
+            int k=filters[i].Id;
+            Button(Left+104*i,231,99,34,filters[i].Title,()=>
             {
+                if(k==3 && !other){_tab=1;_page=0;return;}
                 _talkSet=k;_page=0;_noteKey=_signing="";
-            },active:_talkSet==i,size:16);
+            },k==3?other?"查看"+Selected.Name+"参加的交涉":"先从各国列表选择要查看的国家":"",
+                active:_talkSet==k,size:16);
         }
-        string tag=Side.Tag;
-        var stamp=(S,S.Day,S.Revision,tag,_talkSet,S.Notes.Count,S.Choices.Count);
+        var stamp=(S,S.Day,S.Revision,tag,opposite,_talkSet,S.Notes.Count,S.Choices.Count);
         if(_talkStamp!=stamp)
         {
             bool archive=_talkSet==2;
-            var files=Game.Conferences(_talkSet==0?tag:"",archive)
-                .Where(x=>Player==null || x.Terms.Includes(tag) || x.Note?.State!=NoteStatus.Draft);
+            var files=Game.ReadConferences(_talkSet switch{0=>tag,3=>opposite,_=>""},archive);
             _negotiations=files.OrderByDescending(x=>archive?x.Note?.Closed:
                 x.Note?.Notice>0?5:x.Note?.Pending==true?4:x.Available && x.Terms.From==tag?3:x.Available?2:0).ToArray();
             _talkStamp=stamp;
@@ -77,11 +81,12 @@ public partial class IronFront
         string heading=n?.State switch
         {
             NoteStatus.Sent or NoteStatus.Draft=>"截止 "+Format(n.Due),
-            null=>$"发起费用  {t.Cost} 政治点",_=>Format(n.Closed)
+            null when v.PublicOnly=>"公开条款",null=>$"发起费用  {t.Cost} 政治点",_=>Format(n.Closed)
         };
         LabelAt(x,441,v.State,17,v.Available?Green:Gold,98,_bold);
         Right(x+w,440,heading,16,Muted,_zh,225);
         string why=n?.Outcome is {Length:>0} reason?reason+"。"+n.Context:
+            v.PublicOnly && n==null?"这里只列出可能的条款。对方的兵力、内阁讨论和实际准备情况尚未公开。":
             v.Block!=""?v.Block:v.Evidence;
         Para(x,479,w,why,16,Paper,4,4);
         Rule(x,573,w);
@@ -98,7 +103,7 @@ public partial class IronFront
         }
         if(!v.Available || t.From!=S.Player)
         {
-            string status=n!=null?n.Pending?"等待内阁答复":"议案已结案":
+            string status=v.PublicOnly && n==null?"等待公开消息":n!=null?n.Pending?"等待内阁答复":"议案已结案":
                 !v.Available?"条件尚未满足":Name(t.From)+"可以发起";
             Button(x,798,w,51,status,null,v.Block);
             return;

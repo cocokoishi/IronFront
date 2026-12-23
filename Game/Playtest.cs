@@ -1092,6 +1092,12 @@ public partial class IronFront
             });
             Step("open Sofia file",()=>Tap("谈判"));
             Step("answer through the registry",()=>Tap("答复照会"));
+            Step("inspect the proposed location",()=>{Check(_modal=="decision" && CurrentQuestion()?.Brief=="sofia");Tap("查看地图");});
+            Step("the map does not answer a diplomatic note",()=>
+            {
+                Check(_modal=="" && _area==985 && _paused && !Game.Signed("sofia") && S.Choices.Any(q=>q.Brief=="sofia"));
+                Tap("内阁待议");
+            });
             Step("approve transit",()=>{Check(_modal=="decision" && CurrentQuestion()?.Brief=="sofia");Press(Key.A);});
             Step("check independent command",()=>
             {

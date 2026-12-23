@@ -223,7 +223,13 @@ public partial class IronFront
         Window(407,133,786,634,"内阁待议","CABINET    /    "+Format(S.Day));
         const float x=445,w=710;
         Flag(item.Tag,x,223,78,49);
-        LabelAt(x+96,216,p.Title,25,Paper,w-100,_bold);
+        bool locate=item.At>0 && item.At<Map.Length;
+        LabelAt(x+96,216,p.Title,25,Paper,w-(locate?247:100),_bold);
+        if(locate)
+            Button(x+w-137,224,137,41,"查看地图",()=>
+            {
+                Close();Panel("");_area=item.At;_paused=true;CenterOn(item.At);
+            },"定位 "+AtName(item.At)+"，保留议题并暂停时间",glyph:"target",size:16);
         string expiry=review.Expiry==""?"到期撤回":"到期执行 "+review.Expiry.ToUpperInvariant();
         Small(x+97,257,"截止 "+Format(item.Expire)+(item.Other!=""?"    涉及 "+Name(item.Other):"")+"    ·    "+expiry,Gold,w-99);
         Rule(x,300,w);
@@ -235,6 +241,7 @@ public partial class IronFront
             string blocked=review.Block(first);
             bool live=blocked=="",suggested=review.Recommended==key && live;
             string detail=first?review.FirstDetail:review.SecondDetail;
+            if(detail==label)detail="";
             if(!live)detail=blocked+(detail!=""?"  ·  "+detail:"");
             bool hot=HitArea(Rect(x,y,w,96),label,live?()=>AnswerQuestion(key):null,
                 label+"\n"+(suggested?review.Reason+"\n":"")+detail);

@@ -165,6 +165,7 @@ public partial class IronFront : Control
         Close();_panel="";
         _screen=Screen.Campaign;
         _suspended=null;_archiveQuery="";
+        _talkSet=0;_noteKey=_signing="";_talkStamp=default;
         _issue=0;_pausedDay=-1;_renderDay=-1;_lastPicked=0;_hoverSince=0;_overMap=false;
         _ticks=0;_moving=false;_moved=false;
         bool initial=!_appliedArgs;_appliedArgs=true;

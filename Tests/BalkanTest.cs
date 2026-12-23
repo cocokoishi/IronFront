@@ -40,6 +40,35 @@ internal static class BalkanTest
         g.Validate();
     }
 
+    private static void CheckPublicRecord(Action<bool,string> check)
+    {
+        var g=Quiet("ENG");var navy=g.C("ENG");
+        navy.Fuel=1964;navy.SeaAccess=1;
+        Require(g.Declare(g.C("GER"),navy,true));
+        var open=g.ReadConference("northpatrol");
+        check(open.Available && open.Evidence.Contains("1964"),"The proposing government can review its own fleet estimate");
+        var question=Send(g,"northpatrol");
+        var review=g.Examine(question);
+        check(review.FirstDetail.Contains("16") && review.FirstDetail!=review.Decision.First &&
+            review.SecondDetail!=review.Decision.Second,"The cabinet sees political costs and effects without a repeated button label");
+        var foreign=Simulation.Deserialize(g.Serialize());foreign.Switch("BRA");
+        var before=foreign.Serialize();var cli=new Desk(foreign);
+        var one=cli.Run("talks northpatrol");var all=cli.Run("talks all");
+        check(one.Data is ConferenceView {PublicOnly:true,Note:null,Available:false,At:0} &&
+            all.Data is ConferenceView[] set && set.Single(f=>f.Terms.Key=="northpatrol").Note==null &&
+            !one.Message.Contains("1964") && !one.Message.Contains("等待授权") && foreign.Serialize()==before,
+            "The public registry cannot distinguish a private mobilisation draft from an unissued proposal");
+        Require(g.Decide(question.Id,"a"));
+        g.Switch("BRA");
+        var closed=g.ReadConferences("ENG",true).Single(v=>v.Terms.Key=="northpatrol");
+        check(closed.Note is {Context:"",State:NoteStatus.Signed,Notice:0} && closed.Evidence=="" &&
+            closed.At==1072 && !new Desk(g).Run("talks northpatrol").Message.Contains("1964"),
+            "An announced deployment is public without the originating staff's private budget");
+        g.Switch("");
+        check(g.ReadConference("northpatrol").Note!.Context.Contains("1964"),
+            "Observer mode retains the full decision record");
+    }
+
     private static void CheckCrete(Action<bool,string> check)
     {
         var g=Quiet("GRE");var greek=g.C("GRE");var enemy=g.C("GER");
@@ -155,7 +184,7 @@ internal static class BalkanTest
 
     public static void Run(Action<bool,string> check)
     {
-        CheckCrete(check);
+        CheckPublicRecord(check);CheckCrete(check);
         var early=Quiet();
         var desk=new Desk(early);
         check(Simulation.Negotiations.Values.All(t=>Nations.ContainsKey(t.From) && Nations.ContainsKey(t.To) &&

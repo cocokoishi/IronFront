@@ -20,12 +20,13 @@ public sealed record Negotiation(string Key,string From,string To,int Cost,int D
 }
 public sealed record ConferenceView(Negotiation Terms,string Block,string Evidence,int At,int[] Parcels,DiplomaticNote? Note)
 {
-    public bool Available=>Block.Length==0 && Note==null;
+    public bool PublicOnly { get; init; }
+    public bool Available=>!PublicOnly && Block.Length==0 && Note==null;
     public string State=>Note?.State switch
     {
         NoteStatus.Signed=>"已通过",NoteStatus.Declined=>"已拒绝",NoteStatus.Withdrawn=>"已撤回",
         NoteStatus.Lapsed=>"已失效",NoteStatus.Sent=>"等待答复",NoteStatus.Draft=>"等待授权",
-        _=>Available?"可提议":"条件未齐"
+        _=>PublicOnly?"未公开":Available?"可提议":"条件未齐"
     };
 }
 
@@ -132,10 +133,11 @@ public sealed partial class Simulation
         bool proposing=n.State==NoteStatus.Draft && !t.Internal;
         var valid=ValidNote(n);
         var (yes,reason)=proposing?Initiative(t):Response(t);
-        var terms=new Dilemma(t.Title,t.Text+ParcelText(n.Parcels)+n.Context,
+        string context=SharesGround(C(t.From))?(valid.Ok?valid.Message:n.Context):"";
+        var terms=new Dilemma(t.Title,t.Text+context,
             proposing?$"发出照会 · 政治点 −{t.Cost}":t.Sign,proposing?"撤回提议":t.Refuse,"b");
         return new(terms,yes && valid.Ok?"a":"b",valid.Ok?reason:valid.Message,valid.Ok?"":valid.Message,"",
-            proposing?"对方仍可以拒绝。"+t.Sign:t.Sign,proposing?"停止本轮交涉，保留政治点。":t.Refuse);
+            proposing?"对方仍可以拒绝。"+t.Sign:AcceptanceEffect(t,n),proposing?"停止本轮交涉，保留政治点。":RefusalEffect(t));
     }
 
     private Result AnswerNote(Incident q,bool agree)
