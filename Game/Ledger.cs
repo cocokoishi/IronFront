@@ -97,7 +97,7 @@ public partial class IronFront
             {
                 if(w.Active){OpenWarBriefing(w);return;}
                 Close();
-                int at=S.BattleReports.LastOrDefault(e=>e.War==w.Id)?.To??Game.C(w.B).Capital;
+                int at=S.BattleReports.LastOrDefault(e=>e.War==w.Id && CanSee(e))?.To??Game.C(w.B).Capital;
                 if(at>0){CenterOn(at);Select(at);}
             },w.Active?"打开战区态势   U":"定位最近交战地块");
             Bevel(258,y,1084,70,over?Steel:Ink,Steel);
@@ -106,7 +106,7 @@ public partial class IronFront
             Small(407,y+38,w.Reason,Muted,364);
             LabelAt(779,y+10,Format(w.Start)+"  —  "+(w.Active?"至今":Format(w.End)),15,Gold,260);
             Small(779,y+38,$"损失   {K(w.LossA)} / {K(w.LossB)}",Muted,272);
-            Right(1317,y+9,w.Active?$"战斗 {S.Battles.Count(b=>b.War==w.Id)} 处":w.Winner!=""?Name(w.Winner)+"占优":"协定停火",17,Paper,_bold,228);
+            Right(1317,y+9,w.Active?$"已知战斗 {S.Battles.Count(b=>b.War==w.Id && CanSee(b))} 处":w.Winner!=""?Name(w.Winner)+"占优":"协定停火",17,Paper,_bold,228);
             if(w.Active)Meter(1099,y+43,216,10,w.EffortA/Math.Max(1,w.EffortA+w.EffortB),Brass);
         }
         Pager(257,751,1082,_modalPage,wars.Length,6,v=>_modalPage=v);

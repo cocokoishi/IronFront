@@ -41,7 +41,13 @@ public partial class IronFront
             else KeyValue(418,"军事设施","尚无航报",Muted);
             KeyValue(452,"补给与战备","情报不足",Muted);
         }
-        if(battle!=null)
+        if(battle!=null && !Game.GroundBattleShared(battle))
+        {
+            Section(Left,501,Pane,"目视接触",battle.Attacker+" / "+battle.Defender);
+            Para(Left,546,Pane,"附近部队已观察到交战。双方均未共享详细战报。",16,Muted,3);
+            Button(Left,675,Pane,41,"查看接触报告",()=>BattleView(battle.Id),ContactHint(battle),glyph:"army");
+        }
+        else if(battle!=null)
         {
             Section(Left,501,Pane,battle.Type+"战报",battle.Attacker+" / "+battle.Defender);
             Button(Left,675,Pane,41,"查看战斗 · 调集增援",()=>BattleView(battle.Id),ContactHint(battle),active:true,glyph:"army");

@@ -78,7 +78,7 @@ public partial class IronFront
         },"点击地图，定位到具体地块");
         Small(left,665,"星标为首府，白点为城镇，亮色为当前地块。",Muted,401);
         Button(left,706,RegionSize,49,"放大到 "+place.Name,()=>Visit(place.Id),active:true,glyph:"target");
-        var items=ids.OrderByDescending(i=>i==place.Id).ThenByDescending(i=>S.Battles.Any(b=>b.To==i))
+        var items=ids.OrderByDescending(i=>i==place.Id).ThenByDescending(i=>S.Battles.Any(b=>b.To==i && CanSee(b)))
             .ThenByDescending(i=>Map[i].Value).ThenBy(i=>Distance(i,place.Id)).ToArray();
         const int per=8;
         _modalPage=Math.Clamp(_modalPage,0,(items.Length-1)/per);
@@ -87,12 +87,19 @@ public partial class IronFront
         {
             int id=items[start+k],y=top+k*56;
             var p=Map[id];var r=Game.R(id);
-            bool over=HitArea(Rect(750,y,518,52),p.Name,()=>Visit(id),$"#{id}  {p.Terrain}  {Game.Weather(id)}\n{p.Adjacent.Length} 个相邻地块");
+            var report=Game.ReportedGround(id);
+            string info=report.Shared?$"铁路 {r.Rail}   要塞 {r.Fort}":
+                report.Sighting is {} photo?$"航报 {Format(photo.Day)}":
+                report.MainRail?p.Port?"港口 · 铁路干线":"铁路干线":p.Port?"港口":"地方道路";
+            string hint=$"#{id}  {p.Terrain}  {Game.Weather(id)}\n{p.Adjacent.Length} 个相邻地块";
+            if(report.Sighting is {} seen)
+                hint+=$"\n航报 {Format(seen.Day)}    铁路 {seen.Rail}    要塞 {seen.Fort}";
+            bool over=HitArea(Rect(750,y,518,52),p.Name,()=>Visit(id),hint);
             Bevel(750,y,518,52,over?Steel:Ink,id==place.Id?Gold:Line);
             Flag(r.Control,762,y+12,44,28);
             LabelAt(818,y+12,p.Name,17,Paper,166,_bold);
             LabelAt(990,y+13,p.Terrain,16,Muted,62);
-            LabelAt(1054,y+14,$"铁路 {r.Rail}   要塞 {r.Fort}",15,Brass,138);
+            LabelAt(1054,y+14,info,15,report.Sighting!=null?Gold:Brass,138);
             Right(1255,y+12,$"◆ {p.Value}",17,p.Value>0?Gold:Dim,_bold,70);
         }
         Pager(750,712,518,_modalPage,items.Length,per,v=>_modalPage=v);

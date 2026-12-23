@@ -404,13 +404,14 @@ public partial class IronFront
         var battles=mark.Events;
         bool ours=Player!=null && LocalReport(mark.Battle);
         double Balance(Engagement b)=>TakingOffense(b,S.Player)?b.Forecast:1-b.Forecast;
-        int pressed=battles.Count(b=>Balance(b)<.42);
+        int pressed=ours?battles.Count(b=>Balance(b)<.42):0;
         var shade=!ours?new Color("554736"):pressed>0?new Color("80362c"):new Color("3a5843");
         Box(x+2,y+3,w,h,Op(Black,.71f));
         Bevel(x,y,w,h,shade,Black);Frame(x+1,y+1,w-2,h-2,ours?Gold:Brass);
         Icon("army",x+14,y+h*.5f,18,Paper);
         CenterText(x+21,y+(h-22)*.5f,w-23,battles.Length.ToString(),16,White,_mono,1);
-        string text=string.Join("\n",battles.Take(5).Select(e=>$"{AtName(e.To)}   {e.Attacker} → {e.Defender}   {e.Progress:P0}"));
+        string text=string.Join("\n",battles.Take(5).Select(e=>$"{AtName(e.To)}   {e.Attacker} → {e.Defender}   "+
+            (Game.GroundBattleShared(e)?e.Progress.ToString("P0"):"目视")));
         if(battles.Length>5)text+=$"\n另有 {battles.Length-5} 处交战";
         string note=ours && pressed>0?$"   本方火力吃紧 {pressed} 处":"";
         void Zoom()=>ExpandSector(battles.Select(e=>e.To));
@@ -422,6 +423,13 @@ public partial class IronFront
         var b=mark.Battle;
         var rc=mark.Box;var center=rc.GetCenter();
         float x=center.X,y=center.Y,r=rc.Size.X/2-1;
+        if(!Game.GroundBattleShared(b))
+        {
+            Dot(x,y,r+1,Black);Dot(x,y,r-1,Steel);Ring(x,y,r,Brass,1.5f);
+            Icon("army",x,y,r*1.25f,Paper);
+            HitArea(rc,"目视交战",()=>{if(_order!="")Select(b.To);else BattleView(b.Id);},ContactHint(b),()=>Alternate(b.To),b.To,null,b.Id);
+            return;
+        }
         bool attacking=TakingOffense(b,S.Player);
         double fraction=attacking?b.Forecast:1-b.Forecast;
         var tone=fraction>=.58?new Color("426447"):fraction<.42?new Color("903b30"):new Color("886433");

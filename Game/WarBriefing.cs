@@ -269,7 +269,7 @@ public partial class IronFront
         var actor=Game.C(_warDeskTag);
         string next=war.Other(_warDeskTag);
         var op=war.For(_warDeskTag);
-        bool known=Player==null || !S.Fog || Game.Allies(Side,Game.C(next));
+        bool known=Game.SharesGround(Game.C(next));
         Button(832,519,242,36,actor.Name+"  ·  切换视角",known?()=>StaffView(war,next,true):null,
             known?"从对方参谋部查看候选方向":"战争迷雾下无法查看对方作战计划",glyph:"flag",size:15);
         Bevel(527,563,546,54,Inset,Line);
@@ -320,7 +320,7 @@ public partial class IronFront
         var ink=left?WestInk:EastInk;
         var enemy=war.Other(c.Tag);
         bool own=Player==c;
-        bool known=!S.Fog || Player==null || Game.Allies(Side,c);
+        bool known=Game.SharesGround(c);
         var formations=c.Armies.Where(u=>u.Theatre==enemy).ToArray();
         var losses=left?war.LossA:war.LossB;
         int assigned=formations.Sum(u=>u.Divisions);
@@ -356,7 +356,8 @@ public partial class IronFront
         Readout(436,"组织度",org,Green);Readout(464,"补给",supply,Blue);
         Section(x+15,506,w-30,"国家动员",c.Name);
         Info(544,"现役 / 后备",known?K(c.Fielded)+" / "+K(c.Reserves):"—");
-        Info(578,"军工 / 船坞",$"{c.Mills} / {c.Yards:0}");
+        if(known)Info(578,"军工 / 船坞",$"{c.Mills} / {c.Yards:0}");
+        else Info(578,"军工估计",Game.Intelligence(Side,c).Mills.Display);
         Info(612,"丧失胜利点",c.VictoryLoss.ToString("P0"),c.VictoryLoss>.32?Red:White);
         Meter(x+15,643,w-30,9,c.VictoryLoss/Game.BreakingPoint(c),ink);
         Small(x+15,659,$"预计崩溃线 {Game.BreakingPoint(c):P0}    战争支持 {c.Support:0}%",Muted,w-30);
@@ -386,8 +387,8 @@ public partial class IronFront
         int n=Array.FindIndex(wars,w=>w.Id==_warNumber);
         if(n<0){WorldView();return;}
         var war=wars[n];var a=Game.C(war.A);var b=Game.C(war.B);
-        var active=S.Battles.Where(e=>e.War==war.Id).OrderByDescending(e=>Map[e.To].Value).ThenBy(e=>e.Id).ToArray();
-        var recent=S.BattleReports.Where(e=>e.War==war.Id).Reverse().ToArray();
+        var active=S.Battles.Where(e=>e.War==war.Id && CanSee(e)).OrderByDescending(e=>Map[e.To].Value).ThenBy(e=>e.Id).ToArray();
+        var recent=S.BattleReports.Where(e=>e.War==war.Id && CanSee(e)).Reverse().ToArray();
         UpdateWarChart(war,a,b,active);
         Window(142,48,1316,800,"战区态势",$"{n+1} / {wars.Length}     THEATRE");
         CenterText(490,67,620,a.Name+"   —   "+b.Name,22,White,_bold);
@@ -398,11 +399,12 @@ public partial class IronFront
         CenterText(537,173,526,$"{Format(war.Start)}  开战     第 {S.Day-war.Start+1:N0} 天     接触地块 {_contactAreas.Length}",15,Muted);
         DrawWarMap(war,active);
         var lines=active.Concat(recent).ToArray();
-        bool known=!S.Fog || Player==null || Game.Allies(Side,Game.C(_warDeskTag));
+        bool known=Game.SharesGround(Game.C(_warDeskTag));
+        bool shared=Game.SharesGround(a) || Game.SharesGround(b);
         Button(527,519,118,36,"近期战况",()=>StaffView(war,_warDeskTag,false),active:!_warObjectives,size:15);
         Button(653,519,118,36,"主攻方向",known?()=>StaffView(war,_warDeskTag,true):null,
             known?"查看战役目标、准备度和集结地":"需要己方或盟军情报",active:_warObjectives,size:15);
-        if(!_warObjectives)Right(1071,527,active.Length+" 处正在交战",15,Muted);
+        if(!_warObjectives)Right(1071,527,(shared?"":"目视 ")+active.Length+" 处正在交战",15,Muted);
         if(_warObjectives)ObjectiveDesk(war);
         else if(lines.Length==0)
         {
@@ -411,7 +413,7 @@ public partial class IronFront
             var crossing=war.Crossing(side.Tag);
             string state=op.Active && (!S.Fog || Player==null || side==Player)?
                 $"{op.Stage}    {AtName(op.Staging)} → {AtName(op.Goal)}":
-                _contactAreas.Length==0?"双方没有接壤地块":"前沿暂未交火";
+                !shared?"暂无可核实的战报":_contactAreas.Length==0?"双方没有接壤地块":"前沿暂未交火";
             CenterText(539,598,522,state,19,Paper,_bold);
             if(crossing.Status!="" && (!S.Fog || Player==null || side==Player))
                 CenterText(539,640,522,crossing.Status,16,Muted);
@@ -426,9 +428,17 @@ public partial class IronFront
             Bevel(527,y,546,56,over?Steel:Gun,over?Brass:Line);
             Flag(item.Attacker,540,y+15,39,25);
             LabelAt(590,y+3,AtName(item.To)+"  ·  "+ContactResult(item),16,White,279,_bold);
-            Small(590,y+29,Format(item.Active?item.Begin:item.Finish)+"   双方损失 "+K(item.LossA+item.LossB),Muted,271);
-            Right(1056,y+6,$"推进 {item.Progress:P0}",15,Gold,_bold,151);
-            Meter(883,y+34,173,8,item.Progress,item.Attacker==war.A?WestInk:EastInk);
+            if(Game.GroundBattleShared(item))
+            {
+                Small(590,y+29,Format(item.Active?item.Begin:item.Finish)+"   双方损失 "+K(item.LossA+item.LossB),Muted,271);
+                Right(1056,y+6,$"推进 {item.Progress:P0}",15,Gold,_bold,151);
+                Meter(883,y+34,173,8,item.Progress,item.Attacker==war.A?WestInk:EastInk);
+            }
+            else
+            {
+                Small(590,y+29,"双方尚未共享战报",Muted,271);
+                Right(1056,y+18,"目视接触",15,Gold,_bold,151);
+            }
         }
         Button(174,774,158,44,"上一战区",n>0?()=>ChangeTheatre(-1):null,"←",glyph:"prev",size:16);
         Button(340,774,161,44,"下一战区",n+1<wars.Length?()=>ChangeTheatre(1):null,"→",glyph:"next",size:16);

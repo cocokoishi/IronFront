@@ -35,14 +35,16 @@ public partial class IronFront
     private int _engagement;
     private bool _allContacts;
     private static readonly Color AttackInk=new("ce7151"),DefenseInk=new("65a9b6");
-    private Engagement? CurrentContact => S.Battles.Find(b=>b.Id==_engagement) ??
-        S.BattleReports.FindLast(b=>b.Id==_engagement);
-
+    private Engagement? KnownContact(int id)
+    {
+        var battle=S.Battles.Find(b=>b.Id==id)??S.BattleReports.FindLast(b=>b.Id==id);
+        return battle!=null && CanSee(battle)?battle:null;
+    }
+    private Engagement? CurrentContact=>KnownContact(_engagement);
     private bool LocalReport(Engagement e)=>Player==null || e.Involves(S.Player);
     private void BattleView(int id=0,bool center=true)
     {
-        var item=id>0?S.Battles.Find(b=>b.Id==id)??S.BattleReports.FindLast(b=>b.Id==id):
-            S.Battles.FirstOrDefault(LocalReport)??S.BattleReports.LastOrDefault(LocalReport);
+        var item=id>0?KnownContact(id):S.Battles.FirstOrDefault(LocalReport)??S.BattleReports.LastOrDefault(LocalReport);
         _engagement=item?.Id??0;
         _allContacts=Player==null || item!=null && !LocalReport(item);
         Panel("battle");
@@ -64,7 +66,7 @@ public partial class IronFront
         BattleView(available[(Math.Max(index,0)+step+available.Length)%available.Length].Id);
     }
     private Engagement[] Contacts()=>S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
-        .Where(t=>_allContacts || LocalReport(t)).ToArray();
+        .Where(t=>_allContacts?CanSee(t):LocalReport(t)).ToArray();
     private static string ContactResult(Engagement e)=>e.Active?e.Landing?"抢滩中":"交战中":e.Outcome switch
         {"taken"=>"攻方占领","repelled"=>"守军击退",_=>"接触中断"};
     private static bool TakingOffense(Engagement e,string player)=>player=="" || e.Attacker==player ||
@@ -91,9 +93,31 @@ public partial class IronFront
         if(b.Forecast<.42)return "守军火力占优";
         return "双方仍在争夺阵地";
     }
-    private static string ContactHint(Engagement b)=>$"{Map[b.To].Name}  ·  {Name(b.Attacker)} → {Name(b.Defender)}\n"+
-        $"{ContactResult(b)}   推进 {b.Progress:P0}   双方投入 {b.Assault.Divisions} / {b.Garrison.Divisions} 师\n"+
-        $"{PressureTip(b)}   ·   点击查看战斗";
+    private string ContactHint(Engagement b)
+    {
+        string heading=$"{Map[b.To].Name}  ·  {Name(b.Attacker)} → {Name(b.Defender)}\n";
+        if(!Game.GroundBattleShared(b))return heading+"目视接触   点击查看战场位置";
+        return heading+$"{ContactResult(b)}   推进 {b.Progress:P0}   双方投入 {b.Assault.Divisions} / {b.Garrison.Divisions} 师\n"+
+            PressureTip(b)+"   ·   点击查看战斗";
+    }
+
+    // A nearby observer may see the engagement without knowing either
+    // army's reserves, tactical orders, losses or readiness. Reuse the
+    // contact list so cycling never bypasses the same visibility rule.
+    private void SightedBattle(Engagement battle)
+    {
+        Bevel(31,176,503,91,Inset,Black);
+        Flag(battle.Attacker,46,193,73,44);
+        Flag(battle.Defender,446,193,73,44);
+        CenterText(126,189,313,Name(battle.Attacker)+"  →  "+Name(battle.Defender),18,White,_bold);
+        CenterText(126,222,313,"目视接触   "+Format(S.Day),15,Gold);
+        var p=Map[battle.To];
+        Section(31,285,503,"战地观察",p.Terrain+" · "+Game.Weather(p.Id));
+        Para(35,326,495,"附近部队报告这里正在交战。双方均未共享战报，无法核实兵力、战术和补给情况。",16,Paper,3,4);
+        Button(31,397,246,43,"查看地块",()=>{LeaveContact();_area=p.Id;Panel("area");},glyph:"target",size:16);
+        Button(286,397,248,43,"返回地图",LeaveContact,glyph:"prev",size:16);
+        ContactHistory(467,6);
+    }
 
     private void BattlePanel()
     {
@@ -111,6 +135,7 @@ public partial class IronFront
         Button(440,119,35,32,"",b!=null?()=>CycleContact(1):null,"下一场战斗",glyph:"next");
         Button(493,118,39,34,"",()=>{if(preview)Panel("army");else LeaveContact();},"关闭战斗窗口   Esc",glyph:"close");
         if(b==null){ContactHistory(175,12);return;}
+        if(!preview && !Game.GroundBattleShared(b)){SightedBattle(b);return;}
         string place=b.Ground==""?Map[b.To].Terrain:b.Ground;
         if(b.Urban)place+=" · 城区";
         if(b.River)place+=" · 渡河";
@@ -340,7 +365,7 @@ public partial class IronFront
     {
         var contacts=Contacts();
         Button(31,y,174,34,"本国战斗",Player!=null?()=>{_allContacts=false;_page=0;}:null,active:!_allContacts,size:15);
-        Button(211,y,174,34,"全部战斗",()=>{_allContacts=true;_page=0;},active:_allContacts,size:15);
+        Button(211,y,174,34,S.Fog && Player!=null?"已知战斗":"全部战斗",()=>{_allContacts=true;_page=0;},active:_allContacts,size:15);
         Right(532,y+6,contacts.Length+" 场",15,Muted);
         int start=LimitPage(contacts.Length,per);
         if(contacts.Length==0)Small(39,y+68,"暂无战斗。进行中的交战和最近战报会显示在这里。",Muted,489);
@@ -353,7 +378,7 @@ public partial class IronFront
             LabelAt(78,top+1,AtName(a.To)+" · "+ContactResult(a),16,hot?Gold:White,280,_bold);
             LabelAt(78,top+23,Name(a.Attacker)+" → "+Name(a.Defender),14,Muted,270);
             Right(524,top+3,a.Active?"正在交战":Format(a.Finish),14,a.Active?Gold:Muted);
-            Right(524,top+23,"损失 "+K(a.LossA+a.LossB),14,Paper);
+            Right(524,top+23,Game.GroundBattleShared(a)?"损失 "+K(a.LossA+a.LossB):"目视接触",14,Paper);
         }
         Pager(31,827,503,_page,contacts.Length,per,v=>_page=v);
     }

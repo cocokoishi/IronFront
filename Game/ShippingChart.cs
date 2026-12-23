@@ -71,7 +71,8 @@ public partial class IronFront
             Bevel(x,y,172,54,hot?Worn:Op(Ink,.95f),hue);
             Flag(Game.Controller(id).Tag,x+9,y+9,38,23);
             LabelAt(x+55,y+4,AtName(id),16,Paper,111,_bold);
-            LabelAt(x+55,y+28,(end?"到达港":"出发港")+"   "+Game.R(id).Port+" 级",14,hue,111);
+            string level=Game.SharesGround(Game.Controller(id))?$"   {Game.R(id).Port} 级":"";
+            LabelAt(x+55,y+28,(end?"到达港":"出发港")+level,14,hue,111);
         }
         foreach(var id in trip.Route)
         {
