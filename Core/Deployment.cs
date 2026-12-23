@@ -98,6 +98,8 @@ public sealed partial class Simulation
             }
             waiting.Add(u);
         }
+        if(waiting.Count==0)return;
+        var estimate=new TrafficEstimate(this,side,waiting);
         int goal=side.Priority>0 && R(side.Priority).Control==foe.Tag?side.Priority:foe.Capital;
         if(Conflict(side.Tag,foe.Tag)?.For(side.Tag) is {Advancing:true} op)goal=op.Goal;
         var charges=new double[cells.Length];
@@ -111,21 +113,48 @@ public sealed partial class Simulation
         foreach(var army in waiting)
         {
             int pick=0;
+            double load=army.Demand*army.Divisions;
             double least=double.PositiveInfinity;
             for(int k=0;k<cells.Length;k++)
             {
                 int id=cells[k];
                 double price=Distance(army.At,id)+charges[k]+used.GetValueOrDefault(id)*(assembling?45:66);
                 if(price>=least)continue;
+                // Preserve a screen on an empty field, but penalize routing
+                // an entire army through one depot behind the front.
+                price+=(1-estimate.Share(id,load))*(used.ContainsKey(id)?435:176);
+                if(price>=least)continue;
                 least=price;pick=id;
             }
-            if(pick==0)continue;
+            if(pick==0){estimate.Add(army.At,army);continue;}
+            if(!assembling && used.GetValueOrDefault(pick)>=4 && estimate.Share(pick,load)<.74)
+            {
+                // Keep follow-on formations in an adjacent second line
+                // while the assault echelon consumes the available lift.
+                int rear=0;
+                double score=0;
+                foreach(int id in Map[pick].Adjacent)
+                {
+                    if(Controller(id)!=side || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))continue;
+                    double spare=estimate.Share(id,load)-estimate.Share(pick,load);
+                    double value=spare*395-Distance(pick,id)-used.GetValueOrDefault(id)*12;
+                    if(value<=score)continue;
+                    rear=id;score=value;
+                }
+                if(rear>0 && PostUnit(side,army,foe.Tag,rear,"reserve",21))
+                {
+                    used[rear]=used.GetValueOrDefault(rear)+army.Divisions;
+                    estimate.Add(rear,army);
+                    continue;
+                }
+            }
             if(pick!=army.At)
             {
                 var path=Route(side,army.At,pick);
-                if(path.Count==0)continue;
+                if(path.Count==0){estimate.Add(army.At,army);continue;}
                 army.Route=path;
             }
+            estimate.Add(pick,army);
             army.Front=pick;
             used[pick]=used.GetValueOrDefault(pick)+army.Divisions;
         }

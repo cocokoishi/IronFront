@@ -145,11 +145,11 @@ public sealed partial class Simulation
         {
             if(u.At==tile || u.To!=0 || u.RestUntil>D || u.Order!="auto" || u.Org<.32 ||
                 u.Strength<.2 || InAction(u.Id) || Pinned(u.At) || !Map[u.At].Adjacent.Contains(tile))continue;
-            if(Posted(u,D) || u.At==c.Capital || Map[u.At].Value>=Math.Max(6,place.Value))continue;
+            if(Posted(u,D) && u.Duty!="reserve" || u.At==c.Capital || Map[u.At].Value>=Math.Max(6,place.Value))continue;
             int days=LegDays(c,u,u.At,tile);
             if(days>5 && place.Value<5)continue;
             double score=UnitWeight(u)+u.Org*2-days*1.6-Map[u.At].Value*.54+
-                (u.Theatre==battle.Attacker?1:0)-Map[u.At].Adjacent.Count(i=>c.Hostile(R(i).Control))*.75;
+                (u.Duty=="reserve"?3:0)+(u.Theatre==battle.Attacker?1:0)-Map[u.At].Adjacent.Count(i=>c.Hostile(R(i).Control))*.75;
             if(score<=value)continue;
             value=score;reserve=u;
         }

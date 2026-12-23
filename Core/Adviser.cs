@@ -146,6 +146,8 @@ public sealed partial class Desk
         return title+"\n"+line+"\n"+string.Join("\n",units);
     }
 
+    private static string StationText(Simulation.SupplyStop stop)=>
+        (stop.At==0?"":$"#{stop.At} ")+$"{stop.Name} · {stop.Role}  需求 {stop.Demand:0.0} / 运力 {stop.Capacity:0.0}  通过 {stop.Share:P0}";
     private Reply AnalysisDesk(string verb)
     {
         switch(verb)
@@ -185,15 +187,28 @@ public sealed partial class Desk
                     .OfType<Simulation.Railhead>().OrderBy(s=>s.Cost.HasValue).ThenBy(s=>s.Wait).ThenBy(s=>s.At).ToArray();
                 return Reply.Yes(stops.Length==0?"尚无占领区铁路枢纽":string.Join("\n",stops.Take(36).Select(s=>
                     $"#{s.At} {s.Location} · 铁路 {s.Rail} · {s.Status}")),stops);
+            case "bottlenecks":
+                var carrier=Arg(1)==""?Me:NationAt(1);
+                var nodes=Game.BusyStations(carrier);
+                return Reply.Yes(nodes.Length==0?"没有使用中的补给线":$"{carrier.Name} · {nodes.Count(n=>n.Share<1)} 处超载 · 运量折合步兵师/日\n"+
+                    string.Join("\n",nodes.Take(36).Select(StationText)),nodes);
+            case "supplyline":
+                int site=Loc(1);var serving=NationAt(2,Game.Controller(site));
+                var flow=Game.TraceSupply(serving,site);
+                string heading=$"{serving.Name} → {Map[site].Name} · 补给 {flow.Delivery:P0}";
+                return Reply.Yes(!flow.Linked?heading+" · 补给网不通":
+                    heading+$" · 线路通过率 {flow.Share:P0} · 运量折合步兵师/日\n"+
+                    string.Join("\n",flow.Stations.Select(StationText)),flow);
             case "supply" or "weather":
                 int place=Loc(1);var owner=NationAt(2,Game.Controller(place));
                 double km=Game.TransitKm(owner,place),ratio=Game.SupplyAt(owner,place);
                 var sky=Game.Weather(place);double factor=Game.WeatherFactor(owner,place);
                 var depot=Game.Junction(owner,place);
+                var limited=Game.TraceSupply(owner,place).Bottleneck;
                 return Reply.Yes($"{Map[place].Name} · {Map[place].Terrain} · {sky} · 行动 {factor:P0}\n"+
                     $"{owner.Name} 补给 {ratio:P0} · "+(double.IsFinite(km)?$"折算距离 {km:0} 公里":"补给网不通")+
-                    (depot==null?"":" · "+depot.Status),
-                    new{place,Map[place].Terrain,weather=sky,factor,owner.Tag,depot,connected=double.IsFinite(km),
+                    (depot==null?"":" · "+depot.Status)+(limited==null?"":$" · {limited.Name}超载，通过率 {limited.Share:P0}"),
+                    new{place,Map[place].Terrain,weather=sky,factor,owner.Tag,depot,bottleneck=limited,connected=double.IsFinite(km),
                         distance=double.IsFinite(km)?(double?)km:null,supply=ratio,reach=Game.SupplyReach(owner)});
             case "rank":
                 string metric=Arg(1)==""?"divisions":One(1,"divisions","industry","fuel","ships","aircraft","losses");

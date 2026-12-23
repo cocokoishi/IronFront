@@ -104,6 +104,7 @@ public sealed partial class Simulation
             unit.Prepared=unit.Dig=0;unit.Org=Math.Min(.3,unit.Org);
             unit.Experience*=.84;unit.RestUntil=D+Math.Max(12,model.Days/5);
         }
+        CargoChanged(c);
         return Result.Yes($"改编 {count} 个师，整训至 {Format(group[0].RestUntil)}");
     }
 }

@@ -205,6 +205,7 @@ public sealed partial class Simulation
             Org=.55,Strength=1,Experience=c.Training*.28 };
         PlaceUnderCommand(c,army);
         c.Armies.Add(army);
+        CargoChanged(c);
         return army;
     }
 

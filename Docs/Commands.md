@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 241 条共享命令和 162 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 243 条共享命令和 164 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -260,6 +260,8 @@
 | `battle 地块` | 查询一场地面战斗的交战双方、进度、天气和伤亡 | `battle 华沙` |  |
 | `losses [TAG]` | 按战区统计陆海空消耗 | `losses ITA` | `casualties` |
 | `depots [TAG]` | 查找占领区铁路转运站和改轨工期 | `depots GER` | `railheads` |
+| `supplyline 地块 [TAG]` | 沿实际补给路径查询各站运量、额定运力与短缺 | `supplyline 卢沟桥 CHI` | `railroute` |
+| `bottlenecks [TAG]` | 按超载程度和运力占用率列出有部队使用的车站和港口 | `bottlenecks GER` | `traffic` |
 | `supply 地块 [TAG]` | 估算从该国补给网到达目标的能力 | `supply 上海 CHI` | `logistics` |
 | `weather 地块` | 读取地形、天气和行动系数 | `weather 列宁格勒` | `climate` |
 | `stockpile [TAG]` | 查询各类物资与储备 | `stockpile CHI` | `stocks` |

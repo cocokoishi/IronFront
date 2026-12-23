@@ -179,6 +179,7 @@ public sealed partial class Simulation
     {
         int from=army.At;
         if(from==dest || dest<=0)return;
+        CargoChanged(c);
         army.At=dest;army.LastMoved=D;army.Dig=0;
         army.Org=Limit(army.Org-(kind is "return" or "retreat"?.21:.043),.06,1);
         if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);

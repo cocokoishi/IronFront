@@ -130,15 +130,17 @@ public sealed partial class Simulation
         if(_networks.TryGetValue(c.Tag,out var known))return known;
         var km=_distanceTables[c.Index]??=new double[Map.Length];
         Array.Fill(km,double.PositiveInfinity);
+        var routes=_routesByNation[c.Index]??=new SupplyTree();
+        routes.Dirty=true;
         var q=_railQueue;q.Clear();
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
         bool repairsKnown=c.Has("repair");
         foreach(var ally in S.Countries.Values)_access[ally.Index]=Allies(c,ally);
-        void Consider(int id,double score)
+        void Consider(int id,double score,ushort origin=0)
         {
             if(score>=km[id])return;
-            km[id]=score;
+            km[id]=score;routes.Parent[id]=origin;
             q.Enqueue(id,score);
         }
         foreach(int id in _areas[c.Tag])
@@ -161,7 +163,7 @@ public sealed partial class Simulation
                     unloading+=Math.Max(0,340-(D-r.LastChange)*3.5);
                     if(c.Doctrine!="制海")unloading+=crossing*.4;
                 }
-                Consider(id,unloading);
+                Consider(id,unloading,BySea);
             }
         }
         while(q.TryDequeue(km,out int id,out double price))
@@ -196,7 +198,7 @@ public sealed partial class Simulation
                 }
                 double total=price+link.Base*f.Damage*f.Track*f.River*f.Transition*f.Occupation;
                 if(total>=km[j])continue;
-                km[j]=total;q.Enqueue(j,total);
+                km[j]=total;routes.Parent[j]=(ushort)id;q.Enqueue(j,total);
             }
         }
         _networks[c.Tag]=km;
@@ -266,14 +268,16 @@ public sealed partial class Simulation
     public double SupplyAt(Country c,int i)
     {
         if(!Friendly(c,i))return 0;
-        double km=Network(c)[i];
+        var network=Network(c);
+        double km=network[i];
         if(!double.IsFinite(km))return .12;
         var r=R(i);
         double local=.8+r.Rail*.036-r.Damage*.28-r.Resistance*.001;
         double route=1/(1+Math.Pow(km/SupplyReach(c),2.08)*.77);
         double stock=c.Guns<Math.Max(40,c.Divisions*18)?.83:1;
         double fuel=FuelReadiness(c,12);
-        return Limit(LocalStores(c,i)*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
+        double share=AvailableFraction(c,i,network);
+        return Limit(LocalStores(c,i)*share*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
     public double UnitSupply(Country c,Army unit)
     {

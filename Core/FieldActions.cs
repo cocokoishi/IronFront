@@ -147,6 +147,7 @@ public sealed partial class Simulation
             e.Prisoners+=(int)Math.Round(lost);
             if(Conflict(side.Tag,enemy.Tag) is {} war)BookLoss(war,side,lost);
             side.Armies.Remove(unit);
+            CargoChanged(side);
             return;
         }
         ResetOrder(unit);

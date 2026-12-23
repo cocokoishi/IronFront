@@ -1,0 +1,206 @@
+using static IronFront.Core.Catalog;
+namespace IronFront.Core;
+
+// Quantities are the daily cargo of a full infantry division. The rail
+// graph is a shortest-path forest. A shipment consumes unloading capacity
+// at the root and handling capacity once at each field on its last leg.
+public sealed partial class Simulation
+{
+    private const ushort BySea=ushort.MaxValue;
+    private sealed class SupplyTree
+    {
+        // Only read parents with a finite distance in the current network.
+        // Zero terminates a land source. BySea terminates a maritime source.
+        public readonly ushort[] Parent=new ushort[Map.Length];
+        public readonly Dictionary<int,double> Loads=[];
+        public double Shipped;
+        public bool Dirty=true;
+    }
+    private readonly SupplyTree?[] _routesByNation=new SupplyTree?[Nations.Count];
+
+    private void CargoChanged(Country c)
+    {
+        if(_routesByNation[c.Index] is {} trunk)trunk.Dirty=true;
+    }
+    private SupplyTree LoadLines(Country c,double[] network)
+    {
+        var tree=_routesByNation[c.Index]!;
+        if(!tree.Dirty)return tree;
+        tree.Loads.Clear();tree.Shipped=0;
+        foreach(var unit in c.Armies)
+        {
+            if(!double.IsFinite(network[unit.At]))continue;
+            double load=unit.Demand*unit.Divisions;
+            int id=unit.At;
+            while(id is >0 and <BySea)
+            {
+                tree.Loads[id]=tree.Loads.GetValueOrDefault(id)+load;
+                id=tree.Parent[id];
+            }
+            if(id==BySea)tree.Shipped+=load;
+        }
+        tree.Dirty=false;
+        return tree;
+    }
+
+    private double ConvoyCapacity(Country c)=>Math.Max(0,c.Convoys*.83*c.SeaAccess)*(c.Has("landing")?1.21:1);
+    private double Handling(Country c,int id,int parent)
+    {
+        var r=R(id);
+        double recovery=Limit((D-r.LastChange+14)/110.0);
+        double throughput;
+        if(parent==BySea)
+        {
+            throughput=r.Port*(1.6+4.35*recovery)*(.51+.49*c.SeaAccess)*(c.Has("landing")?1.16:1);
+        }
+        else
+        {
+            double branch=9+3.85*r.Rail;
+            if(parent==0)
+            {
+                // A repaired railhead or national depot can sort freight for
+                // multiple outgoing branches. Only one offload at this hub.
+                double yard=3+Map[id].Value*1.15+2*r.Rail;
+                branch+=yard*(Map[id].Tag==c.Tag?1:.66);
+                if(id==c.Capital)branch+=12;
+            }
+            else
+            {
+                branch/=Math.Sqrt(Math.Max(1,Map[id].Difficulty));
+                if(Map[id].River && r.Rail<4)branch*=.85;
+            }
+            throughput=branch*(r.Owner==c.Tag?1:.70+.25*recovery)*(c.Has("rails")?1.12:1);
+        }
+        return Math.Max(.01,throughput*(1-.73*r.Damage)*(1-.004*r.Resistance)*(c.Has("logistics")?1.10:1));
+    }
+
+    // The current battlefield and the staff's deployment estimate share
+    // the same rail tree. Never let a planned move reserve real freight.
+    private sealed class TrafficEstimate
+    {
+        private readonly Simulation _world;
+        private readonly Country _country;
+        private readonly SupplyTree _tree;
+        private readonly double[] _km;
+        private readonly Dictionary<int,double> _load;
+        private readonly Dictionary<int,double> _limits=[];
+        public TrafficEstimate(Simulation world,Country c,List<Army> waiting)
+        {
+            _world=world;_country=c;
+            _km=world.Network(c);_tree=world.LoadLines(c,_km);
+            _load=new(_tree.Loads);
+            _load[BySea]=_tree.Shipped;
+            foreach(var u in c.Armies)
+            {
+                if(u.Route.Count==0)continue;
+                Add(u.At,u,-1);Add(u.Route[^1],u);
+            }
+            foreach(var u in waiting)Add(u.At,u,-1);
+        }
+        public void Add(int place,Army unit,int direction=1)
+        {
+            if(!double.IsFinite(_km[place]))return;
+            double weight=unit.Demand*unit.Divisions*direction;
+            for(int i=place;i>0;i=_tree.Parent[i])
+            {
+                _load[i]=_load.GetValueOrDefault(i)+weight;
+                if(i==BySea)break;
+            }
+        }
+        public double Share(int place,double weight)
+        {
+            if(!double.IsFinite(_km[place]))return 0;
+            double ratio=1;
+            for(int i=place;i>0;i=_tree.Parent[i])
+            {
+                if(!_limits.TryGetValue(i,out var space))
+                    _limits[i]=space=i==BySea?_world.ConvoyCapacity(_country):_world.Handling(_country,i,_tree.Parent[i]);
+                double total=_load.GetValueOrDefault(i)+weight;
+                if(total>space)ratio=Math.Min(ratio,space/total);
+                if(i==BySea)break;
+            }
+            return ratio;
+        }
+    }
+    private void ClearBottlenecks(Country c,int slots)
+    {
+        // Spend part of the building budget on keeping field routes open.
+        // Work on damaged infrastructure before adding track at that site.
+        int assigned=c.Building.Count(b=>b.Kind is "port" or "repair" or "rail");
+        int budget=Math.Max(1,(slots+1)/3);
+        if(assigned>=budget || c.Building.Count>=slots || !c.AtWar)return;
+        foreach(var stop in BusyStations(c))
+        {
+            if(stop.Share>.9)break;
+            int at=stop.At;
+            if(at==0 || Controller(at)!=c || c.Building.Any(b=>b.At==at))continue;
+            string kind=stop.Damage>=.13?"repair":_routesByNation[c.Index]!.Parent[at]==BySea?"port":"rail";
+            if(!Construct(c,kind,at).Ok)continue;
+            if(++assigned>=budget || c.Building.Count==slots)break;
+        }
+    }
+
+    // Return the tightest share along the route. Multiplying shares at
+    // successive stations would ration the same shipment more than once.
+    private double AvailableFraction(Country c,int at,double[] network)
+    {
+        var tree=LoadLines(c,network);
+        double share=1;
+        for(int id=at;id>0;id=tree.Parent[id])
+        {
+            if(id==BySea)
+            {
+                if(tree.Shipped>0)share=Math.Min(share,ConvoyCapacity(c)/tree.Shipped);
+                break;
+            }
+            if(tree.Loads.TryGetValue(id,out double load))
+                share=Math.Min(share,Handling(c,id,tree.Parent[id])/load);
+        }
+        return share;
+    }
+
+    public sealed record SupplyStop(int At,string Name,string Role,int Rail,int Port,double Damage,double Demand,double Capacity)
+    {
+        public double Share=>Demand<=0?1:Math.Min(1,Capacity/Demand);
+        public double Shortage=>Math.Max(0,Demand-Capacity);
+    }
+    public sealed record SupplyLine(int Destination,string Country,double Delivery,double? Distance,SupplyStop[] Stations)
+    {
+        public bool Linked=>Distance.HasValue;
+        public int Source=>Linked?Stations.First(s=>s.At>0).At:0;
+        public SupplyStop? Bottleneck=>Stations.Where(s=>s.Shortage>0).MinBy(s=>s.Share);
+        public double Share=>!Linked?0:Bottleneck?.Share??1;
+    }
+    private SupplyStop Station(Country c,SupplyTree tree,int id)
+    {
+        var r=R(id);
+        int next=tree.Parent[id];
+        string name=next==BySea?"海运接卸":next>0?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
+        return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next));
+    }
+    public SupplyLine TraceSupply(Country c,int at)
+    {
+        double distance=TransitKm(c,at);
+        if(!double.IsFinite(distance))return new(at,c.Tag,SupplyAt(c,at),null,[]);
+        var tree=LoadLines(c,Network(c));
+        var list=new List<SupplyStop>();
+        int id=at;
+        while(id is >0 and <BySea)
+        {
+            list.Add(Station(c,tree,id));
+            id=tree.Parent[id];
+        }
+        list.Reverse();
+        if(id==BySea)list.Insert(0,ShippingPool(c,tree));
+        return new(at,c.Tag,SupplyAt(c,at),distance,list.ToArray());
+    }
+    private SupplyStop ShippingPool(Country c,SupplyTree tree)=>
+        new(0,"全国海运","海运船团",0,0,0,tree.Shipped,ConvoyCapacity(c));
+    public SupplyStop[] BusyStations(Country c)
+    {
+        var tree=LoadLines(c,Network(c));
+        var stops=tree.Loads.Keys.Select(i=>Station(c,tree,i)).ToList();
+        if(tree.Shipped>0)stops.Add(ShippingPool(c,tree));
+        return stops.OrderBy(s=>s.Share).ThenByDescending(s=>s.Demand/s.Capacity).ThenBy(s=>s.At).ToArray();
+    }
+}

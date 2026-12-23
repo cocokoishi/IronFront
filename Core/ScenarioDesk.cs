@@ -97,7 +97,7 @@ public sealed partial class Simulation
         S.Battles.RemoveAll(e=>e.Lead==a.Id);
         S.Movements.RemoveAll(m=>m.Id==a.Id);
         ResetOrder(a);a.Order="hold";a.At=target;a.Dig=0;a.RestUntil=D;a.LastMoved=D;
-        a.Supply=SupplyAt(c,target);
+        CargoChanged(c);a.Supply=UnitSupply(c,a);
         return Result.Yes(a.Name+" → "+At(target));
     }
     public Result RemoveUnits(Country c,int id,bool recover)
@@ -118,6 +118,7 @@ public sealed partial class Simulation
         }
         var removed=units.Select(a=>a.Id).ToHashSet();
         c.Armies.RemoveAll(a=>removed.Contains(a.Id));
+        CargoChanged(c);
         S.Battles.RemoveAll(b=>removed.Contains(b.Lead));S.Movements.RemoveAll(m=>removed.Contains(m.Id));
         return Result.Yes($"已移除 {units.Length} 支部队"+(recover?"，人员退役并回收可用装备":""));
     }
