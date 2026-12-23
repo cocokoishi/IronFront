@@ -383,7 +383,7 @@ public sealed partial class Simulation
     {
         foreach(var a in c.Armies)
         {
-            if(!c.AtWar || a.Supply>.5)continue;
+            if(a.Afloat || !c.AtWar || a.Supply>.5)continue;
             double lack=.5-a.Supply;
             double wear=lack*(c.Has("repair")?.65:1);
             if(a.Needs.Trucks>0)a.MotorPool=Limit(a.MotorPool-wear*.012);

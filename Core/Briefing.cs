@@ -91,7 +91,7 @@ public sealed partial class Desk
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
             weather=Game.Weather(id),supply=Math.Round(Game.SupplyAt(c,id),3),depot=Game.Junction(c,id),
-            orders=c.Armies.Where(a=>a.At==id).Select(a=>new{a.Id,a.Divisions,a.Type,a.Order}),
+            orders=c.Armies.Where(a=>!a.Afloat && a.At==id).Select(a=>new{a.Id,a.Divisions,a.Type,a.Order}),
             battles=S.Battles.Where(b=>b.To==id)};
     }
     private Reply Province(int i)

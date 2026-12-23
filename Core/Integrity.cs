@@ -79,6 +79,13 @@ public sealed partial class Simulation
                 r.Lost<=r.Aircraft && r.Positions.Length is >0 and <256 &&
                 r.Positions.All(p=>Land(p.At) && p.Day==r.Day && p.Mobile>=0 && p.Divisions>=p.Mobile &&
                     p.Rail is >=0 and <=10 && p.Fort is >=0 and <=10)),"空中侦察报告");
+            foreach(var u in c.Armies)
+                if(u.Convoy is {} sea)Need(Land(u.From) && u.From==u.At && Land(u.To) && Map[u.From].Port && Map[u.To].Port &&
+                    sea.Hulls==HullsRequired(u) && Useful(sea.Lost) && sea.Lost<=sea.Hulls && Useful(sea.Casualties) &&
+                    sea.Track.Length>0 && sea.Track.Length<=Oceans.Waters.Length && sea.Track.Contains(sea.Zone) &&
+                    sea.Track.All(i=>i>=0 && i<Oceans.Waters.Length) && sea.Track[^1]==Oceans.Harbor[u.To] &&
+                    sea.Started>=0 && sea.Started<=u.Depart && u.Depart<D+1 && u.Arrive>D && sea.Stranded<=D &&
+                    sea.Diverted<=D && u.Route.FirstOrDefault()==u.To,"部队海运");
             Need(c.RationDays is >=0 and <=90,"民用燃料配给期限");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&

@@ -65,7 +65,7 @@ public sealed partial class Simulation
         int amount=Math.Clamp((int)Math.Ceiling(side.Armies.Count*share),1,opposition);
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
-        var reserves=side.Armies.Where(a=>a.Order=="auto" && a.RestUntil<=D &&
+        var reserves=side.Armies.Where(a=>!a.Afloat && a.Order=="auto" && a.RestUntil<=D &&
                 !Posted(a,D) && !InAction(a.Id) && !Pinned(a.At) &&
                 (!side.Hostile(a.Theatre) || !Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre)))
             .OrderByDescending(a=>a.Theatre==enemy.Tag)

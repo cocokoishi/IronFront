@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 262 条共享命令和 183 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 263 条共享命令和 185 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -184,6 +184,7 @@
 | `aircover 地块 [TAG]` | 查询机场和航母在当前目标上的航空力量及任务构成 | `aircover 华沙 GER` | `airpower` |
 | `sorties [TAG]` | 查过去六周的空战、拦截、损失与设施损害 | `sorties GER` | `airlog` |
 | `air [任务] [地块]` | 查看航空兵或下达支援、制空、轰炸、待机任务 | `air superiority 上海` |  |
+| `transports [TAG]` | 运兵船占用、集结地、航线、风险、损失与预计靠泊时间 | `transports USA` | `voyages`  `troopships` |
 | `crossings [TAG]` | 列出两栖计划、装运进度、最薄弱航段和阻碍原因 | `crossings ENG` | `landings` |
 | `blockade [TAG]` | 检查各港口海区的商运份额、拦截、护航和长期断运压力 | `blockade JAP` | `convoylosses` |
 | `navy [任务] [海区或地块]` | 查询舰队，安排护航、袭击、制海或待机 | `navy escort BAL` |  |

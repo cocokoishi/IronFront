@@ -227,6 +227,12 @@ public sealed partial class Simulation
         double weighted=0,divs=0;
         foreach(var a in c.Armies)
         {
+            if(a.Afloat)
+            {
+                weighted+=a.Supply*a.Divisions;divs+=a.Divisions;
+                a.Prepared=Limit(a.Prepared-.028);
+                continue;
+            }
             DrawRations(c,a);
             weighted+=a.Supply*a.Divisions;
             divs+=a.Divisions;
@@ -318,7 +324,7 @@ public sealed partial class Simulation
             if(R(r.At).Control!=c.Tag) r.At=c.Capital;
             if(R(r.At).Control!=c.Tag)continue;
             int personnel=r.Design?.Men??Army.Size(r.Kind);
-            var target=c.Armies.Where(a=>a.Type==r.Kind && a.Design==r.Design && a.Order=="auto" && a.Divisions+r.Count<=10 && !InAction(a.Id) &&
+            var target=c.Armies.Where(a=>a.Type==r.Kind && a.Design==r.Design && a.To==0 && a.Order=="auto" && a.Divisions+r.Count<=10 && !InAction(a.Id) &&
                 (!c.AtWar || a.At==r.At)).OrderBy(a=>Distance(a.At,r.At)).FirstOrDefault();
             if(target!=null)
             {

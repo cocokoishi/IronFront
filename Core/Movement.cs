@@ -43,10 +43,10 @@ public sealed partial class Simulation
                 prev[next]=i;
                 queue.Enqueue(next,cost);
             }
-            if(!embark || !Map[i].Port || c.Convoys<4 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
+            if(!embark || !Map[i].Port || R(i).Port<=0 || c.Convoys<2 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
             foreach(var p in Ports)
             {
-                if(!p.Port || p.Id==i || !Friendly(c,p.Id))continue;
+                if(p.Id==i || R(p.Id).Port<=0 || !Friendly(c,p.Id))continue;
                 double cost=price+SailingKm(c,i,p.Id)*.21+380;
                 if(cost>=costs[p.Id])continue;
                 costs[p.Id]=cost;prev[p.Id]=i;queue.Enqueue(p.Id,cost);
@@ -74,8 +74,10 @@ public sealed partial class Simulation
     public static void ResetOrder(Army a)
     {
         a.FieldPlan=a.Station=0;a.Host="";
-        a.Order="auto";a.Objective=a.Front=a.To=a.Depart=a.Arrive=a.From=0;
+        a.Order="auto";a.Objective=a.Front=0;
+        if(!a.Afloat)a.To=a.Depart=a.Arrive=a.From=0;
         a.Executing=false;a.Route.Clear();a.Theatre="";CancelPost(a);
+        if(a.Afloat)a.Route.Add(a.To);
     }
 
     public Result Direct(Country c,int armyId,string instruction,int at=0)
@@ -90,6 +92,7 @@ public sealed partial class Simulation
     }
     private Result DirectArmy(Country c,Army a,string instruction,int at)
     {
+        if(a.Afloat)return Result.No("部队已经登船，靠港后才能更改调令");
         if(instruction is "hold" or "auto" or "stop")
         {
             ResetOrder(a);a.Order=instruction=="auto"?"auto":"hold";
@@ -210,7 +213,7 @@ public sealed partial class Simulation
     {
         foreach(var army in c.Armies)
         {
-            if(Friendly(c,army.At))continue;
+            if(army.Afloat || Friendly(c,army.At))continue;
             int next=Lands(c.Tag).MinByOrDefault(i=>Distance(army.At,i));
             ResetOrder(army);
             if(next<=0)continue;
@@ -223,7 +226,7 @@ public sealed partial class Simulation
     public int LegDays(Country c,Army unit,int from,int next)
     {
         bool water=!Map[from].Adjacent.Contains(next);
-        int days=water?(int)(SailingKm(c,from,next)/370)+3:(int)Math.Ceiling(RoadCost(from,next)/Pace(c,unit,next));
+        int days=water?SeaDays(c,unit,from,next):(int)Math.Ceiling(RoadCost(from,next)/Pace(c,unit,next));
         return Math.Clamp(days,1,95);
     }
     private void StartMarch(Country c,Army unit,int next)
@@ -234,6 +237,7 @@ public sealed partial class Simulation
     {
         foreach(var a in c.Armies)
         {
+            if(a.Afloat){Sail(c,a);continue;}
             if(a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
             if(InAction(a.Id) || Pinned(a.At))continue;
             if(a.Arrive>D)continue;
@@ -251,9 +255,12 @@ public sealed partial class Simulation
                 continue;
             }
             bool water=!Map[a.At].Adjacent.Contains(next);
-            if(water && (!Map[next].Port || !Map[a.At].Port || c.Convoys<4 || !double.IsFinite(SailingKm(c,a.At,next))))
+            if(water && !Embark(c,a,next))
             {
-                ResetOrder(a);continue;
+                // A convoy shortage can clear as other formations disembark.
+                // Keep valid waiting orders, but release stranded AI columns.
+                if(a.Order=="auto" && D-a.LastMoved>42 && D%12==0)ResetOrder(a);
+                continue;
             }
             StartMarch(c,a,next);
         }

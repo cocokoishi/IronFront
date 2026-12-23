@@ -20,7 +20,7 @@ public sealed partial class Simulation
     {
         if(Allies(observer,subject))return true;
         foreach(int neighbor in Map[tile].Adjacent)if(_holder[neighbor]==observer)return true;
-        foreach(var unit in observer.Armies)if(Distance(unit.At,tile)<200)return true;
+        foreach(var unit in observer.Armies)if(!unit.Afloat && Distance(unit.At,tile)<200)return true;
         return false;
     }
 
@@ -39,7 +39,7 @@ public sealed partial class Simulation
         bool shared=reveal || Allies(observer,subject);
         int seen=0,n=0;
         foreach(var a in subject.Armies)
-            if(shared || InSight(observer,subject,a.At)){seen+=a.Divisions;n++;}
+            if(shared || !a.Afloat && InSight(observer,subject,a.At)){seen+=a.Divisions;n++;}
         int adjacent=Border(observer,subject).Select(x=>x.From).Distinct().Count();
         bool trade=S.Agreements.Any(r=>r.Matches(observer.Tag,subject.Tag) && r.Kind is "trade" or "aid");
         bool attach=Agreement(observer.Tag,subject.Tag,"access") || Agreement(observer.Tag,subject.Tag,"pact");

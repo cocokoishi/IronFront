@@ -57,6 +57,7 @@ public sealed partial class FieldStage
         bool friendly=ours || game.Player==null || !game.S.Fog || game.Allies(c,game.Player);
         foreach(var a in c.Armies)
         {
+            if(a.Afloat)continue;
             var xy=Position(a,_day);
             if(!InView(xy) || _stacks.Contains(a.At) && a.To==0)continue;
             if(!friendly && !game.InSight(game.Player!,c,a.At))continue;

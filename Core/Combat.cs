@@ -61,7 +61,7 @@ public sealed partial class Simulation
             foreach(var item in _defenders)
             {
                 var u=item.Army;
-                if(u.Org>.068 || u.Strength<=.00001 || u.At!=to)continue;
+                if(u.Afloat || u.Org>.068 || u.Strength<=.00001 || u.At!=to)continue;
                 int exit=SafeExit(item.Side,to,a);
                 if(exit>0)Withdraw(e,item.Side,u,exit,true);
             }
@@ -140,7 +140,7 @@ public sealed partial class Simulation
             for(int k=side.Armies.Count-1;k>=0;k--)
             {
                 var u=side.Armies[k];
-                if(u.At!=id || u.Strength<=.00001)continue;
+                if(u.Afloat || u.At!=id || u.Strength<=.00001)continue;
                 Withdraw(e,side,u,SafeExit(side,id,a),true);
             }
         }

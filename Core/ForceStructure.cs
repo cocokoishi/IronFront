@@ -26,6 +26,7 @@ public sealed partial class Simulation
             double armor=unit.Divisions*needs.Tanks*Math.Min(unit.ArmorFleet,unit.Strength);
             double motor=unit.Divisions*needs.Trucks*Math.Min(unit.MotorPool,unit.Strength);
             tanks+=armor;trucks+=motor;
+            if(unit.Afloat)continue;
             double tempo=unit.To>0?1.12:unit.Executing && unit.Order is "attack" or "support"?1.22:
                 c.AtWar?.38+.62*unit.Request:.225;
             if(c.Posture=="rapid" && c.AtWar)tempo*=1.11;

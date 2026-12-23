@@ -90,7 +90,7 @@ public partial class IronFront
         Small(Left,735,all?_fullFreight?"点击站名查今日线路，点击卡车提前调派车辆。":"点击站名查看线路，右键定位。点击地图追踪补给。":"满载时看沿途最低通过率。点击站名可定位。",Muted,Pane);
         bool canReturn=Player!=null && Side.Armies.Any(u=>_returnUnits.Contains(u.Id));
         Button(Left,768,200,42,canReturn?"返回部队":"查看驻军",canReturn?()=>SelectForces(_returnUnits):
-            Player!=null && c.Armies.Any(u=>u.At==at)?()=>SelectForces(c.Armies.Where(u=>u.At==at).Select(u=>u.Id),true):null,
+            Player!=null && c.Armies.Any(u=>!u.Afloat && u.At==at)?()=>SelectForces(c.Armies.Where(u=>!u.Afloat && u.At==at).Select(u=>u.Id),true):null,
             glyph:"army",size:16);
         Button(Left+210,768,200,42,"施工队列",()=>{Panel("build");_tab=1;},"调整施工顺序或取消工程",glyph:"build",size:16);
         PageControls(stops.Length,shown);

@@ -97,7 +97,7 @@ public sealed partial class Simulation
         if(!c.Armies.Contains(a) || target<=0 || target>=Map.Length || !Friendly(c,target))return Result.No("瞬移目标必须为可通行的友军地块");
         S.Battles.RemoveAll(e=>e.Lead==a.Id);
         S.Movements.RemoveAll(m=>m.Id==a.Id);
-        ResetOrder(a);a.Order="hold";a.At=target;a.Dig=0;a.RestUntil=D;a.LastMoved=D;
+        ReleaseShipping(c,a);ResetOrder(a);a.Order="hold";a.At=target;a.Dig=0;a.RestUntil=D;a.LastMoved=D;
         CargoChanged(c);a.Issued=Issue(c,a);a.Supply=ReadySupply(c,a);
         a.Distance=Math.Min(40000,TransitKm(c,target));
         return Result.Yes(a.Name+" → "+At(target));
@@ -110,6 +110,7 @@ public sealed partial class Simulation
             return Result.No("部队正在移动或交战，暂时无法解散");
         foreach(var a in units)
         {
+            ReleaseShipping(c,a);
             c.Mobilized=Math.Max(0,c.Mobilized-a.Men);
             if(!recover)continue;
             var spec=a.Needs;

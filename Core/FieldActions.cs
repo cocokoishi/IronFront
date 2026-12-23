@@ -205,7 +205,7 @@ public sealed partial class Simulation
             Record(e,"cancel","主动停止进攻");
             return Result.Yes("已停止进攻，部队留在出发地整顿");
         }
-        var defenders=c.Armies.Where(u=>u.At==tile).ToArray();
+        var defenders=c.Armies.Where(u=>!u.Afloat && u.At==tile).ToArray();
         if(defenders.Length==0)return Result.No("该地没有可撤出的本国守军");
         int exit=destination==0?SafeExit(c,tile,C(e.Attacker)):destination;
         if(exit<=0 || exit>=Map.Length || !Friendly(c,exit) || destination!=0 &&

@@ -18,6 +18,7 @@ if(args.FirstOrDefault()=="supply"){SupplyTest.Run(Check);return;}
 if(args.FirstOrDefault()=="templates"){Templates.Run(Check);return;}
 if(args.FirstOrDefault()=="replacements"){ReplacementTest.Run(Check);return;}
 if(args.FirstOrDefault()=="aviation"){Aviation.Run(Check);return;}
+if(args.FirstOrDefault()=="shipping"){ShippingTest.Run(Check);return;}
 if(args.FirstOrDefault()=="maritime"){Maritime.Run(Check);return;}
 if(args.FirstOrDefault()=="programs"){ProgramsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="evacuate"){CivilDefenceTest.Run(Check);return;}
@@ -51,6 +52,7 @@ WorksTest.Run(Check);
 Templates.Run(Check);
 ReplacementTest.Run(Check);
 Aviation.Run(Check);
+ShippingTest.Run(Check);
 Maritime.Run(Check);
 ProgramsTest.Run(Check);
 CivilDefenceTest.Run(Check);

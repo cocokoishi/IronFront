@@ -44,7 +44,7 @@ public partial class IronFront
             if(_map.Zoom<1 && !ours && !c.Def.GreatPower)continue;
             if(!ours && _map.Mode==0 && !Side.Hostile(c.Tag) && _map.Zoom<2.28f &&
                 _panel is not ("army" or "military") && (Player!=null || !c.AtWar))continue;
-            foreach(var g in c.Armies.GroupBy(a=>a.At))
+            foreach(var g in c.Armies.Where(a=>!a.Afloat).GroupBy(a=>a.At))
             {
                 int id=g.Key;
                 var point=_map.Project(id);

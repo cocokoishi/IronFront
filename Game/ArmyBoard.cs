@@ -161,7 +161,7 @@ public partial class IronFront
             UnitMark(a.Type,Left+78,y+16,21,Paper);
             LabelAt(Left+99,y+3,a.Name,16,Paper,149,_bold);
             Right(Left+315,y+4,$"{a.Divisions} 师",16,White,_bold,66);
-            string where=AtName(a.At)+(a.To>0?" → "+AtName(a.To):"   ·   "+Orders.GetValueOrDefault(a.Order,a.Order));
+            string where=a.Convoy is {} lift?Game.MaritimeName(lift.Zone)+" → "+AtName(a.To):AtName(a.At)+(a.To>0?" → "+AtName(a.To):"   ·   "+Orders.GetValueOrDefault(a.Order,a.Order));
             Small(Left+69,y+28,where,Muted,246);
             Meter(Left+69,y+53,111,6,a.Org,a.Org<.31?Red:Green);
             Meter(Left+185,y+53,125,6,a.Strength,Gold);

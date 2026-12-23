@@ -163,7 +163,7 @@ public sealed partial class Simulation
         void AddGarrison(Country c)
         {
             foreach(var u in c.Armies)
-                if(u.At==e.To && u.Strength>.015 && u.Org>.06 && u.LastRetreat<D)
+                if(!u.Afloat && u.At==e.To && u.Strength>.015 && u.Org>.06 && u.LastRetreat<D)
                     defensive.Add(new(c,u,"defend"));
         }
         e.Directions=_axes.Count;

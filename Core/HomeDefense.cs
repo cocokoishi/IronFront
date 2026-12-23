@@ -112,7 +112,7 @@ public sealed partial class Simulation
                 Army? best=null;double price=double.PositiveInfinity;
                 foreach(var u in c.Armies)
                 {
-                    if(u.Order!="auto" || u.Strength<.16 || Posted(u,D) || InAction(u.Id))continue;
+                    if(u.Afloat || u.Order!="auto" || u.Strength<.16 || Posted(u,D) || InAction(u.Id))continue;
                     if(u.At!=site.Tile && (u.RestUntil>D || Pinned(u.At) || u.To!=0 && u.Route.LastOrDefault()!=site.Tile))continue;
                     double distance=Distance(u.At,site.Tile);
                     if(distance>880)continue;

@@ -105,7 +105,7 @@ public sealed partial class Simulation
             {
                 if(!Allies(other,host))continue;
                 foreach(var u in other.Armies)
-                    if(u.At==i || u.Order=="assist" && u.Front==i)score-=u.Divisions*(other==host?3:6);
+                    if(!u.Afloat && u.At==i || u.Order=="assist" && u.Front==i)score-=u.Divisions*(other==host?3:6);
             }
             result.Add((i,score));
         }
@@ -168,7 +168,7 @@ public sealed partial class Simulation
             // When the original quota is already in the field, ask an
             // unengaged detachment to change its destination on the road.
             var candidates=source.Armies.Where(u=>u.Host==host.Tag && u.Theatre==enemy.Tag &&
-                u.Front!=destination && !Pinned(u.At) && !InAction(u.Id) && u.RestUntil<=D &&
+                !u.Afloat && u.Front!=destination && !Pinned(u.At) && !InAction(u.Id) && u.RestUntil<=D &&
                 !Map[u.At].Adjacent.Any(i=>source.Hostile(R(i).Control)))
                 .OrderBy(u=>Distance(u.At,destination));
             foreach(var unit in candidates)
@@ -232,7 +232,7 @@ public sealed partial class Simulation
     private void StandDownAid(Country source,Army u)
     {
         ResetOrder(u);
-        if(Controller(u.At)==source || !source.Active || !Friendly(source,u.At))return;
+        if(u.Afloat || Controller(u.At)==source || !source.Active || !Friendly(source,u.At))return;
         if(!AI(source))
         {
             u.Order="hold";
@@ -249,7 +249,7 @@ public sealed partial class Simulation
         {
             foreach(var u in c.Armies)
             {
-                if(u.Host=="")continue;
+                if(u.Afloat || u.Host=="")continue;
                 var host=C(u.Host);
                 if(!c.Active || !Allies(c,host) || !c.Hostile(u.Theatre) || !host.Hostile(u.Theatre) || !host.Active)
                 {

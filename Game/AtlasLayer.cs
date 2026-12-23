@@ -112,7 +112,7 @@ public partial class IronFront
         if(!VisibleMap.HasPoint(loc))return;
         if(_map.Mode==6 && _screen==Screen.Campaign && !_atlasOnly && Game.RunwayCapacity(Side,p.Id)>0)return;
         if(_map.Zoom>3.15f && _screen==Screen.Campaign && !_atlasOnly && _showTroops &&
-           Game.Controller(p.Id).Armies.Any(a=>a.At==p.Id) && (_map.Mode!=WarTable.NavalMode))
+           Game.Controller(p.Id).Armies.Any(a=>!a.Afloat && a.At==p.Id) && (_map.Mode!=WarTable.NavalMode))
         {
             var berth=_field.Berth(p.Id);
             var station=_map.Project(berth.X,berth.Y,_map.Ground(berth.X,berth.Y));

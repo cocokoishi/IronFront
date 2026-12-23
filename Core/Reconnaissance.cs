@@ -111,7 +111,7 @@ public sealed partial class Simulation
                 pending.Enqueue(j);
             }
         }
-        var units=enemy.Armies.Where(u=>fields.Contains(u.At)).ToLookup(u=>u.At);
+        var units=enemy.Armies.Where(u=>!u.Afloat && fields.Contains(u.At)).ToLookup(u=>u.At);
         var positions=new List<PatrolSighting>();
         foreach(int at in fields.Order())
         {

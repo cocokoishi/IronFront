@@ -8,6 +8,7 @@ public sealed partial class Simulation
     {
         var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
         if(group.Length==0 || group.Length!=ids.Distinct().Count())return Result.No("请选择本国部队");
+        if(group.Any(a=>a.Afloat))return Result.No("编组内有部队正在海运，抵港后方可调动");
         if(command=="line")return MarkPlan(c,ids,"line",target,end);
         if(command=="plan")return MarkPlan(c,ids,"advance",target,end);
         if(command=="execute" && group.Any(a=>a.FieldPlan>0))

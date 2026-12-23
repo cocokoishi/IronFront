@@ -139,6 +139,7 @@ public sealed partial class Simulation
         if(kind is not ("advance" or "thrust" or "border" or "line"))return Result.No("未知战役计划");
         var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
         if(!Deployable(c,group,ids))return Result.No("请选择本国现役部队");
+        if(group.Any(a=>a.Afloat))return Result.No("乘船部队尚未抵达集结港");
         if(group.Any(a=>InAction(a.Id)))return Result.No("交战中的部队须先脱离战斗");
         var draft=new FieldPlan{Id=S.NextFieldPlan,Tag=c.Tag,Created=D,Kind=kind};
         if(kind=="line")
@@ -225,6 +226,7 @@ public sealed partial class Simulation
         {
             foreach(var u in units)
             {
+                if(u.Afloat){u.Route=[u.To];u.Front=u.To;continue;}
                 u.Route.Clear();u.To=u.From=u.Arrive=u.Depart=0;
                 u.Front=u.At;
             }
@@ -254,6 +256,7 @@ public sealed partial class Simulation
                 plan.Note=plan.Goals.All(i=>Allies(c,Controller(i)))?"已控制全部目标":"目标方或领土控制发生改变，终止推进";
                 foreach(var u in units)
                 {
+                    if(u.Afloat){u.Executing=false;u.Route=[u.To];u.Front=u.To;continue;}
                     u.Executing=false;u.Front=u.At;u.Route.Clear();
                     u.To=u.From=u.Depart=u.Arrive=0;
                 }
@@ -328,7 +331,7 @@ public sealed partial class Simulation
         var changes=new List<Army>();
         foreach(var u in units)
         {
-            if(InAction(u.Id) || u.Route.Count>0 && u.Order!="move")
+            if(u.Afloat || InAction(u.Id) || u.Route.Count>0 && u.Order!="move")
                 return Result.No($"{u.Name} 已在交战或正在执行其他任务，无法追加路线");
             int from=u.Route.LastOrDefault(u.At);
             if(from==point)return Result.No("该地已是路线终点");

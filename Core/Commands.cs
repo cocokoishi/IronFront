@@ -184,6 +184,13 @@ public sealed partial class Desk
                             missing=Simulation.Missing([u])}).ToArray()});
                 case "priority":Me.Priority=Key(1)=="off"?0:Loc(1);return Reply.Yes("主攻目标 · "+(Me.Priority==0?"无":Map[Me.Priority].Name));
                 case "posture":Me.Posture=One(1,"hold","rapid","balanced","cautious");return Reply.Yes("全军姿态 · "+Me.Posture);
+                case "transports":
+                    var flag=NationAt(1,Game.Player);
+                    var atSea=Game.TroopPassages(flag).ToArray();
+                    return Reply.Yes($"{flag.Name}    可用运输船 {flag.Convoys:0} 艘    运兵占用 {Simulation.CommittedHulls(flag):0} 艘"+
+                        string.Concat(atSea.Select(r=>$"\n#{r.Id} {r.Name}   {Map[r.From].Name} → {Map[r.To].Name}   "+
+                        $"{r.Ships} 艘    {r.Status}    {(r.AtSea?Format(r.Arrival):r.Days+" 天")}    沿途威胁 {r.Danger:P0}")),
+                        new{free=flag.Convoys,assigned=Simulation.CommittedHulls(flag),trips=atSea});
                 case "crossings":
                     var sailing=Game.Crossings(NationAt(1,Game.Player)).ToArray();
                     return Reply.Yes(sailing.Length==0?"目前没有登陆计划":string.Join("\n",sailing.Select(p=>

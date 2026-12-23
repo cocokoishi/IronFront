@@ -20,6 +20,7 @@ public sealed partial class Simulation
         // Expeditionary forces can attack from an active coalition partner.
         if(war)foreach(var army in a.Armies)
         {
+            if(army.Afloat)continue;
             int from=army.At;
             if(_holder[from]==a || _holder[from].Overlord==a.Tag || !HostileBase(a,b,from))continue;
             foreach(int to in Map[from].Adjacent)
@@ -83,7 +84,7 @@ public sealed partial class Simulation
         {
             if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
                 !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1 && !crisis)continue;
-            if(a.FieldPlan>0)
+            if(a.Afloat || a.FieldPlan>0)
             {
                 if(assigned.ContainsKey(a.Theatre))assigned[a.Theatre]+=a.Divisions;
                 continue;
@@ -148,7 +149,7 @@ public sealed partial class Simulation
         double operational=0;int groups=0;
         foreach(var a in c.Armies)
         {
-            if(a.Theatre!=opponent.Tag)continue;
+            if(a.Afloat || a.Theatre!=opponent.Tag)continue;
             double distance=edges.Count==0?0:edges.Min(e=>Distance(a.At,e.From));
             double local=edges.Count==0?1:Limit(1-distance/4400,.34,1);
             operational+=UnitWeight(a)*local;
@@ -226,7 +227,7 @@ public sealed partial class Simulation
             if(_fortified[e.From]==D || R(e.From).Control!=side.Tag)continue;
             _fortified[e.From]=D;
             var r=R(e.From);
-            bool staying=side.Posture=="hold" || side.Armies.Any(u=>u.At==e.From &&
+            bool staying=side.Posture=="hold" || side.Armies.Any(u=>!u.Afloat && u.At==e.From &&
                 u.Order is "hold" or "front" && !u.Executing);
             double work=staying?.024*(.5+.5*SupplyAt(side,e.From))*(side.Has("engineer")?1.18:1):-.003;
             r.Entrenchment=Limit(r.Entrenchment+Pulse*work);
@@ -293,7 +294,7 @@ public sealed partial class Simulation
         void Screen(Country defenders)
         {
             foreach(var u in defenders.Armies)
-                if(u.Org>.06 && Controller(u.At)==b)
+                if(!u.Afloat && u.Org>.06 && Controller(u.At)==b)
                     guards[u.At]=guards.GetValueOrDefault(u.At)+UnitWeight(u)*(.8+.2*u.Supply)*(1+.28*u.Dig);
         }
         Screen(b);

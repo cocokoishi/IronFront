@@ -40,7 +40,7 @@ public partial class IronFront
         {
             var depot=Game.Junction(country,i);
             Section(Left,502,Pane,depot==null?"本地与邻接区域":"前线铁路转运站",depot?.Status??"REGION");
-            var troops=country.Armies.Where(a=>a.At==i).ToArray();
+            var troops=country.Armies.Where(a=>!a.Afloat && a.At==i).ToArray();
             bool visible=CanLocate(country,i);
             var sighting=!visible?Game.LastSighting(Side,i):null;
             KeyValue(544,sighting!=null?"航报驻军":"当地驻军",visible?troops.Sum(a=>a.Divisions)+" 师":
@@ -51,7 +51,7 @@ public partial class IronFront
         }
         if(owner)
         {
-            var local=country.Armies.Find(a=>a.At==i);
+            var local=country.Armies.Find(a=>!a.Afloat && a.At==i);
             Button(Left,733,202,47,"工程建设",()=>Panel("build"),active:true,glyph:"build");
             Button(Left+210,733,200,47,"驻军",local!=null?()=>SelectArmy(local.Id):null,glyph:"army");
         }
