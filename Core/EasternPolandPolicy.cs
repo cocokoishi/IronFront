@@ -14,7 +14,7 @@ public sealed partial class Simulation
         var reserve=StrategicReserve(side);
         string invalid=S.Eastern is not {} state || !CurrentQuestion(key,state)?"会谈已经结束":
             pact?!ProtocolPossible()?"现行条约、危机状态或边境通道已改变":"":
-            !ProtocolLive() || !MeetingFront()?"双方已无可协商的接触线":"";
+            !ProtocolLive() || !JointOccupation() || !MeetingFront()?"双方已无可协商的接触线":"";
         if(invalid=="" && side.Power<cost)invalid=$"缺少政治点，需要 {cost} 点";
         bool secure=side.Stability>=32 && side.VictoryLoss<.09 && side.Fatigue<46 && side.Supply>=.50;
         bool favourable;
@@ -85,6 +85,15 @@ public sealed partial class Simulation
             east.Power<InterventionCost?$"政治点不足 {InterventionCost}":
             study.Staging==0 || study.Ready<minimum?"边境部队尚未完成集结":
             study.Delivery<.48 || study.Roads<.64 || study.ReserveDays<19?"军需、道路或燃料不足以支持推进":"";
+        // The player's hold orders can be changed by the player. A staff
+        // decision cannot count such orders as disposable attack formations.
+        int automatic=0;
+        if(AI(east))foreach(var unit in east.Armies)
+        {
+            if(!AvailableToAdvance(east,unit))continue;
+            if(Border(east,poland).Any(e=>Distance(unit.At,e.From)<=215))automatic+=unit.Divisions;
+        }
+        if(invalid=="" && AI(east) && automatic<minimum)invalid="能够接令的边境部队尚未完成集结";
         bool viable=east.VictoryLoss<.05 && east.Stability>=33 && east.Support>=34 && east.Fatigue<34 &&
             east.Readiness>=.48 && east.Supply>=.62 && east.Opinion("POL")<35 &&
             HomeFronts(east)==0 && reserve.free>=minimum &&

@@ -2,6 +2,13 @@ using static IronFront.Core.Catalog;
 
 namespace IronFront.Core;
 
+internal sealed record FlankingStudy(string Against,int From,int Entrance,int Beyond,int Kilometres,
+    double Frontal,double Burden,double Advantage)
+{
+    internal string Summary=>$"通向{Name(Against)}的侧翼方案，从{Map[From].Name}经{Map[Entrance].Name}抵近{Map[Beyond].Name}。"+
+        $"通道折合 {Kilometres} 公里，正面阻力 {Frontal:0.00}，迂回代价 {Burden:0.00}";
+}
+
 public sealed record StrategicCost(int Ready,int Uncommitted,int Required,StrengthBand Defender,
     int ExistingFronts,int DefencePartners,double PartnerCost,double OtherCosts,
     int FuelDays,double FreeConvoys,int Origin,int Destination,int SailingKm,int AssemblyKm,int RequiredConvoys,
@@ -37,6 +44,7 @@ public sealed partial class Simulation
                 recovery?.Any(g=>g.Target==holder.Tag)==true)continue;
             (recovery??=[]).Add(new(c.Tag,holder.Tag,"recovery",61,177,$"争取恢复对{At(id)}及周边地区的控制"));
         }
+        AlternativeFlanks(c,claims,ref recovery);
         return recovery==null?claims:[..claims,..recovery];
     }
 
@@ -75,17 +83,145 @@ public sealed partial class Simulation
         return false;
     }
 
+    // A speck of shared colonial frontier does not put a neutral
+    // country's European roads on the approach to the enemy capital.
+    private IEnumerable<Edge> HomeBorder(Country a,Country b)=>Border(a,b).Where(e=>
+        Connected(e.From,a.Capital) && Connected(e.To,b.Capital));
+
     private bool FlankingRoute(Country side,Country neighbour)
     {
+        if(!side.AtWar || !HomeBorder(side,neighbour).Any())return false;
         foreach(string tag in side.Rivals)
         {
             var enemy=C(tag);
-            if(!Contact(neighbour,enemy) || !Contact(side,enemy) || enemy.VictoryLoss>.25)continue;
-            if(Border(side,enemy).Any(e=>Map[e.To].Flags.Contains('f')) ||
-                enemy.Doctrine=="筑垒" || Conflict(side.Tag,tag) is {} w && D-w.LastAdvance>90)return true;
+            if(enemy==neighbour || enemy.VictoryLoss>.25 || !HomeBorder(side,enemy).Any() ||
+                !HomeBorder(neighbour,enemy).Any())continue;
+            var war=Conflict(side.Tag,tag);
+            // The diversion cannot itself authorize another violation
+            // of neutrality. An army gets one detour around this front.
+            if(war==null || war.Milestones.ContainsKey("diversion/"+side.Tag) ||
+                war.Milestones.ContainsKey("bypass/"+side.Tag))continue;
+            return true;
         }
         return false;
     }
+
+    private void AlternativeFlanks(Country side,Interest[] goals,ref List<Interest>? alternatives)
+    {
+        if(!side.AtWar || !goals.Any(g=>g.Kind=="bypass") || side.VictoryLoss>.12)return;
+        // Strategic willingness is scenario data, possible transit states
+        // come from today's map. A prior claim keeps its own political price.
+        foreach(var state in Active)
+        {
+            if(state.AtWar || state.Def.GreatPower || !MayFight(side,state) || state.Overlord!="" ||
+                side.Guarantees.Contains(state.Tag) || !Contact(side,state) ||
+                goals.Any(g=>g.Target==state.Tag) || alternatives?.Any(g=>g.Target==state.Tag)==true ||
+                !FlankingRoute(side,state))continue;
+            (alternatives??=[]).Add(new(side.Tag,state.Tag,"bypass",105,172,
+                $"评估经{state.Name}绕过邻国防线的侧翼通路"));
+        }
+    }
+
+    private double EstimatedApproach(Country side,Country enemy,int from,int to)
+    {
+        if(InSight(side,enemy,to))return ApproachObstacle(side,enemy,from,to);
+        // A third-country frontier has not necessarily been observed.
+        // Use the last photograph or the map's initial fortification level.
+        int known=LastSighting(side,to)?.Fort??InitialFortLevel(to);
+        return Obstacle(side,enemy,to,known);
+    }
+
+    private readonly record struct RoadAccess(int Origin,int Enter,double Entry,double Cost);
+
+    // Explore the public road geography of a single neutral landmass.
+    // These are possible routes after a successful attack. We must not
+    // read private rail upgrades or grant the attacker peacetime access.
+    private Dictionary<int,RoadAccess> ProspectiveRoads(Country actor,Country via)
+    {
+        var roads=new Dictionary<int,RoadAccess>();
+        var queue=new PriorityQueue<int,double>();
+        foreach(var e in HomeBorder(actor,via))
+        {
+            double obstacle=ApproachObstacle(actor,via,e.From,e.To);
+            double km=Math.Max(20,Distance(e.From,e.To))*Map[e.To].Difficulty;
+            double price=km+Math.Max(0,obstacle-1)*130;
+            if(roads.TryGetValue(e.To,out var old) && old.Cost+(old.Entry-1)*130<=price)continue;
+            roads[e.To]=new(e.From,e.To,obstacle,km);queue.Enqueue(e.To,price);
+        }
+        while(queue.TryDequeue(out int at,out double price))
+        {
+            var current=roads[at];
+            if(price>current.Cost+(current.Entry-1)*130+.0001)continue;
+            foreach(int next in Map[at].Adjacent)
+            {
+                if(Controller(next)!=via)continue;
+                double km=current.Cost+Math.Max(24,Distance(at,next))*Math.Pow(Map[next].Difficulty,1.6);
+                if(km>530)continue;
+                double cost=km+(current.Entry-1)*130;
+                if(roads.TryGetValue(next,out var old) && old.Cost+(old.Entry-1)*130<=cost)continue;
+                roads[next]=current with{Cost=km};queue.Enqueue(next,cost);
+            }
+        }
+        return roads;
+    }
+
+    private FlankingStudy? FlankStudy(Country side,Country via)
+    {
+        if(!FlankingRoute(side,via) || side.Guarantees.Contains(via.Tag))return null;
+        var routes=ProspectiveRoads(side,via);
+        if(routes.Count==0)return null;
+        double opponent=Math.Min(.48,EstimatedPower(side,via)/Math.Max(1,Potential(side))*.27);
+        FlankingStudy? best=null;
+        foreach(string tag in side.Rivals)
+        {
+            var enemy=C(tag);var war=Conflict(side.Tag,tag);
+            if(enemy==via || enemy.VictoryLoss>.25 || war==null ||
+                war.Milestones.ContainsKey("diversion/"+side.Tag) ||
+                war.Milestones.ContainsKey("bypass/"+side.Tag))continue;
+            var direct=HomeBorder(side,enemy).GroupBy(e=>e.To).ToDictionary(g=>g.Key,
+                g=>g.Min(e=>ApproachObstacle(side,enemy,e.From,e.To)));
+            if(direct.Count==0)continue;
+            var exits=HomeBorder(via,enemy).Where(e=>routes.ContainsKey(e.From)).ToArray();
+            if(exits.Length==0)continue;
+            // A single narrow gap matters, but it cannot deploy an entire
+            // army. Include the difficulty of supporting approaches.
+            double frontal=direct.Values.Min()*.28+direct.Values.Average()*.72;
+            double shortest=direct.Keys.Min(i=>Distance(i,enemy.Capital));
+            int avenues=exits.Select(e=>e.To).Distinct().Count();
+            double delay=war.Repulses>=2 && D-war.LastAdvance>=40?.17:0;
+            foreach(var e in exits)
+            {
+                var road=routes[e.From];
+                double end=EstimatedApproach(side,enemy,e.From,e.To);
+                if(direct.TryGetValue(e.To,out double familiar) && familiar<=end*1.1)continue;
+                double extra=Math.Max(0,road.Cost+Distance(e.To,enemy.Capital)-shortest);
+                double burden=end+Math.Max(0,road.Entry-1)*.62+extra/1060+opponent+
+                    .13/avenues+Math.Max(0,.63-SupplyAt(side,road.Origin))*.76;
+                double advantage=frontal+delay-burden;
+                if(best!=null && advantage<=best.Advantage)continue;
+                best=new(tag,road.Origin,road.Enter,e.To,(int)Math.Round(road.Cost),frontal,burden,advantage);
+            }
+        }
+        return best;
+    }
+
+    private bool AvailableToAdvance(Country side,Army unit)=>unit.Order=="auto" && unit.FieldPlan==0 &&
+        unit.Host=="" && !Posted(unit,D) && !unit.Withdrawing(D) && unit.RestUntil<=D && !InTransit(unit) &&
+        unit.Strength>=.48 && unit.Org>=.47 && unit.Usable>=.65 && unit.Supply>=.38 &&
+        !InAction(unit.Id) && !Pinned(unit.At) && (!side.Hostile(unit.Theatre) ||
+            !Map[unit.At].Adjacent.Any(i=>side.Hostile(R(i).Control)));
+
+    private string FlankReadiness(Country side,FlankingStudy route,int needed)
+    {
+        int local=0;
+        foreach(var unit in side.Armies)
+        {
+            if(!AvailableToAdvance(side,unit) || Distance(unit.At,route.From)>215)continue;
+            local+=unit.Divisions;
+        }
+        return local<needed?$"{At(route.From)}通道可调 {local}/{needed} 师，等待侧翼集结":"";
+    }
+
 
     private readonly record struct NavalAccess(int From,int To,int Distance,int Assembly,int Required);
 
@@ -178,6 +314,7 @@ public sealed partial class Simulation
             opening=(int)Math.Ceiling(assembly+work/(LandingLogistics(a)*1.15)+(a.AtWar?28:14));
             if(diplomatic)opening=Math.Min(opening,30);
         }
+        var flank=kind=="bypass"?FlankStudy(a,b):null;
         bool incident=kind is "bypass" or "revenge" or "recovery" or "flank";
         double exposure=incident?Math.Max(0,fronts-1)*19:fronts*24;
         double commitment=Math.Min(54,32*promised/Math.Max(1,ours))*(RulingParty(a)==2?.78:1);
@@ -205,7 +342,10 @@ public sealed partial class Simulation
             a.Support<44 || a.Captures==0 && S.Tension<23))why="重整军备或外交准备尚未完成";
         else if(kind=="depth" && (fronts>0 || a.Readiness<.75 || ratio<.45 || a.Mills<Math.Max(10,need*.28) ||
             a.Fuel<300 && a.Trucks<a.Divisions*14))why="主力集中、工业准备或侧翼安全不足";
-        else if(kind=="bypass" && (!Contact(a,b) || !FlankingRoute(a,b)))why="没有需要迂回的筑垒正面";
+        else if(kind=="bypass" && flank==null)why="没有连通两国本土、能够打开新侧翼的陆路";
+        else if(kind=="bypass" && flank!.Advantage<.072)why="正面推进的代价低于另开战场的风险";
+        else if(kind=="bypass" && (fronts>=3 || a.Supply<.59 || a.Fatigue>39 ||
+            strained>=Math.Max(need,deployed*.36)))why="原有战线已无力掩护迂回行动";
         else if(kind=="strait" && (fronts>0 || !Oceans.Gates.Any(i=>Controller(i)==b) ||
             !a.Rivals.Any(t=>StaffEstimate(a,C(t)).Fleet.Estimate>=20)))why="没有需要争夺海峡的海上威胁";
         else if(kind=="ore" && (fronts>0 || a.SteelSupply>.85 && a.Blockade<.19))why="原料和航运状况不足以冒险";
@@ -232,11 +372,13 @@ public sealed partial class Simulation
             why="和平解决成本更低";
 
         double priority=aim.Priority+18*(strength-1)-cost-commitment;
+        if(flank!=null)priority+=Math.Min(15,flank.Advantage*13);
         if(kind=="depth")priority+=OilRisk(a)*13;
         if(kind=="oil")priority+=OilRisk(a)*18;
         if(kind=="coerce" && access)priority+=4;
         double confidence=Limit(strength*.62+a.Readiness*.2+estimate.Confidence*.11-(cost+commitment)*.004,.05,.98);
         return new Assessment(b.Tag,why==""?Math.Max(0,priority):0,confidence,invested,
-            (why==""?aim.Motive:why)+"。"+forecast.Summary){Forecast=forecast};
+            (why==""?aim.Motive:why)+"。"+(flank==null?"":flank.Summary+"。")+forecast.Summary)
+            {Forecast=forecast,Detour=flank};
     }
 }

@@ -197,11 +197,49 @@ internal static class EasternPolandTest
         game.Validate();
     }
 
+    private static void Flank(Action<bool,string> check)
+    {
+        var game=Quiet();
+        var actor=game.C("GER");var enemy=game.C("FRA");
+        var belgium=Simulation.Interests.Single(i=>i.Actor==actor.Tag && i.Target=="BEL");
+        var netherlands=Simulation.Interests.Single(i=>i.Actor==actor.Tag && i.Target=="HOL");
+        check(game.Evaluate(actor,belgium).Value==0,
+            "A neutral transit state is not targeted when no opposing front exists");
+        Require(game.Declare(actor,enemy,true));
+        int[] direct=Origins[enemy.Tag].Where(i=>Map[i].Adjacent.Any(j=>Map[j].Tag==actor.Tag)).ToArray();
+        foreach(int at in direct)game.R(at).Fort=0;
+        var open=game.Evaluate(actor,belgium);
+        foreach(int at in direct)game.R(at).Fort=8;
+        string before=game.Serialize();
+        var fortified=game.Evaluate(actor,belgium);
+        var overseas=game.Evaluate(actor,netherlands);
+        check(open.Value==0 && fortified.Value>=38 && fortified.Reason.Contains("正面阻力"),
+            $"A fortified frontage can justify the cost of a landward turning move. Clear {open.Value:0.#}, defended {fortified.Value:0.#}. {fortified.Reason}");
+        check(overseas.Value==0 && overseas.Reason.Contains("连通两国本土"),
+            "A French-Dutch frontier in South America is not an approach to Paris");
+        var alternatives=game.Assess(actor);
+        check(alternatives.Any(a=>a.Target=="SWI") && !actor.Hostile("SWI") &&
+            !game.Agreement("GER","SWI","access") && game.Serialize()==before,
+            "The staff can study another contiguous neutral road without gaining passage or changing state");
+        foreach(var unit in actor.Armies)Require(game.MoveNow(actor,unit,actor.Capital));
+        var estimate=game.Evaluate(actor,belgium);
+        int[] hidden=Origins[enemy.Tag].Where(i=>Map[i].Adjacent.Any(j=>Map[j].Tag=="BEL") &&
+            !game.InSight(actor,enemy,i)).ToArray();
+        foreach(int at in hidden)game.R(at).Fort=10;
+        check(hidden.Length>0 && game.Evaluate(actor,belgium).Reason==estimate.Reason,
+            "Unobserved construction on the far side of the neutral route remains unknown");
+        game.Conflict(actor.Tag,enemy.Tag)!.Milestones["bypass/"+actor.Tag]=game.D;
+        check(game.Evaluate(actor,belgium).Value==0 && !game.Assess(actor).Any(a=>a.Target=="SWI"),
+            "An existing diversion cannot be reused to open successive neutral wars");
+        game.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
         Protocol(check);
         Invasion(check);
         Refusals(check);
         Handover(check);
+        Flank(check);
     }
 }

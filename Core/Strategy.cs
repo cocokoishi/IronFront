@@ -6,6 +6,7 @@ public sealed record Interest(string Actor,string Target,string Kind,double Prio
 public sealed record Assessment(string Target,double Value,double Confidence,double Preparation,string Reason)
 {
     public StrategicCost? Forecast { get; init; }
+    internal FlankingStudy? Detour { get; init; }
 }
 
 public sealed partial class Simulation
@@ -69,7 +70,7 @@ public sealed partial class Simulation
         var b=C(best.Target);
         c.Aim=b.Tag;
         c.Plan=best.Motive;
-        c.PlanReason=choice!.Forecast?.Brief??choice.Reason;
+        c.PlanReason=choice!.Detour?.Summary??choice.Forecast?.Brief??choice.Reason;
         double daily=(.37+.42*c.Readiness+.18*c.Stability/100+.16*choice.Confidence)*Range(.87,1.11);
         if(c.AtWar && best.Kind is "oil" or "depth")daily*=.96;
         if(c.AtWar && D-c.LastFall<50 && best.Kind=="depth")daily*=.43;
@@ -98,6 +99,11 @@ public sealed partial class Simulation
             var study=StudyCampaign(c,b);
             bool major=best.Kind is "depth" or "bypass";
             int needed=Math.Min(study.Needed,choice.Forecast.Required);
+            if(choice.Detour is {} detour && FlankReadiness(c,detour,needed) is { Length:>0 } delay)
+            {
+                c.PlanReason=delay+"。"+detour.Summary;
+                return;
+            }
             if(major && !study.Available || study.Staging==0 || study.Ready<needed || study.Delivery<.41 ||
                 study.ReserveDays<Math.Min(22,study.Horizon*.36))
             {
@@ -152,6 +158,12 @@ public sealed partial class Simulation
         // belligerent must have its own decision or a defence commitment.
         OpenWar(c,b,best.Motive,true);
         if(best.Kind=="buffer" && Conflict(c.Tag,b.Tag) is {} borderWar)borderWar.Type="limited";
+        if(choice.Detour is {} flank && Conflict(c.Tag,b.Tag) is {} opened &&
+            Conflict(c.Tag,flank.Against) is {} main)
+        {
+            opened.Milestones.TryAdd("diversion/"+c.Tag,D);
+            main.Milestones.TryAdd("bypass/"+c.Tag,D);
+        }
     }
 
     public Result Embargo(Country source,Country target)

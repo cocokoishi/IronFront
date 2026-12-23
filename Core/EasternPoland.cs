@@ -19,6 +19,13 @@ public sealed partial class Simulation
     private static bool IsEasternIncident(string key)=>key is "eastpact" or "eastentry" or "eastline";
 
     private bool PolishCampaign()=>Conflict("GER","POL") is {A:"GER",Type:"land"};
+    private bool JointOccupation()
+    {
+        var poland=C("POL");
+        return poland.Active?PolishCampaign() && Conflict("SOV","POL") is {A:"SOV",Type:"land"}:
+            poland.Occupied && poland.Defeated;
+    }
+
     private bool PolishCrisis()
     {
         if(PolishCampaign())return true;
@@ -82,10 +89,10 @@ public sealed partial class Simulation
             ConsultEastern(state,"eastpact");
             return;
         }
-        if(!ProtocolLive())
+        if(!ProtocolLive() || state.Stage==EasternStage.Demarcation && !JointOccupation())
         {
             if(state.Stage==EasternStage.Demarcation)Changeover(state,false);
-            CloseEastern(state,"互不侵犯承诺已失效");
+            CloseEastern(state,ProtocolLive()?"双方不再共同占领波兰，停止换防":"互不侵犯承诺已失效");
             return;
         }
         if(state.Stage==EasternStage.Demarcation)
@@ -117,7 +124,7 @@ public sealed partial class Simulation
         }
         if(state.Stage==EasternStage.Intervention)
         {
-            if(C("POL").Active && (!PolishCampaign() || !C("SOV").Hostile("POL")))
+            if(!JointOccupation())
             {
                 CloseEastern(state,"已有交战方退出战争，分界会谈中止");return;
             }
