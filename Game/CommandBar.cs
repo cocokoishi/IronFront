@@ -47,7 +47,7 @@ public partial class IronFront
         Indicator(354,111,15,K(p.Reserves),"后备人力",$"现役 {p.Fielded:N0} 人，共 {p.Divisions} 师\n训练中 {p.Recruits.Sum(t=>t.Count)} 师",()=>TogglePanel("military"));
         Indicator(465,125,4,$"{p.Factories}/{p.Mills}/{p.Yards:0}","民用 / 军工 / 船坞",$"可用民用产能 {Game.CivilCapacity(p):0.0}",()=>TogglePanel("industry"));
         Indicator(590,106,16,K(p.Fuel),"燃料",$"本土生产减消耗 {p.OilFlow:+0.0;-0.0;0} / 日\n另计贸易与援助",()=>ToggleDesk("industry",1),p.Fuel<Math.Max(200,p.Consumption*18)?Red:Bone);
-        Indicator(696,86,17,$"{p.Supply*100:0}%","陆军补给","平均到位率，点击查看铁路",()=>SetMode(3),p.Supply>.7?Green:Red);
+        Indicator(696,86,17,$"{p.Supply*100:0}%","陆军补给","含随军储备的全军补给率。点击追查运输线路和拥堵",()=>{if(_panel=="supply")Panel("");else OpenSupplies();},p.Supply>.7?Green:Red);
         Indicator(782,94,20,K(p.Convoys),"运输船",$"航线可用率 {p.SeaAccess:P0}",()=>ToggleDesk("fleet",1));
         Indicator(876,79,12,$"{p.Experience:0}","陆军经验","换用学说或调整编制",()=>ToggleDesk("military",3),Gold);
         Indicator(955,79,19,$"{p.CommandPower:0}","指挥点","将领晋升和限时命令，最高 100",()=>OpenStaff(),Gold);

@@ -165,7 +165,7 @@ public partial class IronFront : Control
         if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
-        _seatKey=default;_selectedSeat=0;
+        _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
         _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
@@ -185,9 +185,10 @@ public partial class IronFront : Control
         _models.Enabled=_showTroops;
         if(initial && Has("panel"))
         {
-            Panel(Opt("panel"));
+            if(Opt("panel")=="supply")OpenSupplies(Has("focus")?_area:0);
+            else Panel(Opt("panel"));
             if(_panel=="army" && Side.Armies.Count>0){_army=Side.Armies[0].Id;_team.Add(_army);}
-            _tab=int.Parse(Opt("tab","0"));
+            _tab=int.Parse(Opt("tab",_tab.ToString()));
         }
         if(initial && Has("sea") && Oceans.Zone(Opt("sea")) is {} water)
         {
@@ -207,7 +208,7 @@ public partial class IronFront : Control
         if(initial && Has("designer"))OpenDesigner(_panel=="army" && _team.Count>0,Opt("designer"));
         if(initial && Has("airbase"))OpenAirDesk(Find(Opt("airbase")));
         if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
-        if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab","0"));}
+        if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab",_tab.ToString()));}
         _resume=true;
         if(S.Exercise!=null)PracticeMap(S.Exercise);
         else _former=null;
@@ -271,6 +272,14 @@ public partial class IronFront : Control
         if(name!="" && _screen!=Screen.Campaign)return;
         if(name!="" && _atlasOnly)ToggleAtlas();
         if(_panel!=name && name!="")_rise=_now;
+        if(_panel=="supply" && name!="supply")
+        {
+            if(_beforeSupply>=0 && _map.Mode==3 && _beforeSupply!=3)
+            {
+                _map.Mode=_beforeSupply;_map.Recolor(Game);
+            }
+            _beforeSupply=-1;_returnUnits=[];
+        }
         _panel=name;_tab=_page=_offset=0;_category="";_order="";
         if(name=="industry")_mix=[..Side.Production];
         if(name!="forecast")_projection=null;
@@ -318,6 +327,7 @@ public partial class IronFront : Control
                 if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();
                 if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air" or "wing" or "refit" or "replacements" or "requestforces" or "assist" or "recall" or "coordinate")
                 {
+                    if(_map.Mode==3)_map.Recolor(Game);
                     _map.Invalidate();_team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
                     if(_army>0 && Unit==null)_army=_team.FirstOrDefault();
                 }

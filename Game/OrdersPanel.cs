@@ -49,7 +49,7 @@ public partial class IronFront
         double Mean(Func<Army,double> value)=>units.Sum(u=>u.Divisions*value(u))/Math.Max(1,divisions);
         void Readiness(float x,string name,double n,Color ink,string hint)
         {
-            bool hot=HitArea(Rect(x,259,133,45),name,null,hint);
+            bool hot=HitArea(Rect(x,259,133,45),name,name=="补给"?()=>OpenSupplies(lead.At,true):null,hint);
             if(hot)Box(x,259,133,45,Worn);
             LabelAt(x+3,261,name,15,Muted,66);
             Right(x+128,261,n.ToString("P0"),15,n<.36?Red:Bone,_mono,62);
@@ -57,7 +57,7 @@ public partial class IronFront
         }
         Readiness(Left,"组织度",Mean(u=>u.Org),Green,"组织度过低会停止进攻，留在补给充足的阵地能恢复组织度");
         Readiness(Left+139,"兵力",Mean(u=>u.Strength),Gold,"已上阵人员占编制人数的比例。脱离交战后从后备人力和库存补入");
-        Readiness(Left+278,"补给",Mean(u=>u.Supply),Blue,"修复铁路和港口、保持交通线畅通。过低时无法持续作战");
+        Readiness(Left+278,"补给",Mean(u=>u.Supply),Blue,$"当日送达 {Mean(u=>u.Issued):P0}   储备约 {Mean(u=>u.Stocks):0.0} 天\n点击追查仓库、每站运力和沿线拥堵");
         string[] tabs=["部队","作战计划","编制与姿态","补充"];
         for(int i=0;i<tabs.Length;i++)
         {
@@ -104,6 +104,7 @@ public partial class IronFront
     }
     private static string UnitTask(Army a)
     {
+        if(a.Order=="auto" && a.Duty=="reserve")return "二线待命";
         if(a.Order=="auto" && a.Duty=="guard")return "守卫要地";
         if(a.Order=="auto" && a.Duty=="relief")return "驰援";
         if(a.Order=="plan")return a.Executing?"向目标推进":"计划待命";
@@ -161,7 +162,7 @@ public partial class IronFront
         Stat(537,"阵地掘壕",a.Dig,Blue);
         if(a.Supply<.38)
         {
-            Button(Left,571,Pane,48,"补给不足    查看运输网络",()=>SetMode(3),"检查被切断的路线和损坏设施",true,"target",16,Rust.Darkened(.32f));
+            Button(Left,571,Pane,48,"补给不足    查看运输网络",()=>OpenSupplies(a.At,true),"检查被切断的路线和损坏设施",true,"target",16,Rust.Darkened(.32f));
             return;
         }
         string[] skill=["march","stand","assault","rally"];
@@ -175,7 +176,12 @@ public partial class IronFront
             Button(x,565,99,39,d.Name,ready?()=>RunFor($"ability {o!.Id} {k}"):null,hint,o?.Using(k,S.Day)==true,size:14);
             x+=104;
         }
-        Small(Left+1,617,captain!=null?Simulation.Specialties[captain.Trait].Name+"   ·   指挥点 "+Side.CommandPower.ToString("0.0"):"点击头像任命军官",Brass,Pane);
+        string stock=$"当日送达 {a.Issued:P0}    随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(Side,a):0} 天";
+        if(HitArea(Rect(Left,608,Pane,35),"随军储备",()=>OpenSupplies(a.At,true),
+            "储备按满负荷作战天数计算。休整时可积攒物资。\n点击追查运力。"))
+            Box(Left,609,Pane,31,Worn);
+        Icon("truck",Left+13,624,17,Brass);
+        Small(Left+33,614,stock,a.Issued<.45?Gold:Bone,Pane-33);
     }
 
     private void PlanSheet(FieldPlan? p,Army[] units)
@@ -254,7 +260,7 @@ public partial class IronFront
             Button(Left+139*i,555,132,38,labels[i],()=>RunFor($"replacements {Ids} {code}"),
                 "从仓库实际扣除已送达的装备。交战、补给不足或被包围时暂停。",units.All(u=>u.Replacement==code),size:15);
         }
-        int blocked=units.Count(u=>u.Supply<.21 || u.Distance>=39999 || S.Day-u.LastCombat<=1);
+        int blocked=units.Count(u=>u.Issued<.21 || u.Distance>=39999 || S.Day-u.LastCombat<=1);
         Small(Left+4,607,blocked>0?$"{blocked} 个编组因战斗或断供无法接收补充":"补充速度受补给、运输距离与行军状态影响",blocked>0?Gold:Muted,Pane-8);
     }
 

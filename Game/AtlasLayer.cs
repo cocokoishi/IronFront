@@ -60,6 +60,7 @@ public partial class IronFront
             DrawOrders();
             if(_map.Mode!=6){PlanMarkers();FieldInk();}
         }
+        if(_panel=="supply" && !_atlasOnly)SupplyMap();
         if(_map.Zoom>.36f && _showNames)
         {
             if(_map.Zoom>=1.78f)
@@ -98,7 +99,7 @@ public partial class IronFront
         if(_screen==Screen.Campaign && !_atlasOnly)
         {
             if(_map.Mode==6)AirChart();
-            else DrawMarkers();
+            else if(_panel!="supply")DrawMarkers();
         }
     }
 
@@ -117,7 +118,11 @@ public partial class IronFront
             _pen.DrawLine(loc,loc+delta,Op(Paper,.76f),1.1f,true);
             loc+=delta;x=loc.X;y=loc.Y;
         }
-        if(capital)
+        if(_panel=="supply" && _supplyPoints.Contains(p.Id))
+        {
+            // The colored route marker already occupies the town's anchor.
+        }
+        else if(capital)
         {
             float r=_map.Zoom>1.2f?12.0f:9.5f;
             Star(x,y,r,Ink);
@@ -140,7 +145,7 @@ public partial class IronFront
         if(p.Port && _map.Zoom>2.7f && _map.Mode!=0)Icon("navy",x-11,y+6,12,Op(White,.85f));
         int fs=capital?16:p.Value>=5?15:13;
         string label=p.Name;
-        if(_map.Mode==3 && _map.Zoom>2 && !capital)label+="  "+Game.R(p.Id).Rail;
+        if(_map.Mode==3 && _map.Zoom>2 && !capital && _panel!="supply")label+=" 铁"+Game.R(p.Id).Rail;
         var w=Measure(_zh,fs,label)+6;
         float margin=capital?14:9;
         bool left=_map.Zoom>3.15f && x<_map.Project(p.Id).X;

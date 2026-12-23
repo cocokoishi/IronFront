@@ -244,10 +244,11 @@ public partial class IronFront
             _map.Pan(-longPan-new Vector2(55,0));
         });
         Vector2 oldCenter=default;
+        Vector2I stationaryRaster=default;
         Vector3 barrel=default;int priorParts=0,retained=0;
         Step("switch to perspective",()=>
         {
-            oldCenter=_map.Center;
+            oldCenter=_map.Center;stationaryRaster=_map.View.Size;
             _map.Tilt=34;_map.Yaw=-27;_map.Focus(Find("柏林"),8.6f);
         });
         Step("perspective picking and depth",()=>
@@ -287,6 +288,12 @@ public partial class IronFront
             Check(_map.Yaw==51 && _map.Tilt==43);
             int id=Find("柏林");
             Check(_map.Pick(_map.Project(id))==id);
+            if(_map.Software && !Has("fixed-raster"))
+                Check(_map.View.Size.X<stationaryRaster.X,"Moving perspective must reduce the terrain raster");
+        });
+        Step("restore full resolution after orbit",()=>
+        {
+            Check(_map.View.Size==stationaryRaster,"Camera stopped without restoring the terrain raster");
             barrel=_field.Inspector;priorParts=_field.Frames;retained=_map.DrawCount;
         });
         Step("idle motion while paused",()=>
@@ -565,6 +572,31 @@ public partial class IronFront
         Step("open refit page",()=>{Check(Unit?.Replacement=="first");Tap("编制与姿态");});
         Step("edit a serving formation",()=>Tap("改编"));
         Step("return to corps",()=>{Check(_converting && _modal=="designer");Press(Key.Escape);});
+        Step("trace the corps supply route",()=>Tap("补给"));
+        Step("inspect capacity",()=>
+        {
+            Check(_panel=="supply" && _map.Mode==3 && _tab==1 && Game.TraceSupply(Side,_area).Linked);
+            Tap("全国运力");
+        });
+        Step("back to same roster",()=>{Check(_tab==0);Tap("返回部队");});
+        Step("move supplies onto the map",()=>
+        {
+            Check(Unit?.Replacement=="first" && _panel=="army");
+            Send("spawn infantry 卢沟桥 18",false);
+            Tap("陆军补给");
+        });
+        Step("inspect truck shortage",()=>
+        {
+            Check(_panel=="supply" && _tab==0 && Game.TraceSupply(Side,Find("卢沟桥")).Share<1);
+            OpenSupplies(Find("卢沟桥"),true);
+        });
+        Step("order track",()=>Tap("铺轨"));
+        Step("open rail work list",()=>
+        {
+            Check(Side.Building.Any(b=>b.At==Find("卢沟桥") && b.Kind=="rail"));
+            Tap("施工队列");
+        });
+        Step("construction order is visible",()=>{Check(_panel=="build" && _tab==1);SelectArmy(Side.Armies[0].Id);});
         Step("final state",()=>{Check(_modal=="" && Unit!=null);Game.Validate();});
     }
 }

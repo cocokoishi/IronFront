@@ -9,7 +9,7 @@ public partial class IronFront
     private void SetMode(int mode)
     {
         _map.Mode=Math.Clamp(mode,0,WarTable.Modes.Length-1);
-        if(_panel=="waters" && _map.Mode!=WarTable.NavalMode)Panel("");
+        if(_panel=="waters" && _map.Mode!=WarTable.NavalMode || _panel=="supply" && _map.Mode!=3)Panel("");
         _map.Recolor(Game);RequestRedraw();
     }
     private void TogglePause()
@@ -59,6 +59,12 @@ public partial class IronFront
         }
         string country=Game.R(i).Control;
         if(_screen==Screen.Setup){Pick(country);return;}
+        if(_panel=="supply" && _order=="")
+        {
+            if(Game.Friendly(Side,i))OpenSupplies(i);
+            else Notify("这里没有本国的通行权。请选己方或盟军地块。",true);
+            return;
+        }
         _area=i;
         if(_order!="")
         {

@@ -9,7 +9,7 @@ public partial class IronFront
     private const int Left=33,Pane=410,End=Left+Pane;
     private static readonly Dictionary<string,(string title,string icon)> Titles=new()
     {
-        ["command"]=("将领与编组","army"),
+        ["command"]=("将领与编组","army"),["supply"]=("后勤运输","truck"),
         ["nation"]=("国家与内阁","policy"),["industry"]=("工业与贸易","factory"),["build"]=("工程建设","build"),
         ["research"]=("技术研究","science"),["military"]=("陆军司令部","army"),["diplomacy"]=("外交事务","world"),
         ["fleet"]=("海空指挥部","navy"),["wire"]=("前线电讯","news"),["army"]=("野战指挥","army"),["area"]=("地块详情","target"),["waters"]=("海区情报","navy")
@@ -23,7 +23,7 @@ public partial class IronFront
         HitArea(Rect(14,106,448,779),"");
         Bevel(20,112,435,54,Gun,Black);
         int stamp=Array.FindIndex(Offices,i=>i.panel==_panel);
-        int image=stamp>=0?Offices[stamp].image:_panel=="area"?19:_panel=="waters"?6:5;
+        int image=stamp>=0?Offices[stamp].image:_panel=="area"?19:_panel=="waters"?6:_panel=="supply"?17:5;
         Badge(image,49,139,33);
         LabelAt(75,121,title.title,22,Paper,248,_bold);
         if(_panel!="area")
@@ -34,6 +34,7 @@ public partial class IronFront
         Button(406,122,36,34,"",()=>Panel(""),"关闭面板   Esc",glyph:"close");
         switch(_panel)
         {
+            case "supply":SupplyPane();break;
             case "command":OfficerPanel();break;
             case "nation":CabinetPane();break;
             case "industry":IndustryPane();break;
