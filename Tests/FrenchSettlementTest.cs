@@ -1,0 +1,91 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class FrenchSettlementTest
+{
+    private static void Require(Result r){if(!r.Ok)throw new Exception(r.Message);}
+    private static bool Same(double x,double y)=>Math.Abs(x-y)<.0001;
+    public static void Run(Action<bool,string> check)
+    {
+        var test=new Simulation(40,"FRA");
+        var world=test.S;world.GlobalAI=false;
+        var fr=test.C("FRA");var ger=test.C("GER");var britain=test.C("ENG");
+        var vic=test.C("VIC");
+        check(!vic.Exists && !test.Active.Any(c=>c.Tag is "VIC" or "CRO" or "SLO") &&
+            !test.Propose("armistice").Ok,"No successor administration or armistice is available at the opening");
+        Require(test.Declare(ger,fr,true));Require(test.Declare(ger,britain,true));
+        Require(test.Reassign(ger,[121],false));
+        check(!test.Propose("armistice").Ok,"A raid on Paris alone cannot partition France");
+        Require(test.Reassign(ger,[122,125,127,128,129,131,132],false));
+        check(test.Conference("armistice").Available,"The armistice requires a substantial actual breakthrough");
+        var blocked=Simulation.Deserialize(test.Serialize());
+        Require(blocked.Reassign(blocked.C("GER"),[145],false));
+        check(!blocked.Propose("armistice").Ok,"Losing the southern seat closes the proposed Vichy settlement");
+        var colony=fr.Armies.First();
+        Require(test.MoveNow(fr,colony,156));
+        int chosen=colony.Id;
+        var frenchUnit=fr.Armies.Last();
+        Require(test.MoveNow(fr,frenchUnit,147));
+        var expedition=britain.Armies[0];Require(test.MoveNow(britain,expedition,133));
+        Require(test.Propose("armistice"));
+        test.Switch("GER");test.Advance(1);
+        var q=world.Choices.Single(x=>x.Brief=="armistice");
+        check(!vic.Active && q.Tag=="GER" && test.Examine(q).Decision.First.Contains("维希"),
+            "Germany still has to accept the armistice before any boundary changes");
+        var refuse=Simulation.Deserialize(test.Serialize());
+        Require(refuse.Decide(q.Id,"b"));
+        check(!refuse.C("VIC").Exists && refuse.Controller(147).Tag=="FRA" && refuse.C("GER").Hostile("FRA"),
+            "The counterparty can refuse and continue the existing war");
+        var recover=Simulation.Deserialize(test.Serialize());
+        Require(recover.Reassign(recover.C("FRA"),[121],false));
+        recover.Advance(1);
+        check(!recover.C("VIC").Exists && !recover.S.Choices.Any(a=>a.Id==q.Id) &&
+            recover.Conference("armistice").Note?.State==NoteStatus.Lapsed,
+            "Recapturing Paris while diplomats talk voids the note without a vote");
+        double pop=fr.Population,ships=fr.Ships,air=fr.Aircraft,convoys=fr.Convoys,crews=fr.Crews;
+        double oil=fr.Fuel,arms=fr.Guns,stores=fr.Ordnance.Stock;
+        double captured=ger.Guns;
+        var old=fr.Armies.ToDictionary(u=>u.Id,u=>u.At);
+        int registry=world.NextArmy;
+        Require(test.Decide(q.Id,"a"));test.Validate();
+        check(fr.Active && vic.Active && vic.Capital==145 && fr.Capital==156 && fr.Hostile("GER") &&
+            !vic.AtWar && !test.Allies(vic,ger) && !test.Allies(vic,fr),
+            "The southern administration stays outside the war and Free France keeps fighting from Brazzaville");
+        check(test.Controller(121)==ger && test.R(121).Owner=="FRA" && test.Controller(141)==ger &&
+            test.Controller(147)==vic && test.Controller(151)==vic && test.Controller(160)==vic &&
+            test.Controller(170)==fr && test.Controller(177)==fr && test.Controller(166)==fr,
+            "Occupied Atlantic ports, Mediterranean France, North Africa, Indochina and rallying districts diverge");
+        check(test.Controller(133)==britain && test.R(133).Owner=="FRA" && expedition.At==133,
+            "An allied force holding a post neither evaporates nor gains the entire coastline");
+        check(Same(fr.Population+vic.Population,pop) && Same(fr.Ships+vic.Ships,ships) &&
+            Same(fr.Aircraft+vic.Aircraft,air) && Same(fr.Crews+vic.Crews,crews) &&
+            Same(fr.Convoys+vic.Convoys,convoys) && Same(fr.Guns+vic.Guns,arms) && Same(fr.Fuel+vic.Fuel,oil) &&
+            Same(fr.Ordnance.Stock+vic.Ordnance.Stock,stores) && Same(ger.Guns,captured),
+            "Neither fleet nor munitions, people, aircraft, convoys or oil are created by the partition");
+        check(fr.Armies.Any(u=>u.Id==chosen && u.At==156) && world.NextArmy==registry &&
+            fr.Armies.Concat(vic.Armies).All(u=>old.TryGetValue(u.Id,out int at) && at==u.At) &&
+            fr.Armies.Concat(vic.Armies).Select(u=>u.Id).Distinct().Count()==fr.Armies.Count+vic.Armies.Count,
+            "No French division is copied or instantly transported to another continent");
+        var save=test.Serialize();var next=Simulation.Deserialize(save);
+        check(next.Serialize()==save && next.C("VIC").Jurisdiction.Length>0,"Both governments and their districts survive reload");
+        next.Advance(12);next.Validate();
+        check(next.C("FRA").Active && next.C("VIC").Active && next.C("FRA").VictoryLoss<.05 && !next.Conference("anton").Available,
+            "Lost mainland districts do not retrigger collapse or automatic southern occupation");
+        var anton=Simulation.Deserialize(save);
+        Require(anton.Reassign(anton.C("ENG"),[151],false));
+        Require(anton.Propose("anton"));
+        anton.Switch("VIC");anton.Advance(1);
+        Require(anton.Decide(anton.S.Choices.Single(x=>x.Brief=="anton").Id,"a"));anton.Validate();
+        check(anton.Controller(145).Tag=="GER" && anton.Controller(151).Tag=="ENG" &&
+            !Simulation.IsOverseas(anton.C("VIC"),anton.C("VIC").Capital),
+            "Allied occupation in North Africa allows a second, independently approved southern occupation");
+        Require(test.Reassign(fr,[121],false));
+        test.Switch("VIC");Require(test.Propose("levies"));
+        var count=fr.Divisions+vic.Divisions;
+        Require(test.Decide(world.Choices.Single(x=>x.Brief=="levies").Id,"a"));
+        test.Validate();
+        check(world.Player=="FRA" && fr.Capital==121 && !vic.Active && test.Controller(145)==fr &&
+            fr.Divisions==count && Same(fr.Ships,ships) && Same(fr.Guns,arms) && Same(fr.Population,pop),
+            "A restored government reunites the real inventories and transfers player control");
+    }
+}

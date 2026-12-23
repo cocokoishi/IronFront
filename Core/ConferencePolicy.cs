@@ -7,6 +7,7 @@ public sealed partial class Simulation
     {
         var c=C(t.From);
         if(t.Internal)return (true,"提交本国内阁表决");
+        if(t.Key=="armistice")return SeekArmistice(c);
         if(c.VictoryLoss>.2 || c.Stability<20 || c.Fatigue>66)return (false,"优先保卫本土与恢复秩序");
         return (true,Situation(t).Evidence);
     }
@@ -53,6 +54,12 @@ public sealed partial class Simulation
         }
         switch(t.Key)
         {
+            case "armistice":return Weigh(b.Fatigue>7 || b.Rivals.Count>=2 || b.Supply<.85 || b.Divisions<130,
+                "可减少占领负担并把机动部队调往其他方向","只剩一个战场且兵力充足，可以继续争夺南部");
+            case "levies":return Weigh(a.VictoryLoss>.1 || a.Support<79 || a.Opinion("GER")<30,
+                "巴黎重归法国控制，恢复统一指挥有助于避免内战","现任内阁仍有足够支持维持自治");
+            case "anton":return Weigh(pressure>=1.25 && !b.Hostile("ENG"),
+                "本土战线无法抵挡德军，保存海外力量","部队和外援仍能保卫南方");
             case "tirana":
                 return Weigh(pressure>3 && (b.Stability<38 || b.Support<24 || b.Divisions==0 || exposure),
                     "政府无法维持港口防务","接受全部条件将失去独立指挥权，沿岸仍有守备力量");

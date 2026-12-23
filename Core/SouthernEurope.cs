@@ -100,9 +100,10 @@ public sealed partial class Simulation
             string evidence=$"靠近进攻出发地的可用兵力 {count}/{needed} 师，国内补给 {a.Supply:P0}。";
             return When(count>=needed && Means(a,needed),"无法形成有效突击。"+evidence,evidence,enemy.Capital);
         }
-        if(!t.Internal && a.Hostile(t.To))return When(false,"双方已经交战，原有外交条款无法执行","");
+        if(!t.Internal && t.Key!="armistice" && a.Hostile(t.To))return When(false,"双方已经交战，原有外交条款无法执行","");
         switch(t.Key)
         {
+            case "armistice":case "levies":case "anton":return WesternTerms(t);
             case "tirana":
                 return When(ItalianReach() && b.Overlord=="" && b.Bloc=="" && MayFight(a,b) &&
                     (ThreatensDanube() && (Held("GER","布拉格") || Signed("sudeten") || ger.AtWar) || a.Captures>0 && S.Tension>=48 && ger.Captures>=2) && Means(a,9,8) &&

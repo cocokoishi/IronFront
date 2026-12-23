@@ -42,6 +42,9 @@ public sealed partial class Simulation
         }
         switch(t.Key)
         {
+            case "armistice":PartitionFrance();break;
+            case "levies":ReuniteFrance();break;
+            case "anton":OccupySouth();break;
             case "tirana":
                 b.Overlord=a.Tag;b.Autonomy=29;b.Stability=Limit(b.Stability-15,5,100);
                 BaseRight("ITA","ALB","GRE");S.Tension=Limit(S.Tension+5,0,100);
