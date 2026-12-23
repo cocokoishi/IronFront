@@ -7,11 +7,22 @@ namespace IronFront.Game;
 public partial class IronFront
 {
     private int _warNumber;
+    private bool _warObjectives;
+    private string _warDeskTag="";
+    private Simulation.Objective[] _warTargets=[];
+    private void StaffView(War war,string tag,bool objectives)
+    {
+        _warObjectives=objectives && (!S.Fog || Player==null || Game.Allies(Side,Game.C(tag)));
+        _warDeskTag=tag;_mappedWar=null;_modalPage=0;
+        if(_warObjectives)_warTargets=Game.Objectives(Game.C(tag),Game.C(war.Other(tag))).Take(18).ToArray();
+        else _warTargets=[];
+        RequestRedraw();
+    }
     private ImageTexture? _warChart;
     private readonly Rect2 _warPlate=new(527,217,546,294);
     private Rect2 _warRange;
     private War? _mappedWar;
-    private int _mappedDay=-1,_mappedVersion=-1;
+    private int _mappedDay=-1,_mappedVersion=-1,_mappedPage=-1;
     private Simulation.SectorPosture? _sectorLeft,_sectorRight;
     private int[] _contactAreas=[];
     private static readonly Color WestInk=new("b56648"),EastInk=new("488da4");
@@ -25,6 +36,7 @@ public partial class IronFront
         var target=chosen??Theatres().FirstOrDefault();
         if(target==null){Modal("world");_yearIndex=0;return;}
         _warNumber=target.Id;_mappedWar=null;
+        StaffView(target,target.Involves(Side.Tag)?Side.Tag:target.A,false);
         if(_modal=="world")SubWindow("war");
         else Modal("war");
     }
@@ -34,11 +46,14 @@ public partial class IronFront
         if(list.Length==0)return;
         int index=Array.FindIndex(list,w=>w.Id==_warNumber);
         _warNumber=list[(Math.Max(0,index)+direction+list.Length)%list.Length].Id;
-        _modalPage=0;RequestRedraw();
+        var chosen=S.Wars.First(w=>w.Id==_warNumber);
+        StaffView(chosen,chosen.Involves(Side.Tag)?Side.Tag:chosen.A,false);
     }
     private void UpdateWarChart(War war,Country a,Country b,Engagement[] active)
     {
-        if(_mappedWar==war && _mappedDay==S.Day && _mappedVersion==S.Revision)return;
+        int page=_warObjectives?_modalPage:-1;
+        if(_mappedWar==war && _mappedDay==S.Day && _mappedVersion==S.Revision && page==_mappedPage)return;
+        _mappedPage=page;
         _mappedWar=war;_mappedDay=S.Day;_mappedVersion=S.Revision;
         _sectorLeft=Game.InspectSector(a,b.Tag);
         _sectorRight=Game.InspectSector(b,a.Tag);
@@ -70,6 +85,25 @@ public partial class IronFront
             // to a single pixel. Other contacts remain accessible below.
             var continental=area.Where(i=>Distance(i,focus)<2550).ToArray();
             if(continental.Length>6)area=[..continental];
+        }
+        if(_warObjectives)
+        {
+            var selected=new HashSet<int>();
+            var op=war.For(_warDeskTag);
+            if(op.Active && page==0)
+            {
+                selected.Add(op.Goal);selected.Add(op.Staging);selected.UnionWith(op.Path);
+            }
+            foreach(var o in _warTargets.Skip(page*2).Take(2))
+            {
+                selected.Add(o.At);selected.UnionWith(o.Path);
+                if(o.Axis>0)selected.Add(o.Axis);
+            }
+            if(selected.Count>0)
+            {
+                area.RemoveWhere(i=>!selected.Any(n=>Distance(i,n)<255));
+                area.UnionWith(selected);
+            }
         }
         float west=area.Min(i=>Map[i].X),east=area.Max(i=>Map[i].X);
         float north=area.Min(i=>Map[i].Y),south=area.Max(i=>Map[i].Y);
@@ -142,6 +176,7 @@ public partial class IronFront
             VisitWarField(_map.Id((int)p.X,(int)p.Y));
         },"点击查看具体地块。斜纹为占领区。");
         var occupied=new List<Rect2>();
+        if(_warObjectives)ObjectiveMarkers(war,occupied);
         foreach(var battle in active)
         {
             var p=WarPoint(battle.To);
@@ -154,7 +189,8 @@ public partial class IronFront
             HitArea(marker,"战区交战 "+AtName(battle.To),()=>{Close();BattleView(battle.Id);},ContactHint(battle));
         }
         int shown=0;
-        var labels=active.Select(t=>Map[t.To]).Concat(
+        IEnumerable<Place> priorityLabels=_warObjectives?_warTargets.Skip(2*_modalPage).Take(2).Select(o=>Map[o.At]):[];
+        var labels=priorityLabels.Concat(active.Select(t=>Map[t.To])).Concat(
             Hubs.Where(p=>p.Value>=3 && _warRange.HasPoint(new Vector2(p.X,p.Y)))
                 .OrderByDescending(p=>p.Capital).ThenByDescending(p=>p.Value)).DistinctBy(p=>p.Id);
         foreach(var p in labels)
@@ -163,7 +199,8 @@ public partial class IronFront
             if(!plate.Grow(-10).HasPoint(at))continue;
             var contact=active.FirstOrDefault(e=>e.To==p.Id);
             bool covered=occupied.Any(r=>r.HasPoint(at));
-            if(contact==null && covered && !p.Capital && p.Value<7)continue;
+            bool objective=_warObjectives && _warTargets.Skip(_modalPage*2).Take(2).Any(o=>o.At==p.Id);
+            if(contact==null && covered && !p.Capital && p.Value<7 && !objective)continue;
             float gap=covered?19:8;
             float w=Math.Min(154,Measure(_bold,14,p.Name)+9);
             Rect2 rect=default;
@@ -188,6 +225,92 @@ public partial class IronFront
                 else {Close();BattleView(contact.Id);}
             },contact==null?Name(Game.R(p.Id).Control)+"  ·  查看地块":ContactHint(contact));
             if(++shown==12)break;
+        }
+    }
+
+    private void ObjectiveMarkers(War war,List<Rect2> occupied)
+    {
+        var op=war.For(_warDeskTag);
+        void Path(int start,int[] route,Color ink,float width)
+        {
+            if(start<=0 || route.Length==0)return;
+            var points=route.Prepend(start).Select(WarPoint).ToArray();
+            if(points.Any(p=>!_warPlate.Grow(-1).HasPoint(p)))return;
+            _pen.DrawPolyline(points,Op(Black,.77f),width+2.5f,true);
+            _pen.DrawPolyline(points,ink,width,true);
+            for(int k=0;k<points.Length;k+=2)Dot(points[k].X,points[k].Y,width*.9f,ink);
+        }
+        foreach(var entry in _warTargets.Skip(2*_modalPage).Take(2))
+            if(entry.At!=op.Goal)Path(entry.Axis,entry.Path,Op(Paper,.78f),1.6f);
+        if(op.Active && op.Staging!=0 && _modalPage==0)
+        {
+            var start=WarPoint(op.Staging);var end=WarPoint(op.Goal);
+            if(op.Path.Length>0)Path(op.Staging,op.Path,Gold,3.4f);
+            else Arrow(start,end,Gold,!op.Advancing);
+            Dot(start.X,start.Y,6,Dark);Dot(start.X,start.Y,4,Gold);
+            Ring(end.X,end.Y,15,Gold,2);
+            HitArea(Rect(end.X-14,end.Y-14,28,28),"主攻目标",()=>VisitWarField(op.Goal),op.Reason);
+        }
+        for(int i=0;i<2 && _modalPage*2+i<_warTargets.Length;i++)
+        {
+            int n=_modalPage*2+i;var target=_warTargets[n];
+            var loc=WarPoint(target.At);
+            if(!_warPlate.Grow(-11).HasPoint(loc))continue;
+            var marker=Rect(loc.X-12,loc.Y-12,24,24);
+            if(occupied.Any(r=>r.Intersects(marker)))continue;
+            occupied.Add(marker);
+            Dot(loc.X,loc.Y,12,Black);Dot(loc.X,loc.Y,10,n==_modalPage*2?Gold:Bone);
+            CenterText(loc.X-11,loc.Y-8,22,(n+1).ToString(),14,Black,_mono);
+            HitArea(marker,"候选目标 "+target.Name,()=>VisitWarField(target.At),target.Reason);
+        }
+    }
+    private void ObjectiveDesk(War war)
+    {
+        var actor=Game.C(_warDeskTag);
+        string next=war.Other(_warDeskTag);
+        var op=war.For(_warDeskTag);
+        bool known=Player==null || !S.Fog || Game.Allies(Side,Game.C(next));
+        Button(832,519,242,36,actor.Name+"  ·  切换视角",known?()=>StaffView(war,next,true):null,
+            known?"从对方参谋部查看候选方向":"战争迷雾下无法查看对方作战计划",glyph:"flag",size:15);
+        Bevel(527,563,546,54,Inset,Line);
+        bool requested=actor.Priority>0 && Game.Controller(actor.Priority).Tag==next && (!op.IsOrder || op.Goal!=actor.Priority);
+        string route=requested?"待下达 · "+AtName(actor.Priority):op.Active?
+            $"{op.Stage}   {AtName(op.Staging)} → {AtName(op.Goal)}":op.LastResult.Length>0?op.LastResult:"等待战役计划";
+        LabelAt(541,568,route,16,Paper,410,_bold);
+        string status=requested?"参谋部将在下次战区评估时调整集结地":
+            op.Active && op.Waiting!=""?$"准备 {op.Preparation:P0}    {op.Waiting}":op.Active?
+            $"准备 {op.Preparation:P0}    推进 {op.ProgressKm:0} km    累计油耗 {op.FuelCost:0}":
+            "目标根据铁路、补给、地形和前线兵力排序";
+        LabelAt(541,592,status,14,Muted,407);
+        if(actor==Player && actor.Priority>0 && Game.Controller(actor.Priority).Tag==next)
+            Button(961,572,101,34,"撤销主攻",()=>Send("priority off"),"停止以此处为全军优先目标",size:14);
+        else if(op.Active)
+        {
+            bool hot=HitArea(Rect(958,567,107,45),"查看集结地",()=>VisitWarField(op.Staging),op.Reason+"\n点击查看集结地");
+            CenterText(959,570,102,"集结地",14,hot?White:Gold,_bold);
+            Meter(968,596,85,7,op.Preparation,Green);
+        }
+        _modalPage=Math.Clamp(_modalPage,0,Math.Max(0,(_warTargets.Length-1)/2));
+        if(_warTargets.Length==0)
+            Para(541,645,514,"参谋部尚未找到有陆上通路的候选目标。先检查战区兵力和补给，海外行动需另行准备登陆。",16,Muted,3);
+        for(int i=0;i<2 && _modalPage*2+i<_warTargets.Length;i++)
+        {
+            int number=_modalPage*2+i;
+            var entry=_warTargets[number];int y=624+i*63;
+            bool priority=actor.Priority==entry.At || op.Active && entry.At==op.Goal;
+            string tip=entry.Reason+(entry.Axis>0?$"\n途经 {entry.Path.Length} 格  ·  部队准备 {entry.Readiness:P0}    出发地到货 {entry.Transport:P0}":"");
+            bool hot=HitArea(Rect(527,y,423,57),entry.Name+"方向",()=>VisitWarField(entry.At),tip);
+            Bevel(527,y,546,57,hot?Steel:Gun,priority?Gold:Line);
+            Dot(548,y+28,13,i==0?Gold:Bone);CenterText(535,y+18,26,(number+1).ToString(),15,Black,_mono);
+            LabelAt(571,y+3,entry.Name,17,White,157,_bold);
+            Right(946,y+5,$"评分 {entry.Score:0.0}   {(entry.Axis>0?"折算":"直线")} {entry.Distance:0} km",14,Muted,_zh,215);
+            string text=entry.Axis==0?entry.Reason:
+                $"{entry.Reason.Split('，')[0]}   从{AtName(entry.Axis)}出发   到货 {entry.Transport:P0}";
+            LabelAt(571,y+30,text,14,priority?Gold:Bone,372,_zh);
+            if(actor==Player)Button(960,y+10,103,36,entry.At==actor.Priority?"优先目标":"指定主攻",
+                entry.At!=actor.Priority?()=>Send($"priority {entry.At}"):null,
+                "设定本国参谋部的优先方向。亲自指挥时仍需给部队下令。",size:14,active:entry.At==actor.Priority);
+            else Button(960,y+10,103,36,"查看地块",()=>VisitWarField(entry.At),tip,size:14);
         }
     }
 
@@ -275,8 +398,13 @@ public partial class IronFront
         CenterText(537,173,526,$"{Format(war.Start)}  开战     第 {S.Day-war.Start+1:N0} 天     接触地块 {_contactAreas.Length}",15,Muted);
         DrawWarMap(war,active);
         var lines=active.Concat(recent).ToArray();
-        Section(528,528,546,"近期战况",active.Length+" 处正在交战");
-        if(lines.Length==0)
+        bool known=!S.Fog || Player==null || Game.Allies(Side,Game.C(_warDeskTag));
+        Button(527,519,118,36,"近期战况",()=>StaffView(war,_warDeskTag,false),active:!_warObjectives,size:15);
+        Button(653,519,118,36,"主攻方向",known?()=>StaffView(war,_warDeskTag,true):null,
+            known?"查看战役目标、准备度和集结地":"需要己方或盟军情报",active:_warObjectives,size:15);
+        if(!_warObjectives)Right(1071,527,active.Length+" 处正在交战",15,Muted);
+        if(_warObjectives)ObjectiveDesk(war);
+        else if(lines.Length==0)
         {
             var side=war.Involves(Side.Tag)?Side:a;
             var op=war.For(side.Tag);
@@ -288,8 +416,8 @@ public partial class IronFront
             if(crossing.Status!="" && (!S.Fog || Player==null || side==Player))
                 CenterText(539,640,522,crossing.Status,16,Muted);
         }
-        _modalPage=Math.Clamp(_modalPage,0,Math.Max(0,(lines.Length-1)/3));
-        for(int i=0;i<3 && _modalPage*3+i<lines.Length;i++)
+        if(!_warObjectives)_modalPage=Math.Clamp(_modalPage,0,Math.Max(0,(lines.Length-1)/3));
+        for(int i=0;!_warObjectives && i<3 && _modalPage*3+i<lines.Length;i++)
         {
             var item=lines[_modalPage*3+i];
             int y=563+i*61;
@@ -304,7 +432,8 @@ public partial class IronFront
         }
         Button(174,774,158,44,"上一战区",n>0?()=>ChangeTheatre(-1):null,"←",glyph:"prev",size:16);
         Button(340,774,161,44,"下一战区",n+1<wars.Length?()=>ChangeTheatre(1):null,"→",glyph:"next",size:16);
-        if(lines.Length>3)Pager(532,777,536,_modalPage,lines.Length,3,page=>_modalPage=page);
+        if(_warObjectives)Pager(532,777,536,_modalPage,_warTargets.Length,2,page=>_modalPage=page);
+        else if(lines.Length>3)Pager(532,777,536,_modalPage,lines.Length,3,page=>_modalPage=page);
         else CenterText(533,783,534,"点击地图进入地块，点击战报查看逐日战况",16,Muted);
         Button(1098,774,160,44,"世界局势",()=>{Modal("world");_yearIndex=0;},glyph:"world",size:16);
         Button(1266,774,160,44,"返回地图",Close,"关闭态势图",true,"target",16);

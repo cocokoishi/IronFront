@@ -98,6 +98,7 @@ public partial class IronFront : Control
         {
             var tags=Opt("war").ToUpperInvariant().Split(':');
             OpenWarBriefing(tags.Length==2?Game.Conflict(tags[0],tags[1]):null);
+            if(Has("objectives") && _modal=="war")StaffView(S.Wars.First(w=>w.Id==_warNumber),_warDeskTag,true);
         }
         GD.Print($"IronFront · {Game.Active.Count()} polities · {Map.Length-1} regions · {RenderingServer.GetVideoAdapterName()}");
         RequestRedraw();

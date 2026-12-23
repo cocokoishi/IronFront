@@ -189,7 +189,7 @@ public sealed partial class Desk
                 var opponent=NationAt(1);
                 var planner=_args.Length>2?NationAt(2):Me;
                 var ranked=Game.Objectives(planner,opponent).Take(20).ToArray();
-                return Reply.Yes(ranked.Length==0?"没有可达的经济目标":string.Join("\n",ranked.Select(o=>
+                return Reply.Yes(ranked.Length==0?"没有可达的战役目标":string.Join("\n",ranked.Select(o=>
                     $"{o.Score:0.0} · #{o.At} {o.Name} · {o.Reason}")),ranked);
             case "occupation":
                 if(Arg(1)!="")return Game.AssignGuards(Me,Key(1));
@@ -204,7 +204,8 @@ public sealed partial class Desk
                 var command=side??Me;
                 var plans=Game.Fighting.Where(w=>w.Involves(command.Tag)).Select(w=>w.For(command.Tag)).Where(x=>x.Active).ToArray();
                 return Reply.Yes(plans.Length==0?"暂无集中进攻计划":string.Join("\n",plans.Select(op=>
-                    $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}")),Game.OperationsOf(command));
+                    $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}"+
+                    (op.Waiting==""?"":" · "+op.Waiting))),Game.OperationsOf(command));
             case "why" or "explain":
                 var c=side??Me;
                 return Reply.Yes(c.Plan+" · "+c.PlanReason,new{c.Plan,c.Aim,c.PlanReason,c.Pressure,c.LastAction,operations=Game.OperationsOf(c),alternatives=Game.Assess(c)});

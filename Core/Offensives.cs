@@ -10,8 +10,9 @@ public sealed class Offensive
 {
     public int Goal, Staging, LastFailure, Setbacks, NextReview, Started=-1, Launched=-1;
     public double Preparation, FuelCost, ProgressKm, DistanceKm;
-    public string Reason="", LastResult="";
+    public string Reason="", LastResult="",Mode="strategic",Waiting="";
     public bool IsOrder, CapitalHeld;
+    public int[] Path=[];
     [JsonIgnore] public bool Active=>Goal!=0;
     [JsonIgnore] public bool Advancing=>Active && Launched>=0;
     [JsonIgnore] public string Stage=>!Active?"待命":Advancing?"集中突击":Preparation<1?"积蓄物资":"等待战机";
@@ -19,12 +20,20 @@ public sealed class Offensive
 
 public sealed partial class Simulation
 {
-    public sealed record Objective(int At,string Name,double Score,double Distance,string Reason);
+    public sealed record Objective(int At,string Name,double Score,double Distance,string Reason)
+    {
+        public int Axis { get; init; }
+        public int[] Path { get; init; }=[];
+        public double Transport { get; init; }
+        public double Readiness { get; init; }
+        public string Mode { get; init; }="strategic";
+    }
 
     public IEnumerable<Objective> Objectives(Country a,Country b)
     {
         var line=ContactLine(a,b);
-        return line.Count==0?[]:RankObjectives(a,b,line).OrderByDescending(x=>x.Score);
+        return line.Count==0?[]:RankWaypoints(a,b,line).Concat(RankObjectives(a,b,line))
+            .OrderByDescending(x=>x.Score).DistinctBy(x=>x.At);
     }
 
     private IEnumerable<Objective> RankObjectives(Country a,Country b,List<Edge> edges)
@@ -36,7 +45,7 @@ public sealed partial class Simulation
             var raw=Accessible(i);
             var transit=Passing(i);
             if(place.Value<4 && transit.Oil+raw.Oil<8)continue;
-            double km=edges.Min(e=>Distance(e.From,i));
+            double km=edges.Where(e=>Connected(e.To,i)).Select(e=>Distance(e.From,i)).DefaultIfEmpty(double.PositiveInfinity).Min();
             if(km>SupplyReach(a)*.85)continue;
             double oil=transit.Oil+raw.Oil*.64;
             double industry=transit.Steel+raw.Steel*.55;
@@ -61,9 +70,10 @@ public sealed partial class Simulation
     private void Finish(Offensive plan,Country c,string result)
     {
         S.Timers["detour/"+c.Tag+"/"+plan.Goal]=D;
-        plan.NextReview=D+144;
-        plan.Goal=plan.Staging=0;
-        plan.LastResult=result;
+        bool limited=plan.Mode is "advance" or "recover";
+        plan.NextReview=D+(limited?(R(plan.Goal).Control==c.Tag?8:42):144);
+        plan.Goal=plan.Staging=0;plan.Path=[];
+        plan.LastResult=result;plan.Waiting="";
         plan.Setbacks=0;plan.CapitalHeld=false;
     }
 
@@ -85,30 +95,37 @@ public sealed partial class Simulation
         if(!plan.Active)
         {
             int goal=ordered;
-            string note="玩家指定的主攻方向";
-            if(goal==0)
-            {
-                // A costly failed offensive invites a review of alternative
-                // industrial and transport targets, regardless of geography.
-                if(!AI(a) || !plan.CapitalHeld || plan.NextReview>D || a.VictoryLoss>.1 ||
-                    a.Divisions<45 || relative<.68 || a.Consumption<8)return;
-                plan.NextReview=D+32;
-                var choice=RankObjectives(a,b,edges).Where(o=>o.At!=b.Capital).MaxBy(o=>o.Score);
-                if(choice==null || choice.Score<12)return;
-                goal=choice.At;
-                note="首都方向受阻，"+choice.Reason;
-            }
+            var target=ordered==0?ProposeOperation(w,a,b,edges,relative):null;
+            if(goal==0 && target==null)return;
+            if(target!=null)goal=target.At;
+            string note=target?.Reason??"玩家指定的主攻方向";
+            plan.Mode=target?.Mode??"ordered";
             plan.Goal=goal;plan.Started=D;plan.Launched=-1;plan.IsOrder=ordered!=0;
-            plan.Preparation=0;plan.FuelCost=0;plan.Reason=note;plan.Setbacks=0;
+            plan.Preparation=target?.Readiness*.89??0;
+            plan.Path=target?.Path??[];
+            plan.Staging=target?.Axis??0;plan.FuelCost=0;plan.Reason=note;plan.Setbacks=0;
             plan.DistanceKm=edges.Min(e=>Distance(e.From,goal));
             plan.ProgressKm=0;
             w.Milestones.TryAdd("prepare/"+At(goal),D);
         }
-        plan.Staging=edges.MinBy(e=>Distance(e.From,plan.Goal)+185*(1-SupplyAt(a,e.From))).From;
+        bool limited=plan.Mode is "advance" or "recover";
+        if(!limited || plan.Staging==0 || !edges.Any(e=>e.From==plan.Staging) || plan.Advancing ||
+            plan.Path.Any(i=>Controller(i)!=b))
+        {
+            int staging=edges.Where(e=>Connected(e.To,plan.Goal))
+                .MinBy(e=>Distance(e.From,plan.Goal)+185*(1-SupplyAt(a,e.From))).From;
+            if(staging==0){Finish(plan,a,"通往目标的陆路已经中断");return;}
+            if(staging!=plan.Staging || plan.Path.Length==0 || plan.Path.Any(i=>Controller(i)!=b))
+            {
+                TraceAxis(b,staging,double.PositiveInfinity,plan.Goal);
+                plan.Path=AxisPath(staging,plan.Goal);
+            }
+            plan.Staging=staging;
+        }
         double remaining=Distance(plan.Staging,plan.Goal);
         plan.ProgressKm=Math.Max(plan.ProgressKm,plan.DistanceKm-remaining);
-        if(!plan.IsOrder && (D-plan.Started>430 || remaining>plan.DistanceKm+420 ||
-           remaining>SupplyReach(a) || a.VictoryLoss>.18 || relative<.45))
+        if(!plan.IsOrder && (D-plan.Started>(limited?182:430) || remaining>plan.DistanceKm+(limited?180:420) ||
+           remaining>SupplyReach(a) || a.VictoryLoss>(plan.Mode=="recover"?.36:.18) || relative<.45))
         {
             Finish(plan,a,"战线或兵力发生变化，撤销计划");
             return;
@@ -116,7 +133,7 @@ public sealed partial class Simulation
         if(plan.Advancing)
         {
             double reserve=FuelReadiness(a);
-            if(D-plan.Launched>170 || reserve<.21 || relative<.51 || a.VictoryLoss>.25 || plan.Setbacks>=11)
+            if(D-plan.Launched>(limited?91:170) || reserve<.21 || relative<.51 || a.VictoryLoss>.25 || plan.Setbacks>=11)
             {
                 Finish(plan,a,"进攻储备不足或本土告急");
                 return;
@@ -126,7 +143,8 @@ public sealed partial class Simulation
             return;
         }
         double supply=SupplyAt(a,plan.Staging);
-        double days=52+Math.Min(86,plan.DistanceKm*.079)+Math.Sqrt(a.Divisions)*1.3;
+        double days=limited?20+plan.DistanceKm*.071+Math.Sqrt(a.Divisions)*.6:
+            52+Math.Min(86,plan.DistanceKm*.079)+Math.Sqrt(a.Divisions)*1.3;
         double work=Limit((.63+.37*a.Readiness)*(.62+.38*supply)*
             (.75+.25*a.Planning)*FuelReadiness(a),.1,1);
         if(a.Has("operations"))work*=1.17;
@@ -136,8 +154,13 @@ public sealed partial class Simulation
             double spend=Math.Min(a.Fuel,a.Consumption*.075*Pulse);
             a.Fuel-=spend;plan.FuelCost+=spend;
         }
-        if(plan.Preparation<1 || a.Posture=="hold" || supply<.35 || relative<.73 || FuelReadiness(a)<.54 ||
-            WeatherFactor(a,plan.Staging)<.88)return;
+        plan.Waiting=plan.Preparation<1?"正在集中物资":
+            a.Posture=="hold"?"全军固守":
+            supply<.35?$"集结地到货 {supply:P0}，至少需 35%":
+            relative<.73?$"战区兵力比 {relative:0.00}，至少需 0.73":
+            FuelReadiness(a)<.54?$"油料保障 {FuelReadiness(a):P0}，至少需 54%":
+            WeatherFactor(a,plan.Staging)<.88?$"集结地{Weather(plan.Staging)}，道路通行不利":"";
+        if(plan.Waiting!="")return;
         plan.Launched=D;plan.Setbacks=0;
         w.Milestones.TryAdd("drive/"+At(plan.Goal),D);
         if(a.Def.GreatPower || a.Tag==S.Player)

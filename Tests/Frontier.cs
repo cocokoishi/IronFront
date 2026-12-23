@@ -87,6 +87,13 @@ internal static class Frontier
             announced=true;
             var units=a.Armies.Where(u=>u.Theatre==enemy).ToArray();
             var present=units.Where(u=>Map[u.At].Adjacent.Any(i=>sim.R(i).Control==enemy)).ToArray();
+            if(args.Contains("--aims"))
+            {
+                var op=w.For(side);
+                var goals=sim.Objectives(a,b).Take(4);
+                WriteLine($"  mission {sim.Today} {op.Stage} {op.Preparation:P0} {op.Waiting} {op.Reason} · {op.LastResult}");
+                WriteLine("  options "+string.Join(" ",goals.Select(g=>$"{g.Name} {g.Score:0.0} @ {g.Distance:0}km")));
+            }
             if(args.Contains("--traffic"))
             {
                 var hot=sim.BusyStations(a).Where(s=>s.Share<1).ToArray();

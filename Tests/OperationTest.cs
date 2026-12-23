@@ -1,0 +1,39 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class OperationTest
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var game=new Simulation(432,"GER");var a=game.Player!;var b=game.C("POL");
+        var desk=new Desk(game);
+        game.S.GlobalAI=false;
+        int border=game.Lands(a.Tag).First(i=>Map[i].Adjacent.Any(j=>Map[j].Tag==b.Tag) && game.TraceSupply(a,i).Delivery>.5);
+        game.Spawn(a,"armor",border,6);
+        game.Declare(a,b,true);
+        string before=game.Serialize();
+        var ranked=game.Objectives(a,b).Where(o=>o.Axis!=0).ToArray();
+        check(ranked.Length>0 && ranked.All(o=>Map[o.Axis].Adjacent.Any(i=>game.Controller(i)==b) &&
+            o.Path.Length>0 && o.Path[^1]==o.At && o.Path.All(i=>game.Controller(i)==b) &&
+            Map[o.Axis].Adjacent.Contains(o.Path[0]) && o.Path.Zip(o.Path.Skip(1)).All(p=>Map[p.First].Adjacent.Contains(p.Second)) &&
+            game.Controller(o.At)==b && o.Distance<=480 && o.Transport>=.26 && o.Readiness is >=0 and <=1),
+            "A staged objective has a supplied front, nearby troops, and a reachable enemy hub");
+        check(game.Serialize()==before && desk.Run("objectives POL GER").Message.Contains(ranked[0].Name),
+            "Inspecting operational choices neither issues orders nor consumes random numbers");
+        var copy=Simulation.Deserialize(before);
+        check(copy.Objectives(copy.C(a.Tag),copy.C(b.Tag)).Where(o=>o.Axis!=0).Select(o=>(o.Axis,o.At,o.Score,string.Join(",",o.Path)))
+            .SequenceEqual(ranked.Select(o=>(o.Axis,o.At,o.Score,string.Join(",",o.Path)))),
+            "Operational rankings are deterministic across a save boundary");
+        var goal=ranked[0].At;
+        check(desk.Run($"priority {goal}").Ok && a.Priority==goal,"A field order can override staff rankings");
+        game.Advance(4);
+        var op=game.Conflict(a.Tag,b.Tag)!.For(a.Tag);
+        check(op.Active && op.IsOrder && op.Goal==goal && op.Preparation is >0 and <1 &&
+            op.FuelCost>0 && op.Waiting!="" && desk.Run("operations").Message.Contains(op.Waiting),
+            "The order shows actual assembly costs and explains why the operation cannot start yet");
+        check(desk.Run("priority off").Ok,"Theatre focus can be withdrawn");
+        game.Advance(4);
+        check(!op.Active && op.LastResult!="" && !a.Armies.Any(u=>u.Order=="attack"),
+            "Withdrawing national priorities leaves independent field orders untouched");
+    }
+}

@@ -103,7 +103,8 @@ public sealed partial class Simulation
         if(waiting.Count==0)return;
         var estimate=new TrafficEstimate(this,side,waiting);
         int goal=side.Priority>0 && R(side.Priority).Control==foe.Tag?side.Priority:foe.Capital;
-        if(Conflict(side.Tag,foe.Tag)?.For(side.Tag) is {Advancing:true} op)goal=op.Goal;
+        var op=Conflict(side.Tag,foe.Tag)?.For(side.Tag);
+        if(op is {Active:true})goal=op.Goal;
         var charges=new double[cells.Length];
         for(int k=0;k<cells.Length;k++)
         {
@@ -111,6 +112,11 @@ public sealed partial class Simulation
             double ahead=Distance(place,goal);
             charges[k]=ahead*(assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
             if(side.Posture=="hold")charges[k]-=R(place).Fort*12;
+            if(op is {Active:true} && op.Staging>0)
+            {
+                double axis=Limit(1-Distance(place,op.Staging)/335);
+                charges[k]-=axis*145*SupplyAt(side,place);
+            }
         }
         foreach(var army in waiting)
         {
@@ -129,6 +135,8 @@ public sealed partial class Simulation
             {
                 int id=cells[k];
                 double price=Distance(army.At,id)+charges[k]+used.GetValueOrDefault(id)*(assembling?45:66);
+                if(op is {Active:true} && army.Type is "armor" or "motor")
+                    price-=Limit(1-Distance(id,op.Staging)/260)*142;
                 if(price>=least)continue;
                 // Preserve a screen on an empty field, but penalize routing
                 // an entire army through one depot behind the front.

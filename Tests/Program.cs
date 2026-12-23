@@ -4,6 +4,7 @@ using static System.Console;
 
 if(args.FirstOrDefault()=="methods"){MethodTest.Run(Check);return;}
 if(args.FirstOrDefault()=="staff"){StaffTest.Run(Check);return;}
+if(args.FirstOrDefault()=="operations"){OperationTest.Run(Check);return;}
 if(args.FirstOrDefault()=="pockets"){PocketTest.Run(Check);return;}
 if(args.FirstOrDefault()=="transport"){TransportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="production"){ProductionTest.Run(Check);return;}
@@ -33,6 +34,7 @@ SupplyTest.Run(Check);
 ProductionTest.Run(Check);
 TransportTest.Run(Check);
 PocketTest.Run(Check);
+OperationTest.Run(Check);
 Templates.Run(Check);
 ReplacementTest.Run(Check);
 Aviation.Run(Check);

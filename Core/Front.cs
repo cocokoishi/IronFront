@@ -389,8 +389,9 @@ public sealed partial class Simulation
             if(plan.Advancing && !selected)
             {
                 double sector=Sector(plan,e.To);
-                if(sector<.17 && p.Tag!=a.Tag)continue;
+                if(sector<.17 && p.Tag!=a.Tag && (hold>0 || flanks<2) && p.Value<5)continue;
                 score+=sector*18+Math.Clamp(closer*.094,-9,9);
+                if(plan.Path.Length>0 && plan.Path[0]==e.To)score+=11;
                 if(e.To==goal)score+=50;
             }
             if(p.Tag==a.Tag)score+=3;

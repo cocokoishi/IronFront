@@ -458,6 +458,16 @@ public partial class IronFront
         Step("active theatre map",()=>
         {
             Check(_modal=="war" && _mappedWar?.Involves("EHB")==true && _contactAreas.Contains(Find("通县")));
+            Tap("主攻方向");
+        });
+        Step("check the staff overlay",()=>
+        {
+            Check(_warObjectives && _warDeskTag==S.Player);
+            Tap("近期战况");
+        });
+        Step("return to the active theatre",()=>
+        {
+            Check(!_warObjectives);
             Tap("战区战报 通县");
         });
         Step("war room contact drilldown",()=>

@@ -21,7 +21,9 @@ public sealed partial class Simulation
         static void CheckPlan(Offensive op)
         {
             Need(Index(op.Goal) && Index(op.Staging) && Fraction(op.Preparation) &&
-                (!op.Active || op.Staging>0) && Useful(op.FuelCost),"战役计划");
+                (!op.Active || op.Staging>0) && Useful(op.FuelCost) && op.Path.Length<Map.Length &&
+                op.Path.All(Land) && (op.Path.Length==0 || op.Path[^1]==op.Goal && Map[op.Staging].Adjacent.Contains(op.Path[0]) &&
+                    op.Path.Zip(op.Path.Skip(1)).All(p=>Map[p.First].Adjacent.Contains(p.Second))),"战役计划");
         }
         Need(S.Countries.All(k=>k.Key==k.Value.Tag && Tag(k.Key)),"国家名录");
         Need(S.CoreOverrides.All(p=>Land(p.Key) && p.Value.All(Tag) && p.Value.Distinct().Count()==p.Value.Count),"核心主张");
