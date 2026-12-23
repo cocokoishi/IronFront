@@ -210,7 +210,11 @@ public sealed partial class Simulation
             int deployed=t.Committed;
             t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
-            t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):ReadySupply(c,a);
+            // The quartermaster issued today's train before contact. A
+            // capture on another front cannot undo that delivery. Forecasts
+            // outside combat still quote the currently available line.
+            t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):
+                e.Id==0?ReadySupply(c,a):ReadyRations(a,a.Issued);
             wing.Reserve+=a.Divisions-deployed;
             if(deployed==0)continue;
             wing.Kit+=a.Kit*deployed;
@@ -303,8 +307,16 @@ public sealed partial class Simulation
         if(b.Doctrine=="筑垒")yWing.Coordination*=1.07;
         if(b.Doctrine=="游击" && p.Tag==b.Tag)yWing.Coordination*=1.14;
         if(b.Posture=="hold")yWing.Coordination*=1.06;
-        xWing.CutOff=!e.Landing && (Besieged(a,lead.At) || !double.IsFinite(TransitKm(a,lead.At)));
-        yWing.CutOff=Besieged(b,e.To) || !double.IsFinite(TransitKm(b,e.To));
+        if(e.Id==0)
+        {
+            xWing.CutOff=!e.Landing && (Besieged(a,lead.At) || !double.IsFinite(TransitKm(a,lead.At)));
+            yWing.CutOff=Besieged(b,e.To) || !double.IsFinite(TransitKm(b,e.To));
+        }
+        else
+        {
+            xWing.CutOff=!e.Landing && (Besieged(a,lead.At) || lead.Distance>=39999);
+            yWing.CutOff=Besieged(b,e.To) || _defenders.Count!=0 && !_defenders.Exists(t=>t.Army.Distance<39999);
+        }
         if(xWing.CutOff)xWing.Encirclement=.66;
         if(yWing.CutOff)yWing.Encirclement=.61;
         e.Supply=xWing.Supply;

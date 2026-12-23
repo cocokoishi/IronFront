@@ -41,6 +41,8 @@ internal static class Tactics
             "Manual attack and stationary supporting attack accepted");
         s.Advance(1);
         var battle=s.S.Battles.Single(e=>e.To==tile);
+        check(new[]{aa,ab,g}.All(u=>battle.Troops.Single(t=>t.Unit==u.Id).Supply==u.Supply),
+            "Both sides and stationary support fight on the day’s issued train and carried rations");
         check(battle.Lead==aa.Id && battle.Assault.Divisions>aa.Divisions &&
             battle.Troops.Any(t=>t.Role=="support" && t.Unit==ab.Id && t.Loss>0) &&
             battle.Troops.All(t=>t.Unit!=away.Id) && away.Strength==1 &&

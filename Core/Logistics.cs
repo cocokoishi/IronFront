@@ -53,11 +53,13 @@ public sealed partial class Simulation
     {
         private const double Span=15;
         private int[] _heads=new int[512],_nodes=new int[4096],_links=new int[4096];
-        private int _size,_current,_last;
+        private int _size,_current,_last,_generation;
+        private readonly uint[] _done=new uint[Map.Length];
         public void Clear()
         {
             if(_current<=_last)Array.Clear(_heads,_current,_last-_current+1);
             _size=_current=_last=0;
+            if(++_generation==int.MaxValue){Array.Clear(_done);_generation=1;}
         }
         public void Enqueue(int tile,double cost)
         {
@@ -79,7 +81,10 @@ public sealed partial class Simulation
                 if(top==0){_current++;continue;}
                 _heads[_current]=_links[top];
                 id=_nodes[top];price=costs[id];
-                if((int)(price/Span)==_current)return true;
+                if((int)(price/Span)!=_current || _done[id]==(uint)_generation)continue;
+                // Multiple routes in the same band can all have scheduled
+                // this vertex. Its final cost is already known at extraction.
+                _done[id]=(uint)_generation;return true;
             }
             id=0;price=0;return false;
         }
