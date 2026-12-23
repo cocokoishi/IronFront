@@ -43,12 +43,13 @@ public partial class IronFront
         var before=_pen;
         if(Buffered)_pen=_signals;
         var t=(float)_now;
-        if(_selecting)
+        if(_selecting && _pointer.DistanceTo(_box)>6)
         {
             Rect2 rect=new Rect2(_box,_pointer-_box).Abs();
             _pen.DrawRect(rect,Op(new Color("91c3ae"),.15f));
             _pen.DrawRect(rect,Black,false,3);_pen.DrawRect(rect,Gold,false,1.35f);
-            var n=Side.Armies.Where(a=>rect.HasPoint(_map.Project(a.At))).Sum(a=>a.Divisions);
+            var group=BoxUnits(rect);
+            var n=Side.Armies.Where(a=>group.Contains(a.Id)).Sum(a=>a.Divisions);
             string title="选取 "+n+" 师";
             Bevel(rect.End.X+7,rect.End.Y+7,102,27,Ink,Brass);
             CenterText(rect.End.X+9,rect.End.Y+9,98,title,14,Gold,_bold);
@@ -79,7 +80,7 @@ public partial class IronFront
                         _pen.DrawArc(point,r,a,a+.88f,11,ink.Lightened(.26f),2.75f,true);
                     }
                 }
-                if(unit.Route.Count==0 || _map.Zoom<.47f)continue;
+                if(unit.Route.Count==0 || _map.Zoom<.47f || Game.Encounter(unit.Id)!=null)continue;
                 var ink2=unit.Order=="attack"?Red:selected?Gold:Green;
                 float advance=t*38;
                 int previous=unit.At;
@@ -99,13 +100,14 @@ public partial class IronFront
             if(front.Length>=2 && _order!="line")DrawDeployment(front);
         }
         if(_map.Zoom>.57f && _map.Mode!=WarTable.NavalMode)
-        foreach(var battle in S.Battles)
+        foreach(var marker in _flares)
         {
-            var at=_map.Project(battle.To);
+            var battle=marker.Battle;
+            var at=marker.Box.GetCenter()+(UseChart?_chartOffset-_startOffset:Vector2.Zero);
             if(!Full.HasPoint(at))continue;
             float u=(t*.71f+battle.Lead*.161f)%1;
-            var ink=battle.Attacker==S.Player?Green:Red;
-            Ring(at.X,at.Y-19,17+u*9,Op(ink,.91f*(1-u)),2);
+            bool favors=TakingOffense(battle,S.Player)==(battle.Forecast>=.5);
+            Ring(at.X,at.Y,marker.Box.Size.X*.5f+u*9,Op(favors?Green:Red,.91f*(1-u)),2);
         }
         _pen=before;
     }

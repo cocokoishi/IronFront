@@ -11,6 +11,27 @@ public partial class IronFront
     private int _lineStart,_leader=1;
     private bool _selecting,_drawingLine,_extend;
     private Vector2 _box;
+    private Hit? _pressedMapHit;
+    private bool _singleClick;
+    private void SelectStack(int[] units)
+    {
+        if(Player==null || units.Length==0)return;
+        if(_singleClick)
+        {
+            int which=Array.IndexOf(units,_army);
+            SelectArmy(units[(which+1)%units.Length]);return;
+        }
+        if(_extend && units.All(_team.Contains)){SelectForces(_team.Except(units));return;}
+        SelectForces(units,false,_extend);
+    }
+
+    private HashSet<int> BoxUnits(Rect2 r)
+    {
+        var result=Side.Armies.Where(a=>r.HasPoint(_map.Project(a.At))).Select(a=>a.Id).ToHashSet();
+        foreach(var hit in _hits)
+            if(hit.Units is {Length:>0} && r.Intersects(hit.Rect))result.UnionWith(hit.Units);
+        return result;
+    }
     private string Ids=>string.Join(',',_team.Order());
     private Army[] Chosen=>Side.Armies.Where(a=>_team.Contains(a.Id)).ToArray();
 
@@ -49,11 +70,15 @@ public partial class IronFront
     {
         var r=new Rect2(_box,_pointer-_box).Abs();
         _selecting=false;
-        if(r.Size.Length()<7)return;
-        var ids=Side.Armies.Where(a=>r.HasPoint(_map.Project(a.At))).Select(a=>a.Id).ToHashSet();
-        foreach(var hit in _mapHits.Where(h=>h.Rect.Intersects(r)))
-            foreach(var a in Side.Armies.Where(a=>a.Name==hit.Label))ids.Add(a.Id);
-        if(ids.Count>0)SelectForces(ids,false,Input.IsKeyPressed(Key.Ctrl));
+        var start=_pressedMapHit;_pressedMapHit=null;
+        if(r.Size.Length()<7)
+        {
+            if(start!=null && start.Left!=null){Sound("click");start.Left();}
+            else {MapPulse(_pointer);Select(_map.Pick(_pointer));Sound("tick");}
+            _extend=false;_singleClick=false;RequestRedraw();return;
+        }
+        var ids=BoxUnits(r);
+        if(ids.Count>0)SelectForces(ids,false,_extend || Input.IsKeyPressed(Key.Ctrl));
         else Notify("选区中没有本国部队");
         _extend=false;
         RequestRedraw();
@@ -64,7 +89,7 @@ public partial class IronFront
         int n=(int)key.Keycode-(int)Key.Key1+1;
         if(key.CtrlPressed)
         {
-            if(_team.Count==0)Notify("请先点选部队或按住 Shift 框选",true);
+            if(_team.Count==0)Notify("请左键拖框，或点选地图上的部队",true);
             else {_savedTeams[n]=_team.ToArray();Notify($"已记住第 {n} 组 · Alt + {n} 选中");}
         }
         else if(_savedTeams.TryGetValue(n,out var saved))
@@ -124,7 +149,7 @@ public partial class IronFront
         Button(Left+209,700,201,40,"保持阵地",()=>GroupOrder("hold"),glyph:"shield",size:16);
         Button(Left,748,201,40,"统一编组",()=>OpenStaff(),"调至同一名将领麾下",active:true,glyph:"person");
         Button(Left+209,748,201,40,"交还参谋部",()=>GroupOrder("auto"),size:16);
-        Small(Left+1,808,"Shift 点选增减部队，Shift 拖动鼠标框选。",Muted,Pane);
+        Small(Left+1,808,"左键拖框，Shift 增减部队，Ctrl 单选。",Muted,Pane);
         Small(Left+1,834,"Ctrl + 数字记住选择，Alt + 数字调回。",Muted,Pane);
     }
 }

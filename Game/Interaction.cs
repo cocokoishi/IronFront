@@ -71,6 +71,7 @@ public partial class IronFront
             _order="";_map.Selected=i;_map.Dirty=true;
             RequestRedraw();return;
         }
+        if(_panel=="army" && _team.Count>0 && Side.Hostile(country)){InspectTarget(i);return;}
         if(country!=Side.Tag)_foreign=country;
         if(_panel=="diplomacy" && country!=Side.Tag){_tab=_page=0;RequestRedraw();return;}
         if(_panel=="build" && country==Side.Tag){_map.Selected=i;_map.Dirty=true;RequestRedraw();return;}
@@ -80,14 +81,16 @@ public partial class IronFront
     {
         if(_screen==Screen.Setup)return;
         if(i<=0){Panel("");return;}
-        if(_panel=="army" && Unit!=null)
+        if(_panel is "army" or "forecast" && Unit!=null)
         {
             if(_instantMove)
             {
                 if(Player==null || !Game.Friendly(Player,i)){Notify("瞬移要求友方地块",true);return;}
                 foreach(var a in Chosen)RunFor($"tp {a.Id} {i}");
             }
+            else if(_singleClick && Side.Hostile(Game.R(i).Control))GroupOrder("support",i);
             else GroupOrder("move",i);
+            if(_panel=="forecast")Panel("army");
             return;
         }
         _area=i;_foreign=Game.R(i).Control;
@@ -164,6 +167,7 @@ public partial class IronFront
                 case Key.L:_englishMap=!_englishMap;SettingsChanged();break;
                 case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
                 case Key.H:if(Unit!=null)GroupOrder("hold");break;
+                case Key.K:if(_panel=="battle")Panel("");else BattleView();break;
                 case Key.M:_showMini=!_showMini;break;
                 case Key.J:if(_panel=="command")Panel("");else OpenStaff();break;
                 case Key.T:ToggleDesk("industry",1);break;
@@ -207,11 +211,13 @@ public partial class IronFront
         }
         if(ev is not InputEventMouseButton m)return;
         _pointer=m.Position;
-        _extend=m.ShiftPressed;
+        _extend=m.ShiftPressed;_singleClick=m.CtrlPressed;
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _drawingLine)
         {
-            _drawingLine=false;int id=_map.Pick(m.Position);
+            _drawingLine=false;int link=HitAt(m.Position);
+            if(link>=0 && _hits[link].Tile==0){MapChanged();return;}
+            int id=link>=0?_hits[link].Tile:_map.Pick(m.Position);
             if(id!=_lineStart && _lineStart!=0)LinePoint(id);
             MapChanged();return;
         }
@@ -245,7 +251,7 @@ public partial class IronFront
             {
                 _modalPage=Math.Max(0,_modalPage+(up?-1:1));RequestRedraw();
             }
-            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<428 && m.Position.Y>81)
+            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
             {
                 _page=Math.Max(0,_page+(up?-1:1));RequestRedraw();
             }
@@ -255,6 +261,31 @@ public partial class IronFront
             }
             else if(HasMap)Dolly(_pointer,up?1.195f:1/1.195f);
             return;
+        }
+        var marker=index>=0?_hits[index]:null;
+        bool chart=marker==null || marker.Tile>0;
+        if(chart && HasMap && _modal=="" && _screen==Screen.Campaign)
+        {
+            if(m.ButtonIndex==MouseButton.Middle || m.ButtonIndex==MouseButton.Left && m.AltPressed)
+            {
+                _moving=true;_moved=false;_dragAt=m.Position;_flight=null;
+                _orbit=m.ShiftPressed && m.ButtonIndex==MouseButton.Middle;
+                return;
+            }
+            if(m.ButtonIndex==MouseButton.Left && Player!=null && !_atlasOnly)
+            {
+                if(_order=="line" && Unit!=null)
+                {
+                    bool first=_lineStart==0;
+                    LinePoint(marker?.Tile??_map.Pick(m.Position));
+                    _drawingLine=first && _lineStart!=0;return;
+                }
+                if(_order=="")
+                {
+                    _selecting=true;_box=m.Position;_pressedMapHit=marker;_hoverSince=_now;_flight=null;
+                    MapChanged();return;
+                }
+            }
         }
         if(index>=0)
         {
@@ -266,18 +297,6 @@ public partial class IronFront
         }
         if(_modal!="" || !HasMap)return;
         if(m.ButtonIndex==MouseButton.Right){MapPulse(m.Position);Alternate(_map.Pick(m.Position));return;}
-        if(m.ButtonIndex==MouseButton.Left && Player!=null && _screen==Screen.Campaign)
-        {
-            if(_order=="line" && Unit!=null)
-            {
-                bool start=_lineStart==0;LinePoint(_map.Pick(m.Position));
-                _drawingLine=start && _lineStart!=0;return;
-            }
-            if(m.ShiftPressed && _order=="")
-            {
-                _selecting=true;_box=m.Position;_hoverSince=0;MapChanged();return;
-            }
-        }
         if(m.ButtonIndex is MouseButton.Left or MouseButton.Middle)
         {
             _moving=true;_moved=false;_dragAt=m.Position;_flight=null;

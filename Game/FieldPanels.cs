@@ -7,7 +7,7 @@ public partial class IronFront
 {
     private int _batches=1;
     private static readonly Dictionary<string,string> Orders=new(){
-        ["auto"]="参谋调度",["attack"]="直接进攻",["move"]="移动",["plan"]="作战计划",
+        ["auto"]="参谋调度",["support"]="支援攻击",["attack"]="直接进攻",["move"]="移动",["plan"]="作战计划",
         ["front"]="前线集结",["hold"]="保持阵地",["land"]="两栖登陆"
     };
 
@@ -30,6 +30,7 @@ public partial class IronFront
         if(battle!=null)
         {
             Section(Left,501,Pane,battle.Type+"战报",battle.Attacker+" / "+battle.Defender);
+            Button(Left,675,Pane,41,"查看战斗 · 调集增援",()=>BattleView(battle.Id),ContactHint(battle),active:true,glyph:"army");
             KeyValue(543,"进攻 / 防守",$"{battle.Attack:0.0}   /   {battle.Defense:0.0}");
             KeyValue(576,"双方损失",$"{K(battle.LossA)}  /  {K(battle.LossB)}");
             KeyValue(609,"进攻进度",battle.Progress.ToString("P0"));

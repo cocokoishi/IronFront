@@ -83,7 +83,7 @@ public partial class IronFront
         _armyPage=Math.Clamp(_armyPage,0,Math.Max(0,(roster.Length-1)/limit));
         int n=Math.Min(limit,roster.Length-_armyPage*limit);
         float width=n*67+98;
-        float center=_panel==""?800:860;
+        float center=_panel==""?800:_panel is "battle" or "forecast"?895:860;
         float left=center-width*.5f;
         Casting(left,846,width,57);
         HitArea(Rect(left,846,width,54),"");

@@ -365,6 +365,64 @@ public partial class IronFront
         Step("save",()=>ConsoleLine("save "+slot));
         Step("observer",()=>{Check(File.Exists(_testSave));ConsoleLine("observe");});
         Step("restore",()=>{Check(S.Player=="");Check(Send("load "+slot).Ok);});
+        Step("open a two-axis battle",()=>
+        {
+            Check(Send("new 1936 CHI",false).Ok);
+            S.GlobalAI=false;
+            Check(Send("declarewar CHI EHB",false).Ok && Send("tp 64 南苑",false).Ok);
+            _seen=S.NextNotice-1;
+            _map.Focus(Find("通县"),8f,new(891,423));
+            _map.Recolor(Game);RequestRedraw();
+        });
+        Step("formation hit boxes",()=>
+        {
+            var units=_hits.Where(h=>h.Units is {Length:>0}).ToArray();
+            Check(units.Length>=2 && units.All(a=>units.All(b=>a==b || !a.Rect.Intersects(b.Rect))),"Overlapping selectable markers");
+            var target=units.First(h=>h.Units!.Contains(61));
+            Click(target.Rect.GetCenter());
+            Check(_team.SetEquals([61]) && _panel=="army");
+        });
+        Step("check target",()=>
+        {
+            var site=_hits.FirstOrDefault(h=>h.Tile==Find("通县") && h.Label.StartsWith("地名")) ??
+                _hits.First(h=>h.Tile==Find("通县"));
+            Click(site.Rect.GetCenter());
+        });
+        Step("forecast without committing",()=>
+        {
+            Check(_panel=="forecast" && _paused && _projection?.To==Find("通县") && !S.Battles.Any(b=>b.Attacker=="CHI"));
+            Tap("下令进攻");
+        });
+        Step("click outside the origin stack",()=>
+        {
+            Check(Side.Armies.Single(u=>u.Id==61).Order=="attack");
+            var tile=_hits.First(h=>h.Units?.Contains(64)==true);
+            Click(tile.Rect.GetCenter());
+            Check(_team.SetEquals([64]));
+            var mark=_hits.First(h=>h.Tile==Find("通县"));
+            _Input(new InputEventMouseButton{Position=mark.Rect.GetCenter(),ButtonIndex=MouseButton.Right,Pressed=true,CtrlPressed=true});
+            Check(Side.Armies.Single(u=>u.Id==64).Order=="support");
+            Game.Advance(1);_seen=S.NextNotice-1;
+            Press(Key.Escape);RequestRedraw();
+        });
+        Step("battle ticker",()=>Tap("交战 通县"));
+        Step("assault panel",()=>
+        {
+            Check(_panel=="battle" && CurrentContact is {Directions:2,Active:true});
+            Tap("攻防因素");
+        });
+        Step("damage breakdown",()=>{Check(_tab==1);Tap("调集增援");});
+        double beforeAttack=0;
+        Step("field actions",()=>{Check(_tab==2);beforeAttack=Side.CommandPower;Tap("集中突击");});
+        Step("call off attack",()=>{Check(Math.Abs(beforeAttack-Side.CommandPower-30)<.0001 && Side.Officers.Any(o=>o.Using("assault",S.Day)));Tap("停止进攻");});
+        Step("field record",()=>
+        {
+            Check(CurrentContact?.Outcome=="cancel" && Game.Controller(Find("通县")).Tag=="EHB");
+            Tap("战斗记录");
+        });
+        Step("read previous battle",()=>{Check(_tab==3);Tap("通县战报");});
+        Step("battle hotkey",()=>{Press(Key.Escape);Press(Key.K);Check(_panel=="battle");});
+        Step("restore original world",()=>{Check(Send("load "+slot,false).Ok);});
         Step("validate",()=>{Check(S.Player=="GER" && S.Clippings.Contains(S.News[0].Id));Game.Validate();Press(Key.Escape);});
         Step("menu",()=>{Check(_modal=="pause");Tap("世界局势");});
         Step("industrial graph",()=>Tap("工业曲线"));

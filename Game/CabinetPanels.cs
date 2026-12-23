@@ -16,6 +16,7 @@ public partial class IronFront
     };
     partial void SidePanel()
     {
+        if(_panel is "battle" or "forecast"){BattlePanel();return;}
         if(!Titles.TryGetValue(_panel,out var title))return;
         Plate(14,106,448,779);
         HitArea(Rect(14,106,448,779),"");

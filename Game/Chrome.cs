@@ -18,7 +18,7 @@ public partial class IronFront
     private readonly List<Hit> _hits=[];
     private int _hoverIndex=-1;
     private Vector2 _pointer=new(-99,-99);
-    private sealed record Hit(Rect2 Rect,string Label,Action? Left,Action? Right,string Hint);
+    private sealed record Hit(Rect2 Rect,string Label,Action? Left,Action? Right,string Hint,int Tile=0,int[]? Units=null,int Battle=0);
     private static Color Op(Color c,float alpha)=>new(c,alpha);
     private static Color ColorOf(string hex)=>new(hex);
     private static Rect2 Rect(float x,float y,float w,float h)=>new(x,y,w,h);
@@ -160,10 +160,10 @@ public partial class IronFront
         Box(x+1,y+1,bar,h-2,c);
         Box(x+1,y+1,bar,1,Op(White,.2f));
     }
-    private bool HitArea(Rect2 rect,string label,Action? action=null,string hint="",Action? secondary=null)
+    private bool HitArea(Rect2 rect,string label,Action? action=null,string hint="",Action? secondary=null,int tile=0,int[]? units=null,int battle=0)
     {
         rect.Position+=_hitShift;
-        _targets.Add(new Hit(rect,label,action,secondary,hint));
+        _targets.Add(new Hit(rect,label,action,secondary,hint,tile,units,battle));
         return rect.HasPoint(_pointer);
     }
     private int HitAt(Vector2 point)=>_hits.FindLastIndex(h=>h.Rect.HasPoint(point));

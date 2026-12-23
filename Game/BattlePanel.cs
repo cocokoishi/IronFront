@@ -1,0 +1,337 @@
+using Godot;
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+namespace IronFront.Game;
+
+public partial class IronFront
+{
+    private Engagement? _projection;
+    private void InspectTarget(int tile)
+    {
+        if(Player==null || _team.Count==0)return;
+        var result=Game.Estimate(Side,_team.ToArray(),tile,out var projection);
+        if(!result.Ok || projection==null)
+        {
+            Notify(result.Message+"。右键下令接近，或标绘进攻计划。",true);return;
+        }
+        _paused=true;_area=tile;_projection=projection;
+        Panel("forecast");
+    }
+    private void CommitAttack(string command)
+    {
+        if(_projection==null || S.Day!=_projection.Begin){Panel("army");return;}
+        var into=_projection.To;
+        Panel("army");
+        GroupOrder(command,into);
+    }
+
+    private int _engagement;
+    private bool _allContacts;
+    private static readonly Color AttackInk=new("ce7151"),DefenseInk=new("65a9b6");
+    private Engagement? CurrentContact => S.Battles.Find(b=>b.Id==_engagement) ??
+        S.BattleReports.FindLast(b=>b.Id==_engagement);
+
+    private bool LocalReport(Engagement e)=>Player==null || e.Involves(S.Player);
+    private void BattleView(int id=0,bool center=true)
+    {
+        var item=id>0?S.Battles.Find(b=>b.Id==id)??S.BattleReports.FindLast(b=>b.Id==id):
+            S.Battles.FirstOrDefault(LocalReport)??S.BattleReports.LastOrDefault(LocalReport);
+        _engagement=item?.Id??0;
+        _allContacts=Player==null || item!=null && !LocalReport(item);
+        Panel("battle");
+        if(item==null){_tab=3;return;}
+        _area=item.To;
+        if(center)LookAtContact(item);
+    }
+    private void LookAtContact(Engagement item)
+    {
+        _flight=null;
+        _map.Focus(item.To,Math.Clamp(_map.Zoom,4.45f,12f),new Vector2(925,430));
+        _map.Selected=item.To;_map.Dirty=true;RequestRedraw();
+    }
+    private void CycleContact(int step)
+    {
+        var available=Contacts();
+        if(available.Length==0)return;
+        int index=Array.FindIndex(available,b=>b.Id==_engagement);
+        BattleView(available[(Math.Max(index,0)+step+available.Length)%available.Length].Id);
+    }
+    private Engagement[] Contacts()=>S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+        .Where(t=>_allContacts || LocalReport(t)).ToArray();
+    private static string ContactResult(Engagement e)=>e.Active?e.Landing?"抢滩中":"交战中":e.Outcome switch
+        {"taken"=>"攻方占领","repelled"=>"守军击退",_=>"接触中断"};
+    private static bool TakingOffense(Engagement e,string player)=>player=="" || e.Attacker==player ||
+        player!=e.Defender && !e.Troops.Any(p=>p.Tag==player && p.Role=="defend");
+    private static string PressureTip(Engagement b)
+    {
+        var front=b.Assault;var rear=b.Garrison;
+        if(!b.Active)return b.Reason;
+        if(front.CutOff)return "进攻方与补给网失联";
+        if(rear.CutOff)return "守军失去后方补给";
+        if(rear.Divisions==0)return "未发现守军，攻方正在接近";
+        if(front.Org<.24)return "进攻方组织度过低";
+        if(rear.Org<.24)return "守军可能即将撤退";
+        if(front.Supply<.45)return "进攻方补给不足";
+        if(rear.ArmorFactor>1.08)return "进攻方难以击穿守军装甲";
+        if(front.ArmorFactor>1.08)return "守军缺乏反装甲火力";
+        if(b.Terrain>=1.75 && b.Forecast<.49)return "工事与地形阻滞进攻";
+        if(b.Assault.Weather<.76)return b.Weather+"削弱攻势";
+        if(b.Directions>1 && b.Forecast>.53)return "多方向夹击扩大了正面";
+        if(b.LastChange>.06)return "攻方正在推进";
+        if(b.Forecast<.42)return "守军火力占优";
+        return "双方仍在争夺阵地";
+    }
+    private static string ContactHint(Engagement b)=>$"{Map[b.To].Name}  ·  {Name(b.Attacker)} → {Name(b.Defender)}\n"+
+        $"{ContactResult(b)}   推进 {b.Progress:P0}   双方投入 {b.Assault.Divisions} / {b.Garrison.Divisions} 师\n"+
+        $"{PressureTip(b)}   ·   点击查看战斗";
+
+    private void BattlePanel()
+    {
+        const float x=14,w=537;
+        Plate(x,102,w,783);
+        HitArea(Rect(x,102,w,783),"");
+        bool preview=_panel=="forecast";
+        var b=preview?_projection:CurrentContact;
+        Casting(22,110,521,50,Iron);
+        if(b==null)_tab=3;
+        Badge(5,48,135,32);
+        LabelAt(72,116,b==null?"战斗记录":AtName(b.To)+" · "+(preview?"战前评估":b.Type),22,Bone,282,_bold);
+        Button(361,119,35,32,"",b!=null?()=>LookAtContact(b):null,"定位战场",glyph:"target");
+        Button(403,119,35,32,"",b!=null?()=>CycleContact(-1):null,"上一场战斗",glyph:"prev");
+        Button(440,119,35,32,"",b!=null?()=>CycleContact(1):null,"下一场战斗",glyph:"next");
+        Button(493,118,39,34,"",()=>Panel(preview?"army":""),"关闭战斗窗口   Esc",glyph:"close");
+        if(b==null){ContactHistory(175,12);return;}
+        string place=b.Ground==""?Map[b.To].Terrain:b.Ground;
+        if(b.Urban)place+=" · 城区";
+        if(b.River)place+=" · 渡河";
+        if(b.Fort>0)place+=" · 要塞 "+b.Fort;
+        LabelAt(32,165,place+"  /  "+b.Weather,15,Muted,292);
+        Right(534,165,preview?"按当前部署估算":Format(b.Begin)+"   第 "+((b.Active?S.Day:b.Finish)-b.Begin+1)+" 天",15,Paper,_zh,202);
+        WingHeader(b,true,31);WingHeader(b,false,287);
+        float f=(float)b.Forecast;
+        Bevel(31,293,503,22,Black,Line,true);
+        if(b.Attack+b.Defense>0)
+        {
+            Box(34,296,497*f,16,AttackInk.Darkened(.17f));
+            Box(34+497*f,296,497*(1-f),16,DefenseInk.Darkened(.21f));
+            float cursor=34+497*f;
+            Box(cursor-1,294,2,20,White);
+            Tri(new(cursor-5,290),new(cursor+5,290),new(cursor,297),Gold);
+        }
+        LabelAt(40,293,$"{b.Attack:0.0}",15,White,98,_mono,outline:2);
+        Right(524,293,$"{b.Defense:0.0}",15,White,_mono);
+        CenterText(125,292,316,"有效火力",15,White,_bold,2);
+        HitArea(Rect(30,292,505,25),"有效火力",null,
+            $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n数值每个作战日更新，阵地推进另计。");
+        BattleMeter(323,"组织度",b.Assault.Org,b.Garrison.Org,Green);
+        BattleMeter(349,"兵力",b.Assault.Strength,b.Garrison.Strength,Gold);
+        BattleMeter(375,"补给",b.Assault.Supply,b.Garrison.Supply,Blue);
+        Rule(31,403,503);
+        LabelAt(31,410,$"正面 {b.Assault.Width} / {b.Width}    预备 {b.Assault.Reserve} 师",15,Paper,220);
+        CenterText(223,410,120,b.Directions+" 个方向",14,Muted);
+        Right(534,410,$"预备 {b.Garrison.Reserve} 师    正面 {b.Garrison.Width} / {b.Width}",15,Paper,_zh,202);
+        LabelAt(31,438,"损失 "+K(b.LossA)+" 人",16,Red,192,_bold);
+        CenterText(210,439,146,b.Prisoners>0?"被俘 "+K(b.Prisoners):"人员损失",14,Muted);
+        Right(534,438,"损失 "+K(b.LossB)+" 人",16,Red,_bold,191);
+        Bevel(31,468,503,51,Inset,Black,true);
+        LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+PressureTip(b),16,Bone,349,_bold);
+        Right(523,473,preview?$"火力 {b.Forecast:P0}":$"推进 {b.Progress:P0}",16,Gold,_bold,128);
+        Meter(42,501,481,8,preview?b.Forecast:b.Progress,AttackInk);
+        string[] labels=["参战部队","攻防因素","调集增援","战斗记录"];
+        for(int i=0;i<(preview?2:4);i++)
+        {
+            int index=i;
+            Button(31+127*i,527,122,35,labels[i],()=>{_tab=index;_page=0;},active:_tab==i,size:16);
+        }
+        if(preview)Right(533,534,"未计入后续增援与天气变化",15,Muted);
+        if(_tab==3){ContactHistory(573,4);return;}
+        if(_tab==2)ReinforceList(b);
+        else if(_tab==1)ContactFactors(b);
+        else ContactTroops(b);
+        if(preview)
+        {
+            Rule(31,783,503);
+            Small(33,789,"火力占比不代表胜率。下令后推进时间，战斗才会开始。",Gold,500);
+            Button(31,819,158,45,"返回部队",()=>Panel("army"),glyph:"prev",size:16);
+            Button(196,819,161,45,"仅支援",()=>CommitAttack("support"),"等待主攻部队，获胜后留守原地",size:16);
+            Button(364,819,170,45,"下令进攻",()=>CommitAttack("attack"),"所有选中部队发起进攻，获胜后进入目标地块",active:true,glyph:"army",size:16);
+        }
+        else BattleDecisions(b);
+    }
+
+    private void WingHeader(Engagement battle,bool attack,float x)
+    {
+        var wing=attack?battle.Assault:battle.Garrison;
+        var nation=Game.C(attack?battle.Attacker:battle.Defender);
+        var shade=attack?AttackInk:DefenseInk;
+        var group=battle.Troops.Where(u=>u.Role=="defend"!=attack)
+            .OrderBy(u=>u.Left>=0).ThenByDescending(u=>u.Role=="lead").ThenByDescending(u=>u.Committed).FirstOrDefault();
+        var captain=group is {Leader:>0}?Game.C(group.Tag).Officers[group.Leader-1]:null;
+        var rc=Rect(attack?x+4:x+175,195,67,83);
+        Bevel(x,191,247,91,shade.Darkened(.67f),Black);
+        Box(x+1,191,245,3,shade);
+        if(captain!=null)
+        {
+            Portrait(captain,rc);
+            RankPips(rc.GetCenter().X,268,captain.Rank);
+            HitArea(rc,captain.Name,Player!=null && group!.Tag==S.Player?()=>OpenStaff(captain.Id):null,
+                captain.Name+" · "+Simulation.Specialties[captain.Trait].Name+"\n"+Simulation.Specialties[captain.Trait].Text);
+        }
+        else Badge(attack?5:13,rc.GetCenter().X,236,45);
+        float tx=attack?x+79:x+12;
+        Flag(nation.Tag,tx,201,38,23);
+        LabelAt(tx+46,199,nation.Name,17,White,112,_bold);
+        LabelAt(tx,228,(attack?"攻":"守")+"  "+(group==null?"无驻军":group.Officer),15,Paper,157);
+        LabelAt(tx,251,$"{wing.Divisions} 师投入战斗",17,shade.Lightened(.45f),164,_bold);
+    }
+    private void BattleMeter(float y,string name,double west,double east,Color ink)
+    {
+        LabelAt(31,y,$"{west:P0}",15,west<.31?Red:White,60,_mono);
+        CenterText(227,y,110,name,15,Muted,_bold);
+        Right(534,y,$"{east:P0}",15,east<.31?Red:White,_mono,61);
+        Meter(86,y+6,152,10,west,west<.31?Rust:ink);
+        Meter(327,y+6,152,10,east,east<.31?Rust:ink);
+    }
+
+    private void ContactTroops(Engagement b)
+    {
+        var troops=b.Troops.OrderBy(t=>t.Left>=0).ThenByDescending(t=>t.Committed>0).ToArray();
+        int total=Math.Max(troops.Count(u=>u.Role=="defend"),troops.Count(u=>u.Role!="defend"));
+        int start=LimitPage(total,3);
+        foreach(bool west in new[]{true,false})
+        {
+            float x=west?31:287;
+            var units=troops.Where(t=>(t.Role!="defend")==west).ToArray();
+            for(int n=0;n<3 && start+n<units.Length;n++)
+            {
+                var t=units[start+n];float y=572+57*n;
+                var u=Game.C(t.Tag).Armies.Find(s=>s.Id==t.Unit);
+                string role=t.Left>=0?"撤出":t.Committed==0?"预备":t.Role switch
+                    {"lead"=>"主攻","attack"=>"协攻","support"=>"支援",_=>"防守"};
+                bool hot=HitArea(Rect(x,y,247,53),t.Name,()=>CenterOn(u?.At??t.At),
+                    $"{t.Name} · {t.Officer}   {AtName(t.At)}\n投入 {t.Committed} / {t.Divisions} 师 · 正面 {t.Width}  损失 {t.Loss:N0} 人\n"+
+                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  补给 {t.Supply:P0}\n点击定位"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
+                    t.Tag==S.Player && u!=null?()=>SelectArmy(t.Unit,true):null);
+                Bevel(x,y,247,53,hot?Worn:Inset,hot?Brass:Black);
+                Box(x+1,y+1,3,51,west?AttackInk:DefenseInk);
+                Flag(t.Tag,x+10,y+8,27,17);
+                LabelAt(x+44,y+3,t.Name,15,t.Left>=0?Muted:White,139,_bold);
+                Right(x+237,y+3,t.Committed+"/"+t.Divisions,15,Brass,_mono,52);
+                LabelAt(x+10,y+27,role,14,t.Left>=0?Muted:Gold,34);
+                Meter(x+49,y+30,92,6,t.Org,Green);Meter(x+49,y+40,92,6,t.Strength,Gold);
+                Right(x+237,y+27,"−"+K(t.Loss),14,t.Loss>0?Red:Muted,_bold,87);
+            }
+            if(units.Length==0)CenterText(x,609,247,"没有部署在此的部队",15,Muted);
+        }
+        if(total>3)Pager(31,748,503,_page,total,3,v=>_page=v);
+        else Small(34,748,"绿色为组织度，金色为兵力。右键己方条目直接指挥。",Muted,498);
+    }
+
+    private void ContactFactors(Engagement b)
+    {
+        var l=b.Assault;var r=b.Garrison;
+        (string key,string left,string right,string hint)[] lines=[
+            ("将领加成",Delta(l.Command),Delta(r.Command),"参战将领的等级、专长和限时指令，按投入师数计算"),
+            ("计划 / 阵地",Delta(l.Planning*l.Position),Delta(r.Position),"静止准备可以积累进攻计划。守军受益于部队的就地掘壕"),
+            ("天气",Delta(l.Weather),Delta(r.Weather),b.Weather+"，严寒装备与熟悉本土降低恶劣天气影响"),
+            ("协同",Delta(l.Coordination),Delta(r.Coordination),"由攻击方向、学说、部署准备、优先方向与奇袭等因素共同决定"),
+            ("空中支援",Delta(l.Air),Delta(r.Air),$"本地航空力量 {l.AirPower:N0} / {r.AirPower:N0}，场站距离和任务会影响覆盖"),
+            ("装甲 / 穿甲",$"{l.Armor:0} / {l.Pierce:0}",$"{r.Armor:0} / {r.Pierce:0}","对方穿甲能力不足时，装甲同时保护部队、提高火力"),
+            ("补给线",l.CutOff?"中断":"可用",r.CutOff?"中断":"可用",$"隔绝后的战力修正 {Delta(l.Encirclement)} / {Delta(r.Encirclement)}")
+        ];
+        for(int i=0;i<lines.Length;i++)
+        {
+            var (key,left,right,tip)=lines[i];float y=571+i*29;
+            bool over=HitArea(Rect(31,y,503,28),key,null,tip);
+            Box(31,y,503,28,over?Worn:i%2==0?Inset:Op(Black,.25f));
+            Color Shade(string label)=>label.StartsWith("−") || label=="中断"?Red:label.StartsWith('+')?Green:Paper;
+            CenterText(37,y+2,139,left,15,Shade(left),_bold);
+            CenterText(184,y+2,197,key,15,Muted);
+            CenterText(389,y+2,139,right,15,Shade(right),_bold);
+        }
+        static string Delta(double n)=>Math.Abs(n-1)<.004?"—":(n>1?"+":"−")+Math.Abs(n-1).ToString("P0");
+    }
+
+    private void ReinforceList(Engagement b)
+    {
+        if(Player is not {} c || !b.Active || !b.Involves(c.Tag))
+        {
+            Small(38,584,b.Active?"只有交战方能调集增援。":"战斗已经结束。",Muted,471);return;
+        }
+        bool attack=b.Attacker==c.Tag;
+        var eligible=c.Armies.Where(u=>!b.TakingPart(u.Id) && u.At!=b.To && u.RestUntil<=S.Day &&
+            u.To==0 && u.Org>.14 && u.Strength>.08 && Game.Encounter(u.Id)==null &&
+            (!attack || Map[b.To].Adjacent.Contains(u.At)) && Distance(u.At,b.To)<(attack?700:410))
+            .OrderBy(u=>Distance(u.At,b.To)).ThenByDescending(u=>u.Org).ToArray();
+        int start=LimitPage(eligible.Length,3);
+        if(eligible.Length==0)
+        {
+            Para(39,594,489,attack?"没有待命的相邻部队。先调一支部队到战场旁，再从这里命令它提供支援。":
+                "战场周围四百公里内没有待命部队。可在地图上选择远方部队，右键前往战场。",16,Muted,4,5);return;
+        }
+        for(int j=0;j<3 && start+j<eligible.Length;j++)
+        {
+            var unit=eligible[start+j];float y=572+j*57;
+            Bevel(31,y,503,53,Inset,Black);
+            Badge(unit.Type=="armor"?9:5,55,y+26,31);
+            LabelAt(80,y+3,unit.Name+"   "+unit.Divisions+" 师",16,White,221,_bold);
+            Small(80,y+26,$"{AtName(unit.At)}   组织度 {unit.Org:P0}",Muted,218);
+            void Dispatch(string task)
+            {
+                var result=Send($"{task} {unit.Id} {b.To}");
+                if(result.Ok){_tab=0;_page=0;}
+            }
+            Button(307,y+8,104,37,attack?"支援":"增援",()=>Dispatch(attack?"support":"move"),
+                attack?"只提供火力，胜利后留在原地":"立即行军，抵达后加入防守",active:true,size:16);
+            Button(418,y+8,106,37,attack?"跟进":"定位",()=>{if(attack)Dispatch("attack");else CenterOn(unit.At);},
+                attack?"协同进攻，攻克时一起推进":"定位该部队",size:16);
+        }
+        if(eligible.Length>3)Pager(31,748,503,_page,eligible.Length,3,v=>_page=v);
+    }
+
+    private void ContactHistory(float y,int per)
+    {
+        var contacts=Contacts();
+        Button(31,y,174,34,"本国战斗",Player!=null?()=>{_allContacts=false;_page=0;}:null,active:!_allContacts,size:15);
+        Button(211,y,174,34,"全部战斗",()=>{_allContacts=true;_page=0;},active:_allContacts,size:15);
+        Right(532,y+6,contacts.Length+" 场",15,Muted);
+        int start=LimitPage(contacts.Length,per);
+        if(contacts.Length==0)Small(39,y+68,"暂无战斗。进行中的交战和最近战报会显示在这里。",Muted,489);
+        for(int i=0;i<per && start+i<contacts.Length;i++)
+        {
+            var a=contacts[start+i];float top=y+41+i*50;
+            bool hot=HitArea(Rect(31,top,503,47),AtName(a.To)+"战报",()=>BattleView(a.Id),ContactHint(a),()=>LookAtContact(a));
+            Bevel(31,top,503,47,hot?Worn:Inset,hot?Gold:Line);
+            Flag(a.Attacker,40,top+7,26,16);Flag(a.Defender,40,top+25,26,16);
+            LabelAt(78,top+1,AtName(a.To)+" · "+ContactResult(a),16,hot?Gold:White,280,_bold);
+            LabelAt(78,top+23,Name(a.Attacker)+" → "+Name(a.Defender),14,Muted,270);
+            Right(524,top+3,a.Active?"正在交战":Format(a.Finish),14,a.Active?Gold:Muted);
+            Right(524,top+23,"损失 "+K(a.LossA+a.LossB),14,Paper);
+        }
+        Pager(31,827,503,_page,contacts.Length,per,v=>_page=v);
+    }
+    private void BattleDecisions(Engagement b)
+    {
+        bool own=Player!=null && b.Involves(S.Player);
+        bool attack=b.Attacker==S.Player;
+        string skill=attack?"assault":"stand";
+        var spec=Simulation.Directives[skill];
+        var first=b.Troops.FirstOrDefault(t=>t.Left<0 && t.Tag==S.Player && t.Leader>0);
+        Officer? o=first!=null?Side.Officers[first.Leader-1]:null;
+        bool ready=own && b.Active && o!=null && o.Cooldown<=S.Day && Side.CommandPower>=spec.Cost;
+        string reason=o==null?"没有可用的战地指挥官":o.Cooldown>S.Day?$"{o.Name} 可在 {Format(o.Cooldown)} 再次下令":
+            o.Name+" · "+spec.Cost+" 指挥点，持续 "+spec.Days+" 天\n"+spec.Effect;
+        Rule(31,782,503);
+        LabelAt(32,788,$"地形防御 ×{b.Terrain:0.00}",15,Muted,212);
+        Right(533,788,own && b.Active?"可用指挥点  "+(int)Side.CommandPower:"战斗编号  #"+b.Id,15,Gold);
+        Button(31,819,158,45,own && b.Active?spec.Name:"定位战场",
+            !own || !b.Active?()=>LookAtContact(b):ready?()=>RunFor($"ability {o!.Id} {skill}"):null,
+            own && b.Active?reason:"回到交战地块",active:ready,size:17);
+        Button(196,819,161,45,"地块详情",()=>{_area=b.To;Panel("area");},glyph:"target",size:16);
+        if(own && b.Active)
+            Button(364,819,170,45,attack?"停止进攻":"撤出守军",()=>RunFor("breakoff "+b.To),
+                attack?"所有参战部队停止进攻，休整两天":"从此地撤出本国部队，退至安全邻格",active:true,accent:Rust.Darkened(.28f),size:16);
+        else Button(364,819,170,45,"下一场",()=>CycleContact(1),glyph:"next",size:16);
+    }
+}

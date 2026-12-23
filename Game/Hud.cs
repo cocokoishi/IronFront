@@ -89,7 +89,41 @@ public partial class IronFront
             Icon("next",x+w-16,y+16,12,Brass);
             y+=42;
         }
+        if(!_reports)y=BattleTicker(y);
         Reports(y);
+    }
+    private float BattleTicker(float y)
+    {
+        var ongoing=S.Battles.Where(LocalReport).OrderByDescending(b=>Map[b.To].Value).ThenBy(b=>b.Id).ToArray();
+        var last=S.BattleReports.LastOrDefault(LocalReport);
+        if(ongoing.Length==0 && (last==null || S.Day-last.Finish>16))return y;
+        int rows=Math.Clamp((int)((581-y-35)/36),0,3);
+        var items=ongoing.Length>0?ongoing.Take(rows).ToArray():rows>0?new[]{last!}:[];
+        const float x=1354,w=239;
+        float h=39+items.Length*36;
+        Casting(x,y,w,h,new("222b2c"));
+        HitArea(Rect(x,y,w,h),"");
+        bool hover=HitArea(Rect(x+4,y+3,w-8,31),"战斗记录",()=>{BattleView(items.FirstOrDefault()?.Id??0,false);_tab=3;},
+            "交战部队、攻防因素、调集增援与战损   K");
+        if(hover)Box(x+4,y+4,w-8,28,Worn);
+        Badge(9,x+20,y+18,22);
+        LabelAt(x+38,y+6,"战斗记录",15,hover?Gold:Bone,108,_bold);
+        Right(x+w-13,y+6,ongoing.Length>0?ongoing.Length+" 处交战":"最近战果",14,Gold);
+        int row=0;
+        foreach(var b in items)
+        {
+            float top=y+34+36*row++;
+            bool favor=TakingOffense(b,S.Player);
+            double score=favor?b.Forecast:1-b.Forecast;
+            var tone=score<.42?Red:score>.58?Green:Gold;
+            bool hot=HitArea(Rect(x+5,top,w-10,34),"交战 "+AtName(b.To),()=>BattleView(b.Id),ContactHint(b),()=>LookAtContact(b));
+            Bevel(x+6,top,w-12,33,hot?Worn:Inset,hot?Gold:Black);
+            Flag(favor?b.Defender:b.Attacker,x+11,top+7,29,18);
+            LabelAt(x+47,top+3,AtName(b.To),15,White,99,_bold);
+            Right(x+w-12,top+3,b.Active?(favor?"攻 ":"守 ")+score.ToString("P0"):ContactResult(b),14,tone,_bold,85);
+            Meter(x+48,top+26,w-63,4,score,tone);
+        }
+        return y+h+7;
     }
     private void Reports(float top)
     {

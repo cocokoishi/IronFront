@@ -194,6 +194,7 @@ public partial class IronFront : Control
         if(initial && Has("article"))OpenArticle(S.News.Last().Id);
         if(initial && Has("cmd"))
             foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
+        if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab","0"));}
         _resume=true;
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
         if(initial)BeginRecording();
@@ -235,6 +236,7 @@ public partial class IronFront : Control
         }
         else if(_atlasOnly)ToggleAtlas();
         else if(_order!=""){_lineStart=0;_selecting=_drawingLine=false;_order="";Notify("已取消地图指令");}
+        else if(_panel=="forecast")Panel("army");
         else if(_panel!="")Panel("");
         else if(_screen==Screen.Campaign)Modal("pause");
         else if(_screen==Screen.Setup)
@@ -256,7 +258,8 @@ public partial class IronFront : Control
         if(_panel!=name && name!="")_rise=_now;
         _panel=name;_tab=_page=_offset=0;_category="";_order="";
         if(name=="industry")_mix=[..Side.Production];
-        if(name is not ("army" or "command")){_army=0;_team.Clear();}
+        if(name!="forecast")_projection=null;
+        if(name is not ("army" or "command" or "forecast")){_army=0;_team.Clear();}
         _lineStart=0;_selecting=false;
         if(_map!=null)
         {
@@ -343,6 +346,7 @@ public partial class IronFront : Control
         if(!HasMap)return;
         _team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
         if(_army!=0 && Unit==null)_army=_team.FirstOrDefault();
+        if(_panel=="forecast")Panel(_team.Count==0?"":"army");
         if(Player is {Defeated:true} && _modal!=""){RequestRedraw();return;}
         var eventLog=S.News.AsEnumerable().Reverse().TakeWhile(x=>x.Id>_seen).ToArray();
         _seen=S.NextNotice-1;

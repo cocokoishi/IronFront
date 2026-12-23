@@ -48,7 +48,11 @@ public partial class IronFront
         {
             var pt=_map.Project(_area);Ring(pt.X,pt.Y,16,Gold,2.2f);
         }
-        if(_screen==Screen.Campaign && !_atlasOnly)DrawOrders();
+        if(_screen==Screen.Campaign && !_atlasOnly)
+        {
+            DrawOrders();
+            PlanMarkers();
+        }
         if(_map.Zoom>.36f && _showNames)
         {
             if(_map.Zoom>=1.78f)
@@ -83,23 +87,7 @@ public partial class IronFront
                        (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
             }
         }
-        if(_screen==Screen.Campaign && !_atlasOnly)
-        {
-            if(_showTroops && _map.Zoom>=.72f)Counters();
-            foreach(var b in S.Battles)
-            {
-                Vector2 p=_map.Project(b.To);
-                if(!VisibleMap.HasPoint(p))continue;
-                var here=p+new Vector2(0,-19);
-                float x=here.X,y=here.Y;
-                Dot(x,y,17,Black);Dot(x,y,15,b.Attack>b.Defense?Olive:Rust);
-                Ring(x,y,16,Brass,1.4f);
-                _pen.DrawArc(here,13,-Mathf.Pi/2,(float)b.Progress*Mathf.Tau-Mathf.Pi/2,28,Paper,2.8f,true);
-                CenterText(x-15,y-9,30,$"{Math.Round(b.Progress*100)}",13,White,_mono);
-                HitArea(Rect(x-17,y-17,34,34),"战斗",()=>Select(b.To),
-                    $"{b.Type} · {Map[b.To].Name}\n{b.Attacker} {b.Attack:0.0}  /  {b.Defender} {b.Defense:0.0}\n{b.Weather}  补给 {b.Supply:P0}  进度 {b.Progress:P0}");
-            }
-        }
+        if(_screen==Screen.Campaign && !_atlasOnly)DrawMarkers();
     }
 
     private void City(Place p,bool capital)
@@ -155,8 +143,12 @@ public partial class IronFront
         if(spot.Size==Vector2.Zero)
         {
             if(!capital && p.Value<7)return;
-            spot=Rect(near,y-33,w,22);
-            _labels.Add(spot);
+            foreach(float offset in new[]{-52f,50f,-76f,74f})
+            {
+                var extra=Rect(x-w*.5f,y+offset,w,22);
+                if(Reserve(extra)){spot=extra;break;}
+            }
+            if(spot.Size==Vector2.Zero)return;
         }
         Vector2 join=loc.Clamp(spot.Position,spot.End);
         if(loc.DistanceTo(join)>margin+3)
@@ -165,92 +157,12 @@ public partial class IronFront
             _pen.DrawLine(start,join,Op(Black,.75f),2.8f,true);
             _pen.DrawLine(start,join,Op(Paper,.83f),1.1f,true);
         }
-        if(_order=="" && !_atlasOnly && _screen==Screen.Campaign)
+        if(!_atlasOnly && _screen==Screen.Campaign)
             HitArea(spot,"地名 "+p.Name,()=>Select(p.Id),
-                $"{p.Name}  ·  {Name(Game.R(p.Id).Control)}  #{p.Id}\n{p.Terrain}    胜利点 {p.Value}",()=>Alternate(p.Id));
+                $"{p.Name}  ·  {Name(Game.R(p.Id).Control)}  #{p.Id}\n{p.Terrain}    胜利点 {p.Value}",()=>Alternate(p.Id),p.Id);
         LabelAt(spot.Position.X+2,spot.Position.Y-1,label,fs,White,w,_bold,HorizontalAlignment.Left,4);
     }
 
-    private void Counters()
-    {
-        // One compact counter per stack. Fog hides non-neighboring deployments.
-        foreach(var c in Game.Active.OrderByDescending(c=>c.Tag==S.Player))
-        {
-            if(_map.Zoom<1 && !c.Def.GreatPower)continue;
-            bool ours=c==Player;
-            if(!ours && _map.Mode==0 && !Side.Hostile(c.Tag) && _map.Zoom<2.21f &&
-                _panel is not ("army" or "military") && (Player!=null || !c.AtWar))continue;
-            bool visible=Player==null || !S.Fog || Game.Allies(Side,c);
-            foreach(var stack in c.Armies.GroupBy(a=>a.At))
-            {
-                var i=stack.Key;
-                var pt=_map.Project(i);
-                if(!VisibleMap.HasPoint(pt))continue;
-                if(!visible && !Map[i].Adjacent.Any(j=>Game.R(j).Control==S.Player) && !Side.Armies.Any(x=>Distance(x.At,i)<200))continue;
-                if(_map.Zoom<1.2f && !ours && stack.Sum(u=>u.Divisions)<6)continue;
-                var unit=stack.FirstOrDefault(x=>x.Id==_army)??stack.First();
-                int total=stack.Sum(u=>u.Divisions);
-                float w=ours?66:52,h=ours?27:23;
-                float x=Mathf.Floor(pt.X-w*.5f), y=Mathf.Floor(pt.Y-(Map[i].Capital?49:39));
-                Rect2 rect=Rect(x,y,w,h);
-                if(!Reserve(rect))
-                {
-                    // Keep deployments selectable even where the country name
-                    // crosses a city. Vertical offsets preserve the map x-axis.
-                    bool placed=false;
-                    foreach(var delta in CounterOffsets)
-                    {
-                        if(Map[i].Capital && delta.X!=0)continue;
-                        var slot=Rect(x+delta.X,Mathf.Floor(pt.Y+delta.Y),w,h);
-                        if(!Reserve(slot))continue;
-                        rect=slot;x=slot.Position.X;y=slot.Position.Y;
-                        var stop=pt.Clamp(slot.Position,slot.End);
-                        var start=pt.MoveToward(stop,6);
-                        Stroke(start.X,start.Y,stop.X,stop.Y,Op(Black,.7f),2.7f);
-                        Stroke(start.X,start.Y,stop.X,stop.Y,Op(Paper,.79f),1.1f);
-                        placed=true;
-                        break;
-                    }
-                    if(!placed)
-                    {
-                        if(!ours)continue;
-                        _labels.Add(rect);
-                    }
-                }
-                bool chosen=stack.Any(a=>_team.Contains(a.Id));
-                bool hover=!UseChart && rect.HasPoint(_pointer);
-                var shade=ours?new Color("40534a"):c.Hostile(S.Player)?new Color("673c38"):new Color("354449");
-                Box(x+2,y+3,w,h,Op(Black,.52f));
-                Bevel(x,y,w,h,hover?Steel:shade,chosen||hover?Gold:Black);
-                Box(x+2,y+2,2,h-4,_map.Tint(c.Tag));
-                Flag(c.Tag,x+6,y+5,ours?24:20,ours?15:13);
-                if(ours)
-                {
-                    if(unit.Type=="armor")Icon("tank",x+39,y+12,13,Paper);
-                    else
-                    {
-                        Frame(x+33,y+8,12,8,Paper);Stroke(x+33,y+8,x+45,y+16,Paper,1);
-                        Stroke(x+45,y+8,x+33,y+16,Paper,1);
-                    }
-                }
-                CenterText(x+w-24,y+2,23,total.ToString(),14,Paper,_mono);
-                Box(x+4,y+h-4,(w-7)*(float)stack.Average(u=>u.Org),2,unit.Supply>.45?Green:Red);
-                HitArea(rect,unit.Name,()=>
-                {
-                    if(_order!=""){Select(i);return;}
-                    if(ours)
-                    {
-                        int index=stack.ToList().FindIndex(u=>u.Id==_army);
-                        SelectArmy(stack.ElementAt((index+1)%stack.Count()).Id);
-                    }
-                    else { _foreign=c.Tag;_area=i;Panel("diplomacy"); }
-                },$"{c.Name}   {AtName(i)}   ·   {total} 师\n组织度 {unit.Org:P0}    补给 {unit.Supply:P0}"+(stack.Count()>1?"\n点击轮换同地部队":""),()=>Alternate(i));
-            }
-        }
-    }
-    private static readonly Vector2[] CounterOffsets=[
-        new(0,16),new(0,-73),new(0,37),new(42,-19),new(-42,-19),new(57,12),new(-57,12)
-    ];
     private string AtName(int i)=>Map[i].Name;
     private void DrawCorridors()
     {
@@ -283,7 +195,7 @@ public partial class IronFront
     {
         foreach(var p in Map)
         {
-            if(p.Id==0 || !VisibleMap.HasPoint(_map.Project(p.Id)))continue;
+            if(p.Id==0 || Game.R(p.Id).Rail<3 || !VisibleMap.HasPoint(_map.Project(p.Id)))continue;
             foreach(int j in p.Adjacent)
             {
                 if(p.Id>=j || Game.R(p.Id).Rail<3 || Game.R(j).Rail<3)continue;
@@ -321,7 +233,7 @@ public partial class IronFront
     {
         if(_map.Zoom<.58f)return;
         foreach(var b in S.Battles)
-            if(VisibleMap.HasPoint(_map.Project(b.To)))Arrow(_map.Project(b.From),_map.Project(b.To),
+            if(VisibleMap.HasPoint(_map.Project(b.To)) && CanSee(b))Arrow(_map.Project(b.From),_map.Project(b.To),
                 b.Attacker==S.Player?Green:Op(Red,.91f),b.Landing);
         foreach(var war in Game.Fighting)
         foreach(var tag in new[]{war.A,war.B})
@@ -342,7 +254,7 @@ public partial class IronFront
         if(Player==null)return;
         foreach(var a in Player.Armies.Where(u=>u.Order!="auto" || u.Id==_army))
         {
-            if(a.Objective>0 && a.Route.Count==0 && a.Objective!=a.To && a.Order!="front")
+            if(a.Objective>0 && a.Route.Count==0 && a.Objective!=a.To && a.Order!="front" && Game.Encounter(a.Id)==null)
                 Arrow(_map.Project(a.At),_map.Project(a.Objective),a.Executing?Green:Gold,true);
         }
         if(!UseChart && Unit!=null && _order is not ("" or "line"))Arrow(_map.Project(Unit.At),_pointer,Paper,true);
