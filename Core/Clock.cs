@@ -13,6 +13,7 @@ public sealed partial class Simulation
         {
             S.Day++;
             _networks.Clear();
+            ScheduleDeliveries();
             Trade();
             foreach(var c in S.Countries.Values)
             {

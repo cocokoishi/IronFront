@@ -317,18 +317,40 @@ public sealed partial class Simulation
         if(c.Has("motorpool"))pack+=1;
         return pack;
     }
+    private double ConsumptionRate(Country c,Army a)=>
+        D-a.LastCombat<=1?1:a.To!=0 || a.LastMoved>0 && D-a.LastMoved<=2?.79:c.AtWar?.55:.41;
+
+    // Book today's trains before issuing any cargo, so formation ordering
+    // cannot decide which unit uses the last space on the line.
+    private void ScheduleDeliveries()
+    {
+        foreach(var c in S.Countries.Values)
+        {
+            if(!c.Active)continue;
+            foreach(var a in c.Armies)
+            {
+                double need=ConsumptionRate(c,a);
+                double refill=Limit(StorageLimit(c,a)-a.Stocks,0,.28);
+                a.Request=Math.Min(1,need+refill);
+            }
+        }
+    }
     private double Issue(Country c,Army a)
     {
         double delivered=UnitSupply(c,a);
         return Commander(c,a)?.Trait=="supply" && delivered>.12?delivered+(1-delivered)*.20:delivered;
     }
+    // Full delivery plus a stocked carriage is sufficient for combat even
+    // when a resting unit ordered less than one assault ration. Falling back
+    // on a carriage is less effective as its external line breaks down.
+    private static double ReadyRations(Army a,double delivered)
+    {
+        double fresh=delivered*a.Request;
+        return fresh+Math.Min(1-fresh,a.Stocks)*(.89+.11*delivered);
+    }
     // Preparations can be inspected repeatedly. Only daily upkeep debits
     // a formation's carriage, never a combat preview or a second opponent.
-    public double ReadySupply(Country c,Army a)
-    {
-        double issued=Issue(c,a);
-        return issued+Math.Min(1-issued,a.Stocks)*.89;
-    }
+    public double ReadySupply(Country c,Army a)=>ReadyRations(a,Issue(c,a));
     private void DrawRations(Country c,Army a)
     {
         bool active=c.AtWar || a.Order!="auto" || a.To!=0 || D-a.LastMoved<4;
@@ -337,9 +359,9 @@ public sealed partial class Simulation
             a.Issued=Issue(c,a);
             a.Distance=Math.Min(40000,TransitKm(c,a.At));
         }
-        double charge=D-a.LastCombat<=1?1:a.To!=0 || D-a.LastMoved<=2?.79:c.AtWar?.55:.41;
-        a.Stocks=Limit(a.Stocks+a.Issued-charge,0,StorageLimit(c,a));
-        a.Supply=a.Issued+Math.Min(1-a.Issued,a.Stocks)*.89;
+        double arrived=a.Issued*a.Request;
+        a.Stocks=Limit(a.Stocks+arrived-ConsumptionRate(c,a),0,StorageLimit(c,a));
+        a.Supply=ReadyRations(a,a.Issued);
     }
     private void SupplyArmies(Country c)
     {

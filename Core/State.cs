@@ -143,7 +143,8 @@ public sealed partial class Army
     public double Prepared;
     // Full-consumption days carried by each division. Issued is the
     // external flow. Supply includes what they can draw from field stocks.
-    public double Stocks=4,Issued=1;
+    public double Stocks=4,Issued=1,Request=1;
+    [JsonIgnore] public double RequestedCargo=>Request*Demand*Divisions;
     public double Strength = 1, Org = .82, Experience, Supply = 1, Dig, Distance, Cohesion;
     public string Name = "", Type = "infantry", Order = "auto", Theatre = "", Stance = "balanced";
     public bool SelectedByAI, Executing;

@@ -44,6 +44,38 @@ internal static class SupplyTest
         check(game.TraceSupply(side,other).Share>heavy.Share,
             "Removing divisions releases reservations immediately");
 
+        var booking=new Simulation(53,"GER");
+        booking.S.GlobalAI=false;
+        var sender=booking.Player!;
+        booking.RemoveUnits(sender,0,false);
+        booking.Spawn(sender,"infantry",sender.Capital,8);
+        var receivers=sender.Armies.Single();
+        receivers.Stocks=Simulation.StorageLimit(sender,receivers);
+        booking.Advance(1);
+        var quiet=booking.TraceSupply(sender,sender.Capital).Stations[^1].Demand;
+        check(Math.Abs(quiet-.41*8)<1e-7,
+            "A stocked peacetime garrison occupies only its daily consumption on the railway");
+        booking.Declare(sender,booking.C("POL"),true);
+        receivers.Stocks=0;
+        booking.Advance(1);
+        double accumulating=booking.TraceSupply(sender,sender.Capital).Stations[^1].Demand;
+        check(Math.Abs(accumulating-.83*8)<1e-7 && receivers.Stocks<=.2800001,
+            "A rested wartime unit replenishes from spare throughput without requesting a full assault load");
+        receivers.LastCombat=booking.D;
+        booking.Advance(1);
+        check(receivers.Request==1 && booking.TraceSupply(sender,sender.Capital).Stations[^1].Demand==8,
+            "An engaged unit reserves a full combat load");
+        double manifest=receivers.RequestedCargo;
+        booking.Split(sender,receivers.Id);
+        check(Math.Abs(sender.Armies.Sum(u=>u.RequestedCargo)-manifest)<1e-7,
+            "The booked tonnage splits with the field formation");
+        var second=sender.Armies.Last();
+        second.Request=.55;second.Issued=.32;receivers.Issued=.8;
+        double booked=sender.Armies.Sum(u=>u.RequestedCargo);
+        double delivered=sender.Armies.Sum(u=>u.RequestedCargo*u.Issued);
+        check(booking.Merge(sender,receivers.Id,second.Id).Ok && Math.Abs(receivers.RequestedCargo-booked)<1e-7 &&
+            Math.Abs(receivers.RequestedCargo*receivers.Issued-delivered)<1e-7,
+            "Merging columns with different orders conserves both ordered cargo and actual delivery");
         var parallel=new Simulation(35,"GER");
         var country=parallel.Player!;
         parallel.RemoveUnits(country,0,false);

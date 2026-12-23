@@ -32,7 +32,7 @@ public sealed partial class Simulation
         foreach(var unit in c.Armies)
         {
             if(!double.IsFinite(network[unit.At]))continue;
-            double load=unit.Demand*unit.Divisions;
+            double load=unit.RequestedCargo;
             int id=unit.At;
             tree.Demand[id]=tree.Demand.GetValueOrDefault(id)+load;
             while(id is >0 and <BySea)
@@ -104,7 +104,9 @@ public sealed partial class Simulation
         public void Add(int place,Army unit,int direction=1)
         {
             if(!double.IsFinite(_km[place]))return;
-            double weight=unit.Demand*unit.Divisions*direction;
+            // Remove the current allocation, reserve full loads in the
+            // staff estimate for troops entering a combat sector.
+            double weight=direction<0?-unit.RequestedCargo:unit.Demand*unit.Divisions;
             if(_tree.Detours.TryGetValue(place,out var alt))
             {
                 foreach(int i in alt.Stops)_load[i]=_load.GetValueOrDefault(i)+weight;

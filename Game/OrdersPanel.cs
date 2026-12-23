@@ -57,7 +57,7 @@ public partial class IronFront
         }
         Readiness(Left,"组织度",Mean(u=>u.Org),Green,"组织度过低会停止进攻，留在补给充足的阵地能恢复组织度");
         Readiness(Left+139,"兵力",Mean(u=>u.Strength),Gold,"已上阵人员占编制人数的比例。脱离交战后从后备人力和库存补入");
-        Readiness(Left+278,"补给",Mean(u=>u.Supply),Blue,$"当日送达 {Mean(u=>u.Issued):P0}   储备约 {Mean(u=>u.Stocks):0.0} 天\n点击追查仓库、每站运力和沿线拥堵");
+        Readiness(Left+278,"补给",Mean(u=>u.Supply),Blue,$"申请运量 {units.Sum(u=>u.RequestedCargo):0.0}   到货 {Mean(u=>u.Issued):P0}   储备约 {Mean(u=>u.Stocks):0.0} 天\n点击追查仓库、每站运力和沿线拥堵");
         string[] tabs=["部队","作战计划","编制与姿态","补充"];
         for(int i=0;i<tabs.Length;i++)
         {
@@ -177,9 +177,9 @@ public partial class IronFront
             Button(x,565,99,39,d.Name,ready?()=>RunFor($"ability {o!.Id} {k}"):null,hint,o?.Using(k,S.Day)==true,size:14);
             x+=104;
         }
-        string stock=$"当日送达 {a.Issued:P0}    随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(Side,a):0} 天";
+        string stock=$"订单到货 {a.Issued:P0}    随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(Side,a):0} 天";
         if(HitArea(Rect(Left,608,Pane,35),"随军储备",()=>OpenSupplies(a.At,true),
-            "储备按满负荷作战天数计算。休整时可积攒物资。\n点击追查运力。"))
+            $"订货量 {a.RequestedCargo:0.0}，实际到货 {a.RequestedCargo*a.Issued:0.0}。储备按作战天数计算。\n点击追查运力。"))
             Box(Left,609,Pane,31,Worn);
         Icon("truck",Left+13,624,17,Brass);
         Small(Left+33,614,stock,a.Issued<.45?Gold:Bone,Pane-33);

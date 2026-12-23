@@ -351,6 +351,7 @@ public sealed partial class Simulation
             {
                 target.BlendEquipment(r.Count/(double)(target.Divisions+r.Count));
                 target.Strength=Limit((target.Men+r.Count*personnel)/((target.Divisions+r.Count)*personnel));
+                target.Request=(target.Request*target.Divisions+r.Count)/(target.Divisions+r.Count);
                 target.Stocks=(target.Stocks*target.Divisions+4*r.Count)/(target.Divisions+r.Count);
                 target.Divisions+=r.Count;
                 CargoChanged(c);
