@@ -48,6 +48,19 @@ internal static class ShippingTest
             usa.Armies.Any(a=>!a.Afloat && Map[a.At].Tag=="FRA" && a.Supply>.27) &&
             usa.Armies.Where(a=>!a.Afloat && Map[a.At].Tag=="USA").Sum(a=>a.Divisions)>=home*.2,
             "The expedition both lands on the continent and leaves a home reserve");
+        var crowded=WesternTheatre("FRA");var guests=crowded.C("USA");
+        int metz=Find("梅斯");
+        for(int n=0;n<12;n++)
+        {
+            var g=crowded.Raise(guests,"infantry",6,metz);
+            g.Org=.09;g.Theatre="GER";g.Supply=.13;g.Stocks=.18;
+        }
+        crowded.Advance(48);
+        var sent=guests.Armies.Where(a=>Map[a.At].Tag=="FRA").ToArray();
+        check(sent.Select(a=>a.At).Distinct().Count()>=4 && sent.Where(a=>a.At==metz).Sum(a=>a.Divisions)<35 &&
+            sent.Any(a=>a.At!=metz && a.Supply>.4),
+            "Overloaded visitors rotate to allied sidings and spread to neighbouring front sectors");
+        crowded.Validate();
         var navy=WesternTheatre("ENG");var america=navy.C("USA");var enemy=navy.C("GER");
         navy.Advance(12);
         var plan=navy.Conflict(america.Tag,enemy.Tag)!.Crossing(america.Tag);

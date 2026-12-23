@@ -64,6 +64,28 @@ public sealed partial class Simulation
         return best;
     }
 
+    // Combat only sees edges which actually have a friendly origin. When
+    // distributing reserves we must also consider reachable positions along
+    // the host country's front, even when another ally landed here first.
+    private List<Edge> JointStations(Country side,Country enemy,List<Edge> initial)
+    {
+        if(!side.Hostile(enemy.Tag) || !AI(side))return initial;
+        HashSet<int>? sectors=null;
+        foreach(var u in side.Armies)
+        {
+            if(u.Afloat || u.Theatre!=enemy.Tag || u.Order!="auto")continue;
+            var host=_holder[u.At];
+            if(host==side || !Contact(host,enemy) || !HostileBase(side,enemy,u.At))continue;
+            if(!(sectors??=[]).Add(Landmass(u.At)))continue;
+        }
+        if(sectors==null)return initial;
+        var line=new HashSet<Edge>(initial);
+        foreach(int anchor in sectors)
+            foreach(var edge in Border(_holder[anchor],enemy))
+                if(Connected(edge.From,anchor))line.Add(edge);
+        return line.Count==initial.Count?initial:line.OrderBy(e=>e.From).ThenBy(e=>e.To).ToList();
+    }
+
     private static bool InTransit(Army u)=>u.Afloat || u.To!=0 || u.Route.Count>0;
 
     // Ship fresh corps in waves while a connected port and a common enemy
@@ -84,7 +106,7 @@ public sealed partial class Simulation
         var occupied=new Dictionary<int,int>();
         var local=new List<Army>();
         var free=new List<Army>();
-        var line=station.Front.Concat(own).Distinct().ToList();
+        var line=JointStations(c,foe,station.Front.Concat(own).Distinct().ToList());
         foreach(var u in c.Armies)
         {
             int goal=u.Route.LastOrDefault(u.At);
@@ -104,6 +126,7 @@ public sealed partial class Simulation
                 !Map[u.At].Adjacent.Any(i=>c.Hostile(R(i).Control)))free.Add(u);
         }
         if(local.Count>0)Distribute(c,foe,line,local,false);
+        if(foreign>0 && local.Any(a=>a.Supply<.37 && a.Org<.35 && !InTransit(a)))return true;
         int quota=Math.Min(allowance-foreign,(int)(c.Divisions*.69)-abroad);
         if(quota<1 || free.Count==0 || c.SeaAccess<.35 || c.Fuel<90 || !Ready("embark/"+c.Tag,16))return true;
         // Avoid committing faster than a landing force can unload and clear
@@ -111,11 +134,24 @@ public sealed partial class Simulation
         int wave=Math.Min(quota,Math.Clamp((int)(station.Capacity*.28),3,13));
         int dispatched=0;
         var berths=new Reception(this,c);
+        var projected=foreign>0?new TrafficEstimate(this,c,[]):null;
         foreach(var u in free.OrderBy(u=>Distance(u.At,home)-UnitWeight(u)*29-(u.Type=="motor"?80:0)))
         {
             if(wave<=0 || u.Divisions>wave+1 || HullsRequired(u)>c.Convoys*.82)continue;
-            var edge=station.Front.MinBy(e=>Distance(e.From,station.Port)*.68+Distance(e.To,foe.Capital)*.26+
-                occupied.GetValueOrDefault(e.From)*93+(Pinned(e.From)?130:0)-R(e.From).Rail*8);
+            Edge edge=default;
+            double best=double.PositiveInfinity;
+            foreach(var candidate in station.Front)
+            {
+                int post=candidate.From;
+                int present=occupied.GetValueOrDefault(post);
+                if(present>=9 || Pinned(post))continue;
+                double forecast=projected?.Forecast(post,u.Divisions*u.Demand)??.65;
+                if(forecast<.36)continue;
+                double cost=Distance(post,station.Port)*.68+Distance(candidate.To,foe.Capital)*.26+
+                    present*93-R(post).Rail*8-forecast*540;
+                if(cost<best){edge=candidate;best=cost;}
+            }
+            if(edge.From==0)continue;
             var inland=Route(c,station.Port,edge.From,false,false);
             if(inland.Count==0 && edge.From!=station.Port)continue;
             var trip=Route(c,u.At,station.Port);
@@ -123,6 +159,7 @@ public sealed partial class Simulation
             trip.AddRange(inland);
             if(!berths.Approve(u,trip))continue;
             u.Route=trip;u.Front=u.Post=edge.From;u.Duty="expedition";u.Until=D+220;
+            projected?.Add(edge.From,u);
             dispatched+=u.Divisions;wave-=u.Divisions;
             occupied[edge.From]=occupied.GetValueOrDefault(edge.From)+u.Divisions;
         }

@@ -107,12 +107,21 @@ public sealed partial class Simulation
         var op=Conflict(side.Tag,foe.Tag)?.For(side.Tag);
         if(op is {Active:true})goal=op.Goal;
         var charges=new double[cells.Length];
+        var partners=new Dictionary<int,int>();
+        if(!assembling && cells.Any(i=>_holder[i]!=side))
+            foreach(var ally in CoBelligerents(side,foe))
+                foreach(var u in ally.Armies)
+                {
+                    int tile=u.Route.LastOrDefault(u.At);
+                    partners[tile]=partners.GetValueOrDefault(tile)+u.Divisions;
+                }
         for(int k=0;k<cells.Length;k++)
         {
             int place=cells[k];
             double ahead=Distance(place,goal);
             charges[k]=ahead*(assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
             if(side.Posture=="hold")charges[k]-=R(place).Fort*12;
+            charges[k]+=Math.Min(225,partners.GetValueOrDefault(place)*16);
             if(op is {Active:true} && op.Staging>0)
             {
                 double axis=Limit(1-Distance(place,op.Staging)/335);
@@ -146,7 +155,8 @@ public sealed partial class Simulation
                 least=price;pick=id;
             }
             if(pick==0){estimate.Add(army.At,army);continue;}
-            if(!assembling && (tired || used.GetValueOrDefault(pick)>=4 && estimate.Forecast(pick,load)<.53))
+            bool allied=_holder[pick]!=side && HostileBase(side,foe,pick);
+            if(!assembling && (tired || (allied || used.GetValueOrDefault(pick)>=4) && estimate.Forecast(pick,load)<.53))
             {
                 // Keep follow-on formations in an adjacent second line
                 // while the assault echelon consumes the available lift.
@@ -155,12 +165,13 @@ public sealed partial class Simulation
                 double tight=estimate.Forecast(pick,load);
                 void ConsiderRear(int id)
                 {
-                    if(Controller(id)!=side || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))return;
+                    if(!HostileBase(side,foe,id) || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))return;
                     double arriving=estimate.Forecast(id,load);
-                    if(arriving<.38 || tired && arriving<.47)return;
+                    if(arriving<(allied?.34:tired?.47:.38))return;
                     double spare=arriving-tight;
                     double value=spare*640-Distance(pick,id)-used.GetValueOrDefault(id)*15;
                     if(tired)value+=290*arriving-.45*Distance(army.At,id);
+                    if(allied && tired && army.Supply<.41)value+=350*arriving;
                     if(value<=score)return;
                     rear=id;score=value;
                 }
@@ -174,6 +185,13 @@ public sealed partial class Simulation
                     foreach(int id in Map[army.At].Adjacent)ConsiderRear(id);
                     foreach(int id in estimate.Upstream(army.At))ConsiderRear(id);
                 }
+                if(allied && rear==0 && (tired || tight<.36))
+                {
+                    // Each expedition has to trace its own cargo back to
+                    // the coast. A host can lend a siding, not more trains.
+                    foreach(int port in Harbors(_holder[pick]))
+                        if(Connected(port,pick) && Distance(port,pick)<730)ConsiderRear(port);
+                }
                 if(rear>0 && PostUnit(side,army,foe.Tag,rear,tired?"recover":"reserve",tired?24:21))
                 {
                     used[rear]=used.GetValueOrDefault(rear)+army.Divisions;
@@ -183,6 +201,11 @@ public sealed partial class Simulation
             }
             if(pick!=army.At)
             {
+                if(allied && !Connected(army.At,pick) && estimate.Forecast(pick,load)<.32 &&
+                    used.GetValueOrDefault(pick)>0)
+                {
+                    estimate.Add(army.At,army);continue;
+                }
                 var path=Route(side,army.At,pick);
                 if(path.Count==0){estimate.Add(army.At,army);continue;}
                 if(!Connected(army.At,pick) && !(berths??=new Reception(this,side)).Approve(army,path))

@@ -138,6 +138,7 @@ public sealed partial class Simulation
             var edges=t.Edges(c.Tag);
             var other=t.War.Other(c.Tag);
             if(SupportCoast(c,C(other),edges))continue;
+            edges=JointStations(c,C(other),edges);
             if(edges.Count==0)continue;
             Distribute(c,C(other),edges,c.Armies.Where(a=>a.Order=="auto" && !Posted(a,D) && a.Theatre==other),false);
         }
