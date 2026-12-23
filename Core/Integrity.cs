@@ -167,6 +167,7 @@ public sealed partial class Simulation
                 c.Recruits.All(job=>Land(job.At) && Divisions.ContainsKey(job.Kind) && job.Count>0),"训练和工程");
             Need(c.Occupation is "standard" or "local" or "guard" && c.Posture is "rapid" or "balanced" or "hold" or "cautious" &&
                 Fraction(c.SecurityFraction) && Fraction(c.FuelFulfilled),"指挥设置");
+            Need(c.Ledger!=null && c.Ledger.Valid(D),"装备收支");
             Need(Useful(c.Trucks) && Useful(c.Tanks) && Useful(c.Convoys) && Useful(c.Population) &&
                 Useful(c.Rubber) && Useful(c.Steel) && Useful(c.Coal) && Fraction(c.CoalSupply) &&
                 Useful(c.Refineries) && c.BaseCoal>=0 && double.IsFinite(c.CoalDelta),"物资数量");

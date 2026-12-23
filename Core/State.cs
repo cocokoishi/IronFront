@@ -73,6 +73,7 @@ public sealed class Country
     [JsonPropertyName("railStock")] public double Refineries;
     [JsonIgnore] public double StoredOil=>Refineries*CoalSupply*(Has("synthetic")?6:3);
     public AmmunitionDepot Ordnance=new();
+    public EquipmentBook Ledger=new();
     public int RationDays;
     public double DraftBalance,DraftBatch,Reporting;
     public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;

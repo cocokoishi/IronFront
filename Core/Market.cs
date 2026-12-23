@@ -106,6 +106,11 @@ public sealed partial class Simulation
             from.AddStock(r.Goods,-amount);
             to.AddStock(r.Goods,delivered);
             r.Delivered=delivered;
+            if(r.Kind=="aid")
+            {
+                from.Ledger.Outward+=EquipmentLot.For(r.Goods,amount);
+                to.Ledger.Inward+=EquipmentLot.For(r.Goods,delivered);
+            }
             if(r.Kind=="trade")
             {
                 double payment=Math.Min(to.Bank,ImportPrice*delivered);

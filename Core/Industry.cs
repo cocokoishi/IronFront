@@ -69,6 +69,7 @@ public sealed partial class Simulation
             return Result.No($"每师需要步兵装备 {div.Guns}、坦克 {div.Tanks}、卡车 {div.Trucks}");
         c.Reserves-=personnel*count;
         c.Guns-=div.Guns*count; c.Tanks-=div.Tanks*count; c.Trucks-=div.Trucks*count;
+        if(c.Ledger.Recording)c.Ledger.Recruits+=new EquipmentLot(div.Guns*count,div.Tanks*count,div.Trucks*count);
         c.Recruits.Add(new Recruit{Kind=kind,Design=design,Count=count,At=at,Days=div.Days,Raised=D});
         return Result.Yes($"开始训练 {count} 个{design?.Name??UnitName(kind)+"师"} · {div.Days} 天");
     }

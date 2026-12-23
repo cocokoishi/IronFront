@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 268 条共享命令和 189 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 269 条共享命令和 191 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -289,6 +289,7 @@
 | `bottlenecks [TAG] [peak]` | 列出在用车站和港口，peak 按在途终点及满负荷试算 | `bottlenecks GER` | `traffic` |
 | `supply 地块 [TAG]` | 估算从该国补给网到达目标的能力 | `supply 上海 CHI` | `logistics` |
 | `weather 地块` | 读取地形、天气和行动系数 | `weather 列宁格勒` | `climate` |
+| `inventory [TAG]` | 上日装备收支、军队损耗与补给缺额 | `inventory GER` | `equipmentlog`  `stockledger` |
 | `stockpile [TAG]` | 查询各类物资与储备 | `stockpile CHI` | `stocks` |
 | `resources [TAG]` | 查看原料的产出、需求和库存 | `resources JAP` |  |
 | `construction [TAG]` | 查询施工次序和剩余工作量 | `construction GER` | `buildqueue` |

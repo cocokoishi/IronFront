@@ -42,7 +42,9 @@ public sealed partial class Simulation
 
     private void AirLoss(Country c,double lost,bool home)
     {
-        c.Aircraft=Math.Max(0,c.Aircraft-lost);
+        lost=Math.Clamp(lost,0,c.Aircraft);
+        c.Aircraft-=lost;
+        if(c.Ledger.Recording)c.Ledger.Combat+=new EquipmentLot(Planes:lost);
         // Recovering trained crews is easier over friendly territory.
         c.Crews=Math.Max(0,c.Crews-lost*(home?.24:.54));
         c.AirLosses+=lost;

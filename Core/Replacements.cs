@@ -76,8 +76,10 @@ public sealed partial class Simulation
         if(unit.Needs.Tanks>0)unit.ArmorFleet=Limit(unit.ArmorFleet-fraction*maintenance*1.28);
         if(unit.Needs.Trucks>0)unit.MotorPool=Limit(unit.MotorPool-fraction*maintenance*.91);
         int n=unit.Divisions;
-        return new((rifles-unit.Rifles)*n*unit.Needs.Guns,(armor-unit.ArmorFleet)*n*unit.Needs.Tanks,
+        var losses=new GearLoss((rifles-unit.Rifles)*n*unit.Needs.Guns,(armor-unit.ArmorFleet)*n*unit.Needs.Tanks,
             (motor-unit.MotorPool)*n*unit.Needs.Trucks);
+        if(c.Ledger.Recording)c.Ledger.Combat+=EquipmentLot.For(losses);
+        return losses;
     }
 
     private static void Deliver(ref double stock,ref double ratio,double daily,double total)
@@ -96,9 +98,11 @@ public sealed partial class Simulation
         double daily=(c.AtWar?.006:.003)*flow;
         var model=u.Needs;
         int n=u.Divisions;
+        double guns=c.Guns,tanks=c.Tanks,trucks=c.Trucks;
         Deliver(ref c.Guns,ref u.Rifles,daily*1.65,n*model.Guns);
         Deliver(ref c.Tanks,ref u.ArmorFleet,daily*1.12,n*model.Tanks);
         Deliver(ref c.Trucks,ref u.MotorPool,daily*1.41,n*model.Trucks);
+        c.Ledger.Replacements+=new EquipmentLot(guns-c.Guns,tanks-c.Tanks,trucks-c.Trucks);
         double complement=n*u.Establishment;
         double room=(Math.Min(1,u.Rifles+.07)-u.Strength)*complement;
         if(room<=0 || c.Reserves<=0)return;

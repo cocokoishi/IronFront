@@ -70,6 +70,7 @@ public sealed partial class Simulation
                 double hunt=Math.Min(6,risk*.076)*Math.Pow(denial,1.44)*traffic;
                 sunk=Math.Min(target.Convoys,hunt*exposure*Range(.62,1.72));
                 target.Convoys-=sunk;
+                target.Ledger.Combat+=new EquipmentLot(Convoys:sunk);
                 if(sunk>1.05 && Mark("raid/"+target.Tag,120))
                     Report("raid",strongest.Tag,target.Tag,note:$"{MaritimeName(i)}损失运输船约 {sunk:0} 艘，剩余运力 {target.Convoys:0}。");
             }

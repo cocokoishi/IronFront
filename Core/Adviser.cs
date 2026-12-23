@@ -339,6 +339,11 @@ public sealed partial class Desk
     {
         switch(verb)
         {
+            case "inventory":
+                var ledger=Simulation.Statements(c);
+                return Reply.Yes(string.Join("\n",ledger.Select(r=>$"{Simulation.Goods(r.Item)}  库存 {r.Current:N1}  生产 {r.Made:N2}  "+
+                    $"援入 {r.Inward:N1}  援外 {r.Outward:N1}  补充 {r.Replacements:N1}  征训 {r.Recruits:N1}  "+
+                    $"战损 {r.Combat:N1}  折损 {r.Wear:N1}  日结 {r.Net:+0.0;-0.0;0}  待补 {r.Missing:N0}")),ledger);
             case "stockpile":
                 var stores=Stores.Select(key=>new{id=key,name=Simulation.Goods(key),quantity=c.Stock(key)}).ToArray();
                 return Reply.Yes(string.Join("\n",stores.Select(r=>$"{r.id} · {r.name}   {r.quantity:N0}")),stores);

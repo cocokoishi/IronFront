@@ -195,6 +195,7 @@
 研判|bottlenecks [TAG] [peak]|列出在用车站和港口，peak 按在途终点及满负荷试算|bottlenecks GER|traffic
 研判|supply 地块 [TAG]|估算从该国补给网到达目标的能力|supply 上海 CHI|logistics
 研判|weather 地块|读取地形、天气和行动系数|weather 列宁格勒|climate
+研判|inventory [TAG]|上日装备收支、军队损耗与补给缺额|inventory GER|equipmentlog stockledger
 研判|stockpile [TAG]|查询各类物资与储备|stockpile CHI|stocks
 研判|resources [TAG]|查看原料的产出、需求和库存|resources JAP|
 研判|construction [TAG]|查询施工次序和剩余工作量|construction GER|buildqueue

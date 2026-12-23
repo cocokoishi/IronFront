@@ -13,6 +13,7 @@ public sealed partial class Simulation
         {
             S.Day++;
             _networks.Clear();
+            foreach(var side in S.Countries.Values)if(side.Active)side.Ledger.Begin(side);
             ScheduleDeliveries();
             ScheduleBerths();
             Trade();
@@ -35,6 +36,7 @@ public sealed partial class Simulation
             Operations();
             if(S.Exercise!=null)JudgeExercise();
             Gazette();
+            foreach(var side in S.Countries.Values)if(side.Ledger.Recording)side.Ledger.Close(side,D);
             if(Date.Day==1){foreach(var c in Active)OpinionMonth(c);MonthlyRecord();}
             if(S.Exercise?.End==D || stopAfter!=null && stopAfter(this))break;
         }

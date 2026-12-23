@@ -97,6 +97,7 @@ public sealed partial class Simulation
         c.FactoryFlow=batch.Flow+rate*depot.Share*.01;
         c.Guns+=batch.Guns;c.Tanks+=batch.Tanks;c.Trucks+=batch.Trucks;c.Aircraft+=batch.Planes;
         c.Ships+=batch.Ships;c.Convoys+=batch.Convoys;
+        c.Ledger.Made=new(batch.Guns,batch.Tanks,batch.Trucks,batch.Planes,batch.Ships,batch.Convoys);
     }
 
     public double ContractBalance(Country c,string item)

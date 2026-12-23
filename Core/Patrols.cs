@@ -150,6 +150,8 @@ public sealed partial class Simulation
         double aa=Math.Min(aReady,weightB/(weightA+weightB)*Range(.35,2.35)*(1+mix*.123));
         double bb=Math.Min(bReady,weightA/(weightA+weightB)*Range(.35,2.35)*(1+mix*.123));
         a.Ships-=aa;b.Ships-=bb;
+        a.Ledger.Combat+=new EquipmentLot(Ships:aa);
+        b.Ledger.Combat+=new EquipmentLot(Ships:bb);
         a.NavalLosses+=aa;b.NavalLosses+=bb;
         S.SeaBattles.Add(new NavalContact{At=zone,A=a.Tag,B=b.Tag,Day=D,
             ForceA=aReady,ForceB=bReady,LossA=aa,LossB=bb});
