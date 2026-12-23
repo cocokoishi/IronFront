@@ -222,68 +222,76 @@ void fragment(){
             float neighbor_b=lookup(near_id.y).a;
             bool first=neighbor_a!=paint.a;
             bool second=neighbor_b!=paint.a;
-            float national=first?d.x:(second?d.y:20.);
-            float texel=first?center_d:(second?region.a/32.:20.);
             float edge=first?near_id.x:near_id.y;
             bool ocean=edge<.5;
-            if(ocean && coast)national=shore_distance;
-            else if(contour_blend>.0 && texel<(in_motion?1.08:1.75))
-                national=mix(national,border_line(pixel,paint.a),contour_blend);
-            // There are three independent scales of information: the
-            // political controller, the administrative area, and the local
-            // maneuver cell. Reveal the latter gradually during approach.
-            float amount=smoothstep(1.58,4.48,magnification);
-            if(map_style==3 || map_style==5)amount=max(amount,.67);
-            vec4 current=plane(id,2);
-            vec4 adjacent=plane(near_id.x,2);
-            float field=1.-smoothstep(.035,1.19,d.x*mix(zoom,magnification,closeup*.52));
-            float subregion=any(notEqual(current.ba,adjacent.ba))?.146:0.;
-            float weight=any(notEqual(current.rg,adjacent.rg))?.392*fine:max(amount*.292,subregion*fine);
             vec3 dark=vec3(.074,.088,.091);
-            result=mix(result,dark,field*weight*(ocean?.24:1.));
-
-            // A fine ink stroke with a restrained inner bevel preserves the
-            // shape of a frontier even beside very dark country pigments.
-            float width=.73+.55*fine+.53*closeup;
-            if(map_style!=0)width*=.86;
-            float signed_line=national*mix(zoom,magnification,.61*closeup);
-            float line=ocean?max(signed_line,0.):abs(signed_line);
-            float fade=1.-smoothstep(.0,width*2.61,line);
-            float core=1.-smoothstep(width*.17,width+.43,line);
-            float lip=1.-smoothstep(.054,1.2,abs(line-width*1.31));
-            result=mix(result,dark,.28*fade);
-            result=mix(result,dark,(ocean?.57:.91)*core);
-            if(map_style==0 && !ocean) {
-                result=mix(result,vec3(.87,.817,.665),lip*(.061+.079*fine));
-                float stain=1.-smoothstep(width*1.39,width*3.92,line);
-                vec3 wash=signed_line<0.?lookup(edge).rgb:paint.rgb;
-                result=mix(result,country_ink(wash),.375*stain*closeup*(1.-core));
+            // Look up district and hub identities only inside their stroke.
+            float distance_to_field=d.x*mix(zoom,magnification,closeup*.52);
+            if(distance_to_field<1.19){
+                // There are three independent scales of information: the
+                // political controller, the administrative area, and the local
+                // maneuver cell. Reveal the latter gradually during approach.
+                float amount=smoothstep(1.58,4.48,magnification);
+                if(map_style==3 || map_style==5)amount=max(amount,.67);
+                vec4 current=plane(id,2);
+                vec4 adjacent=plane(near_id.x,2);
+                float field=1.-smoothstep(.035,1.19,distance_to_field);
+                float subregion=any(notEqual(current.ba,adjacent.ba))?.146:0.;
+                float weight=any(notEqual(current.rg,adjacent.rg))?.392*fine:max(amount*.292,subregion*fine);
+                result=mix(result,dark,field*weight*(ocean?.24:1.));
             }
-            if(!ocean && (first || second) && (map_style==0 || map_style==5 || map_style==1 || map_style==3)){
-                float other=first?neighbor_a:neighbor_b;
-                ivec2 tags=ivec2(round(vec2(paint.a,other)*255.));
-                float facing=texelFetch(belligerents,tags,0).r;
-                if(facing>.01){
-                    // The warm centre marks actual hostile contact. The
-                    // two shoulders indicate the player's side and its enemy.
-                    bool home=facing>.84;
-                    bool distant=facing<.45;
-                    // Use the signed sub-pixel contour for the two facing
-                    // colors as well as their centre. The nearest texel may
-                    // lie on the opposite bank around a tight bend.
-                    vec3 ally=vec3(.354,.651,.538),hostile=vec3(.791,.292,.193);
-                    float strength=smoothstep(-.7,.7,home?signed_line:-signed_line);
-                    vec3 side=distant?vec3(.782,.485,.265):mix(hostile,ally,strength);
-                    float ribbon=mix(1.23,3.26,smoothstep(.42,6.47,magnification));
-                    if(map_style==5)ribbon*=1.36;
-                    float accent=1.-smoothstep(ribbon*.61,ribbon*1.37,line);
-                    float bright=1.-smoothstep(.083,1.013,line);
-                    result=mix(result,side,accent*(distant?.62:.853));
-                    result=mix(result,vec3(.986,.817,.544),bright*.86);
+            // Interior administrative edges need no international casing.
+            if(first || second){
+                float national=first?d.x:d.y;
+                float texel=first?center_d:region.a/32.;
+                if(ocean && coast)national=shore_distance;
+                else if(contour_blend>.0 && texel<(in_motion?1.08:1.75))
+                    national=mix(national,border_line(pixel,paint.a),contour_blend);
+                // A fine ink stroke with a restrained inner bevel preserves the
+                // shape of a frontier even beside very dark country pigments.
+                float width=.73+.55*fine+.53*closeup;
+                if(map_style!=0)width*=.86;
+                float signed_line=national*mix(zoom,magnification,.61*closeup);
+                float line=ocean?max(signed_line,0.):abs(signed_line);
+                float fade=1.-smoothstep(.0,width*2.61,line);
+                float core=1.-smoothstep(width*.17,width+.43,line);
+                float lip=1.-smoothstep(.054,1.2,abs(line-width*1.31));
+                result=mix(result,dark,.28*fade);
+                result=mix(result,dark,(ocean?.57:.91)*core);
+                if(map_style==0 && !ocean && line<width*3.92) {
+                    result=mix(result,vec3(.87,.817,.665),lip*(.061+.079*fine));
+                    float stain=1.-smoothstep(width*1.39,width*3.92,line);
+                    vec3 wash=signed_line<0.?lookup(edge).rgb:paint.rgb;
+                    result=mix(result,country_ink(wash),.375*stain*closeup*(1.-core));
+                }
+                if(!ocean && (map_style==0 || map_style==5 || map_style==1 || map_style==3)){
+                    float other=first?neighbor_a:neighbor_b;
+                    ivec2 tags=ivec2(round(vec2(paint.a,other)*255.));
+                    float facing=texelFetch(belligerents,tags,0).r;
+                    if(facing>.01){
+                        // The warm centre marks actual hostile contact. The
+                        // two shoulders indicate the player's side and its enemy.
+                        bool home=facing>.84;
+                        bool distant=facing<.45;
+                        // Use the signed sub-pixel contour for the two facing
+                        // colors as well as their centre. The nearest texel may
+                        // lie on the opposite bank around a tight bend.
+                        vec3 ally=vec3(.354,.651,.538),hostile=vec3(.791,.292,.193);
+                        float strength=smoothstep(-.7,.7,home?signed_line:-signed_line);
+                        vec3 side=distant?vec3(.782,.485,.265):mix(hostile,ally,strength);
+                        float ribbon=mix(1.23,3.26,smoothstep(.42,6.47,magnification));
+                        if(map_style==5)ribbon*=1.36;
+                        float accent=1.-smoothstep(ribbon*.61,ribbon*1.37,line);
+                        float bright=1.-smoothstep(.083,1.013,line);
+                        result=mix(result,side,accent*(distant?.62:.853));
+                        result=mix(result,vec3(.986,.817,.544),bright*.86);
+                    }
                 }
             }
-            float marked=selected==id?d.x:(near_id.x==selected?d.x:(near_id.y==selected?d.y:20.));
-            result=mix(result,vec3(.98,.834,.484),1.-smoothstep(.27,2.06,marked*mix(zoom,magnification,closeup*.61)));
+            if(selected>.5){
+                float marked=selected==id?d.x:(near_id.x==selected?d.x:(near_id.y==selected?d.y:20.));
+                result=mix(result,vec3(.98,.834,.484),1.-smoothstep(.27,2.06,marked*mix(zoom,magnification,closeup*.61)));
+            }
         }
     }
     ALBEDO=clamp(result,vec3(.0),vec3(1.));

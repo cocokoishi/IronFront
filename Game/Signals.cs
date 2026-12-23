@@ -24,7 +24,8 @@ public partial class IronFront
         }
         bool draw=_modal=="" && !_atlasOnly && _screen==Screen.Campaign &&
             (PassageOpen || WaybillOpen || _selecting || _drawingLine || _panel=="supply" && _tab!=0 || S.Exercise is {Finished:false} || _team.Count>0 || _now-_markedAt<.5 ||
-            S.Battles.Count>0 || S.FieldPlans.Any(p=>p.Running && p.Tag==S.Player) || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
+            S.Battles.Count>0 && _flares.Count>0 && _map.Mode is not (6 or WarTable.NavalMode) && _panel!="supply" ||
+            S.FieldPlans.Any(p=>p.Running && p.Tag==S.Player) || Player!=null && Player.Armies.Any(a=>a.Order!="auto" && a.Route.Count>0));
         if(draw!=_liveSignal || draw && (_now-_lastSignal>=.045 || Recording))
         {
             _lastSignal=_now;_liveSignal=draw;
@@ -124,8 +125,9 @@ public partial class IronFront
             var at=marker.Box.GetCenter()+(UseChart?_chartOffset-_startOffset:Vector2.Zero);
             if(!Full.HasPoint(at))continue;
             float u=(t*.71f+battle.Lead*.161f)%1;
-            bool favors=TakingOffense(battle,S.Player)==(battle.Forecast>=.5);
-            Ring(at.X,at.Y,marker.Box.Size.X*.5f+u*9,Op(favors?Green:Red,.91f*(1-u)),2);
+            var color=Game.GroundBattleShared(battle)?
+                (TakingOffense(battle,S.Player)==(battle.Forecast>=.5)?Green:Red):Brass;
+            Ring(at.X,at.Y,marker.Box.Size.X*.5f+u*9,Op(color,.91f*(1-u)),2);
         }
         _pen=before;
     }

@@ -7,7 +7,6 @@ public partial class IronFront
     // CPU rasterizers pay for every triangle and glyph even if a Godot draw
     // list is unchanged. Composite the controls once, independently of the
     // camera and its map markers. The last layer moves with the cursor.
-    private readonly CanvasItemMaterial _format=new(){BlendMode=CanvasItemMaterial.BlendModeEnum.PremultAlpha};
     private SubViewport _hudBuffer=null!;
     private Control _controls=null!;
     private Node2D _annotations=null!;
@@ -17,9 +16,9 @@ public partial class IronFront
     private readonly List<Hit> _mapHits=[],_hudHits=[];
     private bool Buffered=>HasMap && _map.Software && !Has("direct-ui");
 
-    // Text and unit markers share the orthographic projection. Retain them
-    // with the terrain during pans, translating their mouse rectangles by the
-    // same amount. Nothing here changes the simulation or camera transform.
+    // Reuse labels and counters for a stationary camera in either projection.
+    // During parallel pans, move their hit rectangles by the same displacement
+    // as the cached terrain. Perspective movement redraws against live depth.
     private SubViewport _chartBuffer=null!;
     private Node2D _chart=null!;
     private Vector2 _chartCenter;
@@ -29,7 +28,29 @@ public partial class IronFront
     private readonly List<Hit> _chartHits=[];
     private const int ChartWidth=2048,ChartHeight=1152;
     private static readonly Vector2 ChartMargin=new(224,126);
-    private bool UseChart=>Buffered && _paused && !_map.Perspective && !Has("direct-chart");
+    private bool UseChart=>Buffered && _paused && !_map.FastMotion && !Has("direct-chart");
+    private ShaderMaterial? _surface;
+    private TextureRect _surveyDisplay=null!;
+
+    private void DrawSurvey(bool chart)
+    {
+        if(_surface==null)
+        {
+            _surface=new ShaderMaterial{Shader=GD.Load<Shader>("res://Game/SurveyComposite.gdshader")};
+            _surface.SetShaderParameter("forces",_field.Texture);
+            _surface.SetShaderParameter("chart",_chartBuffer.GetTexture());
+            _surveyDisplay.Texture=_map.Texture;
+            _surveyDisplay.Material=_surface;
+        }
+        static Vector4 Window(Rect2 region,Vector2 resolution)=>new(
+            region.Position.X/resolution.X,region.Position.Y/resolution.Y,
+            region.Size.X/resolution.X,region.Size.Y/resolution.Y);
+        _surface.SetShaderParameter("has_forces",_field.Count>0);
+        _surface.SetShaderParameter("has_chart",chart);
+        _surface.SetShaderParameter("terrain_window",Window(_map.Source,_map.View.Size));
+        _surface.SetShaderParameter("chart_window",Window(new(ChartMargin-_chartOffset,Full.Size),new(ChartWidth,ChartHeight)));
+        _surveyDisplay.TextureFilter=_map.Perspective || _map.FastMotion?TextureFilterEnum.Linear:TextureFilterEnum.Nearest;
+    }
 
     private void CreateCanvas()
     {
@@ -61,6 +82,12 @@ public partial class IronFront
             TextureFilter=TextureFilterEnum.Nearest,Texture=_hudBuffer.GetTexture(),MouseFilter=MouseFilterEnum.Ignore,Visible=false,
             Material=new CanvasItemMaterial {BlendMode=CanvasItemMaterial.BlendModeEnum.PremultAlpha}
         };
+        _surveyDisplay=new TextureRect
+        {
+            Name="SurveyDisplay",Size=Full.Size,ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,
+            MouseFilter=MouseFilterEnum.Ignore,ShowBehindParent=true,Visible=false
+        };
+        AddChild(_surveyDisplay);
         _mapType=new Node2D{Name="CountryNames",Visible=false};
         AddChild(_mapType);
         _mapType.Draw+=()=>DrawCountryNames(_mapType);
@@ -149,35 +176,32 @@ public partial class IronFront
     {
         _pen=this;
         bool buffered=Buffered;
-        // Zooming can switch projection without invalidating the HUD. Only
-        // the cached chart is premultiplied. Direct glyphs use normal alpha.
+        // Zooming can cross the projection threshold without redrawing
+        // the HUD. Direct glyphs never inherit the layer compositing shader.
         bool chart=UseChart;
+        _surveyDisplay.Visible=buffered;
         if(_mapType.Visible!=chart)
         {
             _mapType.Visible=chart;
-            Material=chart?_format:null;
             TextureFilter=chart?TextureFilterEnum.Nearest:TextureFilterEnum.Linear;
             _chartRevision=-1;
         }
         _targets=buffered?_mapHits:_hits;
         _targets.Clear();
-        if(HasMap)
+        if(HasMap && !buffered)
         {
             DrawTextureRectRegion(_map.Texture,Full,_map.Source);
             if(_field.Count>0)DrawTextureRect(_field.Texture,Full,false);
         }
-        if(UseChart)
+        if(chart)
         {
             CacheChart();
             PositionCountryNames(false);
-            var scale=(Vector2)_chartBuffer.Size/new Vector2(ChartWidth,ChartHeight);
-            DrawTextureRectRegion(_chartBuffer.GetTexture(),Full,
-                new((ChartMargin-_chartOffset)*scale,Full.Size*scale));
             TranslateHits();
         }
         else if(HasMap)DrawCartography();
         else DrawTitle();
-        if(buffered){UpdateTargets();return;}
+        if(buffered){DrawSurvey(chart);UpdateTargets();return;}
         DrawSignals();DrawControls();
         _hoverIndex=HitAt(_pointer);
         DrawAnnotations();

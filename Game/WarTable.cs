@@ -38,12 +38,12 @@ public sealed class WarTable
     private Vector2 _capturedCenter;
     public Vector2 CapturedCenter=>_capturedCenter;
     private float _capturedZoom, _capturedTilt;
-    private int _capturedSelection;
+    private int _capturedSelection,_capturedStride;
     private bool _repaint;
     private Vector2 _panDirection;
     // Perspective must be reprojected on every movement. No extra pixels
     // outside the frame are needed there, preserving the full near-view detail.
-    private float Apron=>Perspective?1f:1.28f;
+    private float Apron=>Perspective || _movingRaster?1f:1.28f;
     // Parallel camera motion is an exact translation for an orthographic lens.
     // Keep extra terrain around the viewport and only re-render when it runs out.
     public Rect2 Source
@@ -60,7 +60,7 @@ public sealed class WarTable
     public bool NeedsRender()
     {
         if(!Software || _repaint || _capturedZoom<=0 || _capturedTilt!=Tilt || Selected!=_capturedSelection)return true;
-        if(_capturedYaw!=Yaw || _capturedPerspective!=Perspective)return true;
+        if(_capturedYaw!=Yaw || _capturedPerspective!=Perspective || _capturedStride!=Stride)return true;
         if(Perspective && (_capturedCenter!=Center || _capturedZoom!=Zoom))return true;
         var rect=Source;
         return rect.Position.X<0 || rect.Position.Y<0 || rect.End.X>View.Size.X || rect.End.Y>View.Size.Y ||
@@ -79,14 +79,22 @@ public sealed class WarTable
     public int Quality;
     private int _stableCalls;
     private bool _movingRaster;
+    private Vector2 _sampledCenter;
+    private float _sampledZoom,_sampledTilt,_sampledYaw;
     private Vector2I StillSize=>Quality switch {0=>new Vector2I(1184,666),1=>new Vector2I(1600,900),_=>new Vector2I(2048,1152)};
     public void MotionSampling(bool preserve)
     {
         if(!Software || preserve)return;
-        bool movement=Dirty && (_capturedCenter!=Center || _capturedZoom!=Zoom || _capturedYaw!=Yaw || _capturedTilt!=Tilt);
+        // A wheel gesture starts changing the terrain scale well before
+        // perspective kicks in. Use the moving raster from its first frame.
+        // Plain parallel pans keep their full-resolution translation cache.
+        bool optics=Dirty && (_sampledZoom!=Zoom || _sampledYaw!=Yaw || _sampledTilt!=Tilt);
+        bool movement=optics || Dirty && _sampledCenter!=Center;
+        _sampledCenter=Center;_sampledZoom=Zoom;_sampledYaw=Yaw;_sampledTilt=Tilt;
         if(movement)_stableCalls=0;
         else if(_stableCalls<5)_stableCalls++;
-        bool useSmall=Perspective && _capturedZoom>0 && (_movingRaster?_stableCalls<3:movement);
+        bool pan=movement && !optics && !Perspective;
+        bool useSmall=_capturedZoom>0 && !pan && (_movingRaster?_stableCalls<3:movement);
         if(useSmall==_movingRaster)return;
         _movingRaster=useSmall;
         View.Size=useSmall?Quality switch {0=>new Vector2I(528,297),1=>new Vector2I(672,378),_=>new Vector2I(960,540)}:StillSize;
@@ -329,7 +337,15 @@ public sealed class WarTable
     public int Pick(Vector2 screen)
     {
         var p=Unproject(screen);
-        return Id((int)p.X,(int)p.Y);
+        // An exact town anchor on a coastal texel can return a fraction
+        // below the integer after projection and ray/ground intersection.
+        // Snap only within 1/512 texel, at most 1/32 px in plan view.
+        static int Cell(float x)
+        {
+            int nearest=Mathf.RoundToInt(x);
+            return Math.Abs(x-nearest)<=1f/512?nearest:Mathf.FloorToInt(x);
+        }
+        return Id(Cell(p.X),Cell(p.Y));
     }
 
     public int Id(int x,int y)
@@ -558,7 +574,7 @@ public sealed class WarTable
             _capturedCenter+=World(new(line.X*ScreenW,line.Y*ScreenH/_sin))*travel;
         }
         SetLens(Camera,_capturedCenter,Apron);
-        _capturedYaw=Yaw;_capturedPerspective=Perspective;
+        _capturedYaw=Yaw;_capturedPerspective=Perspective;_capturedStride=Stride;
         _capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
         _terrain.SetShaderParameter("magnification",Zoom);
         _rivers.Update(Zoom,Mode);

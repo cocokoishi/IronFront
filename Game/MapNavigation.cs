@@ -57,9 +57,14 @@ public partial class IronFront
             _travelTime+=dt;
             float t=Mathf.SmoothStep(0,flight.Duration,_travelTime);
             float zoom=flight.StartZoom*Mathf.Pow(flight.EndZoom/flight.StartZoom,t);
+            bool perspective=_map.Perspective,closePassage=PassageOpen && _map.Zoom>=2.95f;
             _map.FramePoint(flight.Focus,flight.From.Lerp(flight.To,t),zoom,
                 Mathf.Lerp(flight.StartTilt,flight.EndTilt,t),Mathf.Lerp(flight.StartYaw,flight.EndYaw,t));
-            if(_travelTime>=flight.Duration){_flight=null;RequestInterface();}
+            // The compass, zoom readout and overview rectangle are already
+            // updated on the live locator layer. Rebuild the full instrument
+            // buffer only if its 3D switch or passage key needs to change.
+            if(perspective!=_map.Perspective || closePassage!=(PassageOpen && _map.Zoom>=2.95f))RequestInterface();
+            if(_travelTime>=flight.Duration)_flight=null;
         }
         if((!CabinetKeys || Input.IsKeyPressed(Key.Alt)) && Input.IsKeyPressed(Key.Z)!=Input.IsKeyPressed(Key.C))
             Orbit((Input.IsKeyPressed(Key.Z)?1:-1)*60*dt,0);
