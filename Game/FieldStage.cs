@@ -102,7 +102,8 @@ public sealed partial class FieldStage
         if(_kits.TryGetValue(tag,out var kit))return kit;
         var body=tag switch
         {
-            "GER"=>"656e61","POL"=>"827859","ITA"=>"87876b","JAP"=>"938459","CHI" or "YUE" or "SIC"=>"727954",
+            "GER"=>"656e61","POL"=>"827859","ITA"=>"87876b","JAP"=>"938459","YUE" or "SIC"=>"727954",
+            "CHI"=>"607a78","EHB"=>"a48660",
             "SOV" or "PRC"=>"80794e","ENG"=>"91815b","USA"=>"6f7446","FRA"=>"667989",
             _=>_map.Tint(tag).Lerp(new Color("77775b"),.75f).ToHtml(false)
         };

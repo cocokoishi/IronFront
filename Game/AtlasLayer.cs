@@ -215,7 +215,7 @@ public partial class IronFront
             Dot(x+1,y+1,r+1.1f,Op(Black,.46f));
             Dot(x,y,r,Paper);Dot(x,y+.55f,r-.78f,Black);
             Dot(x-.8f,y-1,r*.57f,Steel);Dot(x-1.25f,y-1.65f,r*.29f,White);
-            if(_map.Mode==0 && _map.Zoom<(p.Value>=7?1.77f:2.32f))return;
+            if(_map.Mode==0 && _map.Zoom<(p.Value>=7?2.08f:2.56f))return;
         }
         if(p.Port && _map.Zoom>2.7f && _map.Mode!=0)Icon("navy",x-11,y+6,12,Op(White,.85f));
         int fs=capital?16:p.Value>=5?15:14;
@@ -387,8 +387,16 @@ public partial class IronFront
         if(_map.Zoom<.58f)return;
         if(!GroupMap || _map.Zoom>2.5f)
         foreach(var b in S.Battles)
-            if((UnitFilter!=0 || LocalReport(b)) && VisibleMap.HasPoint(_map.Project(b.To)) && CanSee(b))Arrow(_map.Project(b.From),_map.Project(b.To),
-                b.Attacker==S.Player?Green:Op(Red,.91f),b.Landing);
+        {
+            if(UnitFilter==0 && !LocalReport(b) || !CanSee(b))continue;
+            var end=_map.Project(b.To);
+            if(!VisibleMap.HasPoint(end))continue;
+            var start=_map.Project(b.From);
+            float detail=_showTroops && !b.Landing?Mathf.SmoothStep(6.5f,11.2f,_map.Zoom):0;
+            var inset=start.DirectionTo(end)*Math.Min(17,start.DistanceTo(end)*.2f)*detail;
+            var color=b.Attacker==S.Player?Green:Op(Red,.91f);
+            Arrow(start+inset,end-inset,Op(color,color.A*(1-.29f*detail)),b.Landing);
+        }
         foreach(var war in Game.Fighting)
         foreach(var tag in new[]{war.A,war.B})
         {

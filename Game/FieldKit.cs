@@ -13,7 +13,17 @@ internal sealed partial class ModelBuilder
         return b.Make();
     }
 
-    public static ArrayMesh Rifle()
+    public static ArrayMesh FightingPit()
+    {
+        var b=new ModelBuilder();
+        b.Block(.081f,-.138f,0,.81f,.49f,1.42f,"68593a",.68f);
+        b.Block(.042f,.306f,-.316f,.42f,.154f,.75f,"978460",.78f);
+        b.Block(.017f,.297f,.385f,.407f,.149f,.623f,"86714c",.81f);
+        b.Rod(new(-.24f,.22f,-.61f),new(-.26f,.21f,.58f),.097f,"51412d",6,.92f);
+        return b.Make();
+    }
+
+    public static ArrayMesh Rifle(bool automatic=false)
     {
         var b=new ModelBuilder();
         b.Block(.16f,-.108f,0,.33f,.157f,.108f,"684930",.93f);
@@ -21,6 +31,17 @@ internal sealed partial class ModelBuilder
         b.Rod(new(.279f,.044f,0),new(1.488f,.044f,0),.038f,"27302e",7,.91f);
         b.Block(.496f,-.143f,0,.159f,.162f,.092f,"42392a");
         b.Block(1.397f,.063f,0,.04f,.061f,.052f,"182522");
+        if(automatic)
+        {
+            // A squad light machine gun with a curved top magazine, jacket
+            // and folded bipod. Keep the rifle's grip and stock geometry.
+            b.Block(.56f,-.091f,0,.46f,.226f,.167f,"444844");
+            b.Block(.52f,.113f,0,.23f,.249f,.115f,"323935",.94f);
+            b.Block(.49f,.356f,0,.193f,.114f,.11f,"424841");
+            b.Rod(new(.79f,.044f,0),new(1.738f,.044f,0),.074f,"3d433f",6,.64f);
+            foreach(int side in new[]{-1,1})
+                b.Rod(new(1.29f,.035f,side*.047f),new(.743f,-.134f,side*.107f),.029f,"30362e",5);
+        }
         b.Rod(new(.388f,.048f,0),new(.386f,.074f,.106f),.022f,"272823",5);
         foreach(var x in new[]{.334f,.712f})b.Rod(new(x,-.049f,-.056f),new(x,-.049f,.056f),.083f,"be9473",7);
         return b.Make();

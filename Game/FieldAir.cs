@@ -138,7 +138,8 @@ public sealed partial class FieldStage
             string tag=assault?b.Attacker:b.Defender;
             bool known=Friendly(sim,sim.C(tag));
             int tile=assault || !support || b.Landing?b.To:b.From;
-            Vector2 target=At(tile);
+            Vector2 target=support && !b.Landing && _map.Zoom>=4.5f && sim.GroundBattleShared(b)?
+                LinePost(tile,assault?b.From:b.To):At(tile);
             Vector2 from=known && best.Base>0?At(best.Base):At(assault?b.From:b.To);
             Vector2 dir=from.DirectionTo(target);
             if(dir==default || from.DistanceTo(target)>Width*.34f)
@@ -248,7 +249,7 @@ public sealed partial class FieldStage
         }
     }
 
-    private void Tracer(Vector3 start,Vector3 end,float t,float size)
+    private void Tracer(Vector3 start,Vector3 end,float t,float size,bool luminous=false)
     {
         Vector3 flight=end-start;
         float length=flight.Length();
@@ -257,6 +258,7 @@ public sealed partial class FieldStage
         var tail=start+flight*(t*(1-beam/length));
         var axis=new Basis(new Quaternion(Vector3.Right,flight/length));
         Show(_shot,new(axis*Basis.FromScale(new(beam,1.46f*size,1.46f*size)),tail));
+        if(luminous)Show(_light,Place(tail+flight*(beam/length),size*.077f));
     }
 
     private void Impact(Vector3 point,float u,float scale)

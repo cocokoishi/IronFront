@@ -52,14 +52,21 @@ public sealed partial class FieldStage
     {
         foreach(var battle in sim.S.Battles)
         {
-            if(!Seen(sim,battle) || battle.Assault.Divisions==0 || battle.Garrison.Divisions==0)continue;
-            Vector2 dest=At(battle.To);
+            // A represented engagement already has its own muzzle flashes
+            // and impacts. Do not put an unrelated explosion on its town.
+            if(_modeledFire.Contains(battle.Id) || !Seen(sim,battle) ||
+                battle.Assault.Divisions==0 || battle.Garrison.Divisions==0)continue;
+            bool shared=sim.GroundBattleShared(battle);
+            bool assault=!shared || battle.Assault.RequestedRounds<=0 || battle.Assault.AvailableRounds>0;
+            bool reply=!shared || battle.Garrison.RequestedRounds<=0 || battle.Garrison.AvailableRounds>0;
+            if(!assault && !reply)continue;
+            Vector2 dest=At(assault?battle.To:battle.From);
             if(!InView(dest))continue;
-            Vector2 source=At(battle.From);
+            Vector2 source=At(assault?battle.From:battle.To);
             var line=source.DirectionTo(dest);
             if(line==Vector2.Zero)line=Vector2.Right;
             float t=Cycle(_time*.56f+battle.Lead*.348f);
-            if(!_modeledFire.Contains(battle.Id) && t<.32f && source.DistanceTo(dest)<152)
+            if(t<.32f && source.DistanceTo(dest)<152)
             {
                 float u=t/.32f;
                 var point=source.Lerp(dest,u);

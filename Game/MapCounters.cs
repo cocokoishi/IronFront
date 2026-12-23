@@ -94,9 +94,12 @@ public partial class IronFront
             var foot=Project(0,0);
             var top=Project(0,2.65f);
             bool armor=unit.Type=="armor";
-            float radius=Math.Clamp(frame.Basis.X.Length()*_map.Zoom*(armor?1.94f:1.21f),12,54);
+            // Keep the full bounds of the charge and both flanks clear even
+            // while the label pass is cached between animation frames.
+            bool fighting=!armor && _field.OnLine(unit);
+            float radius=Math.Clamp(frame.Basis.X.Length()*_map.Zoom*(armor?1.94f:fighting?1.64f:1.21f),12,54);
             _labels.Add(Rect(Math.Min(foot.X,top.X)-radius,Math.Min(foot.Y,top.Y)-7,
-                Math.Abs(top.X-foot.X)+radius*2,Math.Abs(top.Y-foot.Y)+14));
+                Math.Abs(top.X-foot.X)+radius*2,Math.Abs(top.Y-foot.Y)+14+(fighting?.71f*radius:0)));
             if(armor)
             {
                 // Include the whole line of the gun, including the first

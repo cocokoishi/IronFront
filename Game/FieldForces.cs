@@ -11,7 +11,8 @@ public sealed partial class FieldStage
         float Rank,string Tag,bool Ours,bool Moving);
     private readonly List<Formation> _columns=[];
     private readonly List<(Vector2 point,float radius,int battle)> _occupied=[];
-    private readonly Dictionary<int,Engagement> _fighting=[];
+    private readonly record struct Contact(Engagement Battle,Contingent Line,bool Shared);
+    private readonly Dictionary<int,Contact> _fighting=[];
     private readonly HashSet<int> _modeledFire=[];
     private readonly record struct Pursuit(Vector2 Target,Vector2 Contact,int Exit,bool Caught);
     private readonly Dictionary<int,Pursuit> _chases=[];
@@ -23,8 +24,9 @@ public sealed partial class FieldStage
         foreach(var b in game.S.Battles)
         {
             if(!Seen(game,b))continue;
+            bool shared=game.GroundBattleShared(b);
             foreach(var line in b.Troops)
-                if(line.Left<0 && line.Committed>0)_fighting[line.Unit]=b;
+                if(line.Left<0 && line.Committed>0)_fighting[line.Unit]=new(b,line,shared);
         }
         // Rank visible formations together, across both sides. This keeps a
         // large allied rear area from exhausting the budget before defenders.
@@ -41,7 +43,7 @@ public sealed partial class FieldStage
                 // outside the observer's contact area.
                 bool moving=a.To>0 && a.Arrive>a.Depart && Map[a.At].Adjacent.Contains(a.To) &&
                     (known || game.InSight(game.Player!,c,a.To));
-                var battle=a.To>0?null:_fighting.GetValueOrDefault(a.Id);
+                var battle=a.To>0?null:_fighting.GetValueOrDefault(a.Id).Battle;
                 var position=moving?Seat(a):battle is {Landing:false}?
                     LinePost(a.At,a.At==battle.To?battle.From:battle.To):Berth(a.At);
                 var screen=_map.Project(position.X,position.Y,_map.Ground(position.X,position.Y));
@@ -117,7 +119,10 @@ public sealed partial class FieldStage
     }
     private readonly Dictionary<Army,Transform3D> _deployed=[];
     internal bool Placement(Army army,out Transform3D frame)=>_deployed.TryGetValue(army,out frame);
+    internal bool OnLine(Army army)=>army.To==0 && _fighting.ContainsKey(army.Id);
     private readonly Dictionary<(int,int,bool),Vector2> _linePosts=[];
+    private static readonly Vector2[] PostRim=[
+        new(2,0),new(-2,0),new(0,2),new(0,-2),new(1.4f,1.4f),new(-1.4f,-1.4f),new(-1.4f,1.4f),new(1.4f,-1.4f)];
 
     // On tiny adjacent tiles the two normal billets can be closer together
     // than a gun barrel and a squad. Back into the available part of each
@@ -139,6 +144,11 @@ public sealed partial class FieldStage
             var point=basePoint+new Vector2(x,z);
             if(_map.Id((int)point.X,(int)point.Y)!=tile)continue;
             float score=point.DistanceSquaredTo(wish)+Math.Max(0,3.3f-point.DistanceTo(At(tile)))*2.31f;
+            // Three occupied files should fit the post even when the party
+            // is backed up against an irregular boundary.
+            if(!chasing && score<best)
+                foreach(var offset in PostRim)
+                    if(_map.Id((int)(point.X+offset.X),(int)(point.Y+offset.Y))!=tile)score+=2.63f;
             if(score<best){best=score;post=point;}
         }
         return _linePosts[(tile,opponent,chasing)]=post;
@@ -172,25 +182,34 @@ public sealed partial class FieldStage
         if(pursuer)scale=Math.Min(scale,Math.Max(.66f,pos.DistanceTo(chase.Contact)/(heavy?7.14f:5.52f)));
         else if(fire)scale=Math.Min(scale,distance/(heavy?7.92f:5.52f));
         float space=Math.Clamp(scale*_map.Zoom*(heavy?2.4f:1.72f),13,72);
+        bool rear=false;
         foreach(var (point,radius,contact) in _occupied)
         {
             float required=space+radius;
             if(battle!=null && contact==battle.Id)required*=.61f;
             if(pursuer && contact==-a.Id-2)required*=.49f;
-            if(group.Screen.DistanceSquaredTo(point)<required*required)return;
+            float gap=group.Screen.DistanceSquaredTo(point);
+            if(gap<required*required)return;
+            if(!group.Moving && battle==null && !pursuer && contact>=0 && gap<2.63f*required*required)
+                rear=true;
         }
         _occupied.Add((group.Screen,space,retreat?-a.Retreat!.Pursuer-2:battle?.Id??-1));
         if(!group.Moving)_stacks.Add(a.At);
 
+        if(rear)scale*=.84f;
         var kit=Livery(group.Tag);
         var anchor=Place(OnGround(pos,.08f),scale,angle);
         _deployed[a]=anchor;
         bool walking=group.Moving && _march;
+        var post=battle==null?default:_fighting[a.Id];
+        // The daily exchange records rounds loaded for this unit. A
+        // third-party sighting does not disclose ammunition or orders.
+        bool loaded=battle==null || !post.Shared || post.Line.RequestedRounds<=0 || post.Line.Loaded>0;
         Vector3? aim=fire?OnGround(objective,.62f):null;
         bool dismounted=false;
         if(heavy)
         {
-            Armor(kit,anchor,phase,walking,aim,a.Type=="motor",retreat);
+            Armor(kit,anchor,phase,walking,aim,a.Type=="motor",retreat,loaded);
             if(a.Type=="motor" && aim.HasValue)
             {
                 var scout=anchor*Place(new(1.76f,0,1.42f));
@@ -198,14 +217,16 @@ public sealed partial class FieldStage
                 if(_map.Id((int)point.X,(int)point.Y)==a.At)
                 {
                     scout.Origin=OnGround(point,.08f);
-                    Rifleman(kit,scout,phase+.31f,false,aim,false);
+                    Rifleman(kit,scout,phase+.31f,false,aim,false,Volley(phase+.31f,loaded));
                     dismounted=true;
                 }
             }
         }
+        else if(fire && battle!=null)
+            Infantry(kit,anchor,group,post,objective,phase,loaded);
         else
         {
-            int soldiers=_map.Zoom<3.84f?1:_map.Zoom<5.66f || density>.56f && !fire?2:3;
+            int soldiers=rear || _map.Zoom<3.84f?1:_map.Zoom<5.66f || density>.56f && !fire?2:3;
             for(int i=0;i<soldiers;i++)
             {
                 var shift=group.Moving?
@@ -219,14 +240,15 @@ public sealed partial class FieldStage
                     foot=pos;
                 }
                 man.Origin=OnGround(foot,.08f);
-                Rifleman(kit,man,phase+.742f*i,walking,aim,retreat);
+                Rifleman(kit,man,phase+.742f*i,walking,aim,retreat,aim.HasValue?Volley(phase+.742f*i,true):default);
             }
         }
         if(fire && battle!=null && (a.Type!="motor" || dismounted))_modeledFire.Add(battle.Id);
         if(retreat || pursuer || _map.Zoom>5.2f || group.Ours && _map.Zoom>3.6f)
         {
             var staff=anchor*Place(new(heavy?-2.24f:-1.1f,0,heavy?-.88f:-.64f),.89f,-angle);
-            staff.Origin=OnGround(new(staff.Origin.X,staff.Origin.Z));
+            var basePoint=new Vector2(staff.Origin.X,staff.Origin.Z);
+            staff.Origin=OnGround(group.Moving?basePoint:InsidePost(a.At,pos,basePoint));
             Banner(kit,staff,phase,retreat?_retreat:pursuer?_chase:null);
         }
         Formations++;
@@ -248,7 +270,7 @@ public sealed partial class FieldStage
     private readonly ArrayMesh _upperTracks=ModelBuilder.Treads(true),_lowerTracks=ModelBuilder.Treads(false),
         _wheel=ModelBuilder.Hubs(true),_sprocket=ModelBuilder.Hubs(false),_rifle=ModelBuilder.Rifle();
 
-    private void Armor(ServiceKit kit,Transform3D anchor,float phase,bool driving,Vector3? aim,bool truck,bool retreat)
+    private void Armor(ServiceKit kit,Transform3D anchor,float phase,bool driving,Vector3? aim,bool truck,bool retreat,bool loaded)
     {
         float speed=retreat?1.36f:1;
         float bob=driving?.024f*Mathf.Sin(14*_time*speed+phase):.003f*Mathf.Sin(7*_time+phase);
@@ -282,7 +304,7 @@ public sealed partial class FieldStage
             float recoil=0,pitch=.096f+.045f*Mathf.Sin(_time+phase);
             if(aim is {} target)
             {
-                recoil=.36f*(1-Mathf.SmoothStep(.017f,.142f,pulse));
+                if(loaded)recoil=.36f*(1-Mathf.SmoothStep(.017f,.142f,pulse));
                 var local=anchor.AffineInverse()*target;
                 pitch=Math.Clamp(Mathf.Atan2(local.Y-1.91f,Math.Max(2.74f,local.X-1.1f))+.124f,-.19f,.32f);
             }
@@ -290,7 +312,7 @@ public sealed partial class FieldStage
             Show(_barrel,tube);
             var muzzle=tube*Place(new(2.71f,0,0));
             if(Formations==0)Inspector=muzzle.Origin;
-            if(aim is {} ground && pulse<.42f)
+            if(loaded && aim is {} ground && pulse<.42f)
             {
                 if(pulse<.061f)
                 {
@@ -325,53 +347,69 @@ public sealed partial class FieldStage
 
     // Two-link inverse kinematics. In stance the sole tracks the ground,
     // in swing the foot clears it and rolls onto its heel before planting.
-    private void Rifleman(ServiceKit kit,Transform3D anchor,float phase,bool walking,Vector3? aim,bool retreat)
+    private void Rifleman(ServiceKit kit,Transform3D anchor,float phase,bool walking,Vector3? aim,bool retreat,Drill drill)
     {
         bool firing=aim.HasValue;
         float gait=Cycle(_time*(retreat?1.41f:.97f)+phase);
         float breath=Mathf.Sin(2.72f*_time+phase);
-        float shot=Cycle(_time*.816f+phase);
-        float recoil=firing && shot<.174f?(1-shot/.174f)*.116f:0;
-        float height=walking?.976f-.052f*Mathf.Cos(gait*Mathf.Tau*2):firing?.824f+.042f*breath:1.052f;
+        float recoil=firing && drill.Age<.206f?Mathf.SmoothStep(-.009f,.046f,drill.Age)*
+            (1-Mathf.SmoothStep(.045f,.206f,drill.Age))*(drill.Automatic?.065f:.147f):0;
+        float height=walking?.976f-.052f*Mathf.Cos(gait*Mathf.Tau*2):
+            firing?.916f-.339f*drill.Kneel+.03f*breath-.055f*drill.Duck-.078f*drill.Step:1.052f;
         float scale=anchor.Basis.X.Length();
-        Vector3 hip=new(0,height,walking?.058f*Mathf.Sin(Mathf.Tau*gait):0);
+        Vector3 hip=new(-.063f*drill.Kneel,height,walking?.058f*Mathf.Sin(Mathf.Tau*gait):-.048f*drill.Kneel);
         Show(_shadow,anchor*Stretch(new(.091f,.015f,.028f),.59f,1,.434f));
+        // Place both soles on the slope before solving either knee. Lower
+        // the pelvis on a long stride so the planted leg keeps its length.
+        Span<(Vector3 Foot,float Roll)> boots=stackalloc (Vector3,float)[2];
         for(int s=-1;s<=1;s+=2)
         {
             float t=Cycle(gait+(s==1?0:.5f));
             float lift=t<.54f?0:Mathf.Sin((t-.54f)/.46f*Mathf.Pi);
             float travel=t<.54f?.36f-.72f*t/.54f:Mathf.Lerp(-.36f,.36f,Mathf.SmoothStep(.54f,1,t));
-            var pelvis=hip+new Vector3(0,0,s*.172f);
-            var foot=new Vector3(walking?travel:s*(firing?-.295f:-.131f),.092f+(walking?lift*.215f:0),s*.172f);
-            if(walking && _map.Zoom>5)
+            float stride=s<0?drill.LeadFoot:drill.TrailFoot;
+            float roll=s<0?0:drill.Kneel;
+            float fwd=walking?travel:firing?stride-s*(.246f+.247f*drill.Kneel):-.131f*s;
+            float raise=walking?lift*.215f:s<0?drill.LeadRise:drill.TrailRise+.146f*roll;
+            var foot=new Vector3(Math.Clamp(fwd,hip.X-.84f,hip.X+.84f),.096f+raise,s*.172f);
+            if((walking || firing) && _map.Zoom>5)
             {
                 var world=anchor*foot;
                 foot.Y+=Math.Clamp((_map.Ground(world.X,world.Z)-anchor.Origin.Y+.08f)/scale,-.13f,.12f);
             }
+            float span=foot.X-hip.X;
+            hip.Y=Math.Min(hip.Y,foot.Y+Mathf.Sqrt(1.0395f-span*span-hip.Z*hip.Z));
+            boots[(s+1)/2]=(foot,walking?(t-.83f)*lift*1.62f:-.73f*roll);
+        }
+        for(int s=-1;s<=1;s+=2)
+        {
+            var (foot,roll)=boots[(s+1)/2];
+            var pelvis=hip+new Vector3(0,0,s*.172f);
             var d=foot-pelvis;
             float h=Mathf.Sqrt(Math.Max(.0001f,.26f-d.LengthSquared()*.25f));
             var knee=pelvis+d*.5f+new Vector3(-d.Y,d.X,0).Normalized()*h;
             Show(kit.Thigh,anchor*Leg(pelvis,knee));
             Show(kit.Shin,anchor*Leg(knee,foot));
-            Show(_boot,anchor*Place(foot,1,s*.077f,0,walking?(t-.83f)*lift*1.62f:0));
+            Show(_boot,anchor*Place(foot,1,s*.077f,0,roll));
         }
-        float twist=walking?.153f*Mathf.Sin(gait*Mathf.Tau):.046f*breath;
+        float twist=walking?.153f*Mathf.Sin(gait*Mathf.Tau):.046f*breath+.19f*drill.Recover;
+        float lean=-.138f-.47f*drill.Duck-.24f*drill.Step;
         var body=Place(hip+new Vector3(-recoil,.012f*breath,0),1,twist,0,
-            (walking?(retreat?-.287f:-.148f):firing?-.126f:.014f*breath)+recoil);
+            (walking?(retreat?-.287f:-.148f):firing?lean:.014f*breath)+recoil);
         Show(kit.Coat,anchor*body);
-        var head=anchor*body*Place(new(.012f,.896f,0),1,firing?0:(retreat?.57f:.32f)*Mathf.Sin(.87f*_time+phase),
-            0,.053f*breath+(walking?.094f:0));
+        var head=anchor*body*Place(new(.012f,.896f,firing?.071f:0),1,firing?-twist:(retreat?.57f:.32f)*Mathf.Sin(.87f*_time+phase),
+            0,.053f*breath+(walking?.094f:firing?-.73f*lean:0));
         Show(kit.Head,head);
         if(Formations==0)Inspector=head*new Vector3(.23f,.24f,0);
 
         // The stock stays against the shoulder. The trigger and fore-end
         // define the wrists, then each elbow bends outwards and down.
-        var pivot=body*new Vector3(.068f,firing?.779f:.537f,.219f);
+        var pivot=body*new Vector3(.068f,firing?.818f-.205f*drill.Recover:.537f,.219f);
         Transform3D rifle;
         if(aim is {} target)
         {
             var vector=anchor.AffineInverse()*target-pivot;
-            float lower=.246f*Mathf.Pow(Mathf.Sin(shot*Mathf.Pi),4);
+            float lower=.294f*drill.Recover;
             rifle=Place(pivot,1,-Mathf.Atan2(vector.Z,vector.X),0,
                 Mathf.Atan2(vector.Y,new Vector2(vector.X,vector.Z).Length())+recoil-lower);
         }
@@ -381,7 +419,7 @@ public sealed partial class FieldStage
             rifle=Place(pivot,1,.527f+twist,0,(retreat?-.345f:walking?.202f:.546f)+swing);
         }
         var weapon=anchor*rifle;
-        Show(_rifle,weapon);
+        Show(drill.Automatic?_supportGun:_rifle,weapon);
         for(int s=-1;s<=1;s+=2)
         {
             var shoulder=body*new Vector3(.012f,.762f,s*.28f);
@@ -392,14 +430,8 @@ public sealed partial class FieldStage
             Show(kit.Upper,anchor*Sleeve(shoulder,elbow));
             Show(kit.Lower,anchor*Sleeve(elbow,hand));
         }
-        if(aim is {} mark && shot<.287f)
-        {
-            var muzzle=weapon*Place(new(1.486f,.044f,0));
-            if(shot<.073f)Show(_light,muzzle*Stretch(new(.18f,0,0),.39f,.103f,.103f));
-            if(shot<.176f)Tracer(muzzle.Origin,mark,shot/.176f,.87f*scale);
-            else if(_map.Zoom>5.43f)
-                Show(_dust,Place(mark+Vector3.Up*(shot-.176f)*scale*3,.32f*scale));
-        }
+        if(aim is {} mark && drill.Age<.57f)
+            RifleShot(weapon,mark,drill,scale);
     }
     private static Transform3D Leg(Vector3 origin,Vector3 end)
     {
