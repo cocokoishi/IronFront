@@ -47,7 +47,7 @@ public sealed partial class Simulation
             if(border.Count==0)continue;
             var program=Goals.GetValueOrDefault(actor.Tag)?.FirstOrDefault(i=>i.Target==target.Tag);
             if(program?.Kind is "protector" or "union" or "coerce" or "security")continue;
-            int other=HomeFronts(actor);
+            int other=program?.Kind=="depth"?ContinentalThreats(actor):HomeFronts(actor);
             if(other==0 || actor.Pressure>.65)
             {
                 double commitment=Limit(actor.Pressure+.13,.32,.91)*(other>0?.25:1);

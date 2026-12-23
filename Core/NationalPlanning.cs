@@ -295,7 +295,11 @@ public sealed partial class Simulation
         if(a==b || !a.Active || !b.Active)return Stop("当事方已失去独立行动能力");
         if(Allies(a,b))return Stop("同盟或附属关系阻止冲突");
         if(a.Hostile(b.Tag))return Stop("已进入交战状态");
-        if(!MayFight(a,b))return Stop("有效条约仍在约束行动");
+        if(kind=="depth" && (RulingParty(a)!=2 || a.Guarantees.Contains(b.Tag) || a.Opinion(b.Tag)>35))
+            return Stop("现任政府没有发动意识形态扩张战争的意愿");
+        bool bound=!MayFight(a,b);
+        int expires=bound?StudyUnderPact(a,b,aim):0;
+        if(bound && expires==0)return Stop("有效条约仍在约束行动");
         if(a.Overlord!="" && a.Autonomy<75)return Stop("尚无独立对外开战的权限");
         if(a.Cooldown.GetValueOrDefault(b.Tag)>D)return Stop("上一轮行动后尚在整顿");
         if(RegionalConstraint(a,b,aim) is {Length:>0} reservation)return Stop(reservation);
@@ -304,7 +308,9 @@ public sealed partial class Simulation
         bool access=Contact(a,b) || StagingFront(a,b) || Active.Any(x=>x.Overlord==a.Tag && Contact(x,b));
         bool maritime=!access && kind is "ore" or "oil" or "protector" or "rival" or "recovery";
         var partners=DefensePartners(a,b).ToArray();
-        int fronts=a.Rivals.Count(tag=>Border(a,C(tag)).Any(e=>Connected(a.Capital,e.From)));
+        bool planning=kind=="depth" && (bound || invested<StudyLimit);
+        int fronts=kind=="depth"?ContinentalThreats(a):
+            a.Rivals.Count(tag=>Border(a,C(tag)).Any(e=>Connected(a.Capital,e.From)));
         var estimate=Intelligence(a,b);
         var (ready,free,deployed,strained)=StrategicReserve(a);
         int need=Math.Max(1,(int)Math.Ceiling(Math.Min(a.Divisions*.44,
@@ -349,7 +355,7 @@ public sealed partial class Simulation
         else if(maritime && OutstandingExpedition(a) is {} ongoing && !HomelandAtStake(a,b))
             why=$"对{ongoing.Name}的行动仍需登陆部队和护航舰队";
         else if(ready<need || a.Supply<.46)why="可战兵力或日常到货不足";
-        else if(a.AtWar && kind!="bypass" && (free<need || fronts>=2 || a.Fatigue>43 || a.Supply<.56))
+        else if(a.AtWar && kind!="bypass" && (free<need*(planning?.42:1) || fronts>=2 || a.Fatigue>43 || a.Supply<.56))
             why="既有战事牵制预备队，无法再开战线";
         else if(a.AtWar && !incident && kind!="oil" && strained>=Math.Max(need,deployed*.33))
             why="现有战区整补困难，暂缓新行动";
@@ -361,7 +367,7 @@ public sealed partial class Simulation
         else if(kind=="corridor" && (a.Readiness<.72 || ratio<1.15 || fronts!=0 ||
             a.Support<44 || a.Captures==0 && S.Tension<23))why="重整军备或外交准备尚未完成";
         else if(kind=="depth" && !ContinentalFront(a,b,need))why="缺乏连通两国本土、能承载主力的宽正面";
-        else if(kind=="depth" && (fronts>0 || a.Readiness<.75 || ratio<.45 || a.Mills<Math.Max(10,need*.28) ||
+        else if(kind=="depth" && (fronts>0 || a.Readiness<.75 || ratio<(planning?.41:.45) || a.Mills<Math.Max(10,need*.28) ||
             a.Fuel<300 && a.Trucks<a.Divisions*14))why="主力集中、工业准备或侧翼安全不足";
         else if(kind=="bypass" && flank==null)why="没有连通两国本土、能够打开新侧翼的陆路";
         else if(kind=="bypass" && flank!.Advantage<.072)why="正面推进的代价低于另开战场的风险";
@@ -398,8 +404,9 @@ public sealed partial class Simulation
         if(kind=="oil")priority+=OilRisk(a)*18;
         if(kind=="coerce" && access)priority+=4;
         double confidence=Limit(strength*.62+a.Readiness*.2+estimate.Confidence*.11-(cost+commitment)*.004,.05,.98);
+        var status=bound?$"互不侵犯条约有效至 {Format(expires)}，仅限参谋研究。":"";
         return new Assessment(b.Tag,why==""?Math.Max(0,priority):0,confidence,invested,
-            (why==""?aim.Motive:why)+"。"+(flank==null?"":flank.Summary+"。")+forecast.Summary)
+            status+(why==""?aim.Motive:why)+"。"+(flank==null?"":flank.Summary+"。")+forecast.Summary)
             {Forecast=forecast,Detour=flank};
     }
 }

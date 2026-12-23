@@ -78,14 +78,23 @@ public sealed partial class Simulation
         if(c.AtWar && D-c.LastFall<50 && best.Kind=="depth")daily*=.43;
         if(c.Power<15 || c.Supply<.6)daily*=.48;
         double invested=S.Pressures.GetValueOrDefault(key);
-        double total=invested;
-        if(invested<best.Cost && c.Power>=.5)
+        int expires=StudyUnderPact(c,b,best);
+        double ceiling=expires>0?StudyLimit*best.Cost:best.Cost;
+        double total=Math.Min(ceiling,invested);
+        if(invested<ceiling && c.Power>=.5)
         {
             c.Power-=.5;
-            total=Math.Min(best.Cost,invested+daily*7);
+            total=Math.Min(ceiling,invested+daily*7);
         }
         S.Pressures[key]=total;
         c.Pressure=Limit(total/best.Cost);
+        if(expires>0)
+        {
+            c.Plan="参谋研究 · "+b.Name;
+            c.PlanReason=$"互不侵犯条约有效至 {Format(expires)}，不得动员越境。"+c.PlanReason;
+            return;
+        }
+        if(!MayFight(c,b))return;
         if(invested<best.Cost*.81 && c.Pressure>=.81)
         {
             Report(best.Kind is "union" or "coerce" or "security" or "protector"?"claim":"crisis",c.Tag,b.Tag,b.Capital,
