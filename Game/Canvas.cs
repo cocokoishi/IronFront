@@ -61,6 +61,9 @@ public partial class IronFront
             TextureFilter=TextureFilterEnum.Nearest,Texture=_hudBuffer.GetTexture(),MouseFilter=MouseFilterEnum.Ignore,Visible=false,
             Material=new CanvasItemMaterial {BlendMode=CanvasItemMaterial.BlendModeEnum.PremultAlpha}
         };
+        _mapType=new Node2D{Name="CountryNames",Visible=false};
+        AddChild(_mapType);
+        _mapType.Draw+=()=>DrawCountryNames(_mapType);
         _signals=new Node2D{Name="FieldOrders"};
         AddChild(_signals);_signals.Draw+=DrawSignals;
         AddChild(_composite);
@@ -87,8 +90,6 @@ public partial class IronFront
         QueueRedraw();
         if(_hudBuffer==null)return;
         bool use=Buffered;
-        Material=UseChart?_format:null;
-        TextureFilter=UseChart?TextureFilterEnum.Nearest:TextureFilterEnum.Linear;
         _composite.Visible=use;_annotations.Visible=use;
         _signals.Visible=use;if(use)_signals.QueueRedraw();
         if(!use)return;
@@ -120,6 +121,7 @@ public partial class IronFront
         _targets=_chartHits;_chartHits.Clear();
         _pen=_chart;
         DrawCartography();
+        PositionCountryNames(true);
         _pen=this;
         TranslateHits();
         UpdateTargets();
@@ -147,6 +149,16 @@ public partial class IronFront
     {
         _pen=this;
         bool buffered=Buffered;
+        // Zooming can switch projection without invalidating the HUD. Only
+        // the cached chart is premultiplied. Direct glyphs use normal alpha.
+        bool chart=UseChart;
+        if(_mapType.Visible!=chart)
+        {
+            _mapType.Visible=chart;
+            Material=chart?_format:null;
+            TextureFilter=chart?TextureFilterEnum.Nearest:TextureFilterEnum.Linear;
+            _chartRevision=-1;
+        }
         _targets=buffered?_mapHits:_hits;
         _targets.Clear();
         if(HasMap)
@@ -157,6 +169,7 @@ public partial class IronFront
         if(UseChart)
         {
             CacheChart();
+            PositionCountryNames(false);
             var scale=(Vector2)_chartBuffer.Size/new Vector2(ChartWidth,ChartHeight);
             DrawTextureRectRegion(_chartBuffer.GetTexture(),Full,
                 new((ChartMargin-_chartOffset)*scale,Full.Size*scale));

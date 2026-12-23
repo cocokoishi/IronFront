@@ -78,7 +78,35 @@ public partial class IronFront
     private Rect2 Centered(Vector2 at,float w,float h)
     {
         var rect=Rect(Mathf.Round(at.X-w/2),Mathf.Round(at.Y-h/2),w,h);
-        return Reserve(rect.Grow(4))?rect:default;
+        return BookLabel(rect.Grow(4))?rect:default;
+    }
+
+    private void ProtectFigures(Army[] group)
+    {
+        if(_map.Zoom<5.2f || _map.Mode==WarTable.NavalMode)return;
+        foreach(var unit in group)
+        {
+            if(!_field.Placement(unit,out var frame))continue;
+            Vector2 Project(float x,float y)
+            {
+                var p=frame*new Vector3(x,y,0);
+                return _map.Project(p.X,p.Z,p.Y);
+            }
+            var foot=Project(0,0);
+            var top=Project(0,2.65f);
+            bool armor=unit.Type=="armor";
+            float radius=Math.Clamp(frame.Basis.X.Length()*_map.Zoom*(armor?1.94f:1.21f),12,54);
+            _labels.Add(Rect(Math.Min(foot.X,top.X)-radius,Math.Min(foot.Y,top.Y)-7,
+                Math.Abs(top.X-foot.X)+radius*2,Math.Abs(top.Y-foot.Y)+14));
+            if(armor)
+            {
+                // Include the whole line of the gun, including the first
+                // part of a muzzle flash, even in a close pursuit.
+                var turret=Project(.16f,1.91f);
+                var muzzle=Project(4.34f,2.1f);
+                _labels.Add(new Rect2(turret,muzzle-turret).Abs().Grow(10));
+            }
+        }
     }
 
     // Book space in priority order. Only visible, same-country formations
@@ -91,8 +119,11 @@ public partial class IronFront
             var p=_map.Project(c.GovernmentAt);
             if(VisibleMap.HasPoint(p))_labels.Add(Rect(p.X-12,p.Y-12,24,24));
         }
-        PlanContacts();
-        if(!_showTroops || UnitFilter==2 || _map.Zoom<.7f || _panel=="build" && _tab==2)return;
+        if(!_showTroops || UnitFilter==2 || _map.Zoom<.7f || _panel=="build" && _tab==2)
+        {
+            PlanContacts();
+            return;
+        }
         var candidates=new List<(Country side,int tile,Vector2 anchor,Army[] units,int rank,bool selected)>();
         foreach(var c in Game.Active)
         {
@@ -103,7 +134,8 @@ public partial class IronFront
                 _panel is not ("army" or "military"))continue;
             // A column on its way out no longer defends the place it left.
             // Keep its counter separate until the survivors have assembled.
-            foreach(var g in c.Armies.Where(a=>!a.Afloat).GroupBy(a=>(At:a.At,Exit:a.Retreat?.To??0)))
+            int KnownExit(Army u)=>u.Retreat==null?0:CanLocate(c,u.To)?u.To:-1;
+            foreach(var g in c.Armies.Where(a=>!a.Afloat).GroupBy(a=>(At:a.At,Exit:KnownExit(a))))
             {
                 int id=g.Key.At;
                 var first=g.First();
@@ -121,28 +153,19 @@ public partial class IronFront
                 bool engaged=S.Battles.Any(e=>(e.To==id || e.From==id) && CanSee(e));
                 int weight=(selected?1500:0)+(engaged?700:withdrawing && ours?465:0)+(ours?120:c.Hostile(S.Player)?85:0)+
                     Math.Min(count,100)+Map[id].Value;
-                candidates.Add((c,id,point,g.ToArray(),weight,selected));
+                var units=g.ToArray();
+                candidates.Add((c,id,point,units,weight,selected));
                 if(!GroupMap)_labels.Add(Rect(point.X-5,point.Y-5,10,10));
-                // Keep dots and rectangular counters off the projected figure,
-                // including the head when the camera is close to the ground.
-                if(_map.Zoom>=6.85f && _map.Mode!=WarTable.NavalMode)
-                {
-                    Vector2 seat=visibleCourse?_field.Seat(first):_field.Berth(id);
-                    float ground=_map.Ground(seat.X,seat.Y);
-                    var foot=_map.Project(seat.X,seat.Y,ground);
-                    var tip=_map.Project(seat.X,seat.Y,ground+6.3f);
-                    float room=Math.Min(27,_map.Zoom*2);
-                    _labels.Add(Rect(Math.Min(tip.X,foot.X)-room,Math.Min(tip.Y,foot.Y)-5,
-                        Math.Abs(tip.X-foot.X)+room*2,Math.Abs(tip.Y-foot.Y)+12));
-                }
+                ProtectFigures(units);
             }
         }
+        PlanContacts();
         var groups=new List<District>();
         foreach(var (c,tile,pt,troops,rank,selected) in candidates.OrderByDescending(x=>x.rank).ThenBy(x=>x.tile))
         {
             District? chosen=null;
             float best=MapSpacing*MapSpacing;
-            if(GroupMap && (!selected || _team.Count>5))
+            if(GroupMap && troops[0].Retreat==null && (!selected || _team.Count>5))
             foreach(var group in groups)
             {
                 if(group.Side!=c || group.Highlighted!=selected || group.Units[0].Retreat?.To!=troops[0].Retreat?.To)continue;
@@ -170,7 +193,7 @@ public partial class IronFront
         bool small=GroupMap && (group.Places>1 || _map.Zoom<3.85f) && !group.Highlighted;
         float w=(small?50:74)+(count>=100?11:0)+(group.Places>1?10:0),h=small?25:31;
         var marker=GroupMap && !group.Highlighted && (group.Places>1 || _map.Zoom<3.28f)?Centered(pt,w,h):default;
-        if(marker.Size.X==0)marker=Slot(pt,w,h,away,rank>=700?4:2);
+        if(marker.Size.X==0)marker=Slot(pt,w,h,away,rank>=700 || _map.Zoom>=6.85f?5:2);
         if(marker.Size.X==0)
         {
             small=true;marker=Slot(pt,count>=100?57:46,22,away,rank>=700?5:3);
@@ -197,7 +220,8 @@ public partial class IronFront
                 if(cost>=min)continue;
                 var rc=new Rect2((anchor+delta-new Vector2(w/2,h/2)).Round(),new Vector2(w,h));
                 bool overlaps=false;
-                var safe=rc.Grow(2);
+                var safe=rc.Grow(3);
+                if(!OnPaper(safe,true))continue;
                 foreach(var prior in _labels)if(prior.Intersects(safe)){overlaps=true;break;}
                 if(overlaps)continue;
                 min=cost;best=rc;
@@ -295,7 +319,7 @@ public partial class IronFront
             else if(g.Length>1){Box(x+w-6,y-3,5,5,Black);Box(x+w-5,y-2,3,3,Gold);}
             if(stock<.4){Dot(x+1,y+2,6,Rust);CenterText(x-5,y-7,12,"!",13,White,_bold);}
         }
-        string duty=main.Duty switch {"guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
+        string duty=!own && Player!=null && S.Fog && !Game.Allies(c,Side)?"":main.Duty switch {"guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
         string action=own?"左键选中全部   Shift 加选   Ctrl 单选":
             enemy && _team.Count>0?"右键进攻   Ctrl + 右键支援":"点击查看控制国";
         string tip=$"{c.Name} · {AtName(tile)}   {g.Length} 支部队 / {total} 师{duty}\n组织度 {org:P0}   兵力 {hp:P0}   补给 {stock:P0}\n"+action;

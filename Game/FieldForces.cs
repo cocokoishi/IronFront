@@ -115,7 +115,8 @@ public sealed partial class FieldStage
         }
         return _berths[id]=at;
     }
-    private readonly Dictionary<Army,Vector2> _deployed=[];
+    private readonly Dictionary<Army,Transform3D> _deployed=[];
+    internal bool Placement(Army army,out Transform3D frame)=>_deployed.TryGetValue(army,out frame);
     private readonly Dictionary<(int,int,bool),Vector2> _linePosts=[];
 
     // On tiny adjacent tiles the two normal billets can be closer together
@@ -145,7 +146,7 @@ public sealed partial class FieldStage
 
     public Vector2 Seat(Army a)
     {
-        if(_deployed.TryGetValue(a,out var station))return station;
+        if(_deployed.TryGetValue(a,out var station))return new(station.Origin.X,station.Origin.Z);
         if(a.To<=0 || a.Arrive<=a.Depart || !Map[a.At].Adjacent.Contains(a.To))return Berth(a.At);
         float t=Math.Clamp((_day-a.Depart)/(a.Arrive-a.Depart),0,1);
         return Berth(a.At).Lerp(Berth(a.To),t);
@@ -180,10 +181,10 @@ public sealed partial class FieldStage
         }
         _occupied.Add((group.Screen,space,retreat?-a.Retreat!.Pursuer-2:battle?.Id??-1));
         if(!group.Moving)_stacks.Add(a.At);
-        _deployed[a]=pos;
 
         var kit=Livery(group.Tag);
         var anchor=Place(OnGround(pos,.08f),scale,angle);
+        _deployed[a]=anchor;
         bool walking=group.Moving && _march;
         Vector3? aim=fire?OnGround(objective,.62f):null;
         bool dismounted=false;

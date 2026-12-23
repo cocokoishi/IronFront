@@ -7,7 +7,8 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private bool _englishMap=true, _atlasOnly;
+    private bool _englishMap, _atlasOnly;
+    private FontVariation? _engraved;
     private GameState? _labelOwner;
     private int _labelRevision=-1;
     private readonly List<Inscription> _inscriptions=[];
@@ -39,13 +40,14 @@ public partial class IronFront
         int threshold=_map.Zoom<1.55f?3:_map.Zoom<2.05f?2:1;
         foreach(var p in Ports)
         {
-            if(p.Id==0 || Game.R(p.Id).Port<threshold || !p.Port ||
-                !VisibleMap.Grow(100).HasPoint(_map.Project(p.Id)))continue;
+            if(p.Id==0 || !p.Port || !VisibleMap.Grow(100).HasPoint(_map.Project(p.Id)))continue;
+            bool observed=CanLocate(Game.Controller(p.Id),p.Id);
+            if(observed?Game.R(p.Id).Port<threshold:threshold>1 && p.Value<7)continue;
             var coast=Mooring(p);
             if(coast==Vector2.Zero)continue;
             var pos=_map.Project(coast.X,coast.Y,0);
-            float size=_map.Zoom>2.3f?17:14;
-            if(!Reserve(Rect(pos.X-8,pos.Y-8,16,16)))continue;
+            float size=_map.Zoom>2.3f?16:13;
+            if(!BookLabel(Rect(pos.X-9,pos.Y-9,18,18)))continue;
             Icon("navy",pos.X+1,pos.Y+1,size+1,Op(Black,.86f));
             Icon("navy",pos.X,pos.Y,size,Op(Paper,.79f));
         }
@@ -157,7 +159,7 @@ public partial class IronFront
             if(heading!=null)_inscriptions.Add(heading);
             OutlyingTitles(spec,heading);
         }
-        _inscriptions.Sort((a,b)=>b.Span.CompareTo(a.Span));
+        _inscriptions.Sort((a,b)=>a.Detached==b.Detached?b.Span.CompareTo(a.Span):a.Detached.CompareTo(b.Detached));
     }
 
     private float GlyphWidth(Font font,char letter,int size)
@@ -167,73 +169,171 @@ public partial class IronFront
             _advances[key]=value=Measure(font,size,letter.ToString());
         return value;
     }
+    private readonly record struct Letter(string Text,Vector2 Center,float Angle,Vector2 Baseline,Rect2 Box);
+    private sealed record CountryName(Font Face,int Size,Color Ink,Color Rim,Letter[] Glyphs)
+    {
+        public bool Visible=true;
+    }
+    private readonly List<CountryName> _countryNames=[];
+    private Node2D _mapType=null!;
+
+    // The frame under the mouse can be a translated portion of a larger
+    // cached chart. Keep a whole inscription together at the screen edge.
+    // Moving this layer costs no text layout, no terrain draw and no new hits.
+    private void PositionCountryNames(bool changed)
+    {
+        var offset=_chartOffset-_startOffset;
+        _mapType.Position=offset;
+        foreach(var line in _countryNames)
+        {
+            bool visible=true;
+            foreach(var letter in line.Glyphs)
+            {
+                if(OnPaper(new Rect2(letter.Box.Position+offset,letter.Box.Size)))continue;
+                visible=false;
+                break;
+            }
+            if(line.Visible==visible)continue;
+            line.Visible=visible;
+            changed=true;
+        }
+        if(changed)_mapType.QueueRedraw();
+    }
+    private void DrawCountryNames(CanvasItem layer)
+    {
+        foreach(var name in _countryNames)
+        {
+            if(!name.Visible)continue;
+            foreach(var letter in name.Glyphs)
+            {
+                layer.DrawSetTransform(letter.Center,letter.Angle);
+                layer.DrawStringOutline(name.Face,letter.Baseline,letter.Text,HorizontalAlignment.Left,-1,name.Size,
+                    name.Size>=29?2:1,name.Rim);
+                layer.DrawString(name.Face,letter.Baseline,letter.Text,HorizontalAlignment.Left,-1,name.Size,name.Ink);
+            }
+        }
+        layer.DrawSetTransform(Vector2.Zero);
+    }
+
+    private bool MapLight(string tag)
+    {
+        if(_map.Mode is not (0 or 2 or 5) || _map.Zoom>6.5f)return false;
+        var tone=_map.Mode==2?WarTable.Bloc(Game.C(tag).Bloc):_map.Tint(tag);
+        if(_map.Mode==5 && Player!=null)return !Player.Hostile(tag);
+        return tone.R*.26f+tone.G*.60f+tone.B*.14f>.477f;
+    }
+    private static readonly float[] AlongOffsets=[0,-.59f,.59f,-1,1];
+    private static readonly float[] CrossOffsets=[0,-.89f,.89f];
+    private static readonly float[] Reductions=[1,.84f,.69f,.56f];
     private void DrawTitles()
     {
+        if(_map.Zoom>=4.82f)return;
         RefreshInscriptions();
-        float pitch=Mathf.Sin(Mathf.DegToRad(_map.Tilt));
-        bool themed=_map.Mode is 0 or 2 or 5;
-        foreach(var header in _inscriptions)
+        var drawn=new HashSet<string>();
+        foreach(var heading in _inscriptions)
         {
-            var middle=header.Center;
-            var center=_map.Project(middle.X,middle.Y,_map.Elevation(middle.X,middle.Y));
-            Vector2 Flatten(Vector2 v){v=v.Rotated(Mathf.DegToRad(_map.Yaw));return new(v.X,v.Y*pitch);}
-            Vector2 axis=Flatten(Vector2.Right.Rotated(header.Angle));
-            float span=header.Span*_map.Zoom*axis.Length();
-            if(span<45 || !VisibleMap.Grow(span*.45f).HasPoint(center))continue;
-            bool large=header.Span>=140 && !header.Detached;
-            if(span>700 && _map.Zoom>1.7f || _map.Zoom>3.3f && header.Span>=140 || _map.Zoom>4.9f)continue;
-            string title=_englishMap?header.Label:Name(header.Tag);
-            if(_englishMap && span<176 && title.Length>9)
-                title=header.Tag switch {"USA"=>"USA","SOV"=>"USSR","RAJ"=>"INDIA",_=>title};
-            var font=_englishMap?_display:_bold;
-            float nominal=_englishMap?.76f:1.31f;
-            int fs=(int)Mathf.Clamp(span/Math.Max(title.Length*nominal,_englishMap?4.45f:4.1f),11,large?64:37);
-            if(fs<13 && header.Span<225 || fs<16 && !themed)continue;
-            if(large)fs=Math.Max(13,fs);
-            float sx=_englishMap?1.35f:1f;
-            float width=0;
-            foreach(char letter in title)width+=GlyphWidth(font,letter,fs)*sx;
-            if(width>span*1.1f)continue;
-            float gap=Math.Clamp((span-width)/Math.Max(1,title.Length-1),0,fs*(_englishMap?.51f:1.45f));
-            float run=width+(title.Length-1)*gap;
-            if(axis.X<0)axis=-axis;
-            float rotation=axis.Angle();
-            float alpha=themed?.98f:.61f;
-            if(header.Detached)alpha*=.83f;
-            if(_map.Zoom>=2.2f && large)alpha*=1-Mathf.SmoothStep(2.2f,3.3f,_map.Zoom);
-            if(fs<18)alpha*=.93f;
-            Color baseInk=_map.Mode==2?WarTable.Bloc(Game.C(header.Tag).Bloc):_map.Tint(header.Tag);
-            Color ink=baseInk.Lerp(new Color("020320"),.53f);
-            Color rim=baseInk.Lerp(new Color("f1f2ff"),.93f);
-            int outline=fs>=45?6:fs>=25?4:3;
-            var perpendicular=Flatten(Vector2.Down.Rotated(header.Angle))*_map.Zoom*header.Curve;
-            var forward=axis.Normalized();
-            bool vertical=!_englishMap && Mathf.Abs(rotation)>.93f;
-            if(vertical && forward.Y<0)
-            {
-                forward=-forward;
-            }
-            var dir=forward*span*.5f;
-            float advance=-run*.5f;
-            foreach(char letter in title)
-            {
-                float letterWidth=GlyphWidth(font,letter,fs);
-                float x=advance+letterWidth*sx*.5f;
-                advance+=letterWidth*sx+gap;
-                if(letter==' ')continue;
-                float t=x*2/span;
-                var point=center+x*forward+perpendicular*(1-t*t);
-                float angle=header.Curve==0?rotation:(dir-perpendicular*(2*t)).Angle();
-                if(!VisibleMap.Grow(fs).HasPoint(point))continue;
-                _pen.DrawSetTransform(point,vertical?0:angle,new Vector2(sx,1));
-                var anchor=new Vector2(-letterWidth*.5f,fs*(_englishMap?.34f:.37f));
-                var glyph=letter.ToString();
-                _pen.DrawStringOutline(font,anchor,glyph,HorizontalAlignment.Left,-1,fs,outline,Op(rim,alpha*.90f));
-                _pen.DrawString(font,anchor,glyph,HorizontalAlignment.Left,-1,fs,Op(ink,alpha));
-                float half=fs*.37f;
-                _labels.Add(Rect(point.X-half,point.Y-half,half*2,half*2));
-            }
-            _pen.DrawSetTransform(Vector2.Zero);
+            if(heading.Detached && drawn.Contains(heading.Tag))continue;
+            if(TryTitle(heading))drawn.Add(heading.Tag);
         }
+        if(!UseChart)DrawCountryNames(_pen);
+    }
+
+    // Search a short part of the surveyed baseline for an unbroken run.
+    // Keep the lettering on its controlling territory and clear of cities,
+    // visible counters and the usable edges of every open instrument panel.
+    private bool TryTitle(Inscription header)
+    {
+        bool large=header.Span>=140 && !header.Detached;
+        bool themed=_map.Mode is 0 or 2 or 5;
+        float zoom=_map.Zoom;
+        if(large && zoom>3.46f || !themed && zoom>2.54f)return false;
+        var middle=header.Center;
+        var center=_map.Project(middle.X,middle.Y,_map.Ground(middle.X,middle.Y));
+        float pitch=Mathf.Sin(Mathf.DegToRad(_map.Tilt));
+        float bearing=header.Angle+Mathf.DegToRad(_map.Yaw);
+        var axis=new Vector2(Mathf.Cos(bearing),Mathf.Sin(bearing)*pitch);
+        float span=header.Span*zoom*axis.Length();
+        if(span<43 || span>915 && zoom>1.74f || !VisibleMap.Grow(span*.5f).HasPoint(center))return false;
+        var forward=axis.Normalized();
+        bool vertical=!_englishMap && Mathf.Abs(forward.Y)>.71f;
+        float sign=(vertical?forward.Y:forward.X)<0?-1:1;
+        forward*=sign;
+        var perpendicular=new Vector2(-Mathf.Sin(bearing),Mathf.Cos(bearing)*pitch);
+        var across=perpendicular.Normalized();
+        var bow=perpendicular*(zoom*header.Curve);
+        var title=_englishMap?header.Label:Name(header.Tag);
+        if(_englishMap && span<189 && title.Length>9)
+            title=header.Tag switch {"USA"=>"USA","SOV"=>"USSR","RAJ"=>"INDIA",_=>title};
+        _engraved??=new FontVariation {BaseFont=_serif,VariationOpentype=new(){["wght"]=654}};
+        Font font=_englishMap?_engraved:_bold;
+        int minimum=_englishMap?13:14;
+        float nominal=_englishMap?1.01f:1.36f;
+        float room=Math.Max(title.Length*nominal,_englishMap?4.1f:3.68f);
+        int initial=(int)Mathf.Clamp(span/room,minimum,large?36:25);
+        float opacity=themed?.897f:.61f;
+        if(header.Detached)opacity*=.76f;
+        opacity*=1-Mathf.SmoothStep(large?2.17f:3.12f,large?3.46f:4.82f,zoom);
+        if(opacity<.083f)return false;
+        bool pale=MapLight(header.Tag);
+        var ink=pale?new Color("252a2a"):new Color("f1ead5");
+        var rim=pale?new Color("fff1cf"):new Color("0b131c");
+        var glyphs=new Letter[title.Length];
+        int lastSize=0;
+        foreach(float shrink in Reductions)
+        {
+            int size=Math.Max(minimum,Mathf.RoundToInt(initial*shrink));
+            if(lastSize==size)break;
+            lastSize=size;
+            float occupied=0;
+            foreach(char c in title)occupied+=GlyphWidth(font,c,size);
+            if(occupied>span*1.025f)continue;
+            float gap=Math.Clamp((span*.815f-occupied)/Math.Max(1,title.Length-1),0,size*(_englishMap?.29f:.95f));
+            float run=occupied+(title.Length-1)*gap;
+            float slack=Math.Max(0,(span-run)*.5f);
+            foreach(float sideways in CrossOffsets)
+            foreach(float along in AlongOffsets)
+            {
+                if(slack<4 && along!=0)continue;
+                float rise=sideways*Math.Min(size+4,span*.137f);
+                float offset=slack*along;
+                float advance=offset-run*.5f;
+                int count=0,owned=0,foreign=0,offscreen=0;
+                bool usable=true;
+                foreach(char ch in title)
+                {
+                    float w=GlyphWidth(font,ch,size);
+                    float x=advance+w*.5f;
+                    advance+=w+gap;
+                    if(ch==' ')continue;
+                    float t=2*x/span;
+                    var pos=center+forward*x+bow*(1-t*t)+across*rise;
+                    var tangent=forward-bow*(4*t/span);
+                    float angle=_englishMap?tangent.Angle():vertical?0:tangent.Angle()*.46f;
+                    float c=Mathf.Abs(Mathf.Cos(angle)),s=Mathf.Abs(Mathf.Sin(angle));
+                    var half=new Vector2(w*c+size*s,w*s+size*c)*.5f+new Vector2(2,1);
+                    var bounds=new Rect2(pos-half,half*2);
+                    if(!OnPaper(bounds.Grow(5),true)){usable=false;break;}
+                    if(!Full.Intersects(bounds))offscreen++;
+                    foreach(var mark in _labels)
+                    {
+                        if(mark.Size.X<=12 && mark.Size.Y<=12)continue;
+                        if(!mark.Intersects(bounds))continue;
+                        usable=false;break;
+                    }
+                    if(!usable)break;
+                    var world=header.Point(t*sign)+Vector2.Down.Rotated(header.Angle)*(rise/(zoom*perpendicular.Length()));
+                    string owner=OwnerAt(world);
+                    if(owner==header.Tag)owned++;
+                    else if(owner!="")foreign++;
+                    glyphs[count++]=new(ch.ToString(),pos,angle,new(-w*.5f,size*(_englishMap?.354f:.379f)),bounds);
+                }
+                if(!usable || owned==0 || foreign>count/6 || count==0 || offscreen>0 && offscreen<count)continue;
+                foreach(var letter in glyphs.AsSpan(0,count))_labels.Add(letter.Box.Grow(3));
+                float alpha=opacity*(size<17?.925f:1);
+                _countryNames.Add(new(font,size,Op(ink,alpha),Op(rim,alpha*(pale?.44f:.71f)),glyphs[..count]));
+                return true;
+            }
+        }
+        return false;
     }
 }
