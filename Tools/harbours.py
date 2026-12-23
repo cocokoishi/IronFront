@@ -52,7 +52,7 @@ def routes():
     # the mouth of the estuary when the port is upriver of this coarse grid.
     mouths = {'汉堡': (8.55, 53.94), '基尔': (10.27, 54.51), '巴士拉': (48.72, 29.85),
               '天津': (117.88, 38.96), '上海': (121.86, 31.34), '加尔各答': (88.06, 21.51)}
-    approaches = {}
+    approaches, terminals = {}, {}
     for number, p in enumerate(atlas):
         if 'p' not in p['Flags']:
             continue
@@ -63,6 +63,7 @@ def routes():
         line = []
         cell = y*nx+x
         sea = codes[nearest[cell]]
+        terminals.setdefault(int(nearest[cell]), []).append((number, cell))
         while cell >= 0:
             line.append((int(cell%nx), int(cell//nx)))
             cell = prior[cell]
@@ -72,6 +73,38 @@ def routes():
         if gap > 24:
             print(number, p['Name'], 'sea', sea, 'coast distance', round(gap))
         assert line[-1] == launch[sea]
+    # Two ports reached through the same sea need not sail via its centre.
+    # Use the water catchment of that sea, excluding all locks and gates.
+    # Work on the compact induced graph so each search visits only one basin.
+    local = []
+    for basin, harbours in terminals.items():
+        if len(harbours) < 2:
+            continue
+        safe = (nearest == basin)
+        cells = np.flatnonzero(safe)
+        section = graph[cells][:,cells]
+        indices = np.searchsorted(cells, [cell for _,cell in harbours])
+        for j, source in enumerate(indices[:-1]):
+            _, previous = dijkstra(section, directed=False, indices=int(source), return_predecessors=True)
+            for k, destination in enumerate(indices[j+1:], j+1):
+                chain = []
+                node = destination
+                while node >= 0:
+                    cell = int(cells[node])
+                    chain.append((cell % nx, cell // nx))
+                    if node == source:
+                        break
+                    node = previous[node]
+                if node != source:
+                    continue
+                path = simplify(chain[::-1], safe.reshape(ny,nx))
+                track = [[x*step+step//2,y*step+step//2] for x,y in path]
+                left, right = harbours[j][0], harbours[k][0]
+                assert track[0] == approaches[left]['track'][0]
+                assert track[-1] == approaches[right]['track'][0]
+                local.append(dict(start=left, end=right, track=track))
+    Path('Data/Coasting.json').write_text(json.dumps(local, separators=(',', ':'))+'\n')
+    print(len(local), 'inshore passages')
     Path('Data/Harbours.json').write_text(json.dumps(approaches, separators=(',', ':'))+'\n')
     print(len(approaches), 'ports', sum(len(v['track']) for v in approaches.values()), 'coastal vertices')
 

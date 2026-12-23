@@ -41,7 +41,7 @@
 
 ## 海区与港口
 
-海区编号独立于陆地地块。运行 `python3 Tools/harbours.py` 可在更新 `Tools/waters.py` 的产物之后重建 `Data/Harbours.json`。工具使用海岸栅格，在海面上查找通往海区航路的最短路径。每条船队航迹由港口出海段、海区间航段和进港段组成。航迹坐标用于船位插值和逐日判断所在海区。调度用的航程是地理折算值，不含每一道港内弯道。
+海区编号独立于陆地地块。运行 `python3 Tools/harbours.py` 可在更新 `Tools/waters.py` 的产物之后重建 `Data/Harbours.json` 和 `Data/Coasting.json`。工具使用海岸栅格，在海面上查找通往海区航路的最短路径。跨区船队航迹由港口出海段、海区间航段和进港段组成。同一海区的两港之间，在该海区的水面网格内查找近岸航路，排除受政治控制的狭窄水道。核算油耗和日期时，同区运输取实际航程和港口间地理直线距离中的较大值。航迹坐标用于船位插值和逐日判断所在海区。调度用的航程是地理折算值，不含每一道港内弯道。
 
 - 汉堡经易北河口进入北海。河道只有少数像素宽，出海点从河口开始。[汉堡港的航道说明](https://www.hafen-hamburg.de/en/portofhamburg/fairway-adjustment/)
 - [欧洲航天局对里海的说明](https://www.esa.int/nb/articles/about-us/directorates/earth-observation-programmes/the-caspian-sea)将其列为内陆水体。巴库保留油田，通过陆路转运。游戏目前只模拟远洋运输，没有单独建模里海航运。

@@ -16,6 +16,9 @@ public static class Oceans
     public static readonly Passage[] Lanes;
     public static readonly int[] Harbor;
     public static readonly int[][][] Approaches;
+    private sealed record Inshore(int start,int end,int[][] track);
+    private static readonly Dictionary<(int,int),(int[][] shape,double km)> _coasts=[];
+    public static (int[][] shape,double km) InshoreTrack(int from,int to)=>_coasts[(from,to)];
     private sealed record PortLink(string zone,int[][] track);
     private static readonly Dictionary<string,Water> _codes;
     public static readonly int[] Gates;
@@ -63,6 +66,21 @@ public static class Oceans
             if(entry.track.Length==0 || !_codes.TryGetValue(entry.zone,out var water))
                 throw new InvalidDataException("缺少港口航道 "+p.Name);
             Harbor[p.Id]=water.Id;Approaches[p.Id]=entry.track;
+        }
+        foreach(var link in JsonSerializer.Deserialize<Inshore[]>(Text("Coasting.json"))!)
+        {
+            if(Harbor[link.start]!=Harbor[link.end] || link.track.Length==0 ||
+                !link.track[0].SequenceEqual(Approaches[link.start][0]) ||
+                !link.track[^1].SequenceEqual(Approaches[link.end][0]))
+                throw new InvalidDataException("近岸航迹与港口不符");
+            double km=0;
+            for(int i=1;i<link.track.Length;i++)
+            {
+                var p=link.track[i-1];var q=link.track[i];
+                km+=Km(p[0]*360.0/Width-180,84-p[1]/32.0,q[0]*360.0/Width-180,84-q[1]/32.0);
+            }
+            _coasts.Add((link.start,link.end),(link.track,km));
+            _coasts.Add((link.end,link.start),(link.track.Reverse().ToArray(),km));
         }
     }
     public static Water? Zone(string query)=>_codes.GetValueOrDefault(query.ToUpperInvariant())??
@@ -149,6 +167,8 @@ public sealed partial class Simulation
     {
         int a=Oceans.Harbor[origin],b=Oceans.Harbor[target];
         if(a<0 || b<0)return double.PositiveInfinity;
+        if(a==b && origin!=target)
+            return Math.Max(Distance(origin,target),Oceans.InshoreTrack(origin,target).km);
         double shortest=Shipping(0).Cost[a,b];
         double detour=Shipping(ClosedLanes(c)).Cost[a,b]-shortest;
         return Math.Max(Distance(origin,target),shortest*.7)+Math.Max(0,detour);

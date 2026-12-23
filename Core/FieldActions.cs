@@ -183,8 +183,6 @@ public sealed partial class Simulation
             if(weight>=score)continue;
             best=n;score=weight;
         }
-        if(best==0 && Map[tile].Port && side.SeaAccess>.42 && side.Convoys>8)
-            best=Harbors(side).Where(i=>i!=tile && R(i).Port>0).MinByOrDefault(i=>SailingKm(side,tile,i));
         return best;
     }
 
@@ -195,6 +193,10 @@ public sealed partial class Simulation
         if(current!=null)current.Left=D;
         if(exit==0)
         {
+            if(forced && Map[unit.At].Port && SeaExit(side,unit.At,0,[unit]) is {Available:true} lift)
+            {
+                DepartUnderFire(e,side,unit,lift,true);return;
+            }
             double lost=unit.Men;
             e.Prisoners+=(int)Math.Round(lost);
             if(Conflict(side.Tag,enemy.Tag) is {} war)BookLoss(war,side,lost);
@@ -226,6 +228,8 @@ public sealed partial class Simulation
         var defenders=c.Armies.Where(u=>!u.Afloat && u.At==tile).ToArray();
         if(defenders.Length==0)return Result.No("该地没有可撤出的本国守军");
         int exit=destination==0?SafeExit(c,tile,C(e.Attacker)):destination;
+        if(Map[tile].Port && (exit==0 || exit>0 && exit<Map.Length && Map[exit].Port && !Map[tile].Adjacent.Contains(exit)))
+            return SailOut(e,c,defenders,destination);
         if(exit<=0 || exit>=Map.Length || !Friendly(c,exit) || destination!=0 &&
             (!Map[tile].Adjacent.Contains(exit) || !HostileBase(c,C(e.Attacker),exit)))
             return Result.No("找不到安全的相邻撤退地块");

@@ -33,6 +33,12 @@ public sealed class SeaCourse
                 points.Add(new(x,y,km));
             }
         }
+        if(!diverted && route.Length==1 && from!=to && Oceans.Harbor[from]==route[0] && Oceans.Harbor[to]==route[0])
+        {
+            Add(Oceans.InshoreTrack(from,to).shape);
+            Points=points.ToArray();
+            return;
+        }
         if(!diverted && Oceans.Harbor[from]==route[0])Add(Oceans.Approaches[from]);
         for(int i=1;i<route.Length;i++)
         {

@@ -8,7 +8,7 @@ public sealed class TroopConvoy
     public int Hulls,Zone=-1,Started,Diverted,Stranded;
     public int[] Track=[];
     public double Lost,Casualties;
-    public bool Homebound;
+    public bool Homebound,Evacuating;
     private SeaCourse? _course;
     public SeaCourse Course(Army a)=>_course??=new(a.At,a.To,Track,Diverted>0);
     public void Replot(int[] route){Track=route;_course=null;}
@@ -27,7 +27,8 @@ public sealed record PassageReport(int Id,string Name,int Divisions,int From,int
     int Ships,double Fuel,int Days,int[] Route,int Weakest,double Danger,string Issue,int Arrival,
     bool AtSea,double Lost,double Casualties,int Zone)
 {
-    public string Status=>Issue!=""?Issue:AtSea?"运输中":"等待装船";
+    public bool Evacuating { get; init; }
+    public string Status=>Issue!=""?Issue:AtSea?Evacuating?"海上撤离":"运输中":"等待装船";
 }
 
 public sealed partial class Simulation
@@ -62,7 +63,8 @@ public sealed partial class Simulation
         return dock+(int)Math.Ceiling(sea);
     }
 
-    public PassageReport InspectPassage(Country c,Army a,int from,int to,int goal=0)
+    private static double ShipFuel(int ships,double distance)=>Math.Ceiling(ships*(.25+distance*.00048));
+    public PassageReport InspectPassage(Country c,Army a,int from,int to,int goal=0,bool evacuating=false)
     {
         var afloat=a.Convoy;
         int ships=afloat?.Hulls??HullsRequired(a);
@@ -79,15 +81,15 @@ public sealed partial class Simulation
         }
         double distance=valid?SailingKm(c,from,to):0;
         int days=afloat!=null?Math.Max(0,a.Arrive-D):track.Length==0?0:LegDays(c,a,from,to);
-        double fuel=double.IsFinite(distance)?Math.Ceiling(ships*(.25+distance*.00048)):0;
+        double fuel=double.IsFinite(distance)?ShipFuel(ships,distance):0;
         string issue=afloat!=null?afloat.Stranded>0?"等待靠泊":afloat.Homebound?"返航":afloat.Diverted>0?"改航中":"":
             !valid?"港口不可用":track.Length==0?"海峡关闭":
-            a.At!=from?"向出发港集结":Pinned(from) || Pinned(to)?"港口交战":
+            a.At!=from?"向出发港集结":(!evacuating && Pinned(from)) || Pinned(to)?"港口交战":
             c.Convoys+1e-6<ships?$"还需 {Math.Ceiling(ships-c.Convoys):0} 艘运输船":
             c.Fuel<fuel?$"还需 {Math.Ceiling(fuel-c.Fuel):0} 燃料":c.SeaAccess<.18?"封锁未解除":
             danger>=.83?"航线遇袭风险过高":"";
         return new(a.Id,a.Name,a.Divisions,from,to,goal>0?goal:to,ships,fuel,days,track,weakest,danger,
-            issue,afloat!=null?a.Arrive:-1,afloat!=null,afloat?.Lost??0,afloat?.Casualties??0,afloat?.Zone??-1);
+            issue,afloat!=null?a.Arrive:-1,afloat!=null,afloat?.Lost??0,afloat?.Casualties??0,afloat?.Zone??-1){Evacuating=afloat?.Evacuating??false};
     }
 
     public IEnumerable<PassageReport> TroopPassages(Country c)
@@ -128,12 +130,16 @@ public sealed partial class Simulation
     {
         var lift=InspectPassage(c,a,a.At,to);
         if(lift.Issue!="")return false;
+        BoardShips(c,a,lift,false);
+        return true;
+    }
+    private void BoardShips(Country c,Army a,PassageReport lift,bool evacuation)
+    {
         c.Convoys=Math.Max(0,c.Convoys-lift.Ships);
-        c.Fuel-=lift.Fuel;
-        a.Convoy=new(){Hulls=lift.Ships,Zone=lift.Route[0],Track=lift.Route,Started=D};
+        c.Fuel=Math.Max(0,c.Fuel-lift.Fuel);
+        a.Convoy=new(){Hulls=lift.Ships,Zone=lift.Route[0],Track=lift.Route,Started=D,Evacuating=evacuation};
         a.Dig=0;
         _networks.Remove(c.Tag);
-        return true;
     }
 
     // A ship on a booked passage cannot also haul supplies or another division.

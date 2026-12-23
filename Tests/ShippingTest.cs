@@ -54,6 +54,34 @@ internal static class ShippingTest
             Map[pier].Adjacent.All(id=>remnants.Controller(id)!=partner),
             "Only the actual allied garrison retains its field when the host capitulates");
         remnants.Validate();
+        var blockader=remnants.C("GER");var lead=blockader.Armies[0];
+        remnants.S.GlobalAI=false;
+        remnants.MoveNow(blockader,lead,Map[pier].Adjacent.First(n=>remnants.Controller(n)==blockader));
+        check(remnants.Direct(blockader,lead.Id,"attack",pier).Ok,"A surrounded port is still a real battlefield");
+        remnants.Advance(1);
+        var battle=remnants.S.Battles.Single(e=>e.To==pier);
+        int homePort=Find("纽约");int ships=friends.Sum(Simulation.HullsRequired);
+        partner.SeaAccess=1;partner.Convoys=ships-1;
+        string state=remnants.Serialize();
+        check(!remnants.BreakOff(partner,pier,homePort).Ok && state==remnants.Serialize(),
+            "An evacuation short one hull leaves all defenders, orders and fuel unchanged");
+        partner.Convoys+=1;
+        double fuel=partner.Fuel;
+        var seaPlan=remnants.SeaExit(partner,pier,homePort);
+        check(seaPlan.Available && seaPlan.Ships==ships && seaPlan.Days>3 && seaPlan.Fuel>0 &&
+            remnants.BreakOff(partner,pier,homePort).Ok && battle.Embarked==friends.Sum(u=>u.Divisions) &&
+            battle.Hulls==seaPlan.Ships && partner.Convoys<.01 && Math.Abs(fuel-partner.Fuel-seaPlan.Fuel)<.01 &&
+            friends.All(u=>u.Convoy is {Evacuating:true} && u.At==pier && u.To==homePort && u.Arrive>remnants.D+2),
+            "Withdrawal boards real transports, pays fuel once and leaves the receiving port empty until arrival");
+        var resumed=Simulation.Deserialize(remnants.Serialize());
+        remnants.Advance(3);resumed.Advance(3);
+        check(remnants.Controller(pier)==blockader && friends.All(u=>u.Afloat) &&
+            remnants.TroopPassages(partner).Count(t=>t.Evacuating)==friends.Length,
+            "The departure port can fall with the evacuation still at sea");
+        remnants.Advance(seaPlan.Days);resumed.Advance(seaPlan.Days);
+        check(remnants.Serialize()==resumed.Serialize() && friends.All(u=>!u.Afloat && u.At==homePort) &&
+            partner.Convoys>ships*.92,"An evacuation crosses the ocean, releases surviving ships and replays exactly");
+        remnants.Validate();
         var west=WesternTheatre("FRA");var usa=west.C("USA");
         int home=usa.Divisions;
         west.Advance(12);
@@ -106,6 +134,13 @@ internal static class ShippingTest
         var first=usa.Armies[0];var next=usa.Armies[1];
         s.MoveNow(usa,first,ny);s.MoveNow(usa,next,ny);
         var inspection=s.InspectPassage(usa,first,ny,liverpool);
+        int dunkirk=Find("敦刻尔克");
+        var crossing=new SeaCourse(dunkirk,dover,[Oceans.Harbor[dover]]);
+        var reverse=new SeaCourse(dover,dunkirk,[Oceans.Harbor[dover]]);
+        check(crossing.Length is >35 and <105 && Math.Abs(crossing.Length-reverse.Length)<.01 &&
+            Math.Abs(crossing.Position(.2).X-reverse.Position(.8).X)<.01 &&
+            s.SailingKm(usa,dunkirk,dover)>=crossing.Length,
+            "Nearby Channel ports follow reciprocal coastal tracks, without a detour to the sea zone centre");
         var course=new SeaCourse(ny,liverpool,inspection.Route);
         check(course.Length>4500 && course.Position(0).X==Oceans.Approaches[ny][0][0] &&
             course.Position(1).X==Oceans.Approaches[liverpool][0][0] &&

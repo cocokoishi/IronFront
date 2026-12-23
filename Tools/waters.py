@@ -105,7 +105,7 @@ def astar(source, target):
     raise ValueError('No shipping route: '+str((source,target)))
 
 
-def simplify(chain):
+def simplify(chain, mask=wet):
     # Greedily remove turns only where every point of the straightened
     # segment remains over water. Keep date-line crossings separate.
     points = [chain[0]]
@@ -113,7 +113,7 @@ def simplify(chain):
     while i+1 < len(chain):
         j = min(i+30,len(chain)-1)
         while j>i+1 and (abs(chain[j][0]-chain[i][0]) > nx//2 or
-                         any(not wet[y,x] for x,y in samples(chain[i],chain[j]))):
+                         any(not mask[y,x] for x,y in samples(chain[i],chain[j]))):
             j -= 1
         points.append(chain[j])
         i = j

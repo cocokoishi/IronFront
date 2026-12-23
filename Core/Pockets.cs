@@ -172,6 +172,9 @@ public sealed partial class Simulation
             int at=risk.At;
             if(risk.Isolated)
             {
+                if(risk.Pinned && Map[at].Port && risk.Org<.49 && stacks[at].All(u=>u.Order=="auto") &&
+                    S.Battles.Any(e=>e.To==at && e.Defender==c.Tag && e.Progress>.46 && e.Forecast>.52) &&
+                    BreakOff(c,at).Ok)continue;
                 if(risk.Breach!=0)OpenCorridor(c,risk);
                 continue;
             }

@@ -168,6 +168,7 @@ public sealed partial class Simulation
                 Land(b.From) && Land(b.To) && Tag(b.Attacker) && Tag(b.Defender) &&
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
+                b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
             Need(Aviation(b.Assault.Aviation) && Aviation(b.Garrison.Aviation) &&
                 Gear(b.Assault.Materiel) && Gear(b.Garrison.Materiel),"航空支援与装备损失");

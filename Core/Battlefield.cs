@@ -45,7 +45,7 @@ public sealed record EngagementDay(int Day,double Advance,double Attack,double D
 public sealed partial class Engagement
 {
     public List<EngagementDay> DailyLog=[];
-    public int Id,Width,Directions,Finish=-1,Prisoners,Withdrawal,Fort;
+    public int Id,Width,Directions,Finish=-1,Prisoners,Withdrawal,Fort,Embarked,Hulls;
     public bool River,Urban;
     public string Outcome="",Reason="",Ground="";
     public double LastChange,Forecast,AdvanceKm;
