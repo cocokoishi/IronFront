@@ -72,7 +72,7 @@ public partial class IronFront
         var c=Side;
         if(Player==null)
         {
-            float start=FactoryOpen?856:616;
+            float start=WideDesk?856:616;
             Casting(start,839,369,57);
             HitArea(Rect(start,839,369,57),"");
             Badge(18,start+29,866,37);
@@ -80,11 +80,11 @@ public partial class IronFront
             Button(start+230,849,129,37,"接管 "+c.Tag,()=>Send("tag "+c.Tag),active:true,size:16);return;
         }
         var roster=c.Officers.Where(o=>c.Armies.Any(a=>a.Leader==o.Id)).ToArray();
-        int limit=FactoryOpen?5:8;
+        int limit=WideDesk?5:8;
         _armyPage=Math.Clamp(_armyPage,0,Math.Max(0,(roster.Length-1)/limit));
         int n=Math.Min(limit,roster.Length-_armyPage*limit);
         float width=n*67+98;
-        float center=FactoryOpen?1046:_panel==""?800:_panel is "battle" or "forecast"?895:860;
+        float center=WideDesk?1046:_panel==""?800:_panel is "battle" or "forecast"?895:860;
         float left=center-width*.5f;
         Casting(left,846,width,57);
         HitArea(Rect(left,846,width,54),"");

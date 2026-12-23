@@ -196,6 +196,7 @@ public partial class IronFront : Control
             else Panel(Opt("panel"));
             if(_panel=="army" && Side.Armies.Count>0){_army=Side.Armies[0].Id;_team.Add(_army);}
             _tab=int.Parse(Opt("tab",_tab.ToString()));
+            if(_panel=="build" && _tab==2)FrameYards(0);
         }
         if(initial && Has("sea") && Oceans.Zone(Opt("sea")) is {} water)
         {
@@ -292,6 +293,7 @@ public partial class IronFront : Control
         }
         _tab=_page=_offset=0;_category="";_order="";
         if(name=="industry" && _panel!=name)ResetProduction();
+        if(name=="build" && name!=_panel){_buildCount=1;_yardStamp=default;}
         _panel=name;
         if(name!="forecast")_projection=null;
         if(name is not ("army" or "command" or "forecast")){_army=0;_team.Clear();}
@@ -299,6 +301,12 @@ public partial class IronFront : Control
         if(_map!=null)
         {
             _map.Selected=name=="area" || name is "industry" or "build"?_area:-1;
+            if(name=="build")
+            {
+                if(_area<=0 || Game.Controller(_area)!=Side)_area=Side.Capital;
+                _map.Selected=_area;
+                if(_map.Project(_area).X<780)CenterOn(_area);
+            }
             _map.Dirty=true;
         }
         RequestRedraw();
@@ -325,7 +333,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
-            _pocketStamp=default;
+            _pocketStamp=default;_yardStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);

@@ -42,7 +42,7 @@ public partial class IronFront
             var box=Slot(at,size,size,preferred,4);
             if(box.Size.X>0)_flares.Add(new(b,at,box));
         }
-        if(!_showTroops || _map.Zoom<.7f)return;
+        if(!_showTroops || _map.Zoom<.7f || _panel=="build" && _tab==2)return;
         var candidates=new List<(Country side,int tile,Vector2 anchor,Army[] units,int rank)>();
         foreach(var c in Game.Active)
         {

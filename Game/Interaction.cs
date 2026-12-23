@@ -5,7 +5,7 @@ using static IronFront.Core.Catalog;
 namespace IronFront.Game;
 public partial class IronFront
 {
-    private void CenterOn(int id){_flight=null;_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(_panel!=""?889:706,454));}
+    private void CenterOn(int id){_flight=null;_map.Focus(id,Math.Max(_map.Zoom,1.72f),new Vector2(WideDesk?1064:_panel!=""?889:706,454));}
     private void SetMode(int mode)
     {
         _map.Mode=Math.Clamp(mode,0,WarTable.Modes.Length-1);
@@ -277,7 +277,7 @@ public partial class IronFront
             {
                 _modalPage=Math.Max(0,_modalPage+(up?-1:1));RequestRedraw();
             }
-            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
+            else if(_screen==Screen.Campaign && _panel!="" && m.Position.X<(_panel=="build"?693:_panel is "battle" or "forecast"?551:462) && m.Position.Y>81)
             {
                 _page=Math.Max(0,_page+(up?-1:1));RequestRedraw();
             }

@@ -260,7 +260,7 @@ public partial class IronFront
             7=>[("石油","514062"),("钢铁","629cc7"),("橡胶","1a8b58"),("油运线","e3c58a"),("运输中断","ed8873")],
             _=>[]
         };
-        int spacing=FactoryOpen?34:44;
+        int spacing=WideDesk?34:44;
         float width=key.Sum(k=>Measure(_zh,14,k.name)+spacing);
         float x=_panel==""?19:478;
         if(_panel!="" || width>512)x=1260-width;
@@ -271,7 +271,7 @@ public partial class IronFront
         {
             Box(x+10,top+10,14,14,new Color(entry.color));
             Frame(x+10,top+10,14,14,Muted);
-            LabelAt(x+(FactoryOpen?27:32),top+6,entry.name,14,Paper);
+            LabelAt(x+(WideDesk?27:32),top+6,entry.name,14,Paper);
             x+=Measure(_zh,14,entry.name)+spacing;
         }
     }

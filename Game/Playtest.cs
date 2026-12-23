@@ -213,6 +213,13 @@ public partial class IronFront
         });
         Step("add line",()=>Tap("在柏林开工"));
         Step("queue",()=>{Check(Side.Building.Count==1);Tap("查看施工队列");});
+        Step("inspect the time allocation",()=>
+        {
+            Check(Game.ConstructionSchedule(Side).Single() is {Daily:>0,Days:>0});
+            Tap("仓库选址");
+        });
+        Step("choose a custom rail yard",()=>{Check(_tab==2);Tap("手动选择地点");});
+        Step("inspect depot costs",()=>{Check(_build=="depot");Tap("施工队列");});
         Step("land command",()=>Tap("陆军"));
         Step("enlist",()=>Tap("组建"));
         Step("schedule",()=>Tap("开始训练"));

@@ -215,8 +215,8 @@ public partial class IronFront
         if(_toastShown && _now<_notifyEnd)
         {
             bool map=_screen==Screen.Campaign && _modal=="";
-            float width=Math.Clamp(Measure(_zh,17,_notice)+66,245,map && FactoryOpen?490:map?623:850);
-            float x=(map && FactoryOpen?1089:map && _panel!=""?866:800)-width/2;
+            float width=Math.Clamp(Measure(_zh,17,_notice)+66,245,map && WideDesk?490:map?623:850);
+            float x=(map && WideDesk?1089:map && _panel!=""?866:800)-width/2;
             float y=map && _panel is "army" or "battle" or "forecast" or "command"?_order==""?663:614:map?737:785;
             Bevel(x,y,width,44,Ink,_noticeColor==1?Rust:Brass);
             CenterText(x+8,y+8,width-16,_notice,17,_noticeColor==1?Red:Paper);

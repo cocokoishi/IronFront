@@ -62,6 +62,7 @@ public partial class IronFront
         }
         if(_panel=="supply" && !_atlasOnly)SupplyMap();
         if(_panel=="pockets" && !_atlasOnly)DrawRetreat();
+        if(_panel=="build" && !_atlasOnly)WorksMap();
         if(_map.Zoom>.36f && _showNames)
         {
             if(_map.Zoom>=1.78f)
