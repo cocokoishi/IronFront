@@ -78,7 +78,7 @@ public sealed partial class Simulation
     {
         var r=R(i);
         if(r.Rail<3 || r.Damage>=.42 || r.Resistance>=46)return false;
-        if(_holder[i]!=side && !Allies(side,_holder[i]) && !HasStation(side,_holder[i]))return false;
+        if(_holder[i]!=side && !Allies(side,_holder[i]) && !HasStation(side,_holder[i],i))return false;
         if(NeedsConversion(i,side))
             return _holder[i]==side && D-r.LastChange>=(side.Has("gauge")?110:225);
         return r.Owner==r.Control || D-r.LastChange>=(side.Has("repair")?14:35);

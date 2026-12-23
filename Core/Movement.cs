@@ -4,7 +4,7 @@ namespace IronFront.Core;
 public sealed partial class Simulation
 {
     public bool Friendly(Country c,int at) => at>0 && (R(at).Control==c.Tag || Allies(c,Controller(at)) ||
-        Agreement(c.Tag,R(at).Control,"access") || HasStation(c,Controller(at)));
+        Agreement(c.Tag,R(at).Control,"access") || HasStation(c,Controller(at),at));
 
     private readonly record struct Link(int To,double Base,bool Trunk);
     private static readonly Link[][] Roads=Map.Select(p=>p.Adjacent.Select(to=>
@@ -13,7 +13,7 @@ public sealed partial class Simulation
     private readonly double[] _roadDistance=new double[Map.Length];
     private readonly int[] _trail=new int[Map.Length];
     private readonly HashSet<int> _departures=[];
-    private readonly bool[] _marchAccess=new bool[Nations.Count];
+    private readonly bool[] _marchAccess=new bool[Nations.Count],_localMarch=new bool[Nations.Count];
     private readonly List<int> _openPiers=[];
 
     // Dijkstra costs are in equivalent road kilometres and include transshipment
@@ -30,14 +30,7 @@ public sealed partial class Simulation
         queue.Enqueue(from,0);
         costs[from]=0;
         var departures=_departures;departures.Clear();_openPiers.Clear();
-        foreach(var contact in S.Countries.Values)_marchAccess[contact.Index]=Allies(c,contact);
-        foreach(var deal in S.Agreements)
-        {
-            if(deal.Kind=="base" && deal.A==c.Tag && !c.Hostile(deal.B))_marchAccess[C(deal.B).Index]=true;
-            if(deal.Kind!="access")continue;
-            if(deal.A==c.Tag)_marchAccess[C(deal.B).Index]=true;
-            else if(deal.B==c.Tag)_marchAccess[C(deal.A).Index]=true;
-        }
+        CompileAccess(c,_marchAccess,_localMarch,true);
         bool invasion=attack && c.Hostile(R(to).Control);
         while(queue.TryDequeue(out int i,out double price))
         {
@@ -46,7 +39,7 @@ public sealed partial class Simulation
             foreach(var road in Roads[i])
             {
                 int next=road.To;
-                if(costs[next]<=price || next!=to && !_marchAccess[_holder[next].Index])continue;
+                if(costs[next]<=price || next!=to && !MayPass(c,next,_marchAccess,_localMarch))continue;
                 if(next==to && invasion && !HostileBase(c,_holder[to],i))continue;
                 double cost=price+RoadCost(road);
                 if(cost>=costs[next])continue;
@@ -57,7 +50,7 @@ public sealed partial class Simulation
             if(!embark || !Map[i].Port || R(i).Port<=0 || c.Convoys<2 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
             if(departures.Count==1)
                 foreach(var p in Ports)
-                    if(R(p.Id).Port>0 && _marchAccess[_holder[p.Id].Index])_openPiers.Add(p.Id);
+                    if(R(p.Id).Port>0 && MayPass(c,p.Id,_marchAccess,_localMarch))_openPiers.Add(p.Id);
             foreach(int port in _openPiers)
             {
                 if(costs[port]<=price+380)continue;

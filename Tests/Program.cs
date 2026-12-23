@@ -11,6 +11,7 @@ if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="trunks"){TrunkRailwaysTest.Run(Check);return;}
+if(args.FirstOrDefault()=="indochina"){IndochinaTest.Run(Check);return;}
 if(args.FirstOrDefault()=="continental"){ContinentalTest.Run(Check);return;}
 if(args.FirstOrDefault()=="china"){SinoJapaneseTest.Run(Check);return;}
 if(args.FirstOrDefault()=="northsea"){NorthSeaTest.Run(Check);return;}
@@ -75,6 +76,7 @@ FortificationsTest.Run(Check);
 BalkanTest.Run(Check);
 FrenchSettlementTest.Run(Check);
 CentralEuropeTest.Run(Check);
+IndochinaTest.Run(Check);
 ContinentalTest.Run(Check);
 NorthSeaTest.Run(Check);
 SinoJapaneseTest.Run(Check);

@@ -27,6 +27,7 @@ internal static class CivilDefenceTest
         check(arms>0 && game.R(origin).MovedArms==-arms && game.R(origin).MovedCivil==-civil &&
             !game.Evacuate(c,target).Ok,"Evacuated productive capacity leaves the departure city only once");
         game.Advance(9);
+        check(c.Column!=null && c.GovernmentAt==c.Column.At,"An administration in transit reports the current convoy position");
         var resume=Simulation.Deserialize(game.Serialize());
         var stop=Simulation.Deserialize(game.Serialize());
         var blocked=stop.Player!;

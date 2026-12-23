@@ -57,7 +57,7 @@ public sealed class Country
     public int Besieged,IsolationDay=-1;
     public WartimeColumn? Column;
     public int WartimeSeat;
-    [JsonIgnore] public int GovernmentAt=>WartimeSeat>0?WartimeSeat:Capital;
+    [JsonIgnore] public int GovernmentAt=>WartimeSeat>0?WartimeSeat:Column?.At??Capital;
     public int Capital, OriginalCapital, DefeatedDay = -1, WarDays, PeaceDays, Mobilization,
         Conscription = 1, Economy = 1, NextPlan, LastPolicy = -100, NextInitiative, LastTraining,
         LastDraft, LastTech, LastAttack, NextResponse, NextReport, LastAirAction;
@@ -227,6 +227,7 @@ public sealed class Relation
 {
     public string Kind = "", A = "", B = "", Goods = "";
     public int Start, Until = -1;
+    public int[] Stations=[];
     public double Amount, Delivered, Shipped, Average;
     public bool Relief;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Waybill? Freight;

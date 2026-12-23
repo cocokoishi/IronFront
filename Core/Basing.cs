@@ -6,14 +6,41 @@ public sealed partial class Simulation
     // A is the visiting country, B the host. Goods is either empty for the
     // movement of troops and supplies only, or the named opposing government.
     public static string BaseClause(Relation r)=>Name(r.A)+"驻"+Name(r.B)+
+        (r.Stations.Length==0?"":" · "+Map[r.Stations[0]].Name+(r.Stations.Length>1?$"等{r.Stations.Length}区":""))+
         (r.Goods==""?" · 仅通行与补给":" · 限对"+Name(r.Goods)+"作战");
-    public bool HasStation(Country guest,Country host)
+    private static bool InGrant(Relation grant,int tile)=>tile==0 || grant.Stations.Length==0 || grant.Stations.Contains(Map[tile].Hub);
+    public bool HasStation(Country guest,Country host,int at=0)
     {
-        if(!host.Active || guest.Hostile(host.Tag))return false;
+        if(!host.Active || guest.Hostile(host.Tag) || at<0 || at>=Map.Length || at!=0 && Controller(at)!=host)return false;
         foreach(var r in S.Agreements)
-            if(r.Kind=="base" && r.A==guest.Tag && r.B==host.Tag && (r.Until<0 || r.Until>D))return true;
+            if(r.Kind=="base" && r.A==guest.Tag && r.B==host.Tag && (r.Until<0 || r.Until>D) && InGrant(r,at))return true;
         return false;
     }
+    // Compile unrestricted access by country. Mark scoped grants separately,
+    // so adjacent districts of the same administration do not inherit entry.
+    private void CompileAccess(Country side,bool[] open,bool[] partial,bool passage)
+    {
+        Array.Clear(partial);
+        foreach(var other in S.Countries.Values)open[other.Index]=Allies(side,other);
+        foreach(var r in S.Agreements)
+        {
+            if(r.Until>=0 && r.Until<=D)continue;
+            if(r.Kind=="base" && r.A==side.Tag && !side.Hostile(r.B))
+            {
+                if(r.Stations.Length==0)open[C(r.B).Index]=true;
+                else partial[C(r.B).Index]=true;
+            }
+            if(!passage || r.Kind!="access")continue;
+            if(r.A==side.Tag)open[C(r.B).Index]=true;
+            else if(r.B==side.Tag)open[C(r.A).Index]=true;
+        }
+    }
+    private bool MayPass(Country side,int at,bool[] open,bool[] partial)
+    {
+        var host=_holder[at];
+        return open[host.Index] || partial[host.Index] && HasStation(side,host,at);
+    }
+
     public bool LaunchRight(Country guest,Country host,Country target)
     {
         if(!host.Active || guest==target || host==target || guest.Hostile(host.Tag) || Allies(host,target))return false;
@@ -29,12 +56,12 @@ public sealed partial class Simulation
                 Contact(C(r.B),target) && LaunchRight(actor,C(r.B),target))return true;
         return false;
     }
-    private void BaseRight(string guest,string host,string foe="")
+    private void BaseRight(string guest,string host,string foe="",params int[] districts)
     {
         if(!C(host).Active || !C(guest).Active || C(guest).Hostile(host) ||
             foe!="" && (!C(foe).Active || Allies(C(host),C(foe))))return;
-        if(S.Agreements.Any(r=>r.Kind=="base" && r.A==guest && r.B==host && r.Goods==foe))return;
-        S.Agreements.Add(new Relation{A=guest,B=host,Kind="base",Goods=foe,Start=D});
+        if(S.Agreements.Any(r=>r.Kind=="base" && r.A==guest && r.B==host && r.Goods==foe && r.Stations.SequenceEqual(districts)))return;
+        S.Agreements.Add(new Relation{A=guest,B=host,Kind="base",Goods=foe,Start=D,Stations=[..districts]});
         _berthDay=-1;_networks.Clear();S.Revision++;
     }
 

@@ -181,6 +181,7 @@ public sealed partial class Simulation
         return link.Base*f.Damage*f.Track*f.River*f.Transition*f.Occupation;
     }
 
+    private readonly bool[] _localFreight=new bool[Nations.Count];
     private double[] Network(Country c)
     {
         if(_networks.TryGetValue(c.Tag,out var known))return known;
@@ -193,9 +194,7 @@ public sealed partial class Simulation
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
         bool repairsKnown=c.Has("repair");
-        foreach(var ally in S.Countries.Values)_access[ally.Index]=Allies(c,ally);
-        foreach(var post in S.Agreements)
-            if(post.Kind=="base" && post.A==c.Tag && !c.Hostile(post.B))_access[C(post.B).Index]=true;
+        CompileAccess(c,_access,_localFreight,false);
         void Consider(int id,double score,double cycles=0)
         {
             if(score>=km[id])return;
@@ -240,7 +239,7 @@ public sealed partial class Simulation
             foreach(var link in Roads[id])
             {
                 int j=link.To;
-                if(km[j]<=price+(feeders || link.Trunk?15:link.Base*.56) || !_access[_holder[j].Index])continue;
+                if(km[j]<=price+(feeders || link.Trunk?15:link.Base*.56) || !MayPass(c,j,_access,_localFreight))continue;
                 // All incoming arcs share the same rail, damage and gauge
                 // adjustment. Build it once on first visit in this search.
                 double arc=SupplyCost(c,link,serial,gauge);
