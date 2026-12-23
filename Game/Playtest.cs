@@ -277,7 +277,7 @@ public partial class IronFront
         Step("choose a deployment area",()=>TapHint("从地图选择部署地点"));
         Step("set Dresden",()=>{Check(_order=="rallypoint");Select(Find("德累斯顿"));});
         Step("schedule",()=>{Check(DraftSite==Find("德累斯顿"));Tap("开始训练");});
-        Step("select service",()=>{Check(_tab==2 && Side.Recruits.Count==1 && Side.Recruits[0].At==Find("德累斯顿"));Tap("海空");});
+        Step("select service",()=>{Check(_tab==2 && Side.Recruits.Count==1 && Side.Recruits[0].At==Find("德累斯顿"));Tap("空军");});
         Step("air mission",()=>Tap("争夺制空"));
         Step("fleet orders",()=>{Check(Side.AirMission=="superiority");Tap("舰队任务");});
         Step("naval mission",()=>Tap("护航"));
@@ -715,7 +715,7 @@ public partial class IronFront
         Step("open live advice",()=>{Check(_panel=="research");Tap("内阁");});
         Step("inspect priorities",()=>Tap("局势"));
         Step("check cabinet facts",()=>{Check(CouncilNotes(Side).Length>0 && _tab==1);Press(Key.Escape);});
-        Step("choose air branch",()=>{Check(_modal=="");Tap("海空");});
+        Step("choose air branch",()=>{Check(_modal=="");Tap("空军");});
         Step("open airbase desk",()=>Tap("管理航空联队   ·   0"));
         Step("inspect airport",()=>
         {

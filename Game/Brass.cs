@@ -8,8 +8,8 @@ public partial class IronFront
     private Texture2D _brassIcons=null!;
     private Texture2D[] _officers=[];
     private Vector2 _hitShift;
-    private static readonly Color Iron=new("222626"),Worn=new("45453c"),Copper=new("99805b"),
-        Bronze=new("685735"),Inset=new("111519"),Bone=new("e4dcbe");
+    private static readonly Color Iron=new("2d332c"),Worn=new("504e40"),Copper=new("a18b62"),
+        Bronze=new("695634"),Inset=new("141915"),Bone=new("e8dfc3");
     private static readonly Color[] Ribbons=[
         new("6fa89c"),new("d0a148"),new("ab6150"),new("839ebe"),new("afa76a"),new("946b9e"),
         new("87b665"),new("c9854e"),new("6ca8b8"),new("a4aaaf"),new("cb7c89"),new("9c937c")
@@ -38,20 +38,13 @@ public partial class IronFront
     }
     private void Bolt(float x,float y)
     {
-        Dot(x,y+1,2.7f,Black);Dot(x,y,2.1f,Copper);
-        Stroke(x-1,y+1,x+1,y-1,Iron,1);
+        Dot(x,y+.8f,3.15f,Op(White,.28f));Dot(x,y,3,Black);
+        Dot(x,y,2.15f,new Color("988968"));Dot(x,y-.65f,1.65f,Op(Bone,.38f));
+        float lean=((int)(x+y)&1)==0?1:-1;
+        Stroke(x-1.35f,y+lean,x+1.35f,y-lean,Iron,1.3f);
     }
     private void Casting(float x,float y,float w,float h,Color? baseColor=null,bool rivets=false)
-    {
-        Box(x+2,y+3,w,h,Op(Black,.47f));
-        Bevel(x,y,w,h,baseColor??Iron,Black);
-        _pen.DrawTextureRect(_grain,Rect(x+1,y+1,w-2,h-2),true,Op(White,.043f));
-        Frame(x+2,y+2,w-4,h-4,Op(Copper,.58f));
-        Box(x+3,y+3,w-6,1,Op(Black,.78f));
-        if(!rivets)return;
-        Bolt(x+7,y+7);Bolt(x+7,y+h-7);
-        Bolt(x+w-7,y+7);Bolt(x+w-7,y+h-7);
-    }
+        =>Dashboard(x,y,w,h,baseColor??Iron,rivets);
     private void ToggleDesk(string name,int tab=0)
     {
         if(_panel==name && _tab==tab){Panel("");return;}

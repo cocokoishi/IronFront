@@ -45,7 +45,7 @@ public partial class IronFront
     {
         var side=Side;
         const float x=1354,w=239;
-        float y=89;
+        float y=124;
         var groups=side.Armies.GroupBy(a=>a.Theatre).OrderByDescending(g=>g.Sum(a=>a.Divisions)).Take(4).ToArray();
         int height=43+(_collapsedTheatres?0:Math.Max(groups.Length,1)*57);
         Casting(x,y,w,height);

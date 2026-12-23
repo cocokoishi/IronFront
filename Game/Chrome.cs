@@ -6,11 +6,11 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private static readonly Color Paper=new("ebe1c6"), Brass=new("c3a471"), Gold=new("e3c58a"),
-        White=new("f3f2e9"), Muted=new("adb8b6"), Dim=new("859392"), Green=new("a2c88d"), Red=new("ed8873"),
-        Blue=new("97c8dd"), Gun=new("263238"), Steel=new("3c494c"), Ink=new("131d21"),
-        Dark=new("101719"), Shade=new("0b1013"), Line=new("526064"), Olive=new("556443"),
-        BoardInk=new("182226"), Black=new("070b0d"), Rust=new("a75141"), Tan=new("d0c5a6");
+    private static readonly Color Paper=new("ede4cc"), Brass=new("c0a370"), Gold=new("e6c581"),
+        White=new("f5f1e5"), Muted=new("b4baab"), Dim=new("8c988b"), Green=new("abd190"), Red=new("f78d71"),
+        Blue=new("a0ccde"), Gun=new("313933"), Steel=new("4d574d"), Ink=new("171d1a"),
+        Dark=new("111614"), Shade=new("0c100e"), Line=new("535c51"), Olive=new("526542"),
+        BoardInk=new("1e2420"), Black=new("080b09"), Rust=new("a7493a"), Tan=new("d8caab");
     private Font _zh=null!,_bold=null!,_display=null!,_mono=null!,_serif=null!;
     private Texture2D _cover=null!,_press=null!,_insignia=null!,_grain=null!,_grad=null!,_wash=null!,_edge=null!,_bottom=null!;
     private Texture2D[] _sheets=[];
@@ -34,6 +34,7 @@ public partial class IronFront
         _display=GD.Load<FontFile>("res://Assets/Type/BarlowCondensed-Bold.ttf");
         _serif=GD.Load<FontFile>("res://Assets/Type/Cinzel.ttf");
         _technical=[GD.Load<Texture2D>("res://Assets/Art/Foundry.png"),GD.Load<Texture2D>("res://Assets/Art/Admiralty.png")];
+        _finish=GD.Load<Texture2D>("res://Assets/Art/Forgings.png");
         _brassIcons=GD.Load<Texture2D>("res://Assets/Art/Brass.png");
         _officers=[GD.Load<Texture2D>("res://Assets/Art/Cadre.png"),GD.Load<Texture2D>("res://Assets/Art/StaffEast.png")];
         _cover=GD.Load<Texture2D>("res://Assets/Art/Valley.png");
@@ -91,15 +92,13 @@ public partial class IronFront
     }
     private void Plate(float x,float y,float w,float h,bool outline=true)
     {
-        Box(x+4,y+6,w,h,Op(Black,.45f));
-        Box(x+2,y+3,w,h,Op(Black,.25f));
-        Bevel(x,y,w,h,Op(BoardInk,.985f),Op(Black,.98f));
-        _pen.DrawTextureRect(_grain,Rect(x+2,y+2,w-4,h-4),true,Op(White,.027f));
-        if(outline)
-        {
-            Frame(x+3,y+3,w-6,h-6,Op(Brass,.49f));
-            Box(x+4,y+4,w-8,1,Op(Black,.8f));
-        }
+        Box(x+5,y+7,w,h,Op(Black,.37f));
+        Box(x+2,y+3,w,h,Op(Black,.44f));
+        Box(x,y,w,h,BoardInk);
+        Face(Finish.Leather,x+2,y+2,w-4,h-4,.18f);
+        _pen.DrawTextureRect(_edge,Rect(x+2,y+2,w-4,h-4),false,Op(White,.27f));
+        if(outline)PanelRail(x,y,w,h);
+        else Frame(x,y,w,h,Black);
     }
 
     private static float Measure(Font f,int size,string s)=>f.GetStringSize(s,HorizontalAlignment.Left,-1,size).X;
@@ -200,9 +199,7 @@ public partial class IronFront
     {
         bool over=HitArea(Rect(x,y,w,h),text,action,tip,secondary);
         bool live=action!=null;
-        Color bg=!live?Op(Ink,.83f):active?(accent??Olive):over?new Color("485653"):new Color("2d3c40");
-        Color rim=(active || over && live)?Brass:Op(Line,.86f);
-        Bevel(x,y,w,h,bg,rim,active);
+        SwitchFace(x,y,w,h,live,active,over,accent);
         Color textInk=!live?Dim:active?Paper:over?Gold:White;
         float offset=glyph==""?0:21;
         if(glyph!="")
