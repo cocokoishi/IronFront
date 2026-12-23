@@ -97,6 +97,7 @@ public sealed partial class Simulation
                 if(D-deal.Start>90 && (need<.25 || deal.Average<deal.Amount*.095))Cancel(deal);
                 else need-=D-deal.Start>6?deal.Average:deal.Amount;
             }
+            if(item=="oil" && DiversifyFuel(c,deals,need))continue;
             if(need<.5 || c.TradeSlots>=Math.Max(1,c.Factories*.34))continue;
             if(c.Stock(item)>need*180 && !c.AtWar && item!="oil")continue;
             Country? best=null;

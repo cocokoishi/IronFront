@@ -178,27 +178,19 @@ public sealed partial class Simulation
             if(unit==null)
             {
                 p.Unit=0;
-                Reception? berths=null;
-                foreach(var candidate in side.Armies.Where(u=>LandingReserve(side,u,enemy.Tag))
-                    .OrderByDescending(u=>UnitWeight(u)*(u.Type=="marines"?2:1)*(u.Theatre==enemy.Tag?1.2:1)/
-                        (1+Distance(u.At,p.From)/2500)))
-                {
-                    var path=TransferRoute(side,candidate,p.From,ref berths);
-                    if(candidate.At!=p.From && (path.Count==0 || !HasLift(side,candidate,path)))continue;
-                    unit=candidate;unit.Theatre=enemy.Tag;unit.Route=path;unit.Post=p.From;unit.Duty="landing";
-                    unit.Front=p.From;unit.Until=D+240;p.Unit=unit.Id;break;
-                }
+                unit=AssembleLanding(side,enemy,p);
             }
             if(unit==null)
             {
                 p.Status="等待可用的登陆部队";
-                if(p.Preparation>=p.Required)ReleaseLanding(side,p,36,"未能调运突击部队");
+                if(HomeExcess(side,true)==0)p.Status="等待预备队接替本土守备";
+                else if(p.Preparation>=p.Required)ReleaseLanding(side,p,36,"未能调运突击部队");
                 continue;
             }
             unit.Until=D+45;
             if(unit.At!=p.From && unit.To==0 && unit.Route.Count==0)
             {
-                Reception? berths=null;
+                Reception? berths=new(this,side,true);
                 unit.Route=TransferRoute(side,unit,p.From,ref berths);
                 if(unit.Route.Count==0){p.Status="集结道路受阻";p.Unit=0;CancelPost(unit);continue;}
             }

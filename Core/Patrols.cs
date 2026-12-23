@@ -12,6 +12,32 @@ public sealed class NavalContact
 
 public sealed partial class Simulation
 {
+    private bool FuelStandby(Country c)=>c.SeaMission=="reserve" &&
+        S.Timers.ContainsKey("economise-fleet/"+c.Tag);
+
+    private void ReviewPatrolFuel(Country c)
+    {
+        string key="economise-fleet/"+c.Tag;
+        bool moored=FuelStandby(c);
+        if(!AI(c) || c==Player || c.Patrol>=0 || c.SeaTarget>0 ||
+            !moored && (c.SeaMission=="reserve" || !Ready("fleet-command/"+c.Tag,48)))return;
+        // Raiding a landlocked power has no shipping objective. With
+        // strained fuel supplies, keep only harbour watches. A new
+        // belligerent with a coast or a projected crossing changes this.
+        bool needed=!c.AtWar || c.Blockade>.05 || c.MaritimeStress>.05 ||
+            c.Rivals.Any(t=>Harbors(C(t)).Count>0) ||
+            c.Aim!="" && !Contact(c,C(c.Aim)) && Harbors(C(c.Aim)).Count>0 ||
+            c.Armies.Any(u=>u.BeachLift>0 || u.Convoy is { Beach.Length:>0 } || u.Order=="land");
+        if(moored && (needed || c.Fuel>c.Consumption*115))
+        {
+            c.SeaMission="escort";S.Timers.Remove(key);
+        }
+        else if(!moored && !needed && c.Fuel<c.Consumption*30)
+        {
+            c.SeaMission="reserve";S.Timers[key]=D;
+        }
+    }
+
     // Fractions of total fleet strength are distributed over reachable waters.
     // The sum per navy, including ships based overseas, never exceeds one.
     private void DeployFleets()
@@ -52,6 +78,7 @@ public sealed partial class Simulation
                 for(int j=0;j<n;j++)reach[j]=Math.Min(reach[j],routes.Cost[p,j]);
             }
             var missions=c.FleetShare;
+            ReviewPatrolFuel(c);
             if(AI(c) && c.AtWar && c.Patrol<0 && c.SeaTarget==0 && c.SeaMission!="reserve" &&
                 Ready("admiral/"+c.Tag,48))
             {
@@ -152,6 +179,8 @@ public sealed partial class Simulation
                 costs[Harbor[i],zone]<=AmphibiousRange(c)*1.62))
                 return Result.No("该海区超出当前港口的支援范围");
         }
+        S.Timers.Remove("economise-fleet/"+c.Tag);
+        S.Timers["fleet-command/"+c.Tag]=D;
         c.SeaMission=mission;c.SeaTarget=harbor;c.Patrol=zone;
         DeployFleets();
         return Result.Yes("海军任务已更新 · "+(TargetSea(c)?.Name??"自动调遣"));

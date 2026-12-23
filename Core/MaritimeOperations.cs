@@ -14,11 +14,8 @@ public sealed partial class Simulation
             InTransit(u) || u.Regrouping(D) || u.RestUntil>D || u.Strength<.59 ||
             u.Org<.47 || u.Supply<.5 || u.Usable<.5 || InAction(u.Id) || Pinned(u.At) ||
             Map[u.At].Adjacent.Any(i=>side.Hostile(R(i).Control)))return false;
-        if(u.Theatre==against)return true;
-        // A reserve waiting at home can be diverted before receiving a
-        // specific order. Never strip another beachhead or a staged line.
-        return AI(side) && Connected(side.Capital,u.At) &&
-            (u.Theatre!=side.Aim || side.Aim=="");
+        if(u.Theatre!=against && (!AI(side) || u.Theatre==side.Aim && side.Aim!=""))return false;
+        return Connected(side.Capital,u.At) || RearDetachment(side,u)>0;
     }
 
     private void ReleaseLanding(Country side,InvasionLanding p,int delay,string reason)
@@ -71,7 +68,8 @@ public sealed partial class Simulation
             if(foe.Def.GreatPower)score-=1.2;
             if(p.To!=0)score+=1.6+2.6*Limit(p.Preparation/Math.Max(1,p.Required));
             if(p.Unit!=0)score+=18;
-            if(explicitOrder)score+=32;
+            if(explicitOrder)score+=64;
+            if(reclaim && HomelandAtStake(side,foe))score+=42;
             choices.Add((w,foe,score));
         }
         War? selected=null;

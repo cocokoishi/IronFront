@@ -5,6 +5,7 @@ internal static class MaritimeOperationsTest
 {
     public static void Run(Action<bool,string> check)
     {
+        ExpeditionReserveTest.Run(check);
         var game=new Simulation(566);
         var home=game.C("ENG");var coast=game.C("NOR");var reserve=game.C("JAP");
         var alternative=game.C("DEN");

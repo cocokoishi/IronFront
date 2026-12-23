@@ -6,21 +6,14 @@ public sealed partial class Simulation
     // National planning also has to respect the *other end* of a crossing.
     // Each planner counts friendly units already present and units en route,
     // including orders issued earlier today. No empty-port race between AIs.
-    private sealed class Reception(Simulation sim,Country side)
+    private sealed class Reception(Simulation sim,Country side,bool assault=false)
     {
         private readonly Dictionary<int,double> _room=[],_cycle=[];
         private double _freeWork=-1;
         private int _remaining=-1;
         private int _source=-1;
 
-        private int Home()
-        {
-            if(_remaining>=0)return _remaining;
-            int field=0;
-            foreach(var a in side.Armies)
-                if(sim.Connected(side.Capital,a.Route.LastOrDefault(a.At)))field+=a.Divisions;
-            return _remaining=Math.Max(0,field-Math.Max(2,(int)Math.Ceiling(side.Divisions*(side.VictoryLoss>.02?.52:.29))));
-        }
+        private int Home()=>_remaining>=0?_remaining:(_remaining=sim.HomeExcess(side,assault));
 
         // The next wave must share today's pool with field supply and
         // with all previous orders, including ships not yet at the dock.
@@ -87,6 +80,9 @@ public sealed partial class Simulation
             if(u.Org<.34 || u.Strength<.44 || u.Supply<.36 || side.SeaAccess<.22)return 0;
             bool leaves=sim.Connected(u.At,side.Capital);
             int maximum=leaves?Math.Min(u.Divisions,Home()):u.Divisions;
+            // A reserved assault column has already been removed from the
+            // home tally. Replotting its own route must not charge it twice.
+            if(leaves && assault && u.Duty=="landing")maximum=u.Divisions;
             if(maximum<=0)return 0;
             int area=sim.Landmass(port);
             double space=Free(sim.Controller(port),area);

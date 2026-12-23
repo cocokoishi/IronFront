@@ -228,7 +228,7 @@ public sealed partial class Simulation
     private NavalAccess NavalOption(Country side,Country goal,Country[] defenders,int divisions,double available)
     {
         if(!S.InvasionAI || side.Ships<9 || side.Convoys<12 || side.SeaAccess<.22 ||
-            side.SeaMission=="reserve")return default;
+            side.SeaMission=="reserve" && !FuelStandby(side))return default;
         int home=HomeTerminal(side);
         if(home==0)return default;
         int closed=ClosedLanes(side),mask=closed;
@@ -328,6 +328,8 @@ public sealed partial class Simulation
         string why="";
         if(a.VictoryLoss>.12 || a.Stability<26 || a.Fatigue>62)why="本土防卫与休整优先";
         else if(!access && !maritime)why="没有可用的陆上通道";
+        else if(maritime && OutstandingExpedition(a) is {} ongoing && !HomelandAtStake(a,b))
+            why=$"对{ongoing.Name}的行动仍需登陆部队和护航舰队";
         else if(ready<need || a.Supply<.46)why="可战兵力或日常到货不足";
         else if(a.AtWar && kind!="bypass" && (free<need || fronts>=2 || a.Fatigue>43 || a.Supply<.56))
             why="既有战事牵制预备队，无法再开战线";
