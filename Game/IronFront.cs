@@ -555,7 +555,7 @@ public partial class IronFront : Control
             }
             if(_frame==90)
             {
-                GD.Print($"Bench motion {80000/_timer.Elapsed.TotalMilliseconds:0.0} fps · {_map.DrawCount} refreshes · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_map.View.Size}");
+                GD.Print($"Bench motion {80000/_timer.Elapsed.TotalMilliseconds:0.0} fps · {_map.DrawCount} refreshes · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_models.Trees} trees · {_map.View.Size}");
                 _timer.Restart();
             }
             if(_frame==130)

@@ -341,6 +341,18 @@ public sealed class WarTable
         return Mathf.Lerp(a,b,z-iy)*.135f;
     }
     private int Stride=8;
+    internal int GridStep=>Stride;
+    internal Rect2 ForestView
+    {
+        get
+        {
+            var rect=Coverage(Apron).Grow(20);
+            rect.Position+=Center;
+            return rect;
+        }
+    }
+    internal bool FastMotion=>_movingRaster;
+    internal readonly List<(int Site,Vector3 Origin)> Smokestacks=[];
     // The diagonals match Tile(). Barycentric interpolation puts a soldier's
     // boots and a city's pick point on the triangles actually drawn at this LOD.
     public float Ground(float x,float z)

@@ -37,21 +37,18 @@ public sealed partial class FieldStage
         }
         if(_map.Zoom<1.5f)return;
         int chimneys=0;
-        foreach(var p in Hubs)
+        foreach(var (id,origin) in _map.Smokestacks)
         {
-            if(p.Value<(_map.Zoom<2.36f?9:6) || !Window.HasPoint(_map.Project(p.Id)))continue;
-            var site=sim.R(p.Id);
-            if(site.Damage>.2)SmokeAt(At(p.Id),p.Id,2,.52f);
-            if(p.Value<8 && site.Arsenal+site.Industry==0)continue;
-            var scale=Math.Clamp(1/Mathf.Sqrt(_map.Zoom),.48f,.95f)*3.5f;
-            var start=At(p.Id)+new Vector2(_map.Zoom>4?-3:0,-1.4f);
-            start+=new Vector2(-1.48f,-.98f).Rotated(-.13f*(p.Id%6))*scale;
-            var steam=Place(OnGround(start,1.88f*scale),scale);
-            for(int i=0;i<10;i++)
+            if(!Window.HasPoint(_map.Project(id)))continue;
+            var site=sim.R(id);
+            if(site.Damage>.2)SmokeAt(At(id),id,2,.52f);
+            if(site.Damage>.72 || _map.Zoom<3.9f && Map[id].Value<7)continue;
+            var steam=Place(origin,1.08f);
+            for(int i=0;i<8;i++)
             {
-                float u=Cycle(_time*.265f+p.Id*.08f+i/10f);
+                float u=Cycle(_time*.24f+id*.08f+i/8f);
                 var sky=new Vector3(3.85f*u*u,3.9f*u,.32f*Mathf.Sin(4.22f*u+_time));
-                Show(_white,steam*Place(sky,.12f+(.39f+u*.24f)*Mathf.Sin(u*Mathf.Pi),u*3));
+                Show(_white,steam*Place(sky,.11f+(.32f+u*.21f)*Mathf.Sin(u*Mathf.Pi),u*3));
             }
             if(++chimneys>=20)break;
         }

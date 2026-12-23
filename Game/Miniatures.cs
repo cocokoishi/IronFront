@@ -51,38 +51,21 @@ internal sealed partial class ModelBuilder
 
     public ArrayMesh Make(bool transparent=false)
     {
+        var mesh=new ArrayMesh();
+        Surface(mesh,transparent);
+        return mesh;
+    }
+    private void Surface(ArrayMesh mesh,bool transparent)
+    {
         var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex]=_v.ToArray();
         arrays[(int)Mesh.ArrayType.Color]=_c.ToArray();
-        var mesh=new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
-        mesh.SurfaceSetMaterial(0,new StandardMaterial3D {
+        mesh.SurfaceSetMaterial(mesh.GetSurfaceCount()-1,new StandardMaterial3D {
             Transparency=transparent?BaseMaterial3D.TransparencyEnum.Alpha:BaseMaterial3D.TransparencyEnum.Disabled,
             VertexColorUseAsAlbedo=true,ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode=BaseMaterial3D.CullModeEnum.Disabled });
-        return mesh;
-    }
-
-    public static ArrayMesh Town(int scale)
-    {
-        var b=new ModelBuilder();
-        var rng=new Random(scale+71);
-        for(int i=0;i<scale;i++)
-        {
-            float x=(i%4-1.5f)*.87f,z=(i/4-1.3f)*.91f;
-            float h=(float)(.25+rng.NextDouble()*.86);
-            b.Block(x,-.4f,z,.59f,h+.45f,.58f,"c9baa1");
-            b.Block(x,h,z,.7f,.22f,.66f,i%3==0?"954c35":"786550",.32f);
-            if(scale>8)b.Block(x,h*.6f,z+.292f,.27f,.12f,.023f,"535353");
-        }
-        if(scale>10)
-        {
-            b.Block(.42f,0,.56f,.56f,1.7f,.65f,"cec6ab");
-            b.Rod(new(.42f,1.7f,.56f),new(.42f,2.7f,.56f),.44f,"526465",4,.03f);
-            b.Block(-1.48f,0,-.98f,.36f,1.86f,.4f,"81796b",.55f);
-        }
-        return b.Make();
     }
 
     public static ArrayMesh Warship()
@@ -105,10 +88,14 @@ internal sealed partial class ModelBuilder
     }
 }
 
-public sealed class Miniatures
+public sealed partial class Miniatures
 {
     private readonly WarTable _table;
-    private readonly ArrayMesh[] _towns=[ModelBuilder.Town(4),ModelBuilder.Town(8),ModelBuilder.Town(15)];
+    private readonly record struct TownKey(int Id,int Stride,bool Near,bool Works,bool Depot);
+    private readonly Dictionary<TownKey,(ArrayMesh? Mesh,Vector3? Plume)> _towns=[];
+    private readonly Queue<TownKey> _townOrder=[];
+    private (GameState? Owner,int Revision) _sites;
+    private Place[] _outposts=[];
     private readonly List<MeshInstance3D> _pool=[];
     private int _shown;
     public bool Enabled=true,Atlas;
@@ -128,23 +115,47 @@ public sealed class Miniatures
         obj.Transform=new Transform3D(new Basis(Vector3.Up,angle).Scaled(Vector3.One*size),position);
     }
     private bool InView(int id) => new Rect2(-446,-262,2492,1424).HasPoint(_table.Project(id));
-    private Vector3 Point(int id,float ox=0,float oz=0,float offset=0)
+    private void PlaceTown(Simulation sim,Place p)
     {
-        float x=Map[id].X+ox,z=Map[id].Y+oz;
-        return new Vector3(x,_table.Ground(x,z)+offset,z);
+        var r=sim.R(p.Id);
+        bool works=r.Arsenal+r.Industry+r.Refinery>0 || p.Flags.Contains('i') && p.Value>=5;
+        bool detailed=_table.Zoom>=5.1f && _table.Quality>=1 || _table.Zoom>9;
+        var key=new TownKey(p.Id,_table.GridStep,detailed,works,r.Depot>0);
+        if(!_towns.TryGetValue(key,out var site))
+        {
+            bool major=Nations[p.Tag].Population>=12 || p.Flags.Contains('i') && p.Value>=7 && !p.Capital;
+            int level=!p.IsHub?0:p.Value>=7 && major?3:p.Value>=4?2:1;
+            site=ModelBuilder.Settlement(_table,p,level,detailed,key.Works,key.Depot);
+            if(_towns.Count>=450)_towns.Remove(_townOrder.Dequeue());
+            _townOrder.Enqueue(key);_towns[key]=site;
+        }
+        if(site.Mesh==null)return;
+        Show(site.Mesh,Vector3.Zero,1,0);
+        if(site.Plume is {} stack)_table.Smokestacks.Add((p.Id,stack));
     }
     public void Sync(Simulation sim)
     {
-        _shown=0;
+        _shown=Trees=0;
+        _table.Smokestacks.Clear();
         if(Enabled && _table.Mode!=WarTable.NavalMode && _table.Zoom>.82f && !Atlas)
         {
-            float scale=Mathf.Clamp(1/Mathf.Sqrt(_table.Zoom),.48f,.95f);
             foreach(var p in Hubs)
             {
                 if(_table.Mode==0 && _table.Zoom<2.36f && p.Value<9)continue;
                 if(p.Id==0 || p.Value<(_table.Zoom>3?2:_table.Zoom>1.7f?4:7) || !InView(p.Id))continue;
-                Show(_towns[p.Value>=8?2:p.Value>=5?1:0],Point(p.Id,_table.Zoom>4?-3:0,-1.4f),scale*3.5f,.13f*(p.Id%6));
+                PlaceTown(sim,p);
             }
+            if(_table.Zoom>=3)
+            {
+                if(_sites!=(sim.S,sim.S.Revision))
+                {
+                    _outposts=Map.Where(p=>p.Id>0 && !p.IsHub &&
+                        sim.R(p.Id) is {Industry:>0} or {Arsenal:>0} or {Refinery:>0} or {Depot:>0}).ToArray();
+                    _sites=(sim.S,sim.S.Revision);
+                }
+                foreach(var p in _outposts)if(InView(p.Id))PlaceTown(sim,p);
+            }
+            ShowCanopy(sim);
         }
         for(int i=_shown;i<_pool.Count;i++)_pool[i].Visible=false;
     }
