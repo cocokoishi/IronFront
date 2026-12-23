@@ -8,7 +8,7 @@ public sealed partial class Simulation
     // country may still need a general pause.
     public bool FitForSortie(Country c,Army u,string enemy)
     {
-        if(u.Theatre!=enemy || u.To!=0 || u.Route.Count!=0 || u.Order!="auto" || u.RestUntil>D ||
+        if(u.Theatre!=enemy || InTransit(u) || u.Regrouping(D) || u.Order!="auto" || u.RestUntil>D ||
             Posted(u,D) || u.Org<.56 || u.Strength<.57 || u.Usable<.57 || u.Supply<.59 ||
             u.Issued<.42 && u.Stocks<1.8 || InAction(u.Id) || Pinned(u.At))return false;
         if(!HostileBase(c,C(enemy),u.At))return false;
@@ -40,13 +40,13 @@ public sealed partial class Simulation
         foreach(var u in side.Armies)
         {
             if(u.Theatre!=enemy)continue;
-            if(Map[u.At].Adjacent.Any(i=>Controller(i).Tag==enemy))onLine+=u.Divisions;
+            if(!u.Afloat && u.Retreat==null && Map[u.At].Adjacent.Any(i=>Controller(i).Tag==enemy))onLine+=u.Divisions;
             if(FitForSortie(side,u,enemy)){fit+=u.Divisions;fields.Add(u.At);}
             if(u.Org<.38)tired+=u.Divisions;
             if(!double.IsFinite(TransitKm(side,u.At)))isolated+=u.Divisions;
             if(u.To!=0)moving+=u.Divisions;
             if(u.Duty=="guard")holding+=u.Divisions;
-            if(u.Duty=="recover")resting+=u.Divisions;
+            if(u.Duty=="recover" || u.Regrouping(D))resting+=u.Divisions;
         }
         var edges=ContactLine(side,C(enemy));
         string assessment=edges.Count==0?"无陆上接触":Ordered(side,enemy)?"执行指定攻势":

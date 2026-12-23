@@ -46,7 +46,7 @@ public sealed partial class Simulation
         var edges=ContactLine(actor,target);
         if(edges.Count==0)return Stop("没有相接的陆路，需要运输船与登陆基地");
         var units=actor.Armies.Where(u=>u.Strength>=.48 && u.Org>=.47 && u.Usable>=.65 &&
-            u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At) &&
+            u.RestUntil<=D && !InTransit(u) && !u.Regrouping(D) && !InAction(u.Id) && !Pinned(u.At) &&
             (u.Theatre==target.Tag || !actor.Hostile(u.Theatre) || !AI(actor))).ToArray();
         int start=0,next=0;
         double best=double.PositiveInfinity;

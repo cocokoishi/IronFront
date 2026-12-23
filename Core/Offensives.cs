@@ -77,6 +77,36 @@ public sealed partial class Simulation
         plan.Setbacks=0;plan.CapitalHeld=false;
     }
 
+    // A theatre's paper strength cannot start a drive. Count formed
+    // columns on the line and along the two shoulders of the staging area.
+    // A corps already committed to this drive can sustain it, but cannot
+    // double as a reserve for a new operation.
+    private (Dictionary<int,int> Present,int Need) Muster(Country side,Country enemy,List<Edge> edges,Offensive op)
+    {
+        var line=edges.Select(e=>e.From).ToHashSet();
+        var present=new Dictionary<int,int>();
+        int assigned=0;
+        foreach(var u in side.Armies)
+        {
+            if(u.Theatre!=enemy.Tag || u.Afloat || u.Retreat!=null)continue;
+            assigned+=u.Divisions;
+            if(!line.Contains(u.At) || InTransit(u) || u.Regrouping(D) || u.RestUntil>D ||
+                Posted(u,D) || Pinned(u.At) || !FreshColumn(u))continue;
+            if(u.Order!="auto" && !(op.IsOrder && u.Executing && u.Order is "attack" or "front" or "plan"))continue;
+            if(InAction(u.Id) && (!op.Advancing || !S.Battles.Any(e=>e.Attacker==side.Tag &&
+                e.Defender==enemy.Tag && e.Attacking(u.Id))))continue;
+            present[u.At]=present.GetValueOrDefault(u.At)+u.Divisions;
+        }
+        return (present,Math.Clamp((int)Math.Ceiling(Math.Sqrt(assigned)*.53),1,8));
+    }
+
+    private static int FormedAt(Dictionary<int,int> present,int at)
+    {
+        int strength=present.GetValueOrDefault(at);
+        foreach(int near in Map[at].Adjacent)strength+=present.GetValueOrDefault(near);
+        return strength;
+    }
+
     private void Direction(War w,Country a,Country b,List<Edge> edges,double relative)
     {
         var plan=w.For(a.Tag);
@@ -109,11 +139,22 @@ public sealed partial class Simulation
             w.Milestones.TryAdd("prepare/"+At(goal),D);
         }
         bool limited=plan.Mode is "advance" or "recover";
-        if(!limited || plan.Staging==0 || !edges.Any(e=>e.From==plan.Staging) || plan.Advancing ||
-            plan.Path.Any(i=>Controller(i)!=b))
+        var (present,need)=Muster(a,b,edges,plan);
+        // Prefer a road already occupied by the spearhead. Changing the
+        // assembly field every time a distant patrol moves ahead would
+        // separate the follow-on columns from the objective.
+        if(plan.Staging==0 || !edges.Any(e=>e.From==plan.Staging) || plan.Advancing ||
+            plan.Path.Any(i=>Controller(i)!=b) || plan.Preparation>=1 && !present.ContainsKey(plan.Staging))
         {
-            double Price(int field)=>Distance(field,plan.Goal)+185*(1-SupplyAt(a,field));
-            int staging=edges.Where(e=>Connected(e.To,plan.Goal)).Select(e=>e.From).MinByOrDefault(Price);
+            double Price(int field)
+            {
+                double army=present.ContainsKey(field)?0:128;
+                army+=105*(1-Limit(FormedAt(present,field)/(double)need));
+                double turn=plan.Staging>0?Math.Min(135,Distance(field,plan.Staging)*.42):0;
+                if(plan.Path.FirstOrDefault()==field)turn-=68;
+                return Distance(field,plan.Goal)+185*(1-SupplyAt(a,field))+army+turn;
+            }
+            int staging=edges.Where(e=>Connected(e.To,plan.Goal)).Select(e=>e.From).Distinct().MinByOrDefault(Price);
             if(staging==0){Finish(plan,a,"通往目标的陆路已经中断");return;}
             if(staging!=plan.Staging || plan.Path.Length==0 || plan.Path.Any(i=>Controller(i)!=b))
             {
@@ -143,6 +184,10 @@ public sealed partial class Simulation
             Finish(plan,a,"战线或兵力发生变化，撤销计划");
             return;
         }
+        double supply=SupplyAt(a,plan.Staging);
+        int ready=FormedAt(present,plan.Staging);
+        string shortage=ready<need?$"主攻地段可战 {ready}/{need} 师，等待后续部队":
+            !present.ContainsKey(plan.Staging)?"集结地尚无可战突击部队":"";
         if(plan.Advancing)
         {
             double reserve=FuelReadiness(a);
@@ -151,11 +196,17 @@ public sealed partial class Simulation
                 Finish(plan,a,"进攻储备不足或本土告急");
                 return;
             }
+            if(ready<Math.Max(1,need/2) || supply<.29 || a.Posture=="hold")
+            {
+                plan.Launched=-1;plan.Preparation=.8;
+                plan.Waiting=a.Posture=="hold"?"全军固守":
+                    supply<.29?$"集结地到货 {supply:P0}，暂停推进":shortage;
+                return;
+            }
             double amount=Math.Min(a.Fuel,a.Consumption*.22*Pulse);
             a.Fuel-=amount;plan.FuelCost+=amount;
             return;
         }
-        double supply=SupplyAt(a,plan.Staging);
         double days=limited?20+plan.DistanceKm*.071+Math.Sqrt(a.Divisions)*.6:
             52+Math.Min(86,plan.DistanceKm*.079)+Math.Sqrt(a.Divisions)*1.3;
         double work=Limit((.63+.37*a.Readiness)*(.62+.38*supply)*
@@ -163,13 +214,17 @@ public sealed partial class Simulation
         if(a.Has("operations"))work*=1.17;
         if(plan.Preparation<1)
         {
+            // Freight bottlenecks limit the rate of stockpiling. A paper
+            // plan with no connection to the rear consumes no extra fuel.
+            work*=Limit(supply/.55);
             plan.Preparation=Limit(plan.Preparation+Pulse*work/days);
-            double spend=Math.Min(a.Fuel,a.Consumption*.075*Pulse);
+            double spend=Math.Min(a.Fuel,a.Consumption*.075*Pulse*Limit(supply/.55));
             a.Fuel-=spend;plan.FuelCost+=spend;
         }
-        plan.Waiting=plan.Preparation<1?"正在集中物资":
-            a.Posture=="hold"?"全军固守":
+        plan.Waiting=a.Posture=="hold"?"全军固守":
             supply<.35?$"集结地到货 {supply:P0}，至少需 35%":
+            plan.Preparation<1?"正在集中物资":
+            shortage!=""?shortage:
             relative<.73?$"战区兵力比 {relative:0.00}，至少需 0.73":
             FuelReadiness(a)<.54?$"油料保障 {FuelReadiness(a):P0}，至少需 54%":
             WeatherFactor(a,plan.Staging)<.88?$"集结地{Weather(plan.Staging)}，道路通行不利":"";

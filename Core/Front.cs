@@ -20,7 +20,7 @@ public sealed partial class Simulation
         // Expeditionary forces can attack from an active coalition partner.
         if(war)foreach(var army in a.Armies)
         {
-            if(army.Afloat)continue;
+            if(army.Afloat || army.Retreat!=null)continue;
             int from=army.At;
             if(_holder[from]==a || _holder[from].Overlord==a.Tag || !HostileBase(a,b,from))continue;
             foreach(int to in Map[from].Adjacent)
@@ -48,7 +48,7 @@ public sealed partial class Simulation
             var visitor=C(front.War.Other(c.Tag));
             foreach(var u in visitor.Armies)
             {
-                if(u.Afloat)continue;
+                if(u.Afloat || u.Retreat!=null)continue;
                 var host=_holder[u.At];
                 if(host==visitor || !c.Hostile(host.Tag) || !Allies(host,visitor) || !Contact(c,host))continue;
                 if(!Map[u.At].Adjacent.Any(n=>_holder[n]==c))continue;
@@ -92,7 +92,7 @@ public sealed partial class Simulation
             // A new beachhead cannot immediately receive every opposing
             // division. Keep a mobile reserve against further landings.
             double lift=BeachCapacity(enemy,theatre.Edges(enemy.Tag));
-            double reachable=Math.Min(enemy.Divisions,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
+            double reachable=Math.Min(Intelligence(c,enemy).Divisions.Estimate,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
             // A small front can tie down enough troops to contain it, but
             // it cannot consume the entire army when a second front opens.
             if(edges.Count>0)reachable=Math.Min(reachable,12+edges.Count*3.0+Math.Min(3*edges.Count,visiting.GetValueOrDefault(enemy.Tag)));
@@ -104,19 +104,16 @@ public sealed partial class Simulation
         {
             if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
                 !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1 && !crisis)continue;
-            if(a.Afloat || a.FieldPlan>0)
+            if(a.Afloat || a.To!=0 || a.Withdrawing(D) || a.FieldPlan>0)
             {
                 if(assigned.ContainsKey(a.Theatre))assigned[a.Theatre]+=a.Divisions;
                 continue;
             }
-            if(a.Order!="auto" && a.Theatre=="" && !a.Executing)continue;
-            if((a.Order!="auto" || Posted(a,D) || InAction(a.Id) || Pinned(a.At)) &&
-                assigned.ContainsKey(a.Theatre))
+            if(a.Order!="auto" || Posted(a,D) || InAction(a.Id) || Pinned(a.At) || a.RestUntil>D)
             {
-                assigned[a.Theatre]+=a.Divisions;
+                if(assigned.ContainsKey(a.Theatre))assigned[a.Theatre]+=a.Divisions;
                 continue;
             }
-            if(a.Order!="auto" && a.Order is not ("front" or "plan"))continue;
             free.Add(a);
         }
         double totalWeight=weights.Values.Sum();
@@ -171,7 +168,7 @@ public sealed partial class Simulation
     // actually issued to a crew, and discount mobile formations without fuel.
     public static double FieldWeight(Country c,Army u)
     {
-        if(u.Afloat)return 0;
+        if(u.Afloat || u.Retreat!=null)return 0;
         double fuel=FuelReadiness(c,14);
         double armor=Limit(u.Needs.Tanks*Math.Min(u.Strength,u.ArmorFleet)/(172*Math.Max(.15,u.Strength)));
         double motor=Limit(u.Needs.Trucks*Math.Min(u.Strength,u.MotorPool)/(335*Math.Max(.15,u.Strength)));
@@ -184,7 +181,7 @@ public sealed partial class Simulation
         double operational=0;int groups=0;
         foreach(var a in c.Armies)
         {
-            if(a.Afloat)continue;
+            if(a.Afloat || a.Retreat!=null)continue;
             // The other formation can be defending its host's border while
             // officially posted against the host. Count it at the place of
             // contact, without assigning it across the ocean.
@@ -222,13 +219,13 @@ public sealed partial class Simulation
         double attackPlan=c.Tag==w.A?1+w.Surprise*Limit(1-elapsed/135.0):1;
         return Math.Max(.32,operational*tech*skill*warWear*attackPlan*reorganization);
     }
-    private double AttackFactor(Country a,Country b)
+    private double AttackFactor(Country a)
     {
         double fuel=FuelReadiness(a,12);
         double mobility=a.Doctrine switch {"机动"=>1.12+.18*fuel, "筑垒"=>.8, "纵深"=>.96, "游击"=>.87,_=>1.0};
         double stance=a.Posture switch { "rapid"=>1.13, "hold"=>.67, "cautious"=>.92,_=>1 };
         return mobility*stance*(.82+.18*fuel)*(.91+.19*a.Planning)*
-            (a.Has("combined")?1.14:1)*(a.Has("radio")?1.07:1)*(b.Has("antitank") && a.Doctrine=="机动"?.85:1);
+            (a.Has("combined")?1.14:1)*(a.Has("radio")?1.07:1);
     }
     private double DefendFactor(Country b,int at)
     {
@@ -262,7 +259,7 @@ public sealed partial class Simulation
             if(_fortified[e.From]==D || R(e.From).Control!=side.Tag)continue;
             _fortified[e.From]=D;
             var r=R(e.From);
-            bool staying=side.Posture=="hold" || side.Armies.Any(u=>!u.Afloat && u.At==e.From &&
+            bool staying=side.Posture=="hold" || side.Armies.Any(u=>!u.Afloat && u.Retreat==null && u.At==e.From &&
                 u.Order is "hold" or "front" && !u.Executing);
             double work=staying?.024*(.5+.5*SupplyAt(side,e.From))*(side.Has("engineer")?1.18:1):-.003;
             r.Entrenchment=Limit(r.Entrenchment+Pulse*work);
@@ -282,9 +279,11 @@ public sealed partial class Simulation
         if(right.Count>0 && left.Count==0) strengthA=Effective(a,b,w,right.Select(e=>new Edge(e.To,e.From)).ToList());
         w.EffortA=strengthA;w.EffortB=strengthB;
         Entrench(a,left);Entrench(b,right);
-        double lead=strengthA/strengthB;
-        Direction(w,a,b,left,lead);Direction(w,b,a,right,1/lead);
-        w.Momentum=w.Momentum*.72+Math.Clamp(Math.Log(lead),-2,2)*.28;
+        FollowAdvance(a,b,left,w.PlanA);FollowAdvance(b,a,right,w.PlanB);
+        double estimateA=strengthA/Opposition(a,b,left);
+        double estimateB=strengthB/Opposition(b,a,right);
+        Direction(w,a,b,left,estimateA);Direction(w,b,a,right,estimateB);
+        w.Momentum=w.Momentum*.72+Math.Clamp(Math.Log(strengthA/strengthB),-2,2)*.28;
         if(!w.Active)return;
         bool forward=left.Count>0 && Attacking(a,b.Tag);
         bool reverse=right.Count>0 && Attacking(b,a.Tag);
@@ -293,24 +292,25 @@ public sealed partial class Simulation
         bool probeA=LocalInitiative(a,b,left);
         bool probeB=LocalInitiative(b,a,right);
         if(!forward && !reverse && !answerA && !answerB && !probeA && !probeB)return;
-        // A fortified western frontier is unattractive even to a superior army.
-        double x=forward ? lead*AttackFactor(a,b)/left.Min(e=>Obstacle(a,b,e.To)):0;
-        double y=reverse ? AttackFactor(b,a)/lead/right.Min(e=>Obstacle(b,a,e.To)):0;
+        // Both staffs can attempt a thrust if both think local conditions
+        // permit one. Neither gets to see the other's strength return.
+        double x=forward ? estimateA*AttackFactor(a)/left.Min(e=>Obstacle(a,b,e.To)):0;
+        double y=reverse ? estimateB*AttackFactor(b)/right.Min(e=>Obstacle(b,a,e.To)):0;
         if(forward && left.All(e=>R(e.To).Fort>=4) && x<2.45)x=0;
         if(reverse && right.All(e=>R(e.To).Fort>=4) && y<2.45)y=0;
         if(w.PlanA.Advancing)x*=1.28;
         if(w.PlanB.Advancing)y*=1.28;
         if(Ordered(a,b.Tag))x+=3;
         if(Ordered(b,a.Tag))y+=3;
-        if(x>.76 && (x>=y || x>1.05))Launch(w,a,b,left,x);
+        if(x>.90)Launch(w,a,b,left,x);
         else if(answerA || probeA)Launch(w,a,b,left,x,true,probeA);
-        if(y>.76 && (y>x || y>1.05))Launch(w,b,a,right,y);
+        if(y>.90)Launch(w,b,a,right,y);
         else if(answerB || probeB)Launch(w,b,a,right,y,true,probeB);
     }
     private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage,bool counter=false,bool limited=false)
     {
         bool manual=Ordered(a,b.Tag);
-        int groups=a.Armies.Count(u=>u.Theatre==b.Tag && u.RestUntil<=D);
+        int groups=a.Armies.Count(u=>u.Theatre==b.Tag && !u.Afloat && !u.Withdrawing(D) && u.RestUntil<=D);
         if(groups==0)return;
         int limit=Math.Clamp((int)Math.Ceiling(Math.Sqrt(groups)*1.33),1,11);
         if(a.Posture=="rapid" && groups>=4)limit+=2;
@@ -321,15 +321,17 @@ public sealed partial class Simulation
         var engaged=S.Battles.Where(k=>k.Attacker==a.Tag && k.War==w.Id).ToList();
         if(engaged.Count>=limit)return;
         bool free=AI(a) || a.Decisions.Contains("delegate");
-        var available=a.Armies.Where(u=>u.Theatre==b.Tag && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
+        var available=a.Armies.Where(u=>u.Theatre==b.Tag && !u.Afloat && !u.Withdrawing(D) && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
             u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.Executing && u.Order is "plan" or "attack" or "front") &&
             !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
         var candidates=new List<(Edge edge,double score,Army lead)>();
+        var posts=a.Armies.Where(StandingGuard).ToLookup(u=>u.At);
+        var contacts=edges.Select(e=>e.To).ToHashSet();
         var guards=new Dictionary<int,double>();
         void Screen(Country defenders)
         {
             foreach(var u in defenders.Armies)
-                if(!u.Afloat && u.Org>.06 && Controller(u.At)==b)
+                if(!u.Afloat && u.Retreat==null && u.Org>.06 && u.LastRetreat<D && contacts.Contains(u.At) && Controller(u.At)==b)
                     guards[u.At]=guards.GetValueOrDefault(u.At)+FieldWeight(defenders,u)*(1+.28*u.Dig);
         }
         Screen(b);
@@ -337,17 +339,20 @@ public sealed partial class Simulation
             if(other!=b.Tag && Allies(C(other),b))Screen(C(other));
         var power=new Dictionary<int,double>();
         foreach(var stack in available)
-            power[stack.Key]=stack.Sum(u=>FieldWeight(a,u));
+            power[stack.Key]=stack.Where(u=>u.Order=="auto" && u.Route.Count==0 && u.Org>.37)
+                .Sum(u=>FieldWeight(a,u));
         foreach(var e in edges)
         {
             if(!available.Contains(e.From) || !HostileBase(a,b,e.From) ||
-                S.Battles.Any(s=>s.To==e.To) || (!manual && !Ready("rest/"+a.Tag+"/"+e.To,20)))continue;
+                Pinned(e.To))continue;
             var stationed=available[e.From];
             var chosen=stationed.FirstOrDefault(u=>u.Order=="attack" && u.Objective==e.To)
                 ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && u.Route.Count==0);
             bool selected=chosen!=null;
-            var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(u=>
-                FieldWeight(a,u)*(.62+.38*u.Supply)*(.55+.45*u.Org));
+            if(!selected && !Ready("rest/"+a.Tag+"/"+e.To,20))continue;
+            var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0 && u.Org>=.26 &&
+                u.Strength>=.17 && u.Usable>=.23).MaxBy(u=>FieldWeight(a,u)*(.62+.38*u.Supply)*
+                    (.36+.64*u.Org)*(FreshColumn(u)?1.42:1));
             if(group==null || !MayLead(a,group,b,e.To))continue;
             var p=Map[e.To];
             bool liberation=p.Tag==a.Tag || R(e.To).Owner==a.Tag;
@@ -369,7 +374,9 @@ public sealed partial class Simulation
             int directions=0;
             foreach(int near in p.Adjacent)
             {
-                if(!power.TryGetValue(near,out double support))continue;
+                double support=power.GetValueOrDefault(near);
+                if(near==e.From)support=Math.Max(support,FieldWeight(a,group));
+                if(support<=0)continue;
                 local+=support*(near==e.From?1:.7);
                 directions++;
             }
@@ -377,6 +384,7 @@ public sealed partial class Simulation
             double ourPower=Math.Min(columns*1.15,local)*(.5+.5*group.Supply)*(.75+.45*a.Training);
             double theirs=Math.Min(columns,hold)*(.72+.48*b.Training)*Math.Sqrt(defense);
             double odds=ourPower/Math.Max(.12,theirs);
+            double position=0;
             if(!selected)
             {
                 // Staffs can see the next field. They cannot use the whole
@@ -388,12 +396,10 @@ public sealed partial class Simulation
                     group.Supply<(liberation?.21:.27) || group.Strength<.17)continue;
                 if(counter && flanks<2 && p.Value<3 && (!sortie || hold>0 || stationed.Count()<2))continue;
                 if(sortie && (group.Issued<.51 && group.Stocks<2 || R(e.To).Fort>=4 && hold>0))continue;
-                int exposed=Map[e.From].Adjacent.Count(i=>R(i).Control==b.Tag);
-                if(exposed>=4 && flanks<=1 && !liberation && e.To!=goal && p.Value<4)continue;
-                if(exposed>=2 && ValuablePost(e.From) && !LocalScreen(a,e.From,group) &&
-                    !(e.To==goal && flanks>=3 && hold==0))continue;
+                var prospect=InspectAdvance(a,b,e,group,plan,posts,guards);
+                if(!Supportable(a,e,group,prospect,liberation,counter,goal,out position))continue;
             }
-            double score=value+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
+            double score=value+position+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
                 group.Supply*4+Range(0,1.7)+approach*10;
             score+=Math.Min(2.5,odds)*1.6+Math.Min(3,directions)*1.55;
             if(theirs>0 && odds<1)score-=5;
@@ -403,16 +409,7 @@ public sealed partial class Simulation
             if(e.To==goal)score+=22;
             if(!selected)
             {
-                // Re-open a road to stranded units before extending the
-                // salient. A recently repelled column looks for a flank.
-                int relief=0;
-                foreach(int neighbor in p.Adjacent)
-                {
-                    if(Controller(neighbor)!=a || double.IsFinite(TransitKm(a,neighbor)))continue;
-                    foreach(var trapped in a.Armies)
-                        if(trapped.At==neighbor)relief+=trapped.Divisions;
-                }
-                score+=Math.Min(38,relief*5);
+                // A recently repelled column looks for another flank.
                 if(!Ready("rest/"+a.Tag+"/"+e.To,82) && hold>0)score-=21;
                 if(goal>0 && goal!=e.To && p.Adjacent.Contains(goal) && Controller(goal)==b)
                 {
@@ -438,6 +435,7 @@ public sealed partial class Simulation
             if(advantage<1.25 && !selected && R(e.To).Fort>=4 && hold>0 && odds<1.3)continue;
             candidates.Add((e,score,group));
         }
+        var committed=new HashSet<int>();
         while(engaged.Count<limit && candidates.Count>0)
         {
             double Priority((Edge edge,double score,Army lead) item)
@@ -447,20 +445,22 @@ public sealed partial class Simulation
             }
             var selected=candidates.MaxBy(Priority);
             var edge=selected.edge;
-            if(!manual && guards.ContainsKey(edge.To) && !FieldAssessment(w,a,b,edge,selected.lead,counter))
+            if(selected.lead.Order=="auto" && guards.ContainsKey(edge.To) &&
+                !FieldAssessment(w,a,b,edge,selected.lead,counter,committed))
             {
                 // A strongly held field is not a valid shortcut to a
                 // strategic objective. Try another candidate this pulse.
-                candidates.RemoveAll(x=>x.edge.To==edge.To);
+                candidates.Remove(selected);
                 continue;
             }
             var battle=Begin(w,a,b,edge.From,edge.To,selected.lead,false);
             engaged.Add(battle);
-            candidates.RemoveAll(x=>x.edge.To==edge.To || x.lead==selected.lead);
+            candidates.RemoveAll(x=>x.edge.To==edge.To || x.lead==selected.lead ||
+                x.lead.Order=="auto" && (x.edge.From==edge.From || committed.Contains(x.lead.Id)));
         }
     }
 
-    private bool FieldAssessment(War w,Country a,Country b,Edge edge,Army leader,bool counter)
+    private bool FieldAssessment(War w,Country a,Country b,Edge edge,Army leader,bool counter,HashSet<int>? committed=null)
     {
         // Scouts assess adjacent combatants using the actual frontage and
         // locally available supporting fire. No dice, new order, news,
@@ -469,12 +469,21 @@ public sealed partial class Simulation
             War=w.Id,Begin=D,Last=D,Type="陆战",Km=Distance(edge.From,edge.To)};
         EvaluateBattle(w,preview,leader);
         if(preview.Garrison.Divisions==0)return true;
+        // Orders issued together resolve in order. A supporting formation
+        // expected to fight in the first battle cannot also cover the next.
+        if(committed is {Count:>0} && _assault.Any(t=>committed.Contains(t.Army.Id)))
+        {
+            var remaining=_assault.Where(t=>!committed.Contains(t.Army.Id)).Select(t=>t.Army.Id).ToArray();
+            EvaluateBattle(w,preview,leader,remaining);
+        }
         double balance=Math.Round(preview.Forecast*10)/10;
         double minimum=counter?.5:a.Posture=="rapid"?.36:a.Posture=="cautious"?.51:.44;
         if(preview.Garrison.CutOff || edge.To==a.Capital)minimum-=.09;
         if(preview.Assault.Supply<.46)minimum+=.075;
         if(!Ready("rest/"+a.Tag+"/"+edge.To,68))minimum+=.055;
-        return balance>=minimum;
+        if(balance<minimum)return false;
+        if(committed!=null)foreach(var t in _assault)committed.Add(t.Army.Id);
+        return true;
     }
 
     private Engagement Begin(War w,Country a,Country b,int from,int to,Army lead,bool landing)

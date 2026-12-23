@@ -28,7 +28,7 @@ public sealed partial class Simulation
         if(c.Armies.Count>=desired)return;
         foreach(var u in c.Armies.OrderByDescending(u=>u.Divisions).ThenBy(u=>u.Id).ToArray())
         {
-            if(u.Order!="auto" || u.To!=0 || u.RestUntil>D || Posted(u,D) || InAction(u.Id))continue;
+            if(u.Order!="auto" || InTransit(u) || u.Regrouping(D) || u.RestUntil>D || Posted(u,D) || InAction(u.Id))continue;
             while(u.Divisions>max && c.Armies.Count<desired)
                 Detach(c,u,Math.Min(max,u.Divisions/2));
             if(c.Armies.Count==desired)break;
@@ -52,7 +52,7 @@ public sealed partial class Simulation
     }
     private bool PostUnit(Country c,Army a,string enemy,int tile,string duty,int days)
     {
-        if(a.Afloat)return false;
+        if(a.Afloat || a.Withdrawing(D) || a.To!=0 && a.Route.LastOrDefault()!=tile)return false;
         if(a.At!=tile && a.Route.LastOrDefault()!=tile)
         {
             if(a.To!=0)return false;
@@ -74,7 +74,7 @@ public sealed partial class Simulation
         var present=new Dictionary<int,int>();
         foreach(var a in c.Armies)
         {
-            if(!KeepPost(c,a) && a.Order=="auto")continue;
+            if(a.Afloat || a.Retreat!=null || !KeepPost(c,a) && a.Order=="auto")continue;
             int tile=a.Route.Count==0?a.At:a.Route[^1];
             present[tile]=present.GetValueOrDefault(tile)+a.Divisions;
         }
@@ -114,7 +114,8 @@ public sealed partial class Simulation
                 Army? best=null;double price=double.PositiveInfinity;
                 foreach(var u in c.Armies)
                 {
-                    if(u.Afloat || u.Order!="auto" || u.Strength<.16 || Posted(u,D) || InAction(u.Id))continue;
+                    if(u.Afloat || u.Withdrawing(D) || u.Order!="auto" ||
+                        u.Strength<.16 || Posted(u,D) || InAction(u.Id))continue;
                     if(u.At!=site.Tile && (u.RestUntil>D || Pinned(u.At) || u.To!=0 && u.Route.LastOrDefault()!=site.Tile))continue;
                     double distance=Distance(u.At,site.Tile);
                     if(distance>880)continue;
@@ -130,27 +131,93 @@ public sealed partial class Simulation
         }
     }
 
+    // Between the twelve-day deployment reviews, use one real marching
+    // leg to bring infantry up behind a thrust. A reserve must stay on its
+    // own side of the front and must not strip the neck it is reinforcing.
+    private void FollowAdvance(Country side,Country foe,List<Edge> edges,Offensive op)
+    {
+        if(!AI(side) || edges.Count==0)return;
+        var targets=edges.Select(e=>e.From).Distinct().Where(id=>Controller(id)==side &&
+            D-R(id).LastChange<=12 && !ValuablePost(id) && !Pinned(id))
+            .OrderByDescending(id=>Sector(op,id)).ThenByDescending(id=>R(id).LastChange);
+        TrafficEstimate? movement=null;
+        foreach(int id in targets)
+        {
+            int threats=Map[id].Adjacent.Count(i=>side.Hostile(Controller(i).Tag));
+            if(threats<2 || !double.IsFinite(TransitKm(side,id)))continue;
+            int here=0;bool pending=false,foot=false;
+            foreach(var u in side.Armies)
+            {
+                if(u.Afloat || u.Retreat!=null)continue;
+                if(u.To==id || u.Route.LastOrDefault()==id){pending=true;break;}
+                if(u.At!=id || !StandingGuard(u))continue;
+                here+=u.Divisions;
+                if(!Mobile(u) && FreshColumn(u))foot=true;
+            }
+            if(pending || here>=Math.Max(3,BaseWidth(id)/18) || foot && threats<4)continue;
+            Army? escort=null;
+            double best=double.NegativeInfinity;
+            int duration=0;
+            foreach(var u in side.Armies)
+            {
+                if(u.Order!="auto" || u.Theatre!=foe.Tag || u.Host!="" || InTransit(u) || u.Regrouping(D) ||
+                    u.RestUntil>D || !FreshColumn(u) || Posted(u,D) && u.Duty!="reserve" ||
+                    !Map[id].Adjacent.Contains(u.At) || Pinned(u.At) || InAction(u.Id) ||
+                    !CanRelieve(side,u,id))continue;
+                int days=LegDays(side,u,u.At,id);
+                if(days>7)continue;
+                movement??=new TrafficEstimate(this,side,[]);
+                double delivery=movement.Forecast(id,u.Divisions*u.Demand);
+                if(delivery<.42)continue;
+                double priority=FieldWeight(side,u)+delivery*5-days+(u.Duty=="reserve"?4:0)-
+                    (Mobile(u)?6:0)-Math.Max(0,here+u.Divisions-BaseWidth(id)/18);
+                if(priority<=best)continue;
+                best=priority;escort=u;duration=days+8;
+            }
+            if(escort==null || !PostUnit(side,escort,foe.Tag,id,"relief",duration))continue;
+            StartMarch(side,escort,id);
+            movement!.Add(escort.At,escort,-1);
+            movement.Add(id,escort);
+        }
+    }
+
+    private bool CanRelieve(Country side,Army u,int tile)
+    {
+        if(side.Armies.Any(v=>v!=u && v.At==u.At && StandingGuard(v)))return true;
+        if(ValuablePost(u.At))return false;
+        int threats=Map[u.At].Adjacent.Count(i=>side.Hostile(Controller(i).Tag));
+        // Let reserves move up, but do not trade a hole in one line for
+        // another. A capital in immediate danger warrants greater risks.
+        return threats==0 || threats==1 && (tile==side.Capital || ValuablePost(tile));
+    }
+
     private void Respond(Engagement battle)
     {
         if(!battle.Active || battle.Garrison.Reserve>0 || battle.Garrison.Divisions>=battle.Assault.Divisions+1)return;
         var c=C(battle.Defender);
         if(!S.GlobalAI || !c.Active || !c.Auto && c.Tag!=S.Player)return;
+        // Do not order a fresh column into a position the garrison is
+        // already abandoning. The retreating formation needs its exit.
+        if(battle.Progress>.6 && battle.Retreats.Any(r=>r.Tag==c.Tag && r.Outcome=="marching"))return;
         int tile=battle.To;var place=Map[tile];
         int need=Math.Max(1,Math.Min(battle.Width/18,1+battle.Assault.Divisions))-
                  battle.Garrison.Divisions;
         foreach(var unit in c.Armies)
-            if(unit.To==tile || unit.Route.LastOrDefault()==tile)need-=unit.Divisions;
+            if(unit.Retreat==null && (unit.To==tile || unit.Route.LastOrDefault()==tile))need-=unit.Divisions;
         if(need<=0)return;
         Army? reserve=null;
         double value=double.NegativeInfinity;
         foreach(var u in c.Armies)
         {
-            if(u.At==tile || u.To!=0 || u.RestUntil>D || u.Order!="auto" || u.Org<.32 ||
+            if(u.At==tile || InTransit(u) || u.Regrouping(D) || u.RestUntil>D || u.Order!="auto" || u.Org<.32 ||
                 u.Strength<.2 || InAction(u.Id) || Pinned(u.At) || !Map[u.At].Adjacent.Contains(tile))continue;
             if(Posted(u,D) && u.Duty!="reserve" || u.At==c.Capital || Map[u.At].Value>=Math.Max(6,place.Value))continue;
+            if(!CanRelieve(c,u,tile))continue;
             int days=LegDays(c,u,u.At,tile);
             if(days>5 && place.Value<5)continue;
-            double score=UnitWeight(u)+u.Org*2-days*1.6-Map[u.At].Value*.54+
+            if(battle.Progress>.54 && battle.LastChange>0 &&
+                battle.Progress+battle.LastChange*Math.Max(0,days-1)>=1.1)continue;
+            double score=FieldWeight(c,u)+u.Org*2-days*1.6-Map[u.At].Value*.54+
                 (u.Duty=="reserve"?3:0)+(u.Theatre==battle.Attacker?1:0)-Map[u.At].Adjacent.Count(i=>c.Hostile(R(i).Control))*.75;
             if(score<=value)continue;
             value=score;reserve=u;

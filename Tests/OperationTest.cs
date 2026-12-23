@@ -45,5 +45,6 @@ internal static class OperationTest
                 $"A disconnected objective in {place} suspends the operation even if borders still touch elsewhere");
         }
         game.Validate();
+        OperationsAITest.Run(check);
     }
 }

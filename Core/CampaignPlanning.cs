@@ -7,7 +7,8 @@ public sealed partial class Simulation
     private List<Approach> ApproachLanes(Country a,Country b,List<Edge> border)
     {
         var approaches=new List<Approach>();
-        var troops=a.Armies.Where(u=>(u.Theatre==b.Tag || !AI(a)) && (u.Order=="auto" || !AI(a)) && u.RestUntil<=D).ToArray();
+        var troops=a.Armies.Where(u=>(u.Theatre==b.Tag && u.Order=="auto" && !Posted(u,D) || !AI(a)) &&
+            !InTransit(u) && !u.Regrouping(D) && u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At)).ToArray();
         foreach(int at in border.Select(e=>e.From).Distinct())
         {
             if(!double.IsFinite(TransitKm(a,at)))continue;
@@ -17,8 +18,7 @@ public sealed partial class Simulation
             {
                 double km=Distance(at,u.At);
                 if(km>245)continue;
-                double weight=UnitWeight(u)*(1-km/260)*(.4+.6*u.Org)*
-                    (.39+.61*u.Supply)*(u.Type is "armor" or "motor"?1.24:1);
+                double weight=FieldWeight(a,u)*(1-km/260)*(.4+.6*u.Org)*(.62+.38*u.Supply);
                 power+=weight;
                 credit+=weight*(.58*u.Prepared+.42*Limit(u.Stocks/4));
             }
@@ -136,7 +136,7 @@ public sealed partial class Simulation
             FuelReadiness(a,14)<.51 || a.Fatigue>88)return null;
         int divisions=0;
         foreach(var unit in a.Armies)
-            if(unit.Theatre==b.Tag && unit.Order=="auto")divisions+=unit.Divisions;
+            if(unit.Theatre==b.Tag && unit.Order=="auto" && !unit.Afloat && unit.Retreat==null)divisions+=unit.Divisions;
         if(divisions<30 || divisions<a.Divisions*.24)return null;
         var selected=RankWaypoints(a,b,edges).MaxBy(o=>o.Score);
         return selected is {Score:>=25.0}?selected:null;

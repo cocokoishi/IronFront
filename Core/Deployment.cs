@@ -48,7 +48,9 @@ public sealed partial class Simulation
             if(actor.Pressure<.68 || !AI(target) || target.AtWar && target.VictoryLoss>.06)continue;
             // The defending staff sees troop concentrations, not the hidden
             // next move of an adversary.
-            int seen=actor.Armies.Count(a=>a.Theatre==target.Tag && a.Front>0 && Distance(a.At,a.Front)<190);
+            var line=border.Select(e=>e.From).Distinct().ToArray();
+            int seen=actor.Armies.Count(a=>!a.Afloat && a.Retreat==null &&
+                line.Any(i=>Distance(a.At,i)<190) && InSight(target,actor,a.At));
             if(seen<2)continue;
             var forward=border.Select(e=>new Edge(e.To,e.From)).ToList();
             double alarm=.19+Limit(seen/(double)Math.Max(1,target.Armies.Count))*.43;
@@ -65,7 +67,7 @@ public sealed partial class Simulation
         int amount=Math.Clamp((int)Math.Ceiling(side.Armies.Count*share),1,opposition);
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
-        var reserves=side.Armies.Where(a=>!a.Afloat && a.Order=="auto" && a.RestUntil<=D &&
+        var reserves=side.Armies.Where(a=>!InTransit(a) && !a.Regrouping(D) && a.Order=="auto" && a.RestUntil<=D &&
                 !Posted(a,D) && !InAction(a.Id) && !Pinned(a.At) &&
                 (!side.Hostile(a.Theatre) || !Map[a.At].Adjacent.Any(j=>R(j).Control==a.Theatre)))
             .OrderByDescending(a=>a.Theatre==enemy.Tag)
@@ -81,24 +83,38 @@ public sealed partial class Simulation
 
     private void Distribute(Country side,Country foe,List<Edge> edges,IEnumerable<Army> source,bool assembling)
     {
-        var units=source.ToArray();
+        var units=source.Where(u=>!u.Afloat && !u.Withdrawing(D)).ToArray();
         if(units.Length==0 || edges.Count==0)return;
         var cells=edges.Select(e=>e.From).Distinct().ToArray();
+        var front=cells.ToHashSet();
         var used=new Dictionary<int,int>();
+        var held=new HashSet<int>();
         var waiting=new List<Army>();
         Reception? berths=null;
-        // Keep a fresh garrison in each position first. After a relief
-        // column arrives the tired unit can be rotated out on the next pass.
-        foreach(var u in units.OrderByDescending(x=>x.Org*x.Strength*(.5+.5*x.Supply)))
+
+        void Account(Army u,bool ours)
         {
-            int target=u.Route.Count==0?u.At:u.Route[^1];
-            bool placed=cells.Contains(target);
-            bool locked=u.Arrive>D || u.RestUntil>D || u.Route.Count>0 || InAction(u.Id) || Pinned(u.At);
-            if(locked || placed && used.GetValueOrDefault(target)==0)
-            {
-                if(placed){used[target]=used.GetValueOrDefault(target)+u.Divisions;u.Front=target;}
-                continue;
-            }
+            int target=u.Route.LastOrDefault(u.At);
+            if(!front.Contains(target))return;
+            used[target]=used.GetValueOrDefault(target)+u.Divisions;
+            if(ours)u.Front=target;
+            // Orders to relieve a post only count as cover after arrival.
+            if(StandingGuard(u))held.Add(target);
+        }
+        var pool=units.ToHashSet();
+        foreach(var u in side.Armies)
+        {
+            if(u.Afloat || u.Retreat!=null)continue;
+            if(!pool.Contains(u)){Account(u,false);continue;}
+            if(!InTransit(u) && u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At))continue;
+            Account(u,true);pool.Remove(u);
+        }
+        // Infantry takes over the screen when it is fit. A lone tank corps
+        // keeps its post until there is a real replacement on the ground.
+        double Guard(Army u)=>u.Org*u.Strength*u.Usable*(.5+.5*u.Supply)*(Mobile(u)?.56:1);
+        foreach(var u in units.Where(pool.Contains).OrderByDescending(Guard))
+        {
+            if(front.Contains(u.At) && held.Add(u.At)){Account(u,true);continue;}
             waiting.Add(u);
         }
         if(waiting.Count==0)return;
@@ -107,11 +123,18 @@ public sealed partial class Simulation
         var op=Conflict(side.Tag,foe.Tag)?.For(side.Tag);
         if(op is {Active:true})goal=op.Goal;
         var charges=new double[cells.Length];
+        var assault=new HashSet<int>();
+        if(op is {Active:true,Staging:>0})
+        {
+            assault.Add(op.Staging);
+            foreach(int near in Map[op.Staging].Adjacent)assault.Add(near);
+        }
         var partners=new Dictionary<int,int>();
         if(!assembling && cells.Any(i=>_holder[i]!=side))
             foreach(var ally in CoBelligerents(side,foe))
                 foreach(var u in ally.Armies)
                 {
+                    if(u.Afloat || u.Retreat!=null)continue;
                     int tile=u.Route.LastOrDefault(u.At);
                     partners[tile]=partners.GetValueOrDefault(tile)+u.Divisions;
                 }
@@ -122,13 +145,17 @@ public sealed partial class Simulation
             charges[k]=ahead*(assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
             if(side.Posture=="hold")charges[k]-=R(place).Fort*12;
             charges[k]+=Math.Min(225,partners.GetValueOrDefault(place)*16);
+            if(!assembling && !held.Contains(place) && used.ContainsKey(place))
+                charges[k]-=Math.Min(245,used[place]*54);
             if(op is {Active:true} && op.Staging>0)
             {
                 double axis=Limit(1-Distance(place,op.Staging)/335);
                 charges[k]-=axis*145*SupplyAt(side,place);
             }
         }
-        foreach(var army in waiting)
+        // Give the mobile echelon first choice of the lift on the main
+        // road. Spare troops continue to cover the rest of the frontier.
+        foreach(var army in waiting.OrderByDescending(u=>assault.Count>0 && Mobile(u) && FreshColumn(u)))
         {
             int pick=0;
             double load=army.Demand*army.Divisions;
@@ -144,13 +171,24 @@ public sealed partial class Simulation
             for(int k=0;k<cells.Length;k++)
             {
                 int id=cells[k];
-                double price=Distance(army.At,id)+charges[k]+used.GetValueOrDefault(id)*(assembling?45:66);
-                if(op is {Active:true} && army.Type is "armor" or "motor")
-                    price-=Limit(1-Distance(id,op.Staging)/260)*142;
+                int assigned=used.GetValueOrDefault(id);
+                double price=Distance(army.At,id)+charges[k]+assigned*(assembling?45:66);
+                if(assault.Contains(id) && FreshColumn(army))
+                {
+                    int room=Math.Max(0,BaseWidth(id)/18+1-assigned);
+                    if(room>0)
+                    {
+                        double priority=Mobile(army)?390:157;
+                        if(id==op!.Staging)priority+=82;
+                        price-=priority*Limit(room/(double)Math.Max(1,army.Divisions));
+                    }
+                }
                 if(price>=least)continue;
                 // Preserve a screen on an empty field, but penalize routing
                 // an entire army through one depot behind the front.
-                price+=(1-estimate.Forecast(id,load))*(used.ContainsKey(id)?435:176);
+                double delivery=estimate.Forecast(id,load);
+                if(assigned>0 && delivery<.39 && assault.Contains(id))continue;
+                price+=(1-delivery)*(assigned>0?435:176);
                 if(price>=least)continue;
                 least=price;pick=id;
             }

@@ -73,7 +73,7 @@ public sealed partial class Simulation
         HashSet<int>? sectors=null;
         foreach(var u in side.Armies)
         {
-            if(u.Afloat || u.Theatre!=enemy.Tag || u.Order!="auto")continue;
+            if(u.Afloat || u.Retreat!=null || u.Theatre!=enemy.Tag || u.Order!="auto")continue;
             var host=_holder[u.At];
             if(host==side || !Contact(host,enemy) || !HostileBase(side,enemy,u.At))continue;
             if(!(sectors??=[]).Add(Landmass(u.At)))continue;
@@ -86,7 +86,7 @@ public sealed partial class Simulation
         return line.Count==initial.Count?initial:line.OrderBy(e=>e.From).ThenBy(e=>e.To).ToList();
     }
 
-    private static bool InTransit(Army u)=>u.Afloat || u.To!=0 || u.Route.Count>0;
+    private static bool InTransit(Army u)=>u.Afloat || u.Retreat!=null || u.To!=0 || u.Route.Count>0;
 
     // Ship fresh corps in waves while a connected port and a common enemy
     // exist. Arrival grants no instant attack. The column still has to reach
@@ -117,11 +117,11 @@ public sealed partial class Simulation
             {
                 foreign+=u.Divisions;
                 occupied[goal]=occupied.GetValueOrDefault(goal)+u.Divisions;
-                if(u.Order=="auto" && !Posted(u,D) && !u.Afloat &&
+                if(u.Order=="auto" && !Posted(u,D) && !u.Afloat && !u.Withdrawing(D) &&
                     (Landmass(u.At)==station.Area || own.Any(e=>Connected(u.At,e.From))))local.Add(u);
                 continue;
             }
-            if(u.Order=="auto" && !Posted(u,D) && !InTransit(u) && u.Org>=.52 && u.Strength>.65 &&
+            if(u.Order=="auto" && !Posted(u,D) && !InTransit(u) && !u.Regrouping(D) && u.Org>=.52 && u.Strength>.65 &&
                 u.Usable>=.62 && u.RestUntil<=D && !Pinned(u.At) && !InAction(u.Id) &&
                 !Map[u.At].Adjacent.Any(i=>c.Hostile(R(i).Control)))free.Add(u);
         }
