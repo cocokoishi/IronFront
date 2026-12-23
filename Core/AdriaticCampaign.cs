@@ -3,7 +3,7 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    private static bool AdriaticIssue(string key)=>key is "friendship" or "backa" or "ljubljana" or "hellas";
+    private static bool AdriaticIssue(string key)=>key is "friendship" or "backa" or "ljubljana" or "hellas" or "crete";
 
     private Relation? HungarianPledge()
     {
@@ -43,7 +43,7 @@ public sealed partial class Simulation
     private int[] GreekChanges()
     {
         var ger=C("GER");var ita=C("ITA");
-        if(!ger.Active || !ita.Active || !Allies(ger,ita) || !C("GRE").Occupied || C("GRE").Active ||
+        if(!ger.Active || !ita.Active || !Allies(ger,ita) || !MainlandOccupied() ||
             !S.Wars.Any(w=>w.Involves("GER") && w.Involves("GRE")) ||
             !S.Wars.Any(w=>w.Involves("ITA") && w.Involves("GRE")))return [];
         if(Controller(998)!=ita && Controller(998)!=ger)return [];
@@ -57,6 +57,7 @@ public sealed partial class Simulation
         var a=C(t.From);var b=C(t.To);var yug=C("YUG");
         switch(t.Key)
         {
+            case "crete":return IslandRefuge(a);
             case "friendship":
                 bool offer=Signed("budapest") && BalkanPressure() && a.Overlord=="" && b.Overlord=="" &&
                     MayFight(a,b) && !b.AtWar && b.Bloc=="" && !a.Hostile("ROM") && Contact(a,b) &&
@@ -87,6 +88,12 @@ public sealed partial class Simulation
     private (bool Yes,string Why) AdriaticChoice(Negotiation t)
     {
         var a=C(t.From);var b=C(t.To);var ger=C("GER");var yug=C("YUG");
+        if(t.Key=="crete")
+        {
+            var sailing=CreteLift(a).Sailing;
+            bool safe=sailing is {Issue:"",Danger:<.63} && a.SeaAccess>.32;
+            return (safe,safe?"大陆纵深不足，岛上能继续维持指挥":"船队风险过高，暂留大陆");
+        }
         if(t.Key=="friendship")
         {
             bool agree=b.Opinion(a.Tag)>-56 && !Allies(b,ger) && b.Stability>23;
@@ -111,6 +118,7 @@ public sealed partial class Simulation
         var a=C(t.From);var b=C(t.To);var yug=C("YUG");
         switch(t.Key)
         {
+            case "crete":EmbarkCabinet(a);break;
             case "friendship":
                 S.Agreements.Add(new Relation{A=a.Tag,B=b.Tag,Kind="pact",Start=D,Until=D+540});
                 Report(t.Key,a.Tag,b.Tag,997);break;

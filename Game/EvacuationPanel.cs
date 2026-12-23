@@ -16,7 +16,9 @@ public partial class IronFront
             LabelAt(Left+5,y+6,kind,17,White,182);
             Button(Left+181,y,Pane-181,36,AtName(tile),()=>CenterOn(tile),"在地图定位",glyph:"target",size:16);
         }
-        Location(282,"政府所在地",c.GovernmentAt);
+        var escort=c.Column is {Transport:>0} voyage?c.Armies.Find(u=>u.Id==voyage.Transport):null;
+        if(escort?.Convoy is {} ship)KeyValue(292,"政府随船转移",Game.MaritimeName(ship.Zone),Gold);
+        else Location(282,"政府所在地",c.GovernmentAt);
         Location(325,"陆军补给总部",c.Capital);
         double point=Game.BreakingPoint(c);
         bool lost=c.Hostile(Game.R(c.OriginalCapital).Control);
@@ -26,6 +28,21 @@ public partial class IronFront
         HitArea(Rect(Left,375,Pane,50),"",null,"战略地块与原首都的损失。军队耗尽或严重海上封锁也可能导致投降。");
         if(c.Column is {} column)
         {
+            if(column.Transport>0)
+            {
+                Section(Left,457,Pane,"政府撤离船队","海上转移");
+                Location(500,"出发港",column.At);Location(545,"预定接收港",column.Goal);
+                if(escort?.Convoy is {} fleet)
+                {
+                    KeyValue(602,"护送部队",$"#{escort.Id}   {escort.Divisions} 师",Paper);
+                    KeyValue(643,fleet.Homebound?"正在返航":fleet.Diverted>0?"临时改航":"预计靠岸",Format(escort.Arrive),Gold);
+                    Meter(Left,684,Pane,9,fleet.Progress(escort,S.Day),Gold);
+                    Button(Left,720,Pane,48,"在海图上跟随船队",()=>ShippingDesk(escort.Id,true),
+                        "查看当前航向、损失和剩余航程",glyph:"navy");
+                }
+                else Para(Left,608,Pane,"正在核实接收港与护送部队的情况。",17,White,3);
+                return;
+            }
             bool stopped=column.Stranded>=0;
             Section(Left,457,Pane,"转移中的政府",stopped?"道路受阻":$"出发后 {S.Day-column.Start} 天");
             Location(500,"车队位置",column.At);Location(545,"目的地",column.Goal);

@@ -60,6 +60,7 @@ public sealed partial class Simulation
                     Report("maritimecollapse",c.Tag,winner,c.Capital,$"工业运行率 {c.IndustryHealth:P0}，海运可达率 {c.SeaAccess:P0}。");
                 }
                 if(winner=="GER" && c.Tag=="FRA" && AwaitFrenchTerms(c))continue;
+                if(c.Tag=="GRE" && !blockade && HoldIsland(c))continue;
                 if(winner!=c.Tag && C(winner).Active)Annex(C(winner),c,"defeat");
             }
         }

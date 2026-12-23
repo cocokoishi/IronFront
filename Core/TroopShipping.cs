@@ -227,6 +227,7 @@ public sealed partial class Simulation
             if(!AI(c))a.Order="hold";
         }
         if(a.Duty=="evacuating")a.Duty="reserve";
+        if(c.Column is {Transport:>0} passengers && passengers.Transport==a.Id)TrackCabinet(c,passengers);
         a.RestUntil=Math.Max(a.RestUntil,D+2);
         a.Issued=Issue(c,a);
         a.Supply=ReadyRations(a,a.Issued);

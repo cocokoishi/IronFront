@@ -160,6 +160,7 @@ public sealed partial class Desk
                     var office=NationAt(1,Game.Player);
                     var cities=Game.RefugeSites(office);
                     string transfer=office.Column is {} column?
+                        column.Transport>0?$"政府随 #{column.Transport} 船队转移 · {Map[column.Goal].Name} · 预计 {Format(column.Next)} 靠岸":
                         $"车队 {Map[column.At].Name} → {Map[column.Goal].Name} · 剩余 {column.Route.Count} 段":
                         $"政府 {Map[office.GovernmentAt].Name} · 补给总部 {Map[office.Capital].Name}";
                     var alarm=Game.CapitalAlert(office,cities.FirstOrDefault()?.Days??0);

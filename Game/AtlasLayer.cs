@@ -99,9 +99,18 @@ public partial class IronFront
         _countryNames.Clear();
         if(_panel=="nation" && _tab==4 && Side.Column is {} relief)
         {
-            Trail([relief.At,..relief.Route],PlanGold,true);
-            var vehicle=_map.Project(relief.At);
-            Icon("truck",vehicle.X,vehicle.Y,24,Paper);
+            if(relief.Transport>0 && Side.Armies.Find(u=>u.Id==relief.Transport) is {Convoy:{} ferry} escort)
+            {
+                var loc=ferry.Position(escort,S.Day+Math.Min(.999,_ticks));
+                var at=_map.Project((float)loc.X,(float)loc.Y,0);
+                Dot(at.X,at.Y,16,Ink);Ring(at.X,at.Y,15,Gold,2);Icon("navy",at.X,at.Y,20,Paper);
+            }
+            else if(relief.Transport==0)
+            {
+                Trail([relief.At,..relief.Route],PlanGold,true);
+                var vehicle=_map.Project(relief.At);
+                Icon("truck",vehicle.X,vehicle.Y,24,Paper);
+            }
         }
         if(_map.Mode==WarTable.NavalMode){DrawSeaLanes();return;}
         if(_map.Mode==7)DrawCorridors();

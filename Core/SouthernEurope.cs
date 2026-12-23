@@ -207,7 +207,7 @@ public sealed partial class Simulation
             case "thrace":
             {
                 var tiles=Origins["GRE"].Where(i=>ThracianDistrict(Map[i]) && Controller(i)==ger && R(i).Owner=="GRE" && !Pinned(i)).ToArray();
-                return When(Signed("sofia") && Allies(a,ger) && !gre.Active && gre.Occupied && tiles.Length>0,
+                return When(Signed("sofia") && Allies(a,ger) && MainlandOccupied() && tiles.Length>0,
                     "需要由德军控制的希腊占领区及有效的借道协定","当地将继续保留原主权与抵抗力量。",tiles.FirstOrDefault(),tiles);
             }
             default:throw new ArgumentException("未定义交涉条件 "+t.Key);

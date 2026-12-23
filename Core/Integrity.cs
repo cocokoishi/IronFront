@@ -95,10 +95,12 @@ public sealed partial class Simulation
                     moving.Start>=0 && moving.Start<=D && moving.Stranded<=D && moving.Next>moving.Start &&
                     moving.Route.Count>0 && moving.Route.Count<Map.Length && moving.Route[^1]==moving.Goal &&
                     Useful(moving.Arms) && Useful(moving.Civil),"战时转运");
+                Need(moving.Transport==0 || moving.Transport>0 && moving.Transport<S.NextArmy && Map[moving.At].Port &&
+                    Map[moving.Goal].Port && moving.Route.Count==1 && moving.Arms==0 && moving.Civil==0,"政府海运");
                 int origin=moving.At;
                 foreach(int step in moving.Route)
                 {
-                    Need(Land(step) && Map[origin].Adjacent.Contains(step),"战时转运路线");
+                    Need(Land(step) && (moving.Transport!=0 || Map[origin].Adjacent.Contains(step)),"战时转运路线");
                     origin=step;
                 }
             }

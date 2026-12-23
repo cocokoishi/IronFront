@@ -40,6 +40,47 @@ internal static class BalkanTest
         g.Validate();
     }
 
+    private static void CheckCrete(Action<bool,string> check)
+    {
+        var g=Quiet("GRE");var greek=g.C("GRE");var enemy=g.C("GER");
+        Require(g.Declare(enemy,greek,true));greek.SeaAccess=1;greek.Fuel=1200;greek.Convoys=40;
+        Require(g.Spawn(greek,"infantry",998,3));var regiment=greek.Armies[^1];
+        Require(g.Direct(greek,regiment.Id,"auto"));
+        check(!g.Conference("crete").Available,"A distant German declaration alone cannot move the Greek government");
+        Require(g.Reassign(enemy,[7352],false));
+        var dry=Simulation.Deserialize(g.Serialize());
+        dry.C("GRE").Convoys=0;
+        check(!dry.Conference("crete").Available && !dry.Propose("crete").Ok,"The Greek cabinet cannot sail without transports");
+        var closed=Simulation.Deserialize(g.Serialize());closed.R(1000).Port=0;
+        check(!closed.Conference("crete").Available,"A demolished reception quay prevents the evacuation");
+        int divisions=greek.Divisions;double fuel=greek.Fuel,convoys=greek.Convoys;
+        Answer(g,"crete");
+        var leader=greek.Armies.Single(u=>u.Id==greek.Column!.Transport);
+        check(leader.Afloat && leader.At==998 && leader.To==1000 && leader.Divisions==1 &&
+            greek.WartimeSeat==0 && greek.Divisions==divisions && greek.Fuel<fuel && greek.Convoys<convoys &&
+            new Desk(g).Run("refuges").Message.Contains("船队"),"A real detachment takes the cabinet to sea using fuel and convoy space");
+        var interrupted=Simulation.Deserialize(g.Serialize());
+        Require(interrupted.Reassign(interrupted.C("GER"),[1000],false));interrupted.Advance(15);
+        check(interrupted.C("GRE").WartimeSeat!=1000 && interrupted.Controller(1000).Tag=="GER",
+            "A transport diverted from an occupied destination cannot establish island headquarters");
+        var replay=Simulation.Deserialize(g.Serialize());g.Advance(12);replay.Advance(12);
+        check(g.Serialize()==replay.Serialize() && leader.At==1000 && !leader.Afloat &&
+            greek.WartimeSeat==1000 && greek.Column==null && greek.OriginalCapital==998,
+            "The cabinet resumes work only on disembarkation and crosses a save boundary exactly");
+        int[] mainland=Origins["GRE"].Where(i=>Map[i].Hub is not (1000 or 1005) && i!=10550).ToArray();
+        Require(g.Reassign(enemy,mainland,false));g.Advance(4);
+        check(greek.Active && greek.Hostile("GER") && greek.OriginalCapital==1000 && greek.Capital==1000 &&
+            g.Controller(998)==enemy && g.R(998).Owner=="GRE" && g.Controller(1000)==greek,
+            "A defended Crete can keep fighting without reversing the mainland defeat");
+        var reland=Simulation.Deserialize(g.Serialize());
+        Require(reland.Reassign(reland.C("GRE"),mainland,false));reland.Advance(40);
+        check(reland.C("GRE").OriginalCapital==998 && reland.C("GRE").Jurisdiction.Length==0,
+            "After Athens and its port are secured the temporary island command ends");
+        Require(g.Reassign(enemy,[1000],false));g.Advance(4);
+        check(!greek.Active,"The island redoubt is vulnerable to actual capture");
+        g.Validate();reland.Validate();g.ValidateNewsroom();
+    }
+
     private static void CheckAdriatic(Simulation g,Action<bool,string> check)
     {
         var ger=g.C("GER");var it=g.C("ITA");var hu=g.C("HUN");
@@ -114,6 +155,7 @@ internal static class BalkanTest
 
     public static void Run(Action<bool,string> check)
     {
+        CheckCrete(check);
         var early=Quiet();
         var desk=new Desk(early);
         check(Simulation.Negotiations.Values.All(t=>Nations.ContainsKey(t.From) && Nations.ContainsKey(t.To) &&

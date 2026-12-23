@@ -4,7 +4,7 @@ namespace IronFront.Core;
 
 public sealed class WartimeColumn
 {
-    public int At,Goal,Start,Next,Stranded=-1,Workshop;
+    public int At,Goal,Start,Next,Stranded=-1,Workshop,Transport;
     public double Arms,Civil;
     public List<int> Route=[];
 }
@@ -154,6 +154,7 @@ public sealed partial class Simulation
             else AddIncident(c,"relocate",option.At,option.Host==c.Tag?"":option.Host);
             return;
         }
+        if(column.Transport>0){TrackCabinet(c,column);return;}
         if(!Controller(column.At).Active || !Controller(column.Goal).Active || !Allies(c,Controller(column.At)) || !Allies(c,Controller(column.Goal)))
         {
             StopColumn(c,"车队位置或目的地已失去友方控制。");return;
