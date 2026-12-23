@@ -18,30 +18,29 @@ public partial class IronFront
     {
         var c=Side;
         int start=battle.To;
-        var staff=Game.InspectRetreat(c,start);
-        var exits=Map[start].Adjacent.Select(to=>Game.InspectRetreat(c,start,to)).OfType<LandExit>()
-            .OrderByDescending(p=>p.To==staff?.To).ThenBy(p=>p.Pinned).ThenByDescending(p=>p.Cover)
-            .ThenBy(p=>p.Days).ThenBy(p=>p.To).ToArray();
+        var exits=Game.RetreatRoutes(c,start);
+        var staff=exits.FirstOrDefault();
         var sea=Map[start].Port?Game.SeaExit(c,start):null;
         var selected=exits.FirstOrDefault(x=>x.To==_supportChoice);
         if(_supportChoice==0)selected=exits.FirstOrDefault();
         bool lost=_supportChoice>0 && selected==null;
         int divisions=exits.FirstOrDefault()?.Divisions??sea?.Divisions??c.Armies.Where(u=>u.At==start && !u.Withdrawing(S.Day)).Sum(u=>u.Divisions);
-        Section(574,232,715,AtName(start)+" · 选择接收阵地",divisions+" 师撤离");
+        Section(574,232,715,AtName(start)+" · "+divisions+" 师撤离",exits.Length<=3?"选择接收阵地":"");
         Para(578,274,706,"下令后，守军退出当前战斗，沿道路撤至邻格。途中无法改令或接收补给。敌军若抢先夺取接收地，队伍可能改道或被俘。",16,Muted,2,5);
 
         int count=exits.Length;
-        _supportPage=Math.Clamp(_supportPage,0,Math.Max(0,(count-1)/4));
-        for(int n=0;n<4 && _supportPage*4+n<count;n++)
+        _supportPage=Math.Clamp(_supportPage,0,Math.Max(0,(count-1)/3));
+        if(count>3)Pager(1010,220,281,_supportPage,count,3,n=>_supportPage=n);
+        for(int n=0;n<3 && _supportPage*3+n<count;n++)
         {
-            var road=exits[_supportPage*4+n];
+            int index=_supportPage*3+n;var road=exits[index];
             int y=334+65*n;
             bool hot=HitArea(Rect(572,y,719,60),"撤往 "+AtName(road.To),()=>_supportChoice=road.To,
                 road.Summary+"\n掩护来自接收地友军、阵地、地形和部队状态，可降低追击与溃退损失。\n左键选择，右键在地图上定位。",()=>{_showSupport=false;CenterOn(road.To);});
             bool chosen=selected==road;
             Bevel(572,y,719,60,chosen?Olive:hot?Worn:Gun,chosen?Gold:Line);
             Flag(Game.Controller(road.To).Tag,585,y+16,42,26);
-            LabelAt(640,y+5,AtName(road.To),17,Paper,187,_bold);
+            LabelAt(640,y+5,$"{index+1}    {AtName(road.To)}",17,Paper,192,_bold);
             string risk=road.Pinned?"接收地正在交火":road.Edges==0?"后方阵地":$"毗邻 {road.Edges} 处敌区";
             Small(640,y+31,(road.To==staff?.To?"建议  ·  ":"")+risk,road.Pinned?Red:road.To==staff?.To?Gold:Muted,224);
             LabelAt(868,y+5,$"行军 {road.Days} 天   整编 {road.Gather} 天",16,Bone,191);
@@ -58,18 +57,25 @@ public partial class IronFront
             CenterText(574,416,715,sea?.Available==true?"可从港口组织撤离":"需要外线部队打通退路，或在阵地坚持防守。",17,Bone,_zh,2);
             Button(572,517,719,48,"检查包围与解围方案",()=>{Panel("pockets");InspectPocket(start);},glyph:"target");
         }
-        if(count>4)Pager(572,597,719,_supportPage,count,4,n=>_supportPage=n);
+        if(count>0)
+        {
+            SketchExit(c,start,selected?.To??0,538,exits);
+            Bevel(1004,538,287,185,Inset,Line);
+            LabelAt(1017,549,"陆路   /   当前控制线",16,Gold,257,_bold);
+            Small(1017,580,"红圈为阵地，斜纹为敌占地。",Bone,258);
+            Small(1017,606,"点选数字可切换接收地。",Muted,253);
+            if(sea==null)
+            {
+                Rule(1017,641,256);
+                Para(1017,651,258,"在接收地预留有组织的友军。行军、交战或整编时无法掩护。",15,Muted,3);
+            }
+        }
         if(sea!=null)
         {
-            Bevel(572,648,719,72,Inset,Black);
-            LabelAt(589,656,sea.Available?"海上撤离至"+AtName(sea.To):"港口撤离",17,White,412,_bold);
-            Small(589,685,sea.Available?$"{sea.Ships} 艘运输船    {sea.Fuel:N0} 燃料    约 {sea.Days} 天    风险 {sea.Danger:P0}":sea.Issue,sea.Available?Muted:Red,481);
-            Button(1088,660,188,46,"从港口撤离",sea.Available?()=>EmbarkDefenders(c,battle,sea):null,sea.Summary,glyph:"navy",size:16);
-        }
-        else
-        {
-            LabelAt(578,653,"接应建议",16,Gold,200,_bold);
-            Para(578,682,705,"提前在退路放置一支有组织的部队，能给撤退纵队提供掩护。正被牵制、行军中或尚未整编的单位无法掩护。",15,Muted,2);
+            int x=count==0?572:1004;
+            Bevel(x,635,1291-x,88,Inset,Black);
+            Small(x+11,641,sea.Available?$"{sea.Ships} 艘   燃料 {sea.Fuel:N0}   {sea.Days} 天   风险 {sea.Danger:P0}":sea.Issue,sea.Available?Muted:Red,1270-x);
+            Button(x+11,670,1269-x,43,sea.Available?"海撤至"+AtName(sea.To):"港口撤离",sea.Available?()=>EmbarkDefenders(c,battle,sea):null,sea.Summary,glyph:"navy",size:16);
         }
         Rule(574,737,715);
         string advice=lost?"刚才选定的退路已被截断，请重新选择。":selected==null?"没有可用陆路。":
@@ -110,10 +116,32 @@ public partial class IronFront
             LabelAt(588,282,$"在途 {log.Count(r=>r.Outcome=="marching")} 支     已抵达 {log.Count(r=>r.Outcome=="arrived")} 支     遭追击 {log.Count(r=>r.Caught>0)} 支",17,White,487,_bold);
             Right(1276,282,$"途中被俘 {log.Sum(p=>p.Prisoners):N0} 人",16,Gold,_bold,195);
             Small(588,319,$"途中伤亡 {log.Sum(p=>p.Losses):N0} 人     遗弃与损失   {kit.Text}",Muted,669);
-            _supportPage=Math.Clamp(_supportPage,0,Math.Max(0,(log.Length-1)/4));
-            for(int i=0;i<4 && _supportPage*4+i<log.Length;i++)
-                RetreatRow(battle,log[4*_supportPage+i],370+i*92);
-            if(log.Length>4)Pager(572,741,719,_supportPage,log.Length,4,p=>_supportPage=p);
+            _supportPage=Math.Clamp(_supportPage,0,Math.Max(0,(log.Length-1)/2));
+            for(int i=0;i<2 && _supportPage*2+i<log.Length;i++)
+                RetreatRow(battle,log[2*_supportPage+i],370+i*92);
+            if(log.Length>2)Pager(1006,556,285,_supportPage,log.Length,2,p=>_supportPage=p);
+            var lead=log[_supportPage*2];
+            if(Player==null || !S.Fog || lead.Tag==S.Player || Game.Allies(Game.C(lead.Tag),Side))
+            {
+                SketchExit(Game.C(lead.Tag),lead.From,lead.To,590,log:lead);
+                string post=lead.Outcome switch {"arrived"=>"抵达","marching"=>"预计抵达","returned"=>"遣返",_=>"被截"};
+                LabelAt(575,555,"撤退路线   /   "+(battle.Troops.FirstOrDefault(u=>u.Unit==lead.Unit)?.Name??"#"+lead.Unit),16,Gold,404,_bold);
+                Bevel(1004,590,287,185,Inset,Line);
+                var events=new List<(int day,string label,Color hue)>{(lead.Start,lead.Forced?"阵地失守":"主动撤出",Paper)};
+                if(lead.Caught>0)events.Add((lead.Caught,"遭遇追击",Red));
+                events.Add((lead.Arrival,post,lead.Outcome=="cutoff"?Red:Bone));
+                if(lead.Outcome is "marching" or "arrived")events.Add((lead.Arrival+lead.Gather,"预计恢复调动",Green));
+                for(int i=0;i<events.Count;i++)
+                {
+                    var ev=events[i];int y=605+i*42;
+                    if(i!=0)Stroke(1027,y-31,1027,y+10,Line,2);
+                    Dot(1027,y+10,6,Black);Ring(1027,y+10,5,ev.hue);
+                    if(ev.day<=S.Day)Dot(1027,y+10,3,ev.hue);
+                    Small(1042,y,Format(ev.day),Muted,110);
+                    Right(1277,y,ev.day<=S.Day && ev.label=="预计恢复调动"?"整编期结束":ev.label,15,ev.hue,_bold,124);
+                }
+            }
+            else Para(577,640,700,"敌军离开阵地后失去接触，无法确认其去向。",17,Muted,3);
         }
         Button(572,809,206,50,"返回战场",()=>_showSupport=false,glyph:"prev");
         if(!limited)Para(806,811,480,"只统计离开阵地后发生的损失。交火伤亡见装备损耗页。海撤运输另见舰队。",15,Muted,2);

@@ -172,7 +172,7 @@ public partial class IronFront : Control
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
         _returnAfterContact=[];
-        _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
+        _seatKey=default;_surveyKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
         _unitFilter=-1;_showSupport=_showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
         _batches=1;_recruit="infantry";_deskView=null;
         _billLevel=_partyIndex=-1;_levy=true;_ledgerMeasure=0;

@@ -73,6 +73,7 @@ public partial class IronFront
     {
         var front=b.Assault;var rear=b.Garrison;
         if(!b.Active)return b.Reason;
+        if(b.RearDelay>0)return $"{b.Rearguard} 师后卫阻滞，推进减慢 {b.RearDelay:P0}";
         if(front.CutOff)return "进攻方与补给网失联";
         if(rear.CutOff)return "守军失去后方补给";
         if(rear.Divisions==0)return "未发现守军，攻方正在接近";
@@ -147,7 +148,10 @@ public partial class IronFront
         Button(226,405,113,30,_showLine?"收起梯队":"展开梯队",()=>{
             if(_showLine)_showLine=false;else InspectLine(b);
         },$"{b.Directions} 个进攻方向 · 查看正面、轮换师和参战次序",active:_showLine,size:15);
-        Right(534,410,$"预备 {b.Garrison.Reserve} 师    正面 {b.Garrison.Width} / {b.Width}",15,Paper,_zh,202);
+        Right(534,410,b.RearDelay>0?$"后卫 {b.Rearguard} 师    阻滞 {b.RearDelay:P0}":
+            $"预备 {b.Garrison.Reserve} 师    正面 {b.Garrison.Width} / {b.Width}",15,b.RearDelay>0?Gold:Paper,_zh,202);
+        if(b.RearDelay>0)HitArea(Rect(345,404,191,32),"临时后卫",null,
+            "无常规守军时，已在接收地过夜且仍有体力的整编部队可拖慢敌人推进。\n他们要等整编完毕才能作为整师投入正面。");
         LabelAt(31,438,"损失 "+K(b.LossA)+" 人",16,Red,192,_bold);
         Button(222,438,121,27,_showSupport?"收起战报":"空地战报",()=>{
             if(_showSupport)_showSupport=false;else OpenSupport();
