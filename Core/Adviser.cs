@@ -181,6 +181,13 @@ public sealed partial class Desk
                 var stats=Game.Characteristics(armyOwner,type,design);
                 return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
             case "rotation":return Game.DeployLine(Me,Number(1,1),Key(2),Number(3,1,10000,0));
+            case "staging":
+                var against=NationAt(1);
+                var planner=Arg(2)==""?Me:NationAt(2);
+                if(planner==against)return Reply.No("请选择其他目标政权");
+                var study=Game.StudyCampaign(planner,against);
+                return Reply.Yes(study.Summary+(study.Staging==0?"":$"\n当前道路 {study.Roads:P0}   预计日需 {study.FuelDemand:N1}   可靠来源 {study.AssuredOil:N1}"+
+                    "\n"+(study.Available?"具备展开条件，仍需独立判断外交局势":study.Wait)),study);
             case "forceplan":
                 var subject=Arg(1)==""?Me:NationAt(1);
                 var plan=Game.ForcePlan(subject);

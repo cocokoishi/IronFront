@@ -138,13 +138,10 @@ public sealed partial class Simulation
         {
             if(S.Exercise!=null || !Every(c,14) || c.Power<20 || c.Capital!=c.OriginalCapital ||
                 !(AI(c) || c.Tag==S.Player) || c.Def.Civil<6 || !Ready("relocate/"+c.Tag,180))return;
-            var front=Incursion(c);
-            if(front.Length==0)return;
-            double threat=FrontRange(front,c.Capital);
-            if(threat>(c.Doctrine=="纵深"?580:325) && (c.VictoryLoss<.11 || threat>800))return;
-            if(AI(c) && c.Doctrine!="纵深" && c.VictoryLoss<.06 && threat>115)return;
+            var warning=CapitalAlert(c);
+            if(warning.Axis==0 || warning.FrontDays>130+warning.Margin)return;
             var option=RefugeSites(c).FirstOrDefault();
-            if(option==null)return;
+            if(option==null || !CapitalAlert(c,option.Days).Urgent)return;
             if(AI(c))Evacuate(c,option.At);
             else AddIncident(c,"relocate",option.At,option.Host==c.Tag?"":option.Host);
             return;

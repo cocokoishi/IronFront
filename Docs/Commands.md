@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 258 条共享命令和 179 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 259 条共享命令和 180 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -265,6 +265,7 @@
 | `breakoff 交战地块 [退往地块]` | 撤回进攻或令守军撤向安全地块 | `breakoff 但泽` | `retreat` |
 | `combatlog [TAG或all] [数量]` | 查看已结束战斗、交战部队与战损 | `combatlog GER 10` | `afteraction` |
 | `combatstats 兵种 [TAG]` | 显示每个师的火力、装甲、正面宽度和防御能力 | `combatstats armor GER` | `divisionstats` |
+| `staging 目标TAG [本国TAG]` | 评估集结、补给、道路季节变化与作战后的可靠油料，给出暂缓理由 | `staging POL GER` | `campaigncheck` |
 | `forceplan [TAG]` | 按战线、学说、人力、装备和用油查各兵种建议规模与下批训练方案 | `forceplan GER` | `armyplan` |
 | `fueluse [TAG]` | 分列现役装甲车辆和卡车数量、各军种与运输车队的每日燃料需求 | `fueluse USA` | `burn` |
 | `lineup 地块 [场次]` | 查交战双方逐师正面、集结时间、组织度与损失 | `lineup 但泽` | `frontage` |

@@ -6,10 +6,17 @@ public sealed partial class Simulation
 {
     public string Weather(int i)
     {
-        var p=Map[i];double lat=Math.Abs(p.Latitude);
-        int month=p.Latitude>=0?Date.Month:(Date.Month+5)%12+1;
+        var p=Map[i];
         int sector=(p.X/135)*43+(p.Y/120)*19;
         int wet=(int)(((long)(D/10+sector)*48271L+S.Seed*13L)%101+101)%101;
+        return Conditions(p,Date.Month,wet);
+    }
+    // The seasonal study uses this same climate, sampling each possible
+    // moisture band rather than peeking at future weather rolls.
+    private static string Conditions(Place p,int calendar,int wet)
+    {
+        double lat=Math.Abs(p.Latitude);
+        int month=p.Latitude>=0?calendar:(calendar+5)%12+1;
         double inland=Limit((p.Longitude-5)/27);
         if(p.Longitude>105)inland=.6;
         if(p.Longitude<-65)inland=.7;
@@ -19,9 +26,9 @@ public sealed partial class Simulation
         if(p.Terrain=="沙漠" && month is >=5 and <=9)return "酷热";
         return wet<17?"阴雨":"晴朗";
     }
-    public double WeatherFactor(Country c,int i)
+    public double WeatherFactor(Country c,int i)=>WeatherFactor(c,i,Weather(i));
+    private static double WeatherFactor(Country c,int i,string weather)
     {
-        var weather=Weather(i);
         double penalty=weather switch {"严寒"=>.48,"泥泞"=>.4,"季风"=>.34,"酷热"=>.25,"阴雨"=>.09,_=>0};
         if(weather=="严寒" && c.Has("winter"))penalty*=.5;
         if(Map[i].Tag==c.Tag)penalty*=.48;

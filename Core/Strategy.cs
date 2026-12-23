@@ -46,6 +46,8 @@ public sealed partial class Simulation
         else if(kind=="depth" && a.Fuel<300 && a.Trucks<a.Divisions*14)why="油料与车辆不足";
         else if(kind=="bypass" && (!a.Hostile("FRA") || !C("FRA").Active || !Contact(a,C("FRA")) ||
                 C("FRA").VictoryLoss>.21 || !border))why="没有需要迂回的筑垒正面";
+        else if(kind=="strait" && fronts>0 && a.Rivals.Any(t=>C(t).Def.GreatPower && Contact(a,C(t))))
+            why="已有陆上大国战线，暂不抽调兵力争夺海峡";
         else if(kind=="strait" && (!a.Hostile("ENG") || a.Captures<2 || a.Divisions<55))why="海峡尚未成为关键航线";
         else if(kind=="ore" && (!a.Hostile("ENG") || !C("DEN").Defeated || a.Ships<8 || a.Convoys<8 || fronts>0))
             why="没有安全的出航基地或海运需求";
@@ -107,7 +109,7 @@ public sealed partial class Simulation
         if(c.Power<15 || c.Supply<.6)daily*=.48;
         double invested=S.Pressures.GetValueOrDefault(key);
         double total=invested+daily*7;
-        c.Power=Math.Max(0,c.Power-.5);
+        if(invested<best.Cost)c.Power=Math.Max(0,c.Power-.5);
         S.Pressures[key]=total;
         c.Pressure=Limit(total/best.Cost);
         if(invested<best.Cost*.81 && c.Pressure>=.81)
@@ -119,11 +121,17 @@ public sealed partial class Simulation
             b.Trust[c.Tag]=Math.Min(-40,b.Opinion(c.Tag));
         }
         if(total<best.Cost)return;
-        // Leaders delay very long mechanized advances if the roads are not usable.
-        if((best.Kind is "depth" or "bypass") && Map[b.Capital].Latitude>45 && Date.Month is 1 or 2 or 3 or 4 or 10 or 11 or 12)
+        if(best.Kind is "depth" or "bypass")
         {
-            c.PlanReason="准备已经完成，等待春季泥泞消退";
-            return;
+            var study=StudyCampaign(c,b);
+            if(!study.Available)
+            {
+                c.PlanReason=study.Wait+(study.Staging==0?"":"。"+study.Summary);
+                // Once the political work is complete, the army can wait
+                // for a logistical window without repeating all the work.
+                S.Pressures[key]=best.Cost;
+                return;
+            }
         }
         S.Pressures.Remove(key);
         c.Cooldown[b.Tag]=D+200;

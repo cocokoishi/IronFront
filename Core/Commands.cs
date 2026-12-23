@@ -124,8 +124,9 @@ public sealed partial class Desk
                     string transfer=office.Column is {} column?
                         $"车队 {Map[column.At].Name} → {Map[column.Goal].Name} · 剩余 {column.Route.Count} 段":
                         $"政府 {Map[office.GovernmentAt].Name} · 补给总部 {Map[office.Capital].Name}";
-                    return Reply.Yes(transfer+string.Concat(cities.Select(p=>$"\n{p.Name} {p.Host} · 距前线约 {p.FrontKm} 千米 · {p.Days} 天 · 厂址 {Map[p.Workshop].Name}")),
-                        new{office.GovernmentAt,office.Capital,office.Column,cities});
+                    var alarm=Game.CapitalAlert(office,cities.FirstOrDefault()?.Days??0);
+                    return Reply.Yes(transfer+"\n"+alarm.Summary+string.Concat(cities.Select(p=>$"\n{p.Name} {p.Host} · 距前线约 {p.FrontKm} 千米 · {p.Days} 天 · 厂址 {Map[p.Workshop].Name}")),
+                        new{office.GovernmentAt,office.Capital,office.Column,cities,alarm});
                 case "coordinate":return Game.Coordinate(Me,NationAt(1));
                 case "assist":return Game.AidForces(Me,NationAt(2),NationAt(3),ListOfUnits(1),Arg(4)==""?0:Loc(4));
                 case "recall":return Game.RecallAid(Me,Arg(1)=="all"?Me.Armies.Where(u=>u.Host!="").Select(u=>u.Id).ToArray():ListOfUnits(1));

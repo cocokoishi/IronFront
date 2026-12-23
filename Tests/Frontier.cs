@@ -81,7 +81,14 @@ internal static class Frontier
             if(w==null)
             {
                 if(a.Active && b.Active && !announced && sim.Date.Month is 1 or 6)
+                {
                     WriteLine($"{sim.Today} {side} {a.Aim} {a.Pressure:0.00} {a.Divisions}d · {b.Tag} {b.Divisions}d · {a.Rivals.Count} wars {a.Plan}");
+                    if(a.Aim!="" && args.Contains("--aims"))
+                    {
+                        var status=sim.StudyCampaign(a,sim.C(a.Aim));
+                        WriteLine($"  staging {status.Summary} {status.Wait}");
+                    }
+                }
                 continue;
             }
             announced=true;
