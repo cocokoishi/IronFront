@@ -1,6 +1,6 @@
 # 铁锋命令行与程序接口
 
-终端与 Godot 共用一个状态机。打开控制台也能运行本文的战局指令。使用 [命令索引](Commands.md) 查阅分类、示例和别名。下面的例子面向开发版。
+终端与 Godot 共用一个状态机。打开控制台也能运行本文的战局指令。使用 [命令索引](Commands.md) 查阅分类、示例和别名。下载发行包后，在解压目录里使用 `./ironfront-cli`，Windows PowerShell 下用 `.\ironfront-cli.exe`。下文的 `./ironfront` 是源码目录里的启动脚本。
 
 ## 第一次行军
 
@@ -69,7 +69,7 @@ python3 Tools/agent.py --tag CHI --seed 1936 --months 24 --save /tmp/china.save.
 
 ## 数据与模式
 
-`--load 文件` 和 `--save 文件` 操作具体文件。`save 名称`、`load 名称` 使用本地存档槽，`--saves 目录` 可在隔离目录运行自动测试。开发版默认使用 `saves/v2`，与 v0.0.1 分开。两个进程不会实时同步，交接时先写档再读取。
+`--load 文件` 和 `--save 文件` 操作具体文件。`save 名称`、`load 名称` 使用本地存档槽，`--saves 目录` 可在隔离目录运行自动测试。v0.0.4 默认使用 `saves/v2`，与 v0.0.1 分开。两个进程不会实时同步，交接时先写档再读取。
 
 控制权、核心主张与法理归属分别生效。`setowner` 和 `setcontroller` 操作一个地块，`set_state_owner` 和 `set_state_controller` 操作一个行政区。要替代另一政权的全部领土可明确指定 `annex TAG`。沙盒指令直接生效，建议在单独的存档中实验。`cheats` 列出当前开关。
 

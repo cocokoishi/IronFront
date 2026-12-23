@@ -8,7 +8,9 @@
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
-![v0.0.3 华北战区与战伤后送](Docs/Screenshots/medical.png)
+[下载 v0.0.4](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.4) · [更新说明与存档提示](Docs/Releases/v0.0.4.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
+
+![华北战区与地块边界](Docs/Screenshots/china-v004.png)
 
 **86 个初始政权，21,952 个独立地块，1,577 个命名据点。** 在地块详情打开区域总览，或在终端执行 `district 河北`、`neighbors 卢沟桥`、`tiles 江苏`。详见[制图范围与校验](Docs/Map.md)。
 
@@ -16,15 +18,19 @@
 
 ![根据实时库存提出合练计划](Docs/Screenshots/council.png)
 
-## main 开发版
+## v0.0.4 的战争与外交
 
 在 **E → 谈判** 查看外交条件、提交照会或追踪历史答复。按 **~** 输入 `talks`、`talks history` 或 `agenda`，在输入框按 **F1** 查命令。观察员和 AI 终端读写同一份战局。
 
-[华北、淞沪与战时内迁](Docs/ChinaCampaign.md) · [滇越铁路、驻军与石油制裁](Docs/Indochina.md) · [中欧边界与多方交涉](Docs/CentralEurope.md) · [西线、法国停战与海外抵抗](Docs/France.md) · [巴尔干的借道、协定、政变与驻防](Docs/Balkans.md) · [波兰东部交涉和逐格换防](Docs/EasternPoland.md) · [东线开战条件](Docs/EasternFront.md) · [波罗的海与芬兰](Docs/Baltic.md) · [北方矿运与丹麦海峡](Docs/NorthSea.md) · [埃及与苏伊士航路](Docs/Nile.md) · [全部 CLI 命令](Docs/Commands.md)
+[华北、淞沪与战时内迁](Docs/ChinaCampaign.md) · [滇越铁路、驻军与石油制裁](Docs/Indochina.md) · [中欧边界与多方交涉](Docs/CentralEurope.md) · [西线、法国停战与海外抵抗](Docs/France.md) · [巴尔干的借道、协定、政变与驻防](Docs/Balkans.md) · [敌后联络与复国](Docs/Resistance.md) · [波兰东部交涉和逐格换防](Docs/EasternPoland.md) · [东线开战条件](Docs/EasternFront.md) · [波罗的海与芬兰](Docs/Baltic.md) · [北方矿运与丹麦海峡](Docs/NorthSea.md) · [埃及与苏伊士航路](Docs/Nile.md) · [全部 CLI 命令](Docs/Commands.md)
 
-开发版还改动了全球政治地图、历史防线的朝向、远征调度和油料采购。下方的 v0.0.3 下载保留发布时的内容。
+本版包含 81 项外交及内阁议题。想观察巴尔干局势，可以从 1936 年开始，按反引号打开控制台，依次输入 `observe`、`talks YUG`、`talks history YUG`。局势会随时间变化，观察模式下各方自行决策。需要接管仍在运作的国家时输入 `tag` 加三字代码。
 
-## v0.0.3 上手指南
+![巴尔干战局与敌后联络](Docs/Screenshots/balkans-resistance.png)
+
+**U → 守备 → 敌后联络** 可以查阅当地活动、安排空运或在收复首都后恢复政府。**E → 援助** 可以比较不同线路，**R → 合同** 可以追踪货单。
+
+## v0.0.4 上手指南
 
 点「战术演练」进入协同进攻、守城增援、标绘突破或敦刻尔克撤离的独立教学局。选军后左键点相邻敌格可先看攻防因素，右键进攻，Ctrl 加右键支援。按 K 查看交战部队、调集增援和检查战报。用 Z 标绘前线，X 画进攻目标，Shift + X 指定突破方向，Enter 执行或暂停计划。
 
@@ -40,17 +46,17 @@
 
 ![在海面跟踪登陆船队](Docs/Screenshots/convoy.png)
 
-## [下载 IronFront v0.0.3](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.3)
+## [下载 IronFront v0.0.4](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.4)
 
 | 平台 | 发行包 | 解压后运行 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.3/IronFront-win-x64.zip) | `IronFront.exe` |
-| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.3/IronFront-linux-x64.zip) | `./IronFront` |
-| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.3/IronFront-linux-arm64.zip) | `./IronFront` |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.4/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.4/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.4/IronFront-linux-arm64.zip) | `./IronFront` |
 
-[更新说明与存档提示](Docs/Releases/v0.0.3.md)
+[更新说明与存档提示](Docs/Releases/v0.0.4.md)
 
-请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。
+请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。解压目录中的 `开始游戏.txt` 和 `Docs/` 提供离线操作说明。
 
 ## 从源码运行
 
@@ -78,7 +84,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## 世界政区图
 
-![IronFront 纯地图，1936 年中欧](Docs/Screenshots/political.png)
+![欧洲政区图](Docs/Screenshots/europe-v004.png)
 
 打开默认政区图，按 Ctrl + F9 可以隐藏界面、部队和命令箭头。按 Esc、再次按 Ctrl + F9 或选中一个省区都可以恢复。国名沿地势和疆域排列，用 Alt + L 切换中文和英文。星标标出首都，锚标出港口，圆点标出大城市。占领区的斜纹保留原属国的颜色。地图上的国名与边界依据实际控制范围更新。
 
@@ -125,7 +131,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 [全部命令与别名](Docs/Commands.md) · [终端接口、试算与联合作战](Docs/CLI.md)
 
-![开发版作战控制台，分类检索与实时补全](Docs/Screenshots/command-console.png)
+![作战控制台，分类检索与实时补全](Docs/Screenshots/command-console.png)
 
 命令行与游戏内控制台使用同一个 C# 指令处理器和存档格式。可以按天推进，也可以在重要新闻或内阁议题出现时停下。GUI 与 CLI 支持相互读档。
 
@@ -149,9 +155,9 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## 推演范围
 
-- v0.0.3 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- v0.0.4 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
 - 经济、贸易、外交、科研、人力动员、作战、运输和战争压力按日结算。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
-- 首版有 322 个基础新闻模板和 48 幅新闻插图。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
+- 新闻系统提供 60 幅插图，涵盖外交、占领、救援、工业和作战等主题。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
 
 [战局实验与原始数据](Docs/Experiments/README.md) · [素材、字体、地理数据与制作流程](Docs/Assets.md)

@@ -21,7 +21,7 @@ def reference():
         groups[group].append((usage, summary, example, words))
     count = sum(map(len, groups.values()))
     lines = ["# IronFront 指令索引", "",
-             f"开发版现有 {count} 条共享命令和 {aliases} 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。", "",
+             f"共有 {count} 条共享命令和 {aliases} 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。", "",
              "在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。", "",
              "在终端试用 `./ironfront --country GER -c 'help tp' -c 'search 补给' -c 'catalog 指挥'`。脚本、存档与 AI 接口见 [CLI 手册](CLI.md)。", "",
              " · ".join(f"[{g}](#{g})" for g in groups), ""]
