@@ -253,8 +253,9 @@ public partial class IronFront
     private void DrawOrders()
     {
         if(_map.Zoom<.58f)return;
+        if(!GroupMap || _map.Zoom>2.5f)
         foreach(var b in S.Battles)
-            if(VisibleMap.HasPoint(_map.Project(b.To)) && CanSee(b))Arrow(_map.Project(b.From),_map.Project(b.To),
+            if((UnitFilter!=0 || LocalReport(b)) && VisibleMap.HasPoint(_map.Project(b.To)) && CanSee(b))Arrow(_map.Project(b.From),_map.Project(b.To),
                 b.Attacker==S.Player?Green:Op(Red,.91f),b.Landing);
         foreach(var war in Game.Fighting)
         foreach(var tag in new[]{war.A,war.B})
@@ -268,6 +269,7 @@ public partial class IronFront
             Ring(end.X,end.Y,25,ink,2);
             string note=AtName(plan.Goal)+"   "+plan.Stage+"   "+plan.Preparation.ToString("P0");
             float x=end.X-98,y=end.Y+31;
+            if(!Reserve(Rect(x-2,y-2,200,31)))continue;
             Bevel(x,y,196,27,Ink,ink);
             CenterText(x+4,y+3,188,note,14,Paper);
             HitArea(Rect(x,y,196,27),"战役计划",()=>Select(plan.Goal),plan.Reason);

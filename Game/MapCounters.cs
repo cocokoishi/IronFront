@@ -6,82 +6,159 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private sealed record StackMarker(Country Country,int Tile,Army[] Troops,Vector2 Point,Rect2 Box,bool Compact);
-    private sealed record ContactMarker(Engagement Battle,Vector2 Point,Rect2 Box);
+    private sealed record StackMarker(Country Country,int Tile,Army[] Troops,Vector2 Point,Rect2 Box,bool Compact,int Places);
+    private sealed record ContactMarker(Engagement Battle,Vector2 Point,Rect2 Box,Engagement[] Events);
     private readonly List<StackMarker> _stacks=[];
     private readonly List<ContactMarker> _flares=[];
 
+    private int _unitFilter=-1;
+    private int UnitFilter=>_unitFilter>=0?_unitFilter:Player is {AtWar:true}?0:1;
+    private void SetUnitFilter(int value)
+    {
+        _unitFilter=value;_map.Dirty=true;RequestRedraw();
+    }
     private bool CanLocate(Country c,int tile)=>Player==null || !S.Fog || Game.InSight(Side,c,tile);
     private bool CanSee(Engagement e)=>Player==null || !S.Fog || e.Involves(S.Player) ||
         CanLocate(Game.C(e.Defender),e.To) || CanLocate(Game.C(e.Attacker),e.From);
 
-    // Give battle markers and counters first choice of space before the town
-    // labels. Actual orders still point to the underlying cell, at every zoom.
+    private sealed class District(Country country,int tile,Vector2 anchor,int rank,bool highlighted)
+    {
+        public readonly Country Side=country;
+        public readonly int Tile=tile,Rank=rank;
+        public readonly Vector2 Anchor=anchor;
+        public readonly bool Highlighted=highlighted;
+        public readonly List<Army> Units=[];
+        public int Places;
+    }
+
+    // Screen distances follow projection and roll, without joining a chain
+    // of adjacent markers into a single group extending along the whole front.
+    // Target designation retains the original one-tile markers.
+    private bool GroupMap=>_map.Zoom<6.85f && _order=="" && S.Exercise==null;
+    private float MapSpacing=>Mathf.Lerp(113,49,Mathf.SmoothStep(.68f,6.85f,_map.Zoom));
+    private static float ScreenDistance(Vector2 a,Vector2 b)
+    {
+        var d=a-b;
+        return d.X*d.X+1.79f*d.Y*d.Y;
+    }
+
+    private void PlanContacts()
+    {
+        var theatre=new List<(Engagement first,Vector2 at,List<Engagement> battles)>();
+        var radius=MapSpacing*.88f;
+        bool Pinned(Engagement e)=>e.Id==_engagement && _panel=="battle";
+        foreach(var b in S.Battles.OrderByDescending(Pinned)
+            .ThenByDescending(LocalReport).ThenByDescending(e=>Map[e.To].Value).ThenBy(e=>e.Id))
+        {
+            var at=_map.Project(b.To);
+            if(!VisibleMap.HasPoint(at) || !CanSee(b) || UnitFilter==0 && !LocalReport(b))continue;
+            List<Engagement>? include=null;
+            float best=radius*radius;
+            if(GroupMap && !Pinned(b))
+            foreach(var (first,origin,battles) in theatre)
+            {
+                if(Pinned(first) || LocalReport(first)!=LocalReport(b))continue;
+                var dist=ScreenDistance(origin,at);
+                if(dist<best){best=dist;include=battles;}
+            }
+            if(include!=null)include.Add(b);
+            else theatre.Add((b,at,[b]));
+        }
+        foreach(var (b,at,events) in theatre)
+        {
+            var bearing=(_map.Project(b.From)-at).Normalized();
+            var preferred=new Vector2(bearing.X*.9f,bearing.Y*.9f-.4f).Normalized();
+            float size=GroupMap?(LocalReport(b)?33:29):39;
+            float width=events.Count==1?size:events.Count<10?49:58;
+            var box=GroupMap?Centered(at,width,size):default;
+            if(box.Size.X==0)box=Slot(at,width,size,preferred,4);
+            if(box.Size.X>0)_flares.Add(new(b,at,box,events.ToArray()));
+        }
+    }
+    private Rect2 Centered(Vector2 at,float w,float h)
+    {
+        var rect=Rect(Mathf.Round(at.X-w/2),Mathf.Round(at.Y-h/2),w,h);
+        return Reserve(rect.Grow(4))?rect:default;
+    }
+
+    // Book space in priority order. Only visible, same-country formations
+    // join a stack. Selectable members never include unseen troops.
     private void PlanMarkers()
     {
         _stacks.Clear();_flares.Clear();
         foreach(var c in Game.Active)
         {
-            var p=_map.Project(c.Capital);
+            var p=_map.Project(c.GovernmentAt);
             if(VisibleMap.HasPoint(p))_labels.Add(Rect(p.X-12,p.Y-12,24,24));
         }
-        foreach(var b in S.Battles.OrderByDescending(e=>e.Id==_engagement && _panel=="battle")
-            .ThenByDescending(LocalReport).ThenByDescending(e=>Map[e.To].Value))
-        {
-            var at=_map.Project(b.To);
-            if(!VisibleMap.HasPoint(at) || !CanSee(b))continue;
-            var bearing=(_map.Project(b.From)-at).Normalized();
-            var preferred=new Vector2(bearing.X*.9f,bearing.Y*.9f-.4f).Normalized();
-            float size=_map.Zoom>=2.15f || LocalReport(b)?39:31;
-            var box=Slot(at,size,size,preferred,4);
-            if(box.Size.X>0)_flares.Add(new(b,at,box));
-        }
-        if(!_showTroops || _map.Zoom<.7f || _panel=="build" && _tab==2)return;
-        var candidates=new List<(Country side,int tile,Vector2 anchor,Army[] units,int rank)>();
+        PlanContacts();
+        if(!_showTroops || UnitFilter==2 || _map.Zoom<.7f || _panel=="build" && _tab==2)return;
+        var candidates=new List<(Country side,int tile,Vector2 anchor,Army[] units,int rank,bool selected)>();
         foreach(var c in Game.Active)
         {
             bool ours=c==Player;
             if(_map.Zoom<1 && !ours && !c.Def.GreatPower)continue;
-            if(!ours && _map.Mode==0 && !Side.Hostile(c.Tag) && _map.Zoom<2.28f &&
-                _panel is not ("army" or "military") && (Player!=null || !c.AtWar))continue;
+            if(!ours && UnitFilter==0 && !Side.Hostile(c.Tag))continue;
+            if(_unitFilter<0 && !ours && !c.AtWar && _map.Mode==0 && _map.Zoom<2.28f &&
+                _panel is not ("army" or "military"))continue;
             foreach(var g in c.Armies.Where(a=>!a.Afloat).GroupBy(a=>a.At))
             {
                 int id=g.Key;
                 var point=_map.Project(id);
                 if(!VisibleMap.HasPoint(point) || !CanLocate(c,id))continue;
                 int count=g.Sum(a=>a.Divisions);
-                if(_map.Zoom<1.2f && !ours && count<6)continue;
                 bool selected=ours && g.Any(u=>_team.Contains(u.Id));
-                bool engaged=S.Battles.Any(e=>e.To==id || e.From==id);
+                bool engaged=S.Battles.Any(e=>(e.To==id || e.From==id) && CanSee(e));
                 int weight=(selected?1500:0)+(engaged?700:0)+(ours?120:c.Hostile(S.Player)?85:0)+
                     Math.Min(count,100)+Map[id].Value;
-                candidates.Add((c,id,point,g.ToArray(),weight));
-                if(_map.Zoom>1.3f)_labels.Add(Rect(point.X-5,point.Y-5,10,10));
+                candidates.Add((c,id,point,g.ToArray(),weight,selected));
+                if(!GroupMap)_labels.Add(Rect(point.X-5,point.Y-5,10,10));
             }
         }
-        foreach(var group in candidates.OrderByDescending(x=>x.rank))
+        var groups=new List<District>();
+        foreach(var (c,tile,pt,troops,rank,selected) in candidates.OrderByDescending(x=>x.rank).ThenBy(x=>x.tile))
         {
-            var (c,tile,pt,troops,rank)=group;
-            Vector2 away=Vector2.Zero;
-            foreach(int adj in Map[tile].Adjacent)
-                if(c.Hostile(Game.R(adj).Control))away+=(_map.Project(tile)-_map.Project(adj)).Normalized();
-            away=away.LengthSquared()<.12f?Vector2.Up:(away.Normalized()+Vector2.Up*.15f).Normalized();
-            bool small=_map.Zoom<1.82f && rank<700;
-            float w=small?48:74;
-            var marker=Slot(pt,w,small?23:31,away,rank>=700?4:2);
-            if(marker.Size.X==0)
+            District? chosen=null;
+            float best=MapSpacing*MapSpacing;
+            if(GroupMap && (!selected || _team.Count>5))
+            foreach(var group in groups)
             {
-                small=true;marker=Slot(pt,44,21,away,rank>=700?5:3);
+                if(group.Side!=c || group.Highlighted!=selected)continue;
+                var dist=ScreenDistance(group.Anchor,pt);
+                if(dist<best){chosen=group;best=dist;}
             }
-            if(marker.Size.X==0)
-            {
-                // Keep the stack selectable without obscuring the unit that
-                // already occupies this screen position.
-                marker=Slot(pt,21,19,away,2);
-                if(marker.Size.X==0)continue;
-            }
-            _stacks.Add(new(c,tile,troops,pt,marker,small));
+            if(chosen==null)groups.Add(chosen=new(c,tile,pt,rank,selected));
+            chosen.Places++;
+            chosen.Units.AddRange(troops);
         }
+        foreach(var group in groups)PlaceStack(group);
+    }
+
+    private void PlaceStack(District group)
+    {
+        var c=group.Side;var pt=group.Anchor;
+        int tile=group.Tile,rank=group.Rank;
+        var troops=group.Units.ToArray();
+        int count=troops.Sum(u=>u.Divisions);
+        if(_map.Zoom<1.2f && c!=Player && count<6 && rank<700)return;
+        Vector2 away=Vector2.Zero;
+        foreach(int adj in Map[tile].Adjacent)
+            if(c.Hostile(Game.R(adj).Control))away+=(pt-_map.Project(adj)).Normalized();
+        away=away.LengthSquared()<.12f?Vector2.Up:(away.Normalized()+Vector2.Up*.15f).Normalized();
+        bool small=GroupMap && (group.Places>1 || _map.Zoom<3.85f) && !group.Highlighted;
+        float w=(small?50:74)+(count>=100?11:0)+(group.Places>1?10:0),h=small?25:31;
+        var marker=GroupMap && !group.Highlighted && (group.Places>1 || _map.Zoom<3.28f)?Centered(pt,w,h):default;
+        if(marker.Size.X==0)marker=Slot(pt,w,h,away,rank>=700?4:2);
+        if(marker.Size.X==0)
+        {
+            small=true;marker=Slot(pt,count>=100?57:46,22,away,rank>=700?5:3);
+        }
+        if(marker.Size.X==0)
+        {
+            marker=Slot(pt,count>=100?31:24,19,away,2);
+            if(marker.Size.X==0)return;
+        }
+        _stacks.Add(new(c,tile,troops,pt,marker,small,group.Places));
     }
 
     private Rect2 Slot(Vector2 anchor,float w,float h,Vector2 axis,int rings)
@@ -167,13 +244,15 @@ public partial class IronFront
         Box(x+2,y+3,w,h,Op(Black,.65f));
         Bevel(x,y,w,h,over || selected?shade.Lightened(.14f):shade,selected?Gold:over?Paper:Black);
         if(selected)Frame(x-1,y-1,w+2,h+2,Gold,2);
-        if(w<30)CenterText(x,y,w,total.ToString(),13,White,_mono,1);
+        if(w<37)CenterText(x,y,w,total.ToString(),13,White,_mono,1);
         else
         {
             Box(x+2,y+1,w-4,2,hue);
             Flag(c.Tag,x+4,y+4,m.Compact?19:23,m.Compact?12:15);
             if(!m.Compact)UnitMark(main.Type,x+38,y+12,16,Paper);
-            CenterText(x+w-26,y+2,24,total.ToString(),m.Compact?13:16,White,_mono,2);
+            int digits=total>=100?34:24;
+            if(m.Places>1 && w>digits+32)Icon("next",x+w-digits-8,y+11,12,Gold);
+            CenterText(x+w-digits-2,y+2,digits,total.ToString(),m.Compact?14:16,White,_mono,2);
             Box(x+2,y+h-5,w-4,4,Black);
             Box(x+3,y+h-4,(float)(w-6)*Math.Clamp((float)org,0,1),2,stock<.4?Red:Green);
             if(!m.Compact)
@@ -181,7 +260,11 @@ public partial class IronFront
                 Box(x+2,y+h-9,w-4,4,Black);
                 Box(x+3,y+h-8,(float)(w-6)*Math.Clamp((float)hp,0,1),2,Gold);
             }
-            if(g.Length>1){Box(x+w-6,y-3,5,5,Black);Box(x+w-5,y-2,3,3,Gold);}
+            if(m.Places>1)
+            {
+                Box(x+3,y-4,w-6,4,Black);Box(x+4,y-3,w-8,2,Brass);
+            }
+            else if(g.Length>1){Box(x+w-6,y-3,5,5,Black);Box(x+w-5,y-2,3,3,Gold);}
             if(stock<.4){Dot(x+1,y+2,6,Rust);CenterText(x-5,y-7,12,"!",13,White,_bold);}
         }
         string duty=main.Duty switch {"guard"=>" · 要地守军","reserve"=>" · 二线待命","recover"=>" · 轮换休整","relief"=>" · 正在增援",_=>""};
@@ -189,6 +272,20 @@ public partial class IronFront
             enemy && _team.Count>0?"右键进攻   Ctrl + 右键支援":"点击查看控制国";
         string tip=$"{c.Name} · {AtName(tile)}   {g.Length} 支部队 / {total} 师{duty}\n组织度 {org:P0}   兵力 {hp:P0}   补给 {stock:P0}\n"+action;
         int[] units=own?g.Select(a=>a.Id).ToArray():[];
+        if(m.Places>1)
+        {
+            var places=g.GroupBy(a=>a.At).OrderByDescending(row=>row.Sum(a=>a.Divisions)).ToArray();
+            var detail=string.Join("\n",places.Take(4).Select(row=>$"{AtName(row.Key)}   {row.Sum(a=>a.Divisions)} 师"));
+            if(places.Length>4)detail+=$"\n另有 {places.Length-4} 处驻地";
+            tip=$"{c.Name}   {m.Places} 处驻地 / {total} 师\n{detail}\n组织度 {org:P0}   补给 {stock:P0}\n"+
+                (own?"点击展开   Shift 加选整组   Ctrl 单选":"点击展开并定位各处驻军");
+            void Zoom()=>ExpandSector(places.Select(p=>p.Key));
+            HitArea(rc,"展开驻军",()=>
+            {
+                if(own && (_singleClick || _extend))SelectStack(units);else Zoom();
+            },tip,Zoom,tile,units);
+            return;
+        }
         HitArea(rc,main.Name,()=>
         {
             if(_order!=""){Select(tile);return;}
@@ -200,8 +297,42 @@ public partial class IronFront
             else {_foreign=c.Tag;_area=tile;Panel("diplomacy");}
         },tip,()=>Alternate(tile),tile,units);
     }
+    private void ExpandSector(IEnumerable<int> sites)
+    {
+        // Aim near the middle of the visible group. Map coordinates wrap at
+        // the dateline, so compute the centre using screen coordinates.
+        var ids=sites.Distinct().ToArray();
+        Vector2 center=Vector2.Zero;
+        foreach(var id in ids)center+=_map.Project(id);
+        center/=ids.Length;
+        float maxDistance=ids.Max(id=>_map.Project(id).DistanceTo(center));
+        var goal=Math.Clamp(235*_map.Zoom/Math.Max(maxDistance,1),Math.Min(7.45f,_map.Zoom*7),10.5f);
+        float pitch=_map.Flat?_map.Tilt:Math.Max(54,_map.Tilt);
+        _followVessel=false;
+        FocusLens(_map.Unproject(center),new(_panel==""?745:WideDesk?1070:927,436),goal,pitch,_map.Yaw,.38f);
+        RequestRedraw();
+    }
+    private void ContactGroup(ContactMarker mark)
+    {
+        var rc=mark.Box;float x=rc.Position.X,y=rc.Position.Y,w=rc.Size.X,h=rc.Size.Y;
+        var battles=mark.Events;
+        bool ours=Player!=null && LocalReport(mark.Battle);
+        double Balance(Engagement b)=>TakingOffense(b,S.Player)?b.Forecast:1-b.Forecast;
+        int pressed=battles.Count(b=>Balance(b)<.42);
+        var shade=!ours?new Color("554736"):pressed>0?new Color("80362c"):new Color("3a5843");
+        Box(x+2,y+3,w,h,Op(Black,.71f));
+        Bevel(x,y,w,h,shade,Black);Frame(x+1,y+1,w-2,h-2,ours?Gold:Brass);
+        Icon("army",x+14,y+h*.5f,18,Paper);
+        CenterText(x+21,y+(h-22)*.5f,w-23,battles.Length.ToString(),16,White,_mono,1);
+        string text=string.Join("\n",battles.Take(5).Select(e=>$"{AtName(e.To)}   {e.Attacker} → {e.Defender}   {e.Progress:P0}"));
+        if(battles.Length>5)text+=$"\n另有 {battles.Length-5} 处交战";
+        string note=ours && pressed>0?$"   本方火力吃紧 {pressed} 处":"";
+        void Zoom()=>ExpandSector(battles.Select(e=>e.To));
+        HitArea(rc,"展开战斗",Zoom,$"{battles.Length} 处交战{note}\n{text}\n点击放大查看每一场战斗",Zoom,mark.Battle.To);
+    }
     private void ContactSeal(ContactMarker mark)
     {
+        if(mark.Events.Length>1){ContactGroup(mark);return;}
         var b=mark.Battle;
         var rc=mark.Box;var center=rc.GetCenter();
         float x=center.X,y=center.Y,r=rc.Size.X/2-1;

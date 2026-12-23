@@ -6,13 +6,16 @@ namespace IronFront.Game;
 
 public sealed partial class FieldStage
 {
+    public bool CombatantsOnly;
+    private readonly List<Vector2> _occupied=[];
     private void FormUp(Simulation game)
     {
-        _stacks.Clear();
+        _stacks.Clear();_occupied.Clear();
         if(game.Player is {} player)Forces(game,player,true);
         foreach(var c in game.Active)
         {
             if(c==game.Player || _map.Zoom<1.12f && !c.Def.GreatPower)continue;
+            if(CombatantsOnly && game.Player is {} playerSide && !playerSide.Hostile(c.Tag))continue;
             Forces(game,c,false);
             if(Formations>=36)break;
         }
@@ -65,6 +68,13 @@ public sealed partial class FieldStage
             if(!ours && _map.Mode==0 && _map.Zoom<2.24f && !c.AtWar && !heavy)continue;
             if(!heavy && _map.Zoom<(ours?.98f:1.59f))continue;
             _stacks.Add(a.At);
+            var screen=_map.Project(xy.X,xy.Y,_map.Ground(xy.X,xy.Y));
+            float space=Math.Clamp(_size*_map.Zoom*3.2f,19,82);
+            bool crowded=false;
+            foreach(var other in _occupied)
+                if(screen.DistanceSquaredTo(other)<space*space){crowded=true;break;}
+            if(crowded)continue;
+            _occupied.Add(screen);
             var kit=Livery(c.Tag);
             float phase=a.Id*1.7137f;
             var battle=game.S.Battles.FirstOrDefault(b=>b.Lead==a.Id || b.To==a.At && b.Defender==c.Tag);
@@ -72,7 +82,7 @@ public sealed partial class FieldStage
             bool walking=a.To>0 && _march;
             float angle=target==0?.41f*Mathf.Sin(phase)+.12f:-(At(target)-xy).Angle();
             float scale=_size*(heavy?1.08f:1.15f);
-            if(_map.Zoom<2)scale*=.93f;
+            scale*=.69f+.31f*Mathf.SmoothStep(3.25f,7,_map.Zoom);
             var point=Seat(a);
             var anchor=Place(OnGround(point,.08f),scale,angle);
             if(heavy)

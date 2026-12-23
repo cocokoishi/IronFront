@@ -256,8 +256,14 @@ public partial class IronFront
             var screen=(_map.Camera.UnprojectPosition(position)-source.Position)/source.Size*Full.Size;
             Check(screen.DistanceTo(_map.Project(id))<1,"Visible terrain moved away from the projected capital");
             var unit=Side.Armies.First(a=>a.At==id);
-            var marker=_hits.First(h=>h.Label==unit.Name && h.Rect.Position.Y<700);
-            Check(Math.Abs(marker.Rect.GetCenter().X-screen.X)<1.3,"Pan cache moved a selectable counter");
+            var marker=_hits.Single(h=>h.Units?.Contains(unit.Id)==true);
+            var drawing=_stacks.Single(m=>m.Troops.Contains(unit));
+            var shift=UseChart?_chartOffset-_startOffset:Vector2.Zero;
+            Check((drawing.Point+shift).DistanceTo(_map.Project(drawing.Tile))<1.3 &&
+                (drawing.Box.GetCenter()+shift).DistanceTo(marker.Rect.GetCenter())<1.3 &&
+                marker.Tile==drawing.Tile,"Pan cache moved a selectable counter");
+            if(drawing.Places==1)
+                Check((drawing.Point+shift).DistanceTo(screen)<1.3,"Solo counter anchor left the garrison");
         }
         Step("move beyond cached terrain",()=>_map.Pan(longPan));
         Step("3D camera alignment",()=>
@@ -342,9 +348,7 @@ public partial class IronFront
         {
             var berlin=_map.Project(Find("柏林"));
             Check(berlin.DistanceTo(originalBerlin+movement)<.2,"Camera did not pan");
-            var u=Side.Armies.First(a=>a.At==Find("柏林"));
-            var marker=_hits.First(h=>h.Label==u.Name && h.Rect.Position.Y<700);
-            Check(Math.Abs(marker.Rect.GetCenter().X-berlin.X)<1.2,"Counter and capital misaligned");
+            VerifyLens();
             Click(berlin,MouseButton.WheelUp);
         });
         Step("zoom anchor",()=>
@@ -431,6 +435,7 @@ public partial class IronFront
         });
         Step("formation hit boxes",()=>
         {
+            Check(_map.FrontVisible("CHI","EHB") && !_map.FrontVisible("CHI","ENG"));
             var units=_hits.Where(h=>h.Units is {Length:>0}).ToArray();
             Check(units.Length>=2 && units.All(a=>units.All(b=>a==b || !a.Rect.Intersects(b.Rect))),"Overlapping selectable markers");
             var target=units.First(h=>h.Units!.Contains(61));
@@ -832,7 +837,32 @@ public partial class IronFront
             Check(Side.Reporting>0 && Side.DraftBalance<Side.DraftBatch);Tap("内阁");
         });
         Step("inspect a monthly series",()=>{Check(_tab==3);Tap("燃料");});
-        Step("final state",()=>{Check(_ledgerMeasure==3 && _panel=="nation");Game.Validate();});
+        Step("map overview",()=>
+        {
+            Check(_ledgerMeasure==3 && _panel=="nation");Game.Validate();Panel("");
+            Check(Send("tp 1 柏林",false).Ok && Send("tp 2 马格德堡",false).Ok);
+            _map.Focus(Find("柏林"),1.22f,new(737,439));
+        });
+        Step("toggle counter filter",()=>{Press(Key.Y);Check(UnitFilter==2);});
+        Step("restore visible counters",()=>{Check(!_hits.Any(h=>h.Units is {Length:>0}));Press(Key.Y);});
+        Step("group nearby counters",()=>
+        {
+            var marker=_hits.First(h=>h.Label=="展开驻军" && h.Units?.Contains(1)==true);
+            Check(marker.Units is {} troops && troops.Contains(2) && troops.All(id=>Side.Armies.Any(a=>a.Id==id)));
+            Click(marker.Rect.GetCenter());
+            Check(_flight!=null && _team.Count==0);
+            MoveLens(1);
+        });
+        Step("choose the correct tile after zoom",()=>
+        {
+            var one=_hits.First(h=>h.Units?.Contains(1)==true);
+            Check(_map.Zoom>=6.85f && !one.Units!.Contains(2));
+            Click(one.Rect.GetCenter());
+        });
+        Step("final state",()=>
+        {
+            Check(_panel=="army" && _team.Contains(1) && !_team.Contains(2));Game.Validate();
+        });
     }
 }
 

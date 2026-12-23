@@ -9,10 +9,14 @@ public sealed partial class FieldStage
     private readonly Dictionary<int,(Vector2 origin,float length,float angle)> _moorings=[];
     private readonly HashSet<string> _activeFlights=[],_activeFleets=[];
 
+    private static bool Seen(Simulation sim,Engagement battle)=>sim.Player is not {} who || !sim.S.Fog ||
+        battle.Involves(who.Tag) || sim.InSight(who,sim.C(battle.Defender),battle.To) ||
+        sim.InSight(who,sim.C(battle.Attacker),battle.From);
     private void FireAndIndustry(Simulation sim)
     {
         foreach(var battle in sim.S.Battles)
         {
+            if(!Seen(sim,battle))continue;
             Vector2 dest=At(battle.To);
             if(!InView(dest))continue;
             Vector2 source=At(battle.From);
@@ -31,7 +35,9 @@ public sealed partial class FieldStage
         }
         foreach(var strike in sim.S.Strikes)
         {
-            if(sim.D-strike.Day>4)continue;
+            if(sim.D-strike.Day>4 || strike.Kind!="bomb" || strike.Damage<=0)continue;
+            if(sim.Player is {} who && sim.S.Fog && !sim.Allies(who,sim.C(strike.Side)) &&
+                !sim.InSight(who,sim.C(strike.Target),strike.At))continue;
             var point=At(strike.At);
             if(InView(point))SmokeAt(point,strike.At,2,.69f);
         }
@@ -80,6 +86,7 @@ public sealed partial class FieldStage
         _activeFlights.Clear();
         foreach(var b in sim.S.Battles)
         {
+            if(!Seen(sim,b))continue;
             var c=sim.C(b.Assault.AirPower>=b.Garrison.AirPower?b.Attacker:b.Defender);
             if(Math.Max(b.Assault.AirPower,b.Garrison.AirPower)<15 || !InView(At(b.To),230))continue;
             if(!_activeFlights.Add(c.Tag))continue;

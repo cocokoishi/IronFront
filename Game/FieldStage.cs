@@ -130,7 +130,10 @@ public sealed partial class FieldStage
         _time=(float)(time%3600);_last=time;_day=game.D+Math.Clamp(fraction,0,.999f);_march=running;
         var previous=Count;
         Count=Formations=Sorties=Ships=0;
-        _size=Math.Clamp(5.05f/Mathf.Sqrt(_map.Zoom),1.84f,5.88f);
+        // Leave the strategic view to the counters. Individual vehicles
+        // regain their full scale as the player descends to the field.
+        _size=Math.Clamp(5.05f/Mathf.Sqrt(_map.Zoom),1.84f,5.88f)*
+            (.44f+.56f*Mathf.SmoothStep(1.42f,5.88f,_map.Zoom));
         if(_quality!=_map.Quality || _travel!=_map.FastMotion)
         {
             _quality=_map.Quality;
@@ -144,7 +147,7 @@ public sealed partial class FieldStage
         {
             if(_map.Mode!=WarTable.NavalMode)
             {
-                FormUp(game);
+                if(_map.Zoom>=2.56f)FormUp(game);
                 Aircraft(game);
                 FireAndIndustry(game);
             }

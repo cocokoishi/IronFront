@@ -20,6 +20,8 @@ public sealed class WarTable
     private readonly byte[] _ids,_height;
     internal readonly ImageTexture Coast;
     private readonly ImageTexture _palette;
+    private readonly ImageTexture _relations;
+    private readonly byte[] _front=new byte[256*256];
     private readonly ImageTexture _waters;
     private readonly Dictionary<(int,int,int),MeshInstance3D> _tiles=[];
     private readonly Dictionary<string,Color> _tints=[];
@@ -187,6 +189,8 @@ public sealed class WarTable
         _waters=DataTexture(4096,2304,Bytes("Oceans",4096*2304*2));
         _terrain.SetShaderParameter("sea_zones",_waters);
         _terrain.SetShaderParameter("ink",_palette);
+        _relations=ImageTexture.CreateFromImage(Image.CreateEmpty(256,256,false,Image.Format.R8));
+        _terrain.SetShaderParameter("belligerents",_relations);
         Orient();
     }
 
@@ -435,6 +439,26 @@ public sealed class WarTable
         }
     }
 
+    // The shader already knows the two controllers along an edge. A
+    // symmetric lookup selects live fronts without baking a second atlas.
+    internal void MarkFronts(Simulation sim,bool show)
+    {
+        Array.Clear(_front);
+        if(show)foreach(var war in sim.Fighting)
+        {
+            var a=sim.C(war.A);var b=sim.C(war.B);
+            bool left=sim.Player is {} us && sim.Allies(us,a);
+            bool right=sim.Player is {} them && sim.Allies(them,b);
+            int x=_nationIds[a.Tag],y=_nationIds[b.Tag];
+            _front[x+256*y]=(byte)(left?255:right?165:79);
+            _front[y+256*x]=(byte)(right?255:left?165:79);
+        }
+        using var front=Image.CreateFromData(256,256,false,Image.Format.R8,_front);
+        _relations.Update(front);
+    }
+    internal bool AtlasOnly;
+    internal bool FrontVisible(string from,string to)=>_front[_nationIds[from]+256*_nationIds[to]]!=0;
+
     private readonly byte[] _colors=new byte[PaletteWidth*PaletteRows*12];
     public void Recolor(Simulation sim)
     {
@@ -460,6 +484,7 @@ public sealed class WarTable
         using var image=Image.CreateFromData(PaletteWidth,PaletteRows*3,false,Image.Format.Rgba8,pixels);
         if(Mode==NavalMode)ColorSea(sim,image);
         _palette.Update(image);
+        MarkFronts(sim,!AtlasOnly);
         _terrain.SetShaderParameter("season",sim.Date.Month switch { 1=>1.0f,12 or 2=>.85f,3 or 11=>.35f,_=>0f });
         _terrain.SetShaderParameter("map_style",Mode);
         Invalidate();

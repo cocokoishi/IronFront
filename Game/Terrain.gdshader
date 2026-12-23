@@ -5,6 +5,7 @@ uniform sampler2D sea_zones : filter_linear, repeat_disable, hint_default_black;
 uniform sampler2D atlas : filter_linear, repeat_disable;
 uniform sampler2D frontiers : filter_nearest, repeat_disable;
 uniform sampler2D surface_data : filter_linear, repeat_disable;
+uniform sampler2D belligerents : filter_nearest, repeat_disable;
 uniform sampler2D ink : filter_nearest, repeat_disable;
 uniform sampler2D farmland : filter_linear_mipmap, repeat_enable;
 uniform bool in_motion=false;
@@ -150,8 +151,10 @@ void fragment(){
             vec2 near_id=encoded.rb+encoded.ga*256.;
             // At a junction the nearest border can be internal. Consider the
             // second candidate too, so the national casing runs continuously.
-            bool first=lookup(near_id.x).a!=paint.a;
-            bool second=lookup(near_id.y).a!=paint.a;
+            float neighbor_a=lookup(near_id.x).a;
+            float neighbor_b=lookup(near_id.y).a;
+            bool first=neighbor_a!=paint.a;
+            bool second=neighbor_b!=paint.a;
             float national=first?d.x:(second?d.y:20.);
             float texel=first?center_d:(second?region.a/32.:20.);
             if(!in_motion && magnification>3.45 && texel<2.75)national=border_line(pixel,paint.a);
@@ -180,6 +183,24 @@ void fragment(){
             if(map_style==0 && !ocean && closeup>0.) {
                 float inner=1.-smoothstep(.16,1.25,abs(line-thickness*.63));
                 result=mix(result,paint.rgb,.45*inner*closeup);
+            }
+            if(!ocean && (first || second) && (map_style==0 || map_style==5 || map_style==1 || map_style==3)){
+                float other=first?neighbor_a:neighbor_b;
+                ivec2 tags=ivec2(round(vec2(paint.a,other)*255.));
+                float facing=texelFetch(belligerents,tags,0).r;
+                if(facing>.01){
+                    // The warm centre marks actual hostile contact. The
+                    // two shoulders indicate the player's side and its enemy.
+                    bool home=facing>.84;
+                    bool distant=facing<.45;
+                    vec3 side=home?vec3(.40,.81,.61):distant?vec3(.95,.58,.27):vec3(.94,.26,.15);
+                    float width=mix(1.27,3.88,smoothstep(.55,6.8,magnification));
+                    if(map_style==5)width*=1.43;
+                    float accent=1.-smoothstep(width*.45,width*1.48,line);
+                    float bright=1.-smoothstep(.22,.96,line);
+                    result=mix(result,side,accent*(distant?.65:.88));
+                    result=mix(result,vec3(1.,.825,.52),bright*.92);
+                }
             }
             float marked=selected==id?d.x:(near_id.x==selected?d.x:(near_id.y==selected?d.y:20.));
             result=mix(result,vec3(1.,.84,.45),1.-smoothstep(.35,2.15,marked*zoom));

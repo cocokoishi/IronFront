@@ -196,6 +196,17 @@ public partial class IronFront
         Button(1562,742,28,28,"",()=>Dolly(WarTable.ScreenMid,1/1.21f),"缩小",glyph:"minus");
         Button(1562,772,28,28,"",ToggleAtlas,"隐藏界面   F10",glyph:"eye");
         Button(1562,802,28,28,"M",()=>_showMini=!_showMini,"显示或收起小地图   M",_showMini,size:14);
+        if(_showTroops && _map.Mode is not (6 or WarTable.NavalMode) && _panel!="supply")
+        {
+            string[] labels=["敌我","全部","收牌"];
+            string[] tips=["仅保留本国和交战对手的军牌","显示视野内各国军牌","暂时隐藏军牌，保留立体模型和战斗"];
+            for(int i=0;i<3;i++)
+            {
+                int choice=i;
+                Button(MiniX-7+64*i,_showMini?667:802,60,32,labels[i],i==0 && Player==null?null:()=>SetUnitFilter(choice),
+                    tips[i]+"   Y 切换，右键恢复自动",UnitFilter==i,size:15,secondary:()=>SetUnitFilter(-1));
+            }
+        }
         if(_showMini)
         {
             Casting(MiniX-8,MiniY-29,MiniWidth+16,MiniHeight+37);

@@ -189,6 +189,7 @@ public partial class IronFront
                 case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
                 case Key.H:if(Unit!=null)GroupOrder("hold");break;
                 case Key.K:if(_panel=="battle")LeaveContact();else BattleView();break;
+                case Key.Y:SetUnitFilter(Player==null && UnitFilter==2?1:(UnitFilter+1)%3);break;
                 case Key.M:_showMini=!_showMini;break;
                 case Key.U:OpenWarBriefing();break;
                 case Key.O:if(_panel=="pockets")Panel("");else InspectPocket();break;

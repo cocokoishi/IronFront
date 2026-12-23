@@ -117,6 +117,7 @@ public partial class IronFront
         if(_map.Zoom>.57f && _map.Mode!=WarTable.NavalMode)
         foreach(var marker in _flares)
         {
+            if(marker.Events.Length!=1 || _map.Mode==6 || _panel=="supply")continue;
             var battle=marker.Battle;
             var at=marker.Box.GetCenter()+(UseChart?_chartOffset-_startOffset:Vector2.Zero);
             if(!Full.HasPoint(at))continue;

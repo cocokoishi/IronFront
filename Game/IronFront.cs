@@ -173,7 +173,7 @@ public partial class IronFront : Control
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
         _returnAfterContact=[];
         _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
-        _showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
+        _unitFilter=-1;_showLine=false;_viewCorps=null;_depotTile=_rosterFilter=_rosterSort=0;
         _batches=1;_recruit="infantry";_deskView=null;
         _billLevel=_partyIndex=-1;_levy=true;_ledgerMeasure=0;
         _fileKey=default;_photo=null;_studyPath=false;_countrySet=0;
@@ -184,7 +184,7 @@ public partial class IronFront : Control
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
         _map.Selected=-1;
         _atlasOnly=initial && Has("atlas");
-        _models.Atlas=_atlasOnly;
+        _map.AtlasOnly=_models.Atlas=_atlasOnly;
         _map.Mode=Math.Clamp(int.Parse(Opt("mode","0")),0,WarTable.Modes.Length-1);
         _flight=null;_map.Yaw=float.Parse(Opt("yaw","0"));_map.Flat=Has("flat");
         int target=Has("focus")?Find(Opt("focus")):Side.Capital;
@@ -336,7 +336,8 @@ public partial class IronFront : Control
     private void ToggleAtlas()
     {
         if(!_atlasOnly)Panel("");
-        _atlasOnly=!_atlasOnly;_models.Atlas=_atlasOnly;
+        _atlasOnly=!_atlasOnly;_map.AtlasOnly=_models.Atlas=_atlasOnly;
+        _map.MarkFronts(Game,!_atlasOnly);
         _lastPicked=0;_hoverSince=_now;_map.Invalidate();RequestRedraw();
     }
     private void TogglePanel(string name)=>Panel(name==_panel?"":name);
@@ -452,6 +453,7 @@ public partial class IronFront : Control
             _map.Recolor(Game);
         }
         TrackConvoy();
+        _field.CombatantsOnly=UnitFilter==0;
         _field.HighlightConvoy=PassageOpen?_tripUnit:0;
         _map.MotionSampling(Recording || Has("capture") || Has("fixed-raster"));
         bool dirty=_map.Dirty;
