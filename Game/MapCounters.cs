@@ -101,18 +101,40 @@ public partial class IronFront
             if(!ours && UnitFilter==0 && !Side.Hostile(c.Tag))continue;
             if(_unitFilter<0 && !ours && !c.AtWar && _map.Mode==0 && _map.Zoom<2.28f &&
                 _panel is not ("army" or "military"))continue;
-            foreach(var g in c.Armies.Where(a=>!a.Afloat).GroupBy(a=>a.At))
+            // A column on its way out no longer defends the place it left.
+            // Keep its counter separate until the survivors have assembled.
+            foreach(var g in c.Armies.Where(a=>!a.Afloat).GroupBy(a=>(At:a.At,Exit:a.Retreat?.To??0)))
             {
-                int id=g.Key;
+                int id=g.Key.At;
+                var first=g.First();
+                bool withdrawing=g.Key.Exit!=0;
                 var point=_map.Project(id);
+                bool visibleCourse=first.To==0 || CanLocate(c,first.To);
+                if(withdrawing && visibleCourse)
+                {
+                    var here=_field.Seat(first);
+                    point=_map.Project(here.X,here.Y,_map.Ground(here.X,here.Y));
+                }
                 if(!VisibleMap.HasPoint(point) || !CanLocate(c,id))continue;
                 int count=g.Sum(a=>a.Divisions);
                 bool selected=ours && g.Any(u=>_team.Contains(u.Id));
                 bool engaged=S.Battles.Any(e=>(e.To==id || e.From==id) && CanSee(e));
-                int weight=(selected?1500:0)+(engaged?700:0)+(ours?120:c.Hostile(S.Player)?85:0)+
+                int weight=(selected?1500:0)+(engaged?700:withdrawing && ours?465:0)+(ours?120:c.Hostile(S.Player)?85:0)+
                     Math.Min(count,100)+Map[id].Value;
                 candidates.Add((c,id,point,g.ToArray(),weight,selected));
                 if(!GroupMap)_labels.Add(Rect(point.X-5,point.Y-5,10,10));
+                // Keep dots and rectangular counters off the projected figure,
+                // including the head when the camera is close to the ground.
+                if(_map.Zoom>=6.85f && _map.Mode!=WarTable.NavalMode)
+                {
+                    Vector2 seat=visibleCourse?_field.Seat(first):_field.Berth(id);
+                    float ground=_map.Ground(seat.X,seat.Y);
+                    var foot=_map.Project(seat.X,seat.Y,ground);
+                    var tip=_map.Project(seat.X,seat.Y,ground+6.3f);
+                    float room=Math.Min(27,_map.Zoom*2);
+                    _labels.Add(Rect(Math.Min(tip.X,foot.X)-room,Math.Min(tip.Y,foot.Y)-5,
+                        Math.Abs(tip.X-foot.X)+room*2,Math.Abs(tip.Y-foot.Y)+12));
+                }
             }
         }
         var groups=new List<District>();
@@ -123,7 +145,7 @@ public partial class IronFront
             if(GroupMap && (!selected || _team.Count>5))
             foreach(var group in groups)
             {
-                if(group.Side!=c || group.Highlighted!=selected)continue;
+                if(group.Side!=c || group.Highlighted!=selected || group.Units[0].Retreat?.To!=troops[0].Retreat?.To)continue;
                 var dist=ScreenDistance(group.Anchor,pt);
                 if(dist<best){chosen=group;best=dist;}
             }
@@ -239,7 +261,9 @@ public partial class IronFront
         float x=rc.Position.X,y=rc.Position.Y,w=rc.Size.X,h=rc.Size.Y;
         bool over=!UseChart && rc.HasPoint(_pointer);
         var shade=own?new Color("324c3e"):enemy?new Color("682f28"):new Color("324450");
-        var hue=own?Ribbon(main.Leader):_map.Tint(c.Tag);
+        bool withdrawing=main.Retreat!=null;
+        bool rally=!withdrawing && g.All(u=>u.Regrouping(S.Day));
+        var hue=withdrawing?new Color("ed934e"):rally?Blue:own?Ribbon(main.Leader):_map.Tint(c.Tag);
         if(selected)Frame(x-2,y-2,w+4,h+4,Black,3);
         Box(x+2,y+3,w,h,Op(Black,.65f));
         Bevel(x,y,w,h,over || selected?shade.Lightened(.14f):shade,selected?Gold:over?Paper:Black);
@@ -249,7 +273,11 @@ public partial class IronFront
         {
             Box(x+2,y+1,w-4,2,hue);
             Flag(c.Tag,x+4,y+4,m.Compact?19:23,m.Compact?12:15);
-            if(!m.Compact)UnitMark(main.Type,x+38,y+12,16,Paper);
+            if(!m.Compact)
+            {
+                if(withdrawing || rally)CenterText(x+27,y+1,22,withdrawing?"撤":"整",15,hue,_bold,2);
+                else UnitMark(main.Type,x+38,y+12,16,Paper);
+            }
             int digits=total>=100?34:24;
             if(m.Places>1 && w>digits+32)Icon("next",x+w-digits-8,y+11,12,Gold);
             CenterText(x+w-digits-2,y+2,digits,total.ToString(),m.Compact?14:16,White,_mono,2);
@@ -272,6 +300,25 @@ public partial class IronFront
             enemy && _team.Count>0?"右键进攻   Ctrl + 右键支援":"点击查看控制国";
         string tip=$"{c.Name} · {AtName(tile)}   {g.Length} 支部队 / {total} 师{duty}\n组织度 {org:P0}   兵力 {hp:P0}   补给 {stock:P0}\n"+action;
         int[] units=own?g.Select(a=>a.Id).ToArray():[];
+        if(main.Retreat is {} retreat)
+        {
+            bool valid=c==Player || Player==null || !S.Fog || Game.Allies(c,Side);
+            string end=valid?AtName(retreat.To):"后方";
+            var report=S.Battles.Find(e=>e.Id==retreat.Battle)??S.BattleReports.FindLast(e=>e.Id==retreat.Battle);
+            bool canInspect=report!=null && LocalReport(report);
+            string when=valid?$"\n预计 {Format(retreat.Arrival)} 到达   掩护 {retreat.Cover:P0}"+
+                (retreat.Caught>0?"   已遭追击":retreat.Pursuer>0?"   正被追击":""):"";
+            tip=$"{c.Name} · 撤往{end}   {total} 师"+when+
+                (own?"\n左键选中撤退部队":"")+(canInspect?"\n右键打开追击战报":"");
+            void InspectColumn()
+            {
+                if(!canInspect){Notify("部队正在撤离。无法对行军中的队列直接下达攻击命令");return;}
+                BattleView(retreat.Battle,false);OpenSupport(3);
+            }
+            HitArea(rc,main.Name+"撤退中",()=>{if(own)SelectStack(units);else InspectColumn();},
+                tip,InspectColumn,units:units);return;
+        }
+        if(rally && own)tip+=$"\n正在整编，最早 {Format(g.Min(a=>a.RegroupUntil))} 恢复";
         if(m.Places>1)
         {
             var places=g.GroupBy(a=>a.At).OrderByDescending(row=>row.Sum(a=>a.Divisions)).ToArray();

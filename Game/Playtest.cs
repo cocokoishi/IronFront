@@ -564,6 +564,42 @@ public partial class IronFront
             Tap("逐日曲线");
         });
         Step("battle hotkey",()=>{Press(Key.Escape);Press(Key.K);Check(_panel=="battle");});
+        int breakout=0,withdrawTo=0,retiredArmy=0;
+        Step("prepare a contested road",()=>
+        {
+            Check(Send("new 1936 GER",false).Ok);
+            Close();S.GlobalAI=false;
+            var defenders=Side;var enemy=Game.C("POL");
+            int seat=defenders.Capital;
+            withdrawTo=Map[seat].Adjacent.First(i=>Map[i].Adjacent.Length>=5 && !Map[i].Port);
+            breakout=Map[withdrawTo].Adjacent.First(i=>i!=seat && !Map[seat].Adjacent.Contains(i) &&
+                !Map[i].Port && Map[i].Adjacent.Length>=4);
+            int start=Map[breakout].Adjacent.First(i=>i!=withdrawTo && !Map[withdrawTo].Adjacent.Contains(i));
+            Game.RemoveUnits(defenders,0,false);Game.RemoveUnits(enemy,0,false);
+            Check(Game.Declare(enemy,defenders,true).Ok &&
+                Game.Reassign(enemy,Map[breakout].Adjacent.Where(i=>i!=withdrawTo).ToArray(),false).Ok &&
+                Game.Spawn(defenders,"infantry",breakout,3).Ok && Game.Spawn(enemy,"armor",start,5).Ok);
+            var guard=defenders.Armies.Single();guard.Org=.93;guard.Stocks=6;retiredArmy=guard.Id;
+            Game.R(withdrawTo).Damage=.88;Game.R(withdrawTo).Rail=1;
+            Check(Game.Direct(enemy,enemy.Armies.Single().Id,"attack",breakout).Ok);
+            Game.Advance(1);_seen=S.NextNotice-1;_map.Recolor(Game);
+            BattleView(S.Battles.Single(b=>b.To==breakout).Id);
+        });
+        Step("open the withdrawal staff map",()=>Tap("撤出守军"));
+        Step("choose a covered route",()=>
+        {
+            Check(_showSupport && _supportTab==3 && Side.Armies.Single().Retreat==null);
+            Tap("撤往 "+AtName(withdrawTo));
+        });
+        Step("issue an organized retreat",()=>{Check(_supportChoice==withdrawTo);Tap("确认撤出 3 师");});
+        Step("inspect the marching report",()=>
+        {
+            var unit=Side.Armies.Single();
+            Check(unit.At==breakout && unit.Retreat?.To==withdrawTo && unit.Arrive>S.Day &&
+                CurrentContact?.Retreats.Single().Unit==retiredArmy);
+            Tap("撤退记录 "+retiredArmy);
+        });
+        Step("track survivors",()=>{Check(_panel=="army" && Unit?.Retreat!=null);Game.Validate();});
         Step("restore original world",()=>{Check(Send("load "+slot,false).Ok);});
         Step("validate",()=>{Check(S.Player=="GER" && S.Clippings.Contains(S.News[0].Id));Game.Validate();Press(Key.Escape);});
         Step("menu",()=>{Check(_modal=="pause");Tap("世界局势");});

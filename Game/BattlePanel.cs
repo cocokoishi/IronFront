@@ -78,6 +78,8 @@ public partial class IronFront
         if(rear.Divisions==0)return "未发现守军，攻方正在接近";
         if(b.LineState(true).Org<.24)return "进攻方组织度过低";
         if(b.LineState(false).Org<.24)return "守军可能即将撤退";
+        if(front.Ammo<.52)return "攻方缺少弹药";
+        if(rear.Ammo<.52)return "守军缺少弹药";
         if(front.Supply<.45)return "进攻方补给不足";
         if(rear.ArmorFactor>1.08)return "进攻方难以击穿守军装甲";
         if(front.ArmorFactor>1.08)return "守军缺乏反装甲火力";
@@ -131,10 +133,15 @@ public partial class IronFront
         HitArea(Rect(30,292,505,25),"有效火力",null,
             $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n数值每个作战日更新，阵地推进另计。");
         var first=b.LineState(true);var second=b.LineState(false);
-        BattleMeter(323,"组织度",first.Org,second.Org,Green);
-        BattleMeter(349,"兵力",first.Strength,second.Strength,Gold);
-        HitArea(Rect(31,319,503,55),"当前战斗力",null,"条形图为上次交火后的前线师均值。逐日战况保留交火开始时的数据。");
-        BattleMeter(375,"补给",b.Assault.Supply,b.Garrison.Supply,Blue);
+        BattleMeter(317,"组织度",first.Org,second.Org,Green);
+        BattleMeter(338,"兵力",first.Strength,second.Strength,Gold);
+        HitArea(Rect(31,317,503,42),"当前战斗力",null,"条形图为上次交火后的前线师均值。逐日战况保留交火开始时的数据。");
+        BattleMeter(359,"补给",b.Assault.Supply,b.Garrison.Supply,Blue);
+        BattleMeter(380,"弹药",b.Assault.Ammo,b.Garrison.Ammo,new Color("d89e76"));
+        string expense=preview?$"本次预计用弹 {b.Assault.AvailableRounds:N1} / {b.Garrison.AvailableRounds:N1} 份":
+            $"上次交火耗弹 {b.Assault.Expended:N1} / {b.Garrison.Expended:N1} 份";
+        HitArea(Rect(31,380,503,22),"战斗弹药",Player==null?null:OpenAmmunition,
+            expense+"\n按参战师和战术需求计算的弹药满足率。不足时降低火力。\n点击查看本国弹药生产、库存和各部队领弹情况。");
         Rule(31,403,503);
         LabelAt(31,410,$"正面 {b.Assault.Width} / {b.Width}    预备 {b.Assault.Reserve} 师",15,Paper,220);
         Button(226,405,113,30,_showLine?"收起梯队":"展开梯队",()=>{
@@ -297,11 +304,8 @@ public partial class IronFront
             LabelAt(41,690,lift.Available?"海撤至"+AtName(lift.To):"海运撤离",16,Paper,318,_bold);
             Small(41,715,lift.Available?$"{lift.Ships} 艘   燃料 {lift.Fuel:0}   约 {lift.Days} 天   风险 {lift.Danger:P0}":lift.Issue,
                 lift.Available?Bone:Red,337);
-            Button(382,692,143,44,"登船撤离",!lift.Available?null:()=>
-            {
-                int id=c.Armies.FirstOrDefault(u=>u.At==b.To && !u.Afloat)?.Id??0;
-                if(Send($"breakoff {b.To} {lift.To}").Ok)ShippingDesk(id,true);
-            },lift.Summary,active:lift.Available,glyph:"navy",size:15);
+            Button(382,692,143,44,"登船撤离",!lift.Available?null:()=>EmbarkDefenders(c,b,lift),
+                lift.Summary,active:lift.Available,glyph:"navy",size:15);
         }
         if(eligible.Length==0)
         {
@@ -367,9 +371,15 @@ public partial class IronFront
             !own || !b.Active?()=>LookAtContact(b):ready?()=>RunFor($"ability {o!.Id} {skill}"):null,
             own && b.Active?reason:"回到交战地块",active:ready,size:17);
         Button(196,819,161,45,"地块详情",()=>{_area=b.To;Panel("area");},glyph:"target",size:16);
-        if(own && b.Active)
-            Button(364,819,170,45,attack?"停止进攻":"撤出守军",()=>RunFor("breakoff "+b.To),
-                attack?"所有参战部队停止进攻，休整两天":"优先退至友军邻格。没有陆路时尝试从可用港口登船，调集增援页可查海撤运力。",active:true,accent:Rust.Darkened(.28f),size:16);
+        if(own && b.Active && attack)
+            Button(364,819,170,45,"停止进攻",()=>RunFor("breakoff "+b.To),
+                "所有参战部队停止进攻，休整两天",active:true,accent:Rust.Darkened(.28f),size:16);
+        else if(own && b.Active && Side.Armies.Any(a=>a.At==b.To && !a.Afloat && !a.Withdrawing(S.Day)))
+            Button(364,819,170,45,"撤出守军",()=>OpenSupport(3),
+                "左键选择退路，比较行军日数和接应掩护。右键按参谋建议立即撤离。",active:true,
+                accent:Rust.Darkened(.28f),size:16,secondary:()=>RunFor("breakoff "+b.To));
+        else if(b.Retreats.Count>0 && (own || !S.Fog || Player==null))
+            Button(364,819,170,45,"查看撤退",()=>OpenSupport(3),"追击和途中损失",glyph:"prev",size:16);
         else Button(364,819,170,45,"下一场",()=>CycleContact(1),glyph:"next",size:16);
     }
 }

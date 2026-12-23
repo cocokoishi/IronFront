@@ -23,16 +23,19 @@ public partial class IronFront
         Plate(554,102,756,783);
         Casting(562,110,740,50,Iron);
         Badge(5,592,135,35);
-        LabelAt(618,116,"空地协同",22,Bone,156,_bold);
+        LabelAt(618,116,_supportTab==3?"撤退与追击":"空地协同",22,Bone,164,_bold);
         string time=forecast?"按当前部署估算":e.Active?"上次交火  "+Format(e.Last):"结案  "+Format(e.Finish);
         Right(1245,121,$"{AtName(e.To)}   /   {time}",16,Gold,_bold,457);
         Button(1258,118,35,34,"",()=>_showSupport=false,"收起空地战报   Esc",glyph:"close");
         bool canOrder=(Player?.Tag==e.Attacker || Player?.Tag==e.Defender) && e.Active;
         if(!canOrder && _supportTab==2)_supportTab=0;
-        Button(572,171,231,40,"航空战况",()=>OpenSupport(),"查看两方有效出动、拦截与近距支援",_supportTab==0,"air",16);
-        Button(811,171,235,40,"装备损耗",()=>OpenSupport(1),"查看武器、坦克和卡车损失",_supportTab==1,"truck",16);
-        Button(1054,171,237,40,"指派联队",canOrder?()=>OpenSupport(2):null,
+        Button(572,171,173,40,"航空战况",()=>OpenSupport(),"查看两方有效出动、拦截与近距支援",_supportTab==0,"air",16);
+        Button(753,171,173,40,"装备损耗",()=>OpenSupport(1),"查看武器、坦克和卡车损失",_supportTab==1,"truck",16);
+        Button(934,171,173,40,"指派联队",canOrder?()=>OpenSupport(2):null,
             canOrder?"就近派出航空联队支援本战场":"只有直接交战双方可以指派",_supportTab==2,"target",16);
+        Button(1115,171,176,40,"撤退追击",forecast?null:()=>OpenSupport(3),
+            "守军可选择陆路或港口，交战结束后核对行军、追击与俘虏",_supportTab==3,"prev",16);
+        if(!forecast && _supportTab==3){RetreatBoard(e);return;}
         if(_supportTab==2){RequestSupport(e,forecast);return;}
         if(_supportTab==1){BattleEquipment(e,forecast);return;}
         var a=e.Assault.Aviation;var b=e.Garrison.Aviation;

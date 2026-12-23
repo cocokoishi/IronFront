@@ -66,8 +66,9 @@ public partial class IronFront
             var air=leftWing?day.AirA:day.AirB;
             var kit=leftWing?day.GearA:day.GearB;
             LabelAt(x,755,$"组织 {org:P0}   补给 {supply:P0}   飞行 {air?.Sorties??0:0} 架次",14,Paper,249);
+            double fired=leftWing?day.FireA:day.FireB,requested=leftWing?day.NeedA:day.NeedB;
             HitArea(Rect(x,731,247,46),"当日损耗",()=>OpenSupport(1),
-                $"当天损失    {kit.Text}\n接敌 {air?.OnTarget??0:0.0} 架次    损机 {air?.Lost??0:0.00}    对地造成伤亡 {air?.GroundLoss??0:N0} 人\n点击查看全场战损");
+                $"当天损失    {kit.Text}\n开火用弹 {fired:N1} / {requested:N1} 份\n接敌 {air?.OnTarget??0:0.0} 架次    损机 {air?.Lost??0:0.00}    对地造成伤亡 {air?.GroundLoss??0:N0} 人\n点击查看全场战损");
         }
         ReadWing(35,true);ReadWing(295,false);
     }

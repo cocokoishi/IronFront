@@ -241,7 +241,7 @@ public partial class IronFront : Control
         _resume=true;
         if(initial && Has("lineup") && CurrentContact is {} contact)InspectLine(contact);
         if(initial && Has("ground-support") && CurrentContact!=null)
-            OpenSupport(Math.Clamp(int.Parse(Opt("ground-support","0")),0,2));
+            OpenSupport(Math.Clamp(int.Parse(Opt("ground-support","0")),0,3));
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
         if(initial)BeginRecording();
         RequestRedraw();
