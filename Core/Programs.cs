@@ -45,7 +45,7 @@ public sealed partial class Simulation
     public Result Unlock(Country c,string id)
     {
         if(!Techs.TryGetValue(id,out var tech) || c.Has(id))return Result.No("找不到科技或已掌握");
-        c.Studies.RemoveAll(t=>t.Id==id);c.Technologies.Add(id);c.LastTech=D;
+        c.Studies.RemoveAll(t=>t.Id==id);c.ResearchTargets.Remove(id);c.Technologies.Add(id);c.LastTech=D;
         Report("research",c.Tag,note:tech.Effect+"。",amount:tech.Name);
         return Result.Yes("已掌握 "+tech.Name);
     }
@@ -60,6 +60,7 @@ public sealed partial class Simulation
     {
         var f=Focuses[c.Focus];
         c.Policies.Add(c.Focus);
+        c.NationalTargets.Remove(c.Focus);
         switch(c.Focus)
         {
             case "works": c.CivBonus+=2; break;
@@ -114,7 +115,8 @@ public sealed partial class Simulation
             c.FocusProgress+=c.FocusSpeed;
             if(c.FocusProgress>=Focuses[c.Focus].Days || (c.Tag==S.Player && S.InstantBuild))CompleteFocus(c);
         }
-        if(c.Studies.Count==0)return;
+        if(c.NationalTargets.Count>0)ServiceTargets(c,true);
+        if(c.Studies.Count==0 && c.ResearchTargets.Count==0)return;
         var speed=ResearchSpeed(c);
         for(int k=c.Studies.Count-1;k>=0;k--)
         {
@@ -122,12 +124,13 @@ public sealed partial class Simulation
             project.Progress+=speed;
             var t=Techs[project.Id];
             if(project.Progress<t.Days && !(c.Tag==S.Player && S.InstantBuild))continue;
-            c.Technologies.Add(t.Id);
+            c.Technologies.Add(t.Id);c.ResearchTargets.Remove(t.Id);
             c.Studies.RemoveAt(k);
             c.LastTech=D;
             if(c.Tag==S.Player || c.Def.GreatPower && Mark("scientific/"+t.Id,720))
                 Report("research",c.Tag,note:t.Effect+"。",amount:t.Name);
         }
+        if(c.ResearchTargets.Count>0)ServiceTargets(c,false);
     }
 
     private double ProgramValue(Country c,ProgramSpec p)

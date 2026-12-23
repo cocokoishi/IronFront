@@ -80,6 +80,7 @@ public sealed class Country
     public int[] Production = [45,15,20,20];
     public List<string> Technologies = [], Policies = [], Decisions = [], Rivals = [];
     public List<Study> Studies = [];
+    public List<string> ResearchTargets=[],NationalTargets=[];
     public List<Build> Building = [];
     public List<Recruit> Recruits = [];
     public List<Army> Armies = [];

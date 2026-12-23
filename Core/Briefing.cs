@@ -73,7 +73,7 @@ public sealed partial class Desk
         stock=new {guns=I(c.Guns),tanks=I(c.Tanks),trucks=I(c.Trucks),fuel=I(c.Fuel),planes=I(c.Aircraft),
             ships=I(c.Ships),convoys=I(c.Convoys),steel=I(c.Steel),rubber=I(c.Rubber)},
         output=Simulation.Output(c).Select(x=>Math.Round(x,2)),c.AirMission,c.AirTarget,readyPlanes=Simulation.ReadyPlanes(c),airCapacity=Simulation.AirCapacity(c),c.Crews,c.SeaMission,c.SeaTarget,c.Occupation,c.SecurityNeed,c.SecurityFraction,c.OccupiedPopulation,
-        c.Focus,c.FocusProgress,c.ResearchSlots,c.Studies,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
+        c.Focus,c.FocusProgress,c.ResearchSlots,c.Studies,c.ResearchTargets,c.NationalTargets,c.Building,c.Recruits,c.Priority,c.Plan,c.PlanReason,c.Aim,
         c.VictoryLoss,breakPoint=Game.BreakingPoint(c),c.Decisions };
     private Reply Summary(Country? c)
     {
@@ -104,6 +104,7 @@ public sealed partial class Desk
         var c=Me;
         var lib=focus?Simulation.Focuses:Simulation.Techs;
         var entries=lib.Values.Select(p=>new {p.Id,p.Name,p.Group,p.Days,p.Needs,p.Effect,
+            queued=Simulation.Targets(c,focus).Contains(p.Id),active=Simulation.Working(c,focus,p.Id),
             unlocked=c.Has(p.Id),available=Game.AvailableProgram(c,p,focus),
             progress=focus?(c.Focus==p.Id?c.FocusProgress:0):c.Studies.Find(t=>t.Id==p.Id)?.Progress??0}).ToArray();
         return Reply.Yes(string.Join("  ",entries.Where(t=>t.available).Select(t=>t.Id+" "+t.Name)),entries);

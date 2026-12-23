@@ -69,17 +69,18 @@ public sealed partial class Desk
                 case "production" or "produce":
                     if(Arg(1)=="")return Industry();
                     return Game.Allocate(Me,[Number(1,0,100),Number(2,0,100),Number(3,0,100),Number(4,0,100)]);
+                case "roadmap":return ProgramDesk();
                 case "tech" or "research":
                     if(Arg(1)=="")return ProgramsView(false);
                     if(Key(1)=="all")
                     {
-                        Me.Studies.Clear();Me.Technologies=[..Simulation.Techs.Keys];
+                        Me.Studies.Clear();Me.ResearchTargets.Clear();Me.Technologies=[..Simulation.Techs.Keys];
                         return Reply.Yes("全部科技已解锁");
                     }
                     return Game.Research(Me,Key(1));
                 case "focus":
                     if(Arg(1)=="")return ProgramsView(true);
-                    if(Key(1)=="cancel"){Me.Focus="";Me.FocusProgress=0;return Reply.Yes("国家任务已取消");}
+                    if(Key(1)=="cancel")return Game.CancelProject(Me,true,Me.Focus);
                     return Game.StartFocus(Me,Key(1));
                 case "law":return Game.ChangeLaw(Me,One(1,"draft","economy")=="draft",Number(2,0,5));
                 case "doctrine":
@@ -238,9 +239,7 @@ public sealed partial class Desk
         switch(Key(1))
         {
             case "train":return Game.CancelRecruit(c,Number(2,1)-1);
-            case "research":
-                if(c.Studies.RemoveAll(t=>t.Id==Key(2))==0)return Reply.No("课题不在队列");
-                break;
+            case "research":return Game.CancelProject(c,false,Key(2));
             case "build":c.Building.RemoveAt(Number(2,1,c.Building.Count)-1);break;
             case "justify":
                 var country=NationAt(2);

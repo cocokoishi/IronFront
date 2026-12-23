@@ -62,6 +62,10 @@ public sealed partial class Simulation
                 (c.FleetShare.Length==0 || c.FleetShare.Length==Oceans.Waters.Length) &&
                 c.FleetShare.All(Fraction) && c.FleetShare.Sum()<=1.0001,"海军部署");
             Need(c.Rivals.All(Tag) && c.Guarantees.All(Tag) && c.Trust.Keys.All(Tag),"国家关系");
+            Need(c.ResearchSlots is >0 and <=100 && c.ResearchTargets.All(Techs.ContainsKey) &&
+                c.NationalTargets.All(Focuses.ContainsKey) && c.ResearchTargets.Distinct().Count()==c.ResearchTargets.Count &&
+                c.NationalTargets.Distinct().Count()==c.NationalTargets.Count &&
+                c.Studies.Select(p=>p.Id).Distinct().Count()==c.Studies.Count,"研究与任务目标");
             Need(c.Technologies.All(Techs.ContainsKey) && c.Policies.All(Focuses.ContainsKey) &&
                 (c.Focus=="" || Focuses.ContainsKey(c.Focus)) &&
                 c.Studies.All(t=>Techs.ContainsKey(t.Id) && Useful(t.Progress)),"研究与国家任务");

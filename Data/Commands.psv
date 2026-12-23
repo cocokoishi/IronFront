@@ -51,6 +51,7 @@
 贸易|trade TAG 原料 数量|使用民用产能换取每日进口|trade ROM oil 3|buy
 贸易|aid TAG 物资 数量|安排持续的装备或燃料援助|aid CHI guns 50|lendlease
 贸易|deals|查询条约和物资交付记录|deals|agreements
+内政|roadmap research/focus [preview/add/first/remove/clear] [项目]|查看、预览、追加、优先或移除长期目标，自动排入前置项目|roadmap research add jets|programqueue
 内政|refuges [TAG]|列出可选战时驻地、行程、车队位置和设备接收地|refuges CHI|seats
 内政|evacuate [地块]|战争时花费 20 政治点向后方转移政府和部分设备|evacuate 重庆|relocate
 外交|coordinate 共同对手|协调中央与地方防务，在外部入侵时加入统一战线|coordinate JAP|unitedfront
