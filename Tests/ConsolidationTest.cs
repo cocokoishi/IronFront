@@ -6,6 +6,7 @@ internal static class ConsolidationTest
     public static void Run(Action<bool,string> check)
     {
         OperationalReliefTest.Run(check);
+        OperationalRecoveryTest.Run(check);
         var game=Simulation.Practice("defense",273);
         var ex=game.S.Exercise!;
         var c=game.C(ex.Enemy);var home=game.Player!;

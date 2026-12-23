@@ -331,9 +331,9 @@ public sealed partial class Simulation
         double fuel=FuelReadiness(c,12);
         return Limit(LocalStores(c,i)*share*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
-    public double UnitSupply(Country c,Army unit)
+    public double UnitSupply(Country c,Army unit)=>FormationDelivery(unit,SupplyAt(c,unit.At));
+    private static double FormationDelivery(Army unit,double ratio)
     {
-        double ratio=SupplyAt(c,unit.At);
         if(unit.Design==null || ratio<=.12)return ratio;
         return Limit(ratio/(ratio+(1-ratio)*unit.Demand),.12,1);
     }
@@ -353,8 +353,11 @@ public sealed partial class Simulation
         if(c.Has("motorpool"))pack+=1;
         return pack;
     }
+    private const double MarchRation=.79, RestRation=.55;
     private double ConsumptionRate(Country c,Army a)=>
-        D-a.LastCombat<=1?1:a.To!=0 || a.LastMoved>0 && D-a.LastMoved<=2?.79:c.AtWar?.55:.41;
+        D-a.LastCombat<=1?1:a.To!=0 || a.LastMoved>0 && D-a.LastMoved<=2?MarchRation:c.AtWar?RestRation:.41;
+
+    private static double RationOrder(double need,double space)=>Math.Min(1,need+Limit(space,0,.28));
 
     // Book today's trains before issuing any cargo, so formation ordering
     // cannot decide which unit uses the last space on the line.
@@ -365,24 +368,24 @@ public sealed partial class Simulation
             if(!c.Active)continue;
             foreach(var a in c.Armies)
             {
-                double need=ConsumptionRate(c,a);
-                double refill=Limit(StorageLimit(c,a)-a.Stocks,0,.28);
-                a.Request=Math.Min(1,need+refill);
+                a.Request=RationOrder(ConsumptionRate(c,a),StorageLimit(c,a)-a.Stocks);
             }
         }
     }
-    private double Issue(Country c,Army a)
+    private double Issue(Country c,Army a)=>FormationIssue(c,a,SupplyAt(c,a.At));
+    private static double FormationIssue(Country c,Army a,double ratio)
     {
-        double delivered=UnitSupply(c,a);
+        double delivered=FormationDelivery(a,ratio);
         return Commander(c,a)?.Trait=="supply" && delivered>.12?delivered+(1-delivered)*.20:delivered;
     }
     // Full delivery plus a stocked carriage is sufficient for combat even
     // when a resting unit ordered less than one assault ration. Falling back
     // on a carriage is less effective as its external line breaks down.
-    private static double ReadyRations(Army a,double delivered)
+    private static double ReadyRations(Army a,double delivered)=>ReadyRations(a.Stocks,a.Request,delivered);
+    private static double ReadyRations(double stocks,double request,double delivered)
     {
-        double fresh=delivered*a.Request;
-        return fresh+Math.Min(1-fresh,a.Stocks)*(.89+.11*delivered);
+        double fresh=delivered*request;
+        return fresh+Math.Min(1-fresh,stocks)*(.89+.11*delivered);
     }
     // Preparations can be inspected repeatedly. Only daily upkeep debits
     // a formation's carriage, never a combat preview or a second opponent.

@@ -113,6 +113,8 @@ public sealed partial class Simulation
     {
         if(u.Post==0)return false;
         if(u.Duty=="expedition" && !InTransit(u)){CancelPost(u);return false;}
+        if(u.Duty=="recover" && u.At==u.Post && !InTransit(u) && RecallAfterRest(c,u))
+        {CancelPost(u);return false;}
         bool pending=u.At==u.Post || u.Route.LastOrDefault()==u.Post;
         if(u.Order=="auto" && c.Hostile(u.Theatre) && Friendly(c,u.Post) && pending && u.Until>=D)
             return true;

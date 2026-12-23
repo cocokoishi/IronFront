@@ -136,10 +136,13 @@ public sealed partial class Desk
                     if(name.Length is <1 or >32 || name.Any(char.IsControl))return Reply.No("请输入 1 至 32 字的编制名称");
                     a.Name=name;
                 }
+                string rotation=Game.InspectRecovery(c,a) is {} rest?
+                    $"\n{rest.Title} · {Map[rest.Post].Name} · {Format(rest.Review)} 例行复查"+
+                    (rest.Travelling?"":$"\n按今日到货率继续停驻，{rest.Forecast}"):"";
                 return Reply.Yes($"#{a.Id} {a.Name} · {Map[a.At].Name} · {a.Order} · {a.Divisions} 师\n"+
                     $"兵力 {a.Strength:P0} 组织度 {a.Org:P0} 补给 {a.Supply:P0} 指挥官 {Simulation.Commander(c,a)?.Name??"未任命"}\n"+
                     $"今日申请 {a.RequestedCargo:0.0}  到货 {a.Issued:P0}  随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(c,a):0} 天  "+
-                    string.Join(" → ",a.Route.Select(i=>Map[i].Name)),a);
+                    string.Join(" → ",a.Route.Select(i=>Map[i].Name))+rotation,a);
             case "cp" or "command_power":
                 c.CommandPower=Limit(c.CommandPower+Number(1,-100,100,100),0,100);
                 return Reply.Yes($"指挥点 {c.CommandPower:0.0}");

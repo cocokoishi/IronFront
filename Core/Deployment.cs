@@ -245,10 +245,16 @@ public sealed partial class Simulation
                 !Posted(army,D) && Connected(army.At,side.Capital);
             double load=army.Demand*army.Divisions;
             bool tired=!assembling && army.Org<.38;
+            if(tired && autonomous && army.Order=="auto" && army.FieldPlan==0 && army.Host=="" &&
+                NearbyRecovery(side,foe,army,estimate))
+            {
+                estimate.Add(army.Post,army);
+                continue;
+            }
             if(tired && estimate.Forecast(army.At,load)>.60 &&
                 !Map[army.At].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))
             {
-                PostUnit(side,army,foe.Tag,army.At,"recover",18);
+                OrderRecovery(side,army,foe,army.At);
                 estimate.Add(army.At,army);
                 continue;
             }
@@ -328,7 +334,8 @@ public sealed partial class Simulation
                     foreach(int port in Harbors(_holder[pick]))
                         if(Connected(port,pick) && Distance(port,pick)<730)ConsiderRear(port);
                 }
-                if(rear>0 && PostUnit(side,army,foe.Tag,rear,tired?"recover":"reserve",tired?24:21))
+                if(rear>0 && (tired?OrderRecovery(side,army,foe,rear):
+                    PostUnit(side,army,foe.Tag,rear,"reserve",21)))
                 {
                     used[rear]=used.GetValueOrDefault(rear)+army.Divisions;
                     estimate.Add(rear,army);

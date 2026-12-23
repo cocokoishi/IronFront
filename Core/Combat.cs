@@ -23,7 +23,7 @@ public sealed partial class Simulation
         foreach(var c in Active)
         {
             if(!c.AtWar && !c.Armies.Any(a=>a.Order!="auto"))continue;
-            if(c.AtWar && (D%12==0 || c.Armies.Any(a=>a.Theatre=="" && a.Order=="auto")))Assign(c,fronts);
+            if(c.AtWar && (D%DeploymentInterval==0 || c.Armies.Any(a=>a.Theatre=="" && a.Order=="auto")))Assign(c,fronts);
             SupplyArmies(c);
             ProtectWithdrawal(c);
         }

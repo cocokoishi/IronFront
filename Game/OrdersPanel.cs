@@ -168,7 +168,7 @@ public partial class IronFront
                 Map[a.At].Adjacent.Any(n=>Side.Hostile(Game.Controller(n).Tag)))return "掩护侧翼";
         }
         if(a.Order=="auto" && a.Duty=="expedition")return "增援盟军战线";
-        if(a.Order=="auto" && a.Duty=="recover")return "轮换休整";
+        if(Game.InspectRecovery(Side,a) is {} rest)return rest.Title;
         if(a.Order=="auto" && a.Duty=="reserve")return "二线待命";
         if(a.Order=="auto" && a.Duty=="guard")return "守卫要地";
         if(a.Order=="auto" && a.Duty=="relief")return "驰援";
@@ -211,7 +211,8 @@ public partial class IronFront
         var captain=Simulation.Commander(Side,a);
         Section(Left,361,Pane,UnitTask(a),"#"+a.Id);
         UnitMark(a.Type,Left+15,410,25,Paper);
-        int target=a.Order=="front" && a.FieldPlan>0?a.Front:a.Objective;
+        var rotation=Game.InspectRecovery(Side,a);
+        int target=rotation?.Post??(a.Order=="front" && a.FieldPlan>0?a.Front:a.Objective);
         LabelAt(Left+39,396,AtName(a.At)+(target>0 && target!=a.At?"   →   "+AtName(target):""),
             18,Bone,356,_bold);
         int guard=Game.RequiredGuard(Side,a);
@@ -220,10 +221,15 @@ public partial class IronFront
             Game.Encounter(a.Id) is {} contact?"交战第 "+(S.Day-contact.Begin+1)+" 天   ·   "+AtName(contact.To):
             a.RestUntil>S.Day?"整顿至 "+Format(a.RestUntil):
             a.Route.Count>0?"下一站 "+AtName(a.Route[0])+"    共 "+a.Route.Count+" 段":
+            rotation is {} rest?$"到货 {a.Issued:P0}   储备 {a.Stocks:0.0} 天    {Format(rest.Review)} 例行复查":
             a.Post>0?"受命前往 "+AtName(a.Post):"右键移动或进攻    Ctrl + 右键支援";
         LabelAt(Left+3,430,path,15,guard>0?Gold:Muted,Pane-8);
         if(guard>0)HitArea(Rect(Left,425,Pane,28),"定位等待接应的位置",()=>CenterOn(guard),
             "友军抵达并停驻后，前锋将继续前进。也可右键敌格并直接下达进攻令。");
+        else if(rotation is {Travelling:false} at && Game.Encounter(a.Id)==null && a.RestUntil<=S.Day)
+            HitArea(Rect(Left,425,Pane,28),"查看休整地补给",()=>OpenSupplies(a.At,true),
+                $"按今日到货率继续停驻，{at.Forecast}。\n"+
+                "恢复战力后可提前调回。敌军接近时可就地应战。点击检查运输线路。");
         void Stat(float y,string label,double ratio,Color ink)
         {
             LabelAt(Left+2,y,label,15,Muted,94);Meter(Left+88,y+6,237,10,ratio,ink);

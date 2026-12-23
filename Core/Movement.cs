@@ -228,6 +228,9 @@ public sealed partial class Simulation
         {
             ResetOrder(army);army.Order="hold";
         }
+        if(kind=="march" && army.Duty=="recover" && army.Order=="auto" &&
+            army.Post==dest && army.Route.Count==0 && c.Hostile(army.Theatre))
+            army.Until=D+RecoveryWindow(c);
         if(kind=="march" && !Map[from].Adjacent.Contains(dest))kind="transport";
         S.Movements.Add(new Movement{Id=army.Id,From=from,To=dest,Side=c.Tag,Kind=kind,Start=D,End=D+5});
     }
