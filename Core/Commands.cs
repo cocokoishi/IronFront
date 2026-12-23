@@ -152,6 +152,17 @@ public sealed partial class Desk
                 case "merge":return Game.Merge(Me,Number(1,1),Number(2,1));
                 case "priority":Me.Priority=Key(1)=="off"?0:Loc(1);return Reply.Yes("主攻目标 · "+(Me.Priority==0?"无":Map[Me.Priority].Name));
                 case "posture":Me.Posture=One(1,"hold","rapid","balanced","cautious");return Reply.Yes("全军姿态 · "+Me.Posture);
+                case "crossings":
+                    var sailing=Game.Crossings(NationAt(1,Game.Player)).ToArray();
+                    return Reply.Yes(sailing.Length==0?"目前没有登陆计划":string.Join("\n",sailing.Select(p=>
+                        $"#{p.Unit}   {Map[p.From].Name} → {Map[p.To].Name}   {p.Status}   准备 {p.Preparation:P0}   最弱海区 "+
+                        (p.Hazard<0?"未通航":Game.MaritimeName(p.Hazard))+$"   制海 {p.Security:P0}")),sailing);
+                case "blockade":
+                    var dock=NationAt(1,Game.Player);
+                    return Reply.Yes($"{dock.Name}   海运可达 {dock.SeaAccess:P0}   封锁 {dock.Blockade:P0}   断运压力 {dock.MaritimeStress:P0}"+
+                        string.Concat(dock.Approaches.OrderByDescending(t=>t.Traffic).Select(p=>
+                        $"\n{Game.MaritimeName(p.Zone)}   份额 {p.Traffic:P0}   遭拦截 {p.Blocked:P0}   损失 {p.Lost:0.0} 艘")),
+                        new{dock.Tag,dock.SeaAccess,dock.Blockade,dock.MaritimeStress,dock.Approaches});
                 case "air" or "navy":
                     if(Arg(1)=="")
                     {

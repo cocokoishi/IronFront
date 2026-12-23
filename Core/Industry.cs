@@ -206,7 +206,8 @@ public sealed partial class Simulation
         c.SecurityNeed=security;
         double share=c.Occupation switch { "local"=>.55,"guard"=>1.35,_=>1.0 };
         c.SecurityFraction=Limit(security*share/Math.Max(1,c.Fielded),0,.42);
-        c.IndustryHealth=Limit(1-damage/Math.Max(1,weight)-Math.Min(.15,occupation/(own+50)*.036),.25,1);
+        c.IndustryHealth=Limit(1-damage/Math.Max(1,weight)-Math.Min(.15,occupation/(own+50)*.036),.25,1)*
+            (1-.55*c.MaritimeStress);
         c.OilDelta=Math.Round(output.Oil-c.Def.Oil,6);
         c.SteelDelta=Math.Round(output.Steel-c.Def.Steel,6);
         c.RubberDelta=Math.Round(output.Rubber-c.Def.Rubber,6);

@@ -202,12 +202,13 @@ public partial class IronFront : Control
             var selection=Opt("select").Split(',').Select(value=>int.TryParse(value,out int n)?n:0);
             SelectForces(selection);_tab=Math.Clamp(int.Parse(Opt("tab","0")),0,2);
         }
+        if(initial && Has("dismiss") && _modal is "article" or "decision")Close();
         if(initial && Has("tree"))OpenTree(Opt("tree")=="focus",Opt("project"),Has("schedule"));
         if(initial && Has("engagement")){if(_modal=="article")Close();BattleView();_tab=int.Parse(Opt("tab","0"));}
         _resume=true;
-        if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
         if(S.Exercise!=null)PracticeMap(S.Exercise);
         else _former=null;
+        if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
         if(initial)BeginRecording();
         RequestRedraw();
     }

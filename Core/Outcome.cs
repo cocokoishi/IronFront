@@ -59,12 +59,17 @@ public sealed partial class Simulation
             bool lostCapital=c.Hostile(R(c.OriginalCapital).Control);
             bool spent=c.Fielded<Math.Max(400,c.Def.Divisions*900) && c.VictoryLoss>.14;
             bool compelled=c.VictoryLoss>=BreakingPoint(c) || lostCapital && c.VictoryLoss+(c.WartimeSeat>0?.025:.15)>BreakingPoint(c);
-            if(c.Government=="军政" && c.Doctrine=="制海" && c.Blockade>.5 && c.Fuel<50 &&
-                c.Ships<c.Def.Fleet*.2 && c.Fatigue>32 && c.IndustryHealth<.65)compelled=true;
+            bool blockade=NavalCollapse(c);
+            if(blockade)compelled=true;
             if((compelled || spent || Lands(c.Tag).Count==0 || total<=0) && c.Rivals.Count>0)
             {
                 string winner=enemyShares.Count>0?enemyShares.MaxBy(x=>x.Value).Key:
                     c.Rivals.MaxBy(t=>Potential(C(t)))!;
+                if(blockade && c.Approaches.Where(p=>c.Hostile(p.Opponent)).MaxBy(p=>p.Blocked*p.Traffic) is {} attacker)
+                {
+                    winner=attacker.Opponent;
+                    Report("maritimecollapse",c.Tag,winner,c.Capital,$"工业运行率 {c.IndustryHealth:P0}，海运可达率 {c.SeaAccess:P0}。");
+                }
                 if(winner!=c.Tag && C(winner).Active)Annex(C(winner),c,"defeat");
             }
         }

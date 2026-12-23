@@ -76,6 +76,8 @@ public sealed class Country
         Focus = "", Aim = "", AidTarget = "";
     public int AirTarget, SeaTarget, Priority, ResearchSlots = 1, Patrol=-1;
     public double[] FleetShare=[];
+    public double MaritimeStress;
+    public List<SeaApproach> Approaches=[];
     public double FocusProgress, Planning, FocusSpeed = 1, AidQuantity;
     public int[] Production = [45,15,20,20];
     public List<string> Technologies = [], Policies = [], Decisions = [], Rivals = [];
@@ -128,7 +130,7 @@ public sealed class Country
 
 public sealed class Army
 {
-    public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay;
+    public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay,PlanDay;
     public int FieldPlan,Station;
     public int LastCombat=-100,LastRetreat=-100,Post,Until;
     public string Duty="",Host="";
@@ -146,7 +148,7 @@ public sealed class Army
         FieldPlan=order.FieldPlan;Station=order.Station;
         Post=order.Post;Until=order.Until;Duty=order.Duty;Host=order.Host;
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
-        Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;
+        Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;PlanDay=order.PlanDay;
         To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;
     }
     [JsonIgnore] public double Men => Divisions * Strength * Size(Type);
@@ -165,6 +167,8 @@ public sealed class War
     public int Occupied, HighWater, Repulses;
     public Dictionary<string,int> Milestones = [];
     public Offensive PlanA=new(), PlanB=new();
+    public InvasionLanding CrossingA=new(),CrossingB=new();
+    public InvasionLanding Crossing(string tag)=>tag==A?CrossingA:CrossingB;
     public Offensive For(string tag)=>tag==A?PlanA:PlanB;
     [JsonIgnore] public bool Active => End < 0;
     public bool Involves(string t) => A == t || B == t;

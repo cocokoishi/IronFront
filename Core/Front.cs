@@ -257,6 +257,7 @@ public sealed partial class Simulation
         double strengthA=Effective(a,b,w,left), strengthB=Effective(b,a,w,right);
         w.EffortA=strengthA;w.EffortB=strengthB;
         if(!front.Land) {NavalFront(w,a,b);return;}
+        if(a.Doctrine=="制海" || b.Doctrine=="制海")NavalFront(w,a,b,true);
         if(left.Count>0 && right.Count==0) strengthB=Effective(b,a,w,left.Select(e=>new Edge(e.To,e.From)).ToList());
         if(right.Count>0 && left.Count==0) strengthA=Effective(a,b,w,right.Select(e=>new Edge(e.To,e.From)).ToList());
         w.EffortA=strengthA;w.EffortB=strengthB;

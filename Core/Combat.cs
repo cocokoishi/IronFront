@@ -104,7 +104,7 @@ public sealed partial class Simulation
             offensive.Setbacks++;offensive.LastFailure=D;
         }
         S.Timers["rest/"+a.Tag+"/"+to]=D;
-        if(e.Landing){a.Convoys=Math.Max(0,a.Convoys-3);w.Siege*=.53;}
+        if(e.Landing){a.Convoys=Math.Max(0,a.Convoys-3);EndCrossing(w,a,e,false);}
         foreach(var unit in a.Armies)
         {
             if(!e.Attacking(unit.Id))continue;
@@ -166,7 +166,7 @@ public sealed partial class Simulation
             unit.Prepared=Limit(unit.Prepared-.15);
             Rebase(a,unit,id,e.Landing?"landing":"advance");unit.Theatre=b.Tag;
         }
-        if(e.Landing)w.Siege*=.27;
+        if(e.Landing)EndCrossing(w,a,e,true);
         if(capital)b.CapitalLostDay=D;
         if(p.Value>=6 || capital || back || liberating || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
         {

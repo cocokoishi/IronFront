@@ -16,11 +16,7 @@ public sealed partial class Simulation
         if(D%12!=0)return;
         DeployFleets();
         S.SeaBattles.RemoveAll(b=>D-b.Day>90);
-        foreach(var c in Active)
-        {
-            c.Blockade=0;
-            if(!c.AtWar)c.SeaAccess=1;
-        }
+        foreach(var c in Active)WarImports(c);
         foreach(var t in fronts)
         {
             var w=t.War;
@@ -31,29 +27,14 @@ public sealed partial class Simulation
                 int zone=ContestedZone(a,b);
                 if(zone>=0)
                 {
-                    Block(w,a,b,x,y); Block(w,b,a,y,x);
                     if(a.Ships>3 && b.Ships>3 && Roll()<.23 && a.SeaMission!="reserve" && b.SeaMission!="reserve")
                         SeaBattle(a,b,w,zone,x,y);
                 }
             }
             Fly(a,b,t);Fly(b,a,t);
         }
-        foreach(var c in Active.Where(c=>c.AtWar)) c.SeaAccess=Limit(1-c.Blockade,.05,1);
     }
 
-    private void Block(War w,Country source,Country target,double strength,double defense)
-    {
-        if(strength<10 || source.SeaMission=="reserve" || target.Convoys<.1)return;
-        double ratio=strength/(strength+defense+18);
-        double escort=(target.Has("escorts")?.71:1)*(target.SeaMission=="escort"?.7:1);
-        double raids=(source.SeaMission=="raid"?1.58:.65)*(source.Has("submarine")?1.3:1);
-        double exposure=(target.Yards>0 || target.Def.GreatPower)?1:.25;
-        double sinking=ratio*ratio*raids*escort*exposure*Range(.12,1.75)*Math.Min(3,source.Ships/48);
-        target.Convoys=Math.Max(0,target.Convoys-sinking);
-        target.Blockade=Limit(target.Blockade+ratio*ratio*raids*escort*.75*exposure,0,.95);
-        if(sinking>=1.05 && Mark("raid/"+target.Tag,120))
-            Report("raid",source.Tag,target.Tag,note:$"本期约 {sinking:0} 艘运输船损失，剩余运力 {target.Convoys:0}。");
-    }
     private void Fly(Country a,Country b,Theatre t)
     {
         if(ReadyPlanes(a)<30 || a.AirMission=="reserve" || FuelReadiness(a,3)<.2)return;
@@ -91,88 +72,4 @@ public sealed partial class Simulation
         return Math.Min(endurance,maximum);
     }
 
-    private void NavalFront(War w,Country a,Country b)
-    {
-        if(S.Battles.Any(e=>e.War==w.Id))return;
-        foreach(var side in new[]{a,b})
-        {
-            var enemy=side==a?b:a;
-            var manual=side.Armies.Find(u=>u.Order=="land" && u.Theatre==enemy.Tag && u.ReadyDay<=D);
-            bool allowed=S.InvasionAI && (AI(side) || side.Decisions.Contains("delegate"));
-            if(manual==null && (!allowed || side.SeaMission=="reserve" || side.Ships<9 || side.Convoys<12 || side.Fuel<50)) continue;
-            double ours=FleetScreen(side,enemy);
-            double theirs=FleetScreen(enemy,side);
-            double hostileFleet=side.Rivals.Max(t=>FleetPower(C(t)));
-            if(manual==null && (ours<theirs*.97 || side.Divisions<5 || ours<hostileFleet*.56))continue;
-            if(manual==null && side.Aim!="" && Contact(side,C(side.Aim)) && side.Doctrine!="制海")continue;
-            if(side.Armies.All(u=>u.Theatre!=enemy.Tag) && manual==null)continue;
-            // Transoceanic operations need a reserve of shipping. A cabinet
-            // facing active invasion usually keeps this reserve at home.
-            if(manual==null && (side.VictoryLoss>.12 || side.Divisions<15 && enemy.Def.GreatPower))continue;
-            bool serious=enemy.Def.GreatPower;
-            double logistics=(.36+Math.Min(1.06,side.Convoys/290))*side.SeaAccess*(side.Has("landing")?1.3:.56);
-            double air=ReadyPlanes(side)/Math.Max(1,ReadyPlanes(enemy)+500);
-            double build=Pulse*logistics*Limit(.66+air*.24,.5,1.15);
-            if(side.Decisions.Contains("delegate") && side.Tag==S.Player) build*=1.15;
-            if(side.SeaTarget>0 && R(side.SeaTarget).Control==enemy.Tag)build*=1.2;
-            double threshold=serious?1820:118;
-            // Against a developed coast, independent landings require a clear
-            // advantage in air cover or partners ready to cover the beaches.
-            if(serious && manual==null)
-            {
-                bool coalition=Active.Any(t=>t!=side && Allies(side,t) && t.Hostile(enemy.Tag) &&
-                    t.Ships>40 && t.Convoys>85 && ReadyPlanes(t)>1200);
-                if(!coalition && air<1.25 && enemy.VictoryLoss<.23) build*=.35;
-                if(side.Fatigue>40 || side.Convoys<90)build*=.5;
-                if(enemy.Ships<side.Ships*.15 && enemy.SeaAccess<.46)threshold*=.74;
-            }
-            if(!serious && side.Doctrine=="制海")threshold*=.65;
-            if(serious && enemy.Rivals.Count<=1)threshold*=1.3;
-            if(manual==null)
-            {
-                if(!side.Has("landing") && serious && air<1.7)continue;
-                if(side.Def.GreatPower && side.AtWar && side.Rivals.Count>2 && !serious)threshold*=1.7;
-                w.Siege=Math.Min(threshold*1.12,w.Siege+build);
-                if(w.Siege<threshold)continue;
-            }
-            int port=manual?.At??0;int target=manual?.Objective??0;
-            if(manual==null)
-            {
-                var ports=Harbors(side).Where(i=>R(i).Port>0).ToArray();
-                if(ports.Length==0)continue;
-                double best=double.NegativeInfinity;
-                foreach(int dest in Harbors(enemy))
-                {
-                    var p=Map[dest];
-                    if(!p.Port || !Ready("rest/"+side.Tag+"/"+dest,150))continue;
-                    int src=ports.MinByOrDefault(i=>SailingKm(side,i,dest)+Distance(i,side.Capital)*.12);
-                    if(src<=0)continue;
-                    double range=SailingKm(side,src,dest);
-                    double projection=AmphibiousRange(side);
-                    if(range>projection || (range>4500 && side.Convoys<90))continue;
-                    double score=9*Math.Exp(-range/1300)+p.Value*.28-R(dest).Fort*1.25;
-                    if(R(dest).Owner!=enemy.Tag && R(dest).Owner!="" && Allies(side,C(R(dest).Owner)))score+=5;
-                    if(IsOverseas(enemy,dest))score-=4;
-                    if(side.SeaTarget==dest)score+=20;
-                    if(side.Patrol>=0 && Oceans.Harbor[dest]==side.Patrol)score+=6;
-                    if(p.Tag==side.Tag)score+=6;
-                    if(score>best){target=dest;port=src;best=score;}
-                }
-            }
-            if(target==0 || port==0 || R(target).Control!=enemy.Tag)continue;
-            var unit=manual??side.Armies.Where(u=>u.Order=="auto" && u.Theatre==enemy.Tag && u.Org>.41)
-                .MaxBy(u=>UnitWeight(u)*(u.Type=="marines"?2:1));
-            if(unit==null || InAction(unit.Id) || Pinned(target) || Pinned(unit.At))continue;
-            if(manual==null && unit.At!=port)
-            {
-                if(unit.Route.Count==0 && unit.To==0)unit.Route=Route(side,unit.At,port);
-                continue;
-            }
-            if(manual==null && Weather(target) is "严寒" or "季风")continue;
-            side.Convoys=Math.Max(0,side.Convoys-1);
-            Begin(w,side,enemy,port,target,unit,true);
-            return;
-        }
-    }
 }
-

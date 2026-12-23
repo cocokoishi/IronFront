@@ -187,7 +187,9 @@ public partial class IronFront
     private void AirNavalPane()
     {
         var c=Side;
-        Tabs("空军任务","舰队任务","行动记录");
+        Tabs("空军任务","舰队任务","行动记录","封锁","登陆");
+        if(_tab==3){ConvoyPane();return;}
+        if(_tab==4){LandingPane();return;}
         if(_tab==2)
         {
             var air=S.Strikes.Where(t=>t.Side==c.Tag || t.Target==c.Tag).ToArray();

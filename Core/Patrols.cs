@@ -23,7 +23,6 @@ public sealed partial class Simulation
             double[] bases=ports[c.Tag]=new double[n];
             if(c.FleetShare.Length!=n)c.FleetShare=new double[n];
             else Array.Clear(c.FleetShare);
-            if(c.Ships<.2)continue;
             foreach(int id in Harbors(c))
             {
                 int sector=Harbor[id];
@@ -49,6 +48,16 @@ public sealed partial class Simulation
                 for(int j=0;j<n;j++)reach[j]=Math.Min(reach[j],routes.Cost[p,j]);
             }
             var missions=c.FleetShare;
+            if(AI(c) && c.AtWar && c.Patrol<0 && c.SeaTarget==0 && c.SeaMission!="reserve" &&
+                Ready("admiral/"+c.Tag,48))
+            {
+                S.Timers["admiral/"+c.Tag]=D;
+                double enemy=c.Rivals.Sum(tag=>FleetPower(C(tag)));
+                bool expedition=c.Rivals.Any(tag=>Conflict(c.Tag,tag)?.Crossing(c.Tag).To>0);
+                bool imports=c.Blockade>.38 || c.SeaAccess<.56 || c.MaritimeStress>.05;
+                c.SeaMission=imports?"escort":expedition || c.Ships>enemy*.68 && c.Ships<enemy*1.65?
+                    "supremacy":c.Has("submarine") || c.Ships>enemy*1.65?"raid":"escort";
+            }
             double radius=c.SeaMission=="reserve"?0:AmphibiousRange(c)*1.62;
             var target=TargetSea(c);
             double sum=0;
@@ -59,7 +68,9 @@ public sealed partial class Simulation
                 foreach(var tag in c.Rivals)
                 {
                     if(!ports.TryGetValue(tag,out var areas) || areas[j]<=0)continue;
-                    double need=Limit(C(tag).Ships/95,.18,1.3);
+                    var hostile=C(tag);
+                    double need=Limit((hostile.Ships+Math.Min(hostile.Convoys*.15,30))/95,.18,1.3);
+                    if(AI(c) && c.SeaMission=="raid")need=Math.Max(.81,need);
                     interest+=Math.Min(2.3,Math.Sqrt(areas[j])*.47)*need*(c.SeaMission=="raid"?1.45:1);
                 }
                 double proximity=1/(1+Math.Pow(reach[j]/Math.Max(300,radius*.57),1.4));
@@ -67,6 +78,26 @@ public sealed partial class Simulation
                 sum+=missions[j];
             }
             if(sum<=0)continue;
+            if(AI(c) && c.AtWar && c.SeaMission!="reserve" && target==null)
+            {
+                foreach(var lane in c.Approaches)
+                {
+                    if(lane.Blocked<.23 || reach[lane.Zone]>radius)continue;
+                    double extra=lane.Traffic*lane.Blocked*6;
+                    missions[lane.Zone]+=extra;sum+=extra;
+                }
+                foreach(var opponent in c.Rivals)
+                {
+                    if(Conflict(c.Tag,opponent)?.Crossing(c.Tag) is not {From:>0,To:>0} p ||
+                        R(p.From).Control!=c.Tag || R(p.To).Control!=opponent)continue;
+                    foreach(int leg in SeaRoute(c,Harbor[p.From],Harbor[p.To]))
+                    {
+                        if(reach[leg]>radius)continue;
+                        double effort=p.Unit==0?.48:2.6;
+                        missions[leg]+=effort;sum+=effort;
+                    }
+                }
+            }
             bool priority=target!=null && missions[target.Id]>0;
             for(int i=0;i<n;i++)missions[i]=missions[i]/sum*(priority?.53:1);
             if(priority)missions[target!.Id]+=.47;

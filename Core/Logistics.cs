@@ -273,7 +273,7 @@ public sealed partial class Simulation
         double route=1/(1+Math.Pow(km/SupplyReach(c),2.08)*.77);
         double stock=c.Guns<Math.Max(40,c.Divisions*18)?.83:1;
         double fuel=FuelReadiness(c,12);
-        return Limit(LocalStores(c,i)*local*route*stock*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
+        return Limit(LocalStores(c,i)*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
     public double TransitKm(Country c,int i) => Friendly(c,i)?Network(c)[i]:double.PositiveInfinity;
 

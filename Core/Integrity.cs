@@ -58,6 +58,10 @@ public sealed partial class Simulation
             }
             Need(Index(c.Besieged) && c.IsolationDay<=D && Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
                 Index(c.SeaTarget) && Index(c.AirTarget) && Optional(c.Overlord) && Optional(c.Aim),"地图目标");
+            Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
+                route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&
+                Fraction(route.Traffic) && Fraction(route.Blocked) && Useful(route.Escort) &&
+                Useful(route.Raiders) && Useful(route.Lost)),"港口封锁记录");
             Need(c.Patrol>=-1 && c.Patrol<Oceans.Waters.Length &&
                 (c.FleetShare.Length==0 || c.FleetShare.Length==Oceans.Waters.Length) &&
                 c.FleetShare.All(Fraction) && c.FleetShare.Sum()<=1.0001,"海军部署");
@@ -82,7 +86,7 @@ public sealed partial class Simulation
                     Specialties.ContainsKey(o.Trait) && (o.Ability=="" || Directives.ContainsKey(o.Ability)) &&
                     Useful(o.Merit) && o.Until>=0 && o.Cooldown>=o.Until && o.Engagements>=0).All(v=>v),"军官档案");
             Need(c.Armies.All(a=>a.Leader>=0 && a.Leader<=c.Officers.Count && a.Id>0 && a.Id<S.NextArmy && a.Divisions<=10000 && UnitKinds.Contains(a.Type) &&
-                Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
+                a.PlanDay>=0 && a.PlanDay<=D && Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
                 (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
                 Optional(a.Theatre) && Optional(a.Host) && (a.Host=="" || a.Order=="assist" && Tag(a.Theatre) && Land(a.Front)) && Index(a.Station) && (a.FieldPlan==0 || Land(a.Station) &&
                 S.FieldPlans.Any(p=>p.Id==a.FieldPlan && p.Tag==c.Tag)) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "assist" or "front" or "plan" or "land"),
@@ -98,6 +102,11 @@ public sealed partial class Simulation
             Need(w.Id>0 && w.Id<S.NextWar && wars.Add(w.Id) && Tag(w.A) && Tag(w.B) &&
                 w.A!=w.B && Optional(w.Winner) && w.Start<=D && w.End<=D,"交战方");
             CheckPlan(w.PlanA);CheckPlan(w.PlanB);
+            foreach(var crossing in new[]{w.CrossingA,w.CrossingB})
+                Need(Index(crossing.From) && Index(crossing.To) && crossing.Unit>=0 && crossing.Unit<S.NextArmy &&
+                    Useful(crossing.Required) && Useful(crossing.Preparation) &&
+                    (crossing.To==0 || Land(crossing.From) && Map[crossing.From].Port && Map[crossing.To].Port),
+                    "登陆准备");
         }
         Need(S.SeaBattles.All(b=>b.At>=0 && b.At<Oceans.Waters.Length && Tag(b.A) && Tag(b.B)),"海战记录");
         HashSet<int> serials=[];

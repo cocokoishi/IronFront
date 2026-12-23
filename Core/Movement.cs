@@ -116,12 +116,12 @@ public sealed partial class Simulation
         if(instruction is not ("attack" or "move" or "front" or "plan" or "land"))return Result.No("未知作战命令");
         if(instruction=="land")
         {
-            if(!hostile || R(at).Port==0 || !Map[a.At].Port || c.Convoys<a.Divisions*2 || c.Ships<5)
+            if(!hostile || R(at).Port==0 || !Map[a.At].Port || R(a.At).Port==0 || !HostileBase(c,Controller(at),a.At) || c.Convoys<a.Divisions*2 || c.Ships<5)
                 return Result.No("需要从友方港口出发、敌方港口目标、舰队及每师两艘运输船");
             if(SailingKm(c,a.At,at)>AmphibiousRange(c))
                 return Result.No($"超过登陆航程 {AmphibiousRange(c):N0} 千米，请寻找前进港口");
             ResetOrder(a); a.Order="land"; a.Objective=at;a.Theatre=R(at).Control;
-            a.Executing=true;a.ReadyDay=D+Math.Clamp((int)(SailingKm(c,a.At,at)/340)+8,10,65);
+            a.Executing=true;a.PlanDay=D;a.ReadyDay=D+Math.Clamp((int)(SailingKm(c,a.At,at)/340)+8,10,65);
             return Result.Yes("海运准备完成日 "+Format(a.ReadyDay));
         }
         if(instruction is "plan" or "front")

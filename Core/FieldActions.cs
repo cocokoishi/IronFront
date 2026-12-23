@@ -34,6 +34,7 @@ public sealed partial class Simulation
             if(!side.AtWar || !side.Active)continue;
             foreach(var unit in side.Armies)
             {
+                if(unit.Order=="land" && unit.Executing){PlayerLanding(side,unit);continue;}
                 if(!unit.Executing || unit.Order!="attack" || !CanPush(unit,D) || InAction(unit.Id))continue;
                 int target=unit.Objective;
                 if(target==0 || !Map[unit.At].Adjacent.Contains(target))continue;
