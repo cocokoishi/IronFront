@@ -63,7 +63,7 @@ public sealed partial class Simulation
         // Scale a new commitment to the opposing mobilization. A minor
         // border dispute should never empty the principal theatre.
         double group=side.Divisions/(double)Math.Max(1,side.Armies.Count);
-        int opposition=1+(int)Math.Ceiling(enemy.Divisions*1.45/Math.Max(2,group));
+        int opposition=1+(int)Math.Ceiling(Intelligence(side,enemy).Divisions.Estimate*1.45/Math.Max(2,group));
         int amount=Math.Clamp((int)Math.Ceiling(side.Armies.Count*share),1,opposition);
         if(amount<1 || edges.Count==0)return;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
@@ -177,10 +177,12 @@ public sealed partial class Simulation
         }
         // Infantry takes over the screen when it is fit. A lone tank corps
         // keeps its post until there is a real replacement on the ground.
-        double Guard(Army u)=>u.Org*u.Strength*u.Usable*(.5+.5*u.Supply)*(Mobile(u)?.56:1);
+        var screen=held.ToHashSet();
+        double Guard(Army u)=>u.Org*u.Strength*u.Usable*(.5+.5*u.Supply)*
+            (StandingGuard(u)?1:.25)*(Mobile(u)?.56:1);
         foreach(var u in units.Where(pool.Contains).OrderByDescending(Guard))
         {
-            if(front.Contains(u.At) && held.Add(u.At)){Account(u,true);continue;}
+            if(front.Contains(u.At) && screen.Add(u.At)){Account(u,true);continue;}
             waiting.Add(u);
         }
         if(waiting.Count==0)return;

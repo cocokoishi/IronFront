@@ -4,6 +4,51 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
+    // Normalising theatre weights would commit almost the entire army
+    // when a single landing is the only active land front. A landing can
+    // instead be contained in proportion to its perimeter, visible forces
+    // and local unloading capacity. The estimate grows with the lodgement.
+    private int Containment(Country side,Country enemy,List<Edge> edges,double lift,int visitors)
+    {
+        var coast=edges.Select(e=>e.To).ToHashSet();
+        int width=edges.Select(e=>e.From).Distinct().Count();
+        int seen=visitors;
+        foreach(var u in enemy.Armies)
+            if(!u.Afloat && u.Retreat==null && coast.Contains(u.At) && InSight(side,enemy,u.At))
+                seen+=u.Divisions;
+        return (int)Math.Ceiling(4+width*1.8+Math.Max(seen*1.65,lift));
+    }
+
+    private void KeepReserve(Country side,List<Army> free,Dictionary<string,int> demand,
+        Dictionary<string,int> axes,Dictionary<string,double> assigned)
+    {
+        if(!AI(side) || free.Count==0)return;
+        var called=new HashSet<Army>();
+        foreach(var (tag,limit) in demand.OrderByDescending(pair=>pair.Value))
+        {
+            double gap=limit-assigned[tag];
+            if(gap<=0)continue;
+            int at=axes[tag];
+            double Cost(Army u)=>Distance(u.At,at)*(Mobile(u)?.78:1)+
+                (u.Theatre==tag?-135:0)+(FreshColumn(u)?0:125);
+            foreach(var u in free.Where(u=>!called.Contains(u)).OrderBy(Cost))
+            {
+                called.Add(u);gap-=u.Divisions;
+                if(gap<=0)break;
+            }
+        }
+        foreach(var u in free)
+        {
+            if(called.Contains(u))continue;
+            // Preserve existing staging orders for the other borders when
+            // a temporary threat has suspended the cabinet's war proposal.
+            if(u.Theatre!="" && !demand.ContainsKey(u.Theatre) || InTransit(u))continue;
+            string enemy=u.Theatre==""?demand.First().Key:u.Theatre;
+            PostUnit(side,u,enemy,u.At,"reserve",11);
+        }
+        free.RemoveAll(u=>!called.Contains(u));
+    }
+
     // A division detached from a corps takes its share of the men, existing
     // stocks, commander and orders. No country gains extra strength by splitting.
     private Army Detach(Country c,Army parent,int number)
@@ -56,7 +101,8 @@ public sealed partial class Simulation
         if(a.At!=tile && a.Route.LastOrDefault()!=tile)
         {
             if(a.To!=0)return false;
-            var route=Route(c,a.At,tile,false,false);
+            var route=Map[a.At].Adjacent.Contains(tile) && Friendly(c,tile)?
+                new List<int>{tile}:Route(c,a.At,tile,false,false);
             if(route.Count==0)return false;
             a.Route=route;
         }

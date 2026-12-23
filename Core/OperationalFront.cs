@@ -39,15 +39,15 @@ public sealed partial class Simulation
 
     // Count a post only while a column can actually stay there. Transiting
     // troops are visible on the map but will not hold the road behind a push.
-    private bool StandingGuard(Army u)=>!InTransit(u) && !u.Regrouping(D) &&
-        u.Strength>.25 && u.Org>.23 && u.Usable>.33 && u.Supply>.26;
+    private bool StandingGuard(Army u)=>!InTransit(u) && !u.Regrouping(D) && u.Order!="attack" &&
+        u.Strength>.25 && u.Org>.23 && u.Usable>.33 && u.Supply>.26 && !InAction(u.Id);
 
     private static bool Mobile(Army u)=>u.Type is "armor" or "motor";
 
     private static bool Sustained(Army u)=>u.Issued>=.38 || u.Stocks>=1.7;
 
     private static bool FreshColumn(Army u)=>u.Strength>=.49 && u.Usable>=.52 &&
-        u.Org>=.49 && u.Supply>=.48 && Sustained(u);
+        u.Org>=.49 && u.Supply>=.48 && u.FireDays>=.9 && Sustained(u);
 
     // Supplies, an exit, and covering fire are separate questions. A field
     // may have three friendly neighbours but only a single usable road back.
@@ -94,7 +94,7 @@ public sealed partial class Simulation
     // A short step that secures an existing lodgement or closes an enemy
     // route is useful even if it makes little progress towards the capital.
     private bool Supportable(Country side,Edge edge,Army group,Prospect p,
-        bool liberation,bool counter,int goal,out double value)
+        bool liberation,bool counter,int goal,bool lost,Offensive plan,out double value)
     {
         int exposed=Map[edge.From].Adjacent.Count(i=>i!=edge.To && side.Hostile(Controller(i).Tag));
         bool objective=goal==edge.To || edge.To==side.Capital;
@@ -114,6 +114,18 @@ public sealed partial class Simulation
         }
         if(!urgent)
         {
+            // Keep an assembly area from exhausting its only ready column
+            // on side actions while the second echelon is still arriving.
+            if(plan.Active && !plan.Advancing && !liberation && !p.OnAxis &&
+                (edge.From==plan.Staging || Map[plan.Staging].Adjacent.Contains(edge.From)) && !p.Rear)
+                return false;
+            // We have already taken this ground and lost it again. Re-open
+            // a stronger approach first, or commit real flank protection.
+            if(lost)
+            {
+                if(p.Open>=3 && (!p.Rear || p.Covered==0) || !FreshColumn(group))return false;
+                value-=11;
+            }
             // A stalled march at the end of a single road is particularly
             // hard to reinforce. Wait for an adjacent column to move up.
             if(salient && (!thrust || !supported && p.Roads<3))return false;
@@ -121,7 +133,7 @@ public sealed partial class Simulation
             if(!Sustained(group) && (p.Open>=2 || !liberation))return false;
             if(group.Org<(counter?.52:salient?.58:.38) || group.Strength<.29 || group.Usable<.35)return false;
         }
-        if(salient)value-=urgent?4:thrust?8:16;
+        if(salient)value-=urgent?4:8;
         if(p.Open<=2 && p.Roads>=2)value+=4;
         if(thrust && p.OnAxis)value+=8;
         return true;

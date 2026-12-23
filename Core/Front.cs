@@ -38,6 +38,8 @@ public sealed partial class Simulation
         var weights=new Dictionary<string,double>();
         var assigned=new Dictionary<string,double>();
         var axes=new Dictionary<string,int>();
+        var lodgements=new Dictionary<string,int>();
+        bool principal=false;
         // Several expeditionary forces can share the very same host line.
         // They increase the threat along that line. They do not give the
         // defender a path to attack a distant overseas homeland.
@@ -57,7 +59,6 @@ public sealed partial class Simulation
             }
         }
         bool crisis=false;
-        double force=c.Divisions;
         foreach(var theatre in fronts)
         {
             var w=theatre.War;
@@ -93,6 +94,13 @@ public sealed partial class Simulation
             // division. Keep a mobile reserve against further landings.
             double lift=BeachCapacity(enemy,theatre.Edges(enemy.Tag));
             double reachable=Math.Min(Intelligence(c,enemy).Divisions.Estimate,4+lift*1.65)+visiting.GetValueOrDefault(enemy.Tag);
+            if(edges.Count>0)
+            {
+                if(double.IsFinite(lift) && Connected(c.Capital,center) &&
+                    !(c.Priority>0 && Controller(c.Priority)==enemy))
+                    lodgements[enemy.Tag]=Containment(c,enemy,edges,lift,visiting.GetValueOrDefault(enemy.Tag));
+                else principal=true;
+            }
             // A small front can tie down enough troops to contain it, but
             // it cannot consume the entire army when a second front opens.
             if(edges.Count>0)reachable=Math.Min(reachable,12+edges.Count*3.0+Math.Min(3*edges.Count,visiting.GetValueOrDefault(enemy.Tag)));
@@ -116,6 +124,9 @@ public sealed partial class Simulation
             }
             free.Add(a);
         }
+        if(!principal && !crisis && c.VictoryLoss<.08 && lodgements.Count>0)
+            KeepReserve(c,free,lodgements,axes,assigned);
+        double force=free.Sum(u=>u.Divisions)+assigned.Values.Sum();
         double totalWeight=weights.Values.Sum();
         // Keep enough men already facing the enemy, starting with troops
         // deep in a sector. Release over-strength formations closest to home.
@@ -187,6 +198,7 @@ public sealed partial class Simulation
             // contact, without assigning it across the ocean.
             if(a.Theatre!=opponent.Tag && (edges.Count==0 || !edges.Any(e=>e.From==a.At && _holder[e.To]!=opponent)))continue;
             double distance=edges.Count==0?0:edges.Min(e=>Distance(a.At,e.From));
+            if(distance>380 && Posted(a,D) && a.Duty=="reserve")continue;
             double local=edges.Count==0?1:Limit(1-distance/4400,.34,1);
             operational+=FieldWeight(c,a)*local;
             groups++;
@@ -320,18 +332,28 @@ public sealed partial class Simulation
         if(counter)limit=Math.Clamp((int)Math.Sqrt(groups)*2/3,1,5);
         var engaged=S.Battles.Where(k=>k.Attacker==a.Tag && k.War==w.Id).ToList();
         if(engaged.Count>=limit)return;
-        bool free=AI(a) || a.Decisions.Contains("delegate");
+        bool free=AI(a) && (a.Posture!="hold" || counter) || !a.Auto && a.Decisions.Contains("delegate");
         var available=a.Armies.Where(u=>u.Theatre==b.Tag && !u.Afloat && !u.Withdrawing(D) && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
             u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.Executing && u.Order is "plan" or "attack" or "front") &&
             !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
+        if(!available.Any())return;
         var candidates=new List<(Edge edge,double score,Army lead)>();
         var posts=a.Armies.Where(StandingGuard).ToLookup(u=>u.At);
         var contacts=edges.Select(e=>e.To).ToHashSet();
+        var reverses=new HashSet<int>();
+        for(int n=S.BattleReports.Count-1;n>=0;n--)
+        {
+            var old=S.BattleReports[n];
+            if(D-old.Finish>24)break;
+            if(old.Attacker==a.Tag && old.Outcome=="taken" && contacts.Contains(old.To))
+                reverses.Add(old.To);
+        }
         var guards=new Dictionary<int,double>();
         void Screen(Country defenders)
         {
             foreach(var u in defenders.Armies)
-                if(!u.Afloat && u.Retreat==null && u.Org>.06 && u.LastRetreat<D && contacts.Contains(u.At) && Controller(u.At)==b)
+                if(!u.Afloat && u.Retreat==null && u.Org>.06 && u.LastRetreat<D && contacts.Contains(u.At) &&
+                    Controller(u.At)==b && InSight(a,defenders,u.At))
                     guards[u.At]=guards.GetValueOrDefault(u.At)+FieldWeight(defenders,u)*(1+.28*u.Dig);
         }
         Screen(b);
@@ -359,7 +381,7 @@ public sealed partial class Simulation
             bool sortie=counter && !liberation;
             if(sortie && (!limited || !FitForSortie(a,group,b.Tag) ||
                 a.VictoryLoss>.1 && p.Tag!=a.Tag && !Map[e.To].Adjacent.Contains(a.Capital)))continue;
-            int goal=selected?group.Objective:plan.Advancing?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
+            int goal=selected?group.Objective:plan.Active?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
             if(selected && group.FieldPlan>0 && goal>0)
             {
@@ -385,6 +407,7 @@ public sealed partial class Simulation
             double theirs=Math.Min(columns,hold)*(.72+.48*b.Training)*Math.Sqrt(defense);
             double odds=ourPower/Math.Max(.12,theirs);
             double position=0;
+            Prospect prospect=default;
             if(!selected)
             {
                 // Staffs can see the next field. They cannot use the whole
@@ -396,8 +419,9 @@ public sealed partial class Simulation
                     group.Supply<(liberation?.21:.27) || group.Strength<.17)continue;
                 if(counter && flanks<2 && p.Value<3 && (!sortie || hold>0 || stationed.Count()<2))continue;
                 if(sortie && (group.Issued<.51 && group.Stocks<2 || R(e.To).Fort>=4 && hold>0))continue;
-                var prospect=InspectAdvance(a,b,e,group,plan,posts,guards);
-                if(!Supportable(a,e,group,prospect,liberation,counter,goal,out position))continue;
+                prospect=InspectAdvance(a,b,e,group,plan,posts,guards);
+                if(!Supportable(a,e,group,prospect,liberation,counter,goal,
+                    reverses.Contains(e.To),plan,out position))continue;
             }
             double score=value+position+Math.Clamp(closer*.091,-8,8)+flanks*1.15-defense*3.1+
                 group.Supply*4+Range(0,1.7)+approach*10;
@@ -423,8 +447,10 @@ public sealed partial class Simulation
             if(plan.Advancing && !selected)
             {
                 double sector=Sector(plan,e.To);
-                if(sector<.17 && p.Tag!=a.Tag && (hold>0 || flanks<2) && p.Value<5)continue;
-                score+=sector*18+Math.Clamp(closer*.094,-9,9);
+                double detour=Distance(plan.Staging,e.To)+Distance(e.To,goal)-Distance(plan.Staging,goal);
+                if((sector<.17 || detour>460) && !liberation && prospect.Relief==0 && prospect.Sealed==0 &&
+                    (hold>0 || flanks<2) && p.Value<5)continue;
+                score+=sector*18+Math.Clamp(closer*.094,-9,9)-Math.Min(14,detour*.028);
                 if(plan.Path.Length>0 && plan.Path[0]==e.To)score+=11;
                 if(e.To==goal)score+=50;
             }
@@ -477,7 +503,8 @@ public sealed partial class Simulation
             EvaluateBattle(w,preview,leader,remaining);
         }
         double balance=Math.Round(preview.Forecast*10)/10;
-        double minimum=counter?.5:a.Posture=="rapid"?.36:a.Posture=="cautious"?.51:.44;
+        double minimum=counter?.51:a.Posture=="rapid"?.43:a.Posture=="cautious"?.55:.47;
+        if(preview.Assault.Ammo<.8)minimum+=.08;
         if(preview.Garrison.CutOff || edge.To==a.Capital)minimum-=.09;
         if(preview.Assault.Supply<.46)minimum+=.075;
         if(!Ready("rest/"+a.Tag+"/"+edge.To,68))minimum+=.055;

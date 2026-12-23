@@ -81,10 +81,11 @@ public sealed partial class Simulation
     // columns on the line and along the two shoulders of the staging area.
     // A corps already committed to this drive can sustain it, but cannot
     // double as a reserve for a new operation.
-    private (Dictionary<int,int> Present,int Need) Muster(Country side,Country enemy,List<Edge> edges,Offensive op)
+    private (Dictionary<int,int> Present,List<Army> Columns,int Need) Muster(Country side,Country enemy,List<Edge> edges,Offensive op)
     {
         var line=edges.Select(e=>e.From).ToHashSet();
         var present=new Dictionary<int,int>();
+        var columns=new List<Army>();
         int assigned=0;
         foreach(var u in side.Armies)
         {
@@ -96,8 +97,9 @@ public sealed partial class Simulation
             if(InAction(u.Id) && (!op.Advancing || !S.Battles.Any(e=>e.Attacker==side.Tag &&
                 e.Defender==enemy.Tag && e.Attacking(u.Id))))continue;
             present[u.At]=present.GetValueOrDefault(u.At)+u.Divisions;
+            if(u.Order=="auto")columns.Add(u);
         }
-        return (present,Math.Clamp((int)Math.Ceiling(Math.Sqrt(assigned)*.53),1,8));
+        return (present,columns,Math.Clamp((int)Math.Ceiling(Math.Sqrt(assigned)*.53),1,8));
     }
 
     private static int FormedAt(Dictionary<int,int> present,int at)
@@ -105,6 +107,23 @@ public sealed partial class Simulation
         int strength=present.GetValueOrDefault(at);
         foreach(int near in Map[at].Adjacent)strength+=present.GetValueOrDefault(near);
         return strength;
+    }
+
+    // Preserve the attack echelon through this review cycle. Otherwise
+    // automatic fire support can exhaust the assembly area on side actions.
+    // The troops remain available to defend their post and respond to a
+    // neighbouring attack. The order expires before the next review.
+    private void HoldAssembly(Country side,Country enemy,Offensive op,List<Army> columns,int need)
+    {
+        if(!AI(side) || op.Preparation<.4 || side.Posture=="hold" || side.VictoryLoss>.19)return;
+        int at=op.Staging;
+        foreach(var u in columns.Where(u=>u.At==at || Map[at].Adjacent.Contains(u.At))
+            .OrderByDescending(u=>u.At==at).ThenByDescending(Mobile).ThenByDescending(u=>FieldWeight(side,u)))
+        {
+            if(InAction(u.Id) || !PostUnit(side,u,enemy.Tag,u.At,"reserve",Pulse-1))continue;
+            need-=u.Divisions;
+            if(need<=0)break;
+        }
     }
 
     private void Direction(War w,Country a,Country b,List<Edge> edges,double relative)
@@ -134,24 +153,32 @@ public sealed partial class Simulation
             plan.Preparation=target?.Readiness*.89??0;
             plan.Path=target?.Path??[];
             plan.Staging=target?.Axis??0;plan.FuelCost=0;plan.Reason=note;plan.Setbacks=0;
-            plan.DistanceKm=edges.Min(e=>Distance(e.From,goal));
+            plan.DistanceKm=plan.Staging==0?edges.Min(e=>Distance(e.From,goal)):Distance(plan.Staging,goal);
             plan.ProgressKm=0;
             w.Milestones.TryAdd("prepare/"+At(goal),D);
         }
         bool limited=plan.Mode is "advance" or "recover";
-        var (present,need)=Muster(a,b,edges,plan);
+        var (present,columns,need)=Muster(a,b,edges,plan);
+        if(plan.Path.Length>0)need=Math.Min(need,BaseWidth(plan.Path[0])/18+2);
         // Prefer a road already occupied by the spearhead. Changing the
         // assembly field every time a distant patrol moves ahead would
         // separate the follow-on columns from the objective.
         if(plan.Staging==0 || !edges.Any(e=>e.From==plan.Staging) || plan.Advancing ||
             plan.Path.Any(i=>Controller(i)!=b) || plan.Preparation>=1 && !present.ContainsKey(plan.Staging))
         {
+            int anchor=plan.Staging;
+            foreach(int reached in plan.Path)
+            {
+                if(!HostileBase(a,b,reached))break;
+                anchor=reached;
+            }
             double Price(int field)
             {
                 double army=present.ContainsKey(field)?0:128;
                 army+=105*(1-Limit(FormedAt(present,field)/(double)need));
-                double turn=plan.Staging>0?Math.Min(135,Distance(field,plan.Staging)*.42):0;
-                if(plan.Path.FirstOrDefault()==field)turn-=68;
+                double gain=anchor>0?Math.Max(0,Distance(anchor,plan.Goal)-Distance(field,plan.Goal)):0;
+                double turn=anchor>0?Math.Min(305,.87*Math.Max(0,Distance(field,anchor)-gain)):0;
+                if(field==anchor && anchor!=plan.Staging)turn-=68;
                 return Distance(field,plan.Goal)+185*(1-SupplyAt(a,field))+army+turn;
             }
             int staging=edges.Where(e=>Connected(e.To,plan.Goal)).Select(e=>e.From).Distinct().MinByOrDefault(Price);
@@ -184,7 +211,7 @@ public sealed partial class Simulation
             Finish(plan,a,"战线或兵力发生变化，撤销计划");
             return;
         }
-        double supply=SupplyAt(a,plan.Staging);
+        double supply=double.IsFinite(TransitKm(a,plan.Staging))?SupplyAt(a,plan.Staging):0;
         int ready=FormedAt(present,plan.Staging);
         string shortage=ready<need?$"主攻地段可战 {ready}/{need} 师，等待后续部队":
             !present.ContainsKey(plan.Staging)?"集结地尚无可战突击部队":"";
@@ -201,6 +228,7 @@ public sealed partial class Simulation
                 plan.Launched=-1;plan.Preparation=.8;
                 plan.Waiting=a.Posture=="hold"?"全军固守":
                     supply<.29?$"集结地到货 {supply:P0}，暂停推进":shortage;
+                if(supply>=.35)HoldAssembly(a,b,plan,columns,need);
                 return;
             }
             double amount=Math.Min(a.Fuel,a.Consumption*.22*Pulse);
@@ -228,7 +256,11 @@ public sealed partial class Simulation
             relative<.73?$"战区兵力比 {relative:0.00}，至少需 0.73":
             FuelReadiness(a)<.54?$"油料保障 {FuelReadiness(a):P0}，至少需 54%":
             WeatherFactor(a,plan.Staging)<.88?$"集结地{Weather(plan.Staging)}，道路通行不利":"";
-        if(plan.Waiting!="")return;
+        if(plan.Waiting!="")
+        {
+            if(supply>=.35 && relative>=.67)HoldAssembly(a,b,plan,columns,need);
+            return;
+        }
         plan.Launched=D;plan.Setbacks=0;
         w.Milestones.TryAdd("drive/"+At(plan.Goal),D);
         if(a.Def.GreatPower || a.Tag==S.Player)

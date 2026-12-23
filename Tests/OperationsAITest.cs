@@ -41,6 +41,36 @@ internal static class OperationsAITest
         game.Validate();
     }
 
+    private static void LimitedLanding(Action<bool,string> check)
+    {
+        var game=new Simulation(515,"GER");
+        var home=game.Player!;var fleet=game.C("POR");var neighbour=game.C("POL");
+        foreach(var side in game.S.Countries.Values)side.Auto=false;
+        game.S.InvasionAI=false;
+        int coast=Find("敦刻尔克"),rear=Find("勒阿弗尔"),paris=Find("巴黎");
+        int[] territory=game.Lands("FRA").Where(i=>Distance(i,paris)<900).ToArray();
+        if(!game.Reassign(home,territory,false).Ok || !game.Reassign(fleet,[coast],false).Ok)
+            throw new InvalidOperationException("Failed to create a detached enemy harbour");
+        game.Declare(home,fleet,true);
+        game.RemoveUnits(home,0,false);game.RemoveUnits(fleet,0,false);
+        int east=game.Lands(home.Tag).First(i=>Map[i].Adjacent.Any(j=>game.Controller(j)==neighbour));
+        Put(game,fleet,home,coast,"infantry",2,false);
+        for(int i=0;i<12;i++)Put(game,home,neighbour,east,"infantry",4,true).Front=east;
+        for(int i=0;i<5;i++)Put(game,home,fleet,rear,"infantry",3,true).Theatre="";
+        home.Auto=true;
+        var urgent=Simulation.Deserialize(game.Serialize());
+        urgent.C(home.Tag).Priority=coast;
+        game.Advance(4);urgent.Advance(4);
+        int Staged(Country side)=>side.Armies.Where(u=>u.Theatre==neighbour.Tag && u.At==east &&
+            u.To==0 && u.Route.Count==0).Sum(u=>u.Divisions);
+        check(Staged(home)>=24 && home.Armies.Any(u=>u.Theatre==fleet.Tag && u.At==rear &&
+            u.Route.Count>0 && Map[coast].Adjacent.Contains(u.Route[^1])),
+            "A lone landing draws a nearby response while an unrelated border keeps its reserves");
+        check(Staged(urgent.C(home.Tag))<Staged(home),
+            "A national priority can release more troops to attack a small lodgement");
+        game.Validate();urgent.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
         var game=new Simulation(513,"GER");
@@ -92,6 +122,22 @@ internal static class OperationsAITest
         check(foot.At==shoulder && foot.To==0 && reserveGame.Serialize()==replay.Serialize(),
             "A dispatched reserve arrives on schedule and replay preserves all campaign decisions");
 
+        var rally=Simulation.Deserialize(start);
+        var commander=rally.C(own.Tag);var opponent=rally.C(foe.Tag);
+        var first=Put(rally,commander,opponent,origin,"armor",2,true);
+        Put(rally,commander,opponent,commander.Capital,"infantry",20,true);
+        commander.Priority=shoulder;
+        var drive=rally.Conflict(commander.Tag,opponent.Tag)!.For(commander.Tag);
+        drive.Goal=shoulder;drive.Started=rally.D;drive.Staging=origin;drive.Preparation=1;
+        drive.IsOrder=true;drive.Mode="ordered";drive.Path=[shoulder];drive.DistanceKm=Distance(origin,shoulder);
+        rally.Advance(4);
+        check(!drive.Advancing && first.At==origin && first.Duty=="reserve" && first.Until>=rally.D &&
+            rally.Encounter(first.Id)==null && drive.Waiting.Contains("主攻地段"),
+            "The first ready corps stays available at its assembly field while more troops are needed");
+        check(rally.Direct(commander,first.Id,"attack",shoulder).Ok && first.Post==0,
+            "The player can release the assembled corps and issue a direct order");
+        rally.Validate();
+
         var distant=Simulation.Deserialize(start);
         var staff=distant.C(own.Tag);var target=distant.C(foe.Tag);
         var column=Put(distant,staff,target,staff.Capital,"armor",6,true);
@@ -110,5 +156,6 @@ internal static class OperationsAITest
             "Losing the entire spearhead pauses the operation and its fuel surcharge without erasing a priority");
         distant.Validate();reserveGame.Validate();orders.Validate();
         CoastalShortcut(check);
+        LimitedLanding(check);
     }
 }
