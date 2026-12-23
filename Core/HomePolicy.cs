@@ -264,7 +264,7 @@ public sealed partial class Simulation
         if(h.Minutes.Count>12)h.Minutes.RemoveAt(0);
         S.Timers[c.Tag+"/choice/"+item.Key]=D;
         if(c.Tag==S.Player)
-            Report("decision",c.Tag,at:item.At,note:action+"。"+(first?quote.FirstDetail:quote.SecondDetail),amount:d.Title);
+            Report("decision",c.Tag,at:item.At,note:action+"。"+(first?quote.FirstDetail:quote.SecondDetail),amount:d.Title).Photo=CabinetPhoto(item.Key);
         return Result.Yes(action);
     }
 

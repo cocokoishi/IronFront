@@ -4,6 +4,12 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
+    public const int PhotoCount=60;
+    private static int CabinetPhoto(string key) => key switch
+    {
+        "shelter"=>48,"relocate"=>50,"refugee" or "grain"=>51,"ration"=>52,"university"=>53,
+        "refit"=>55,"strike" or "election"=>56,"officers"=>57,"airraid"=>58,_=>0
+    };
     public static readonly Dictionary<string,string[]> Wire = Rows("Wire").Concat(Rows("EasternPoland")).ToDictionary(p=>p[0]);
     public static readonly string[][] Press = Rows("Press").Concat(Rows("Correspondents")).Concat(Rows("Homefront")).ToArray();
 
@@ -176,7 +182,7 @@ public sealed partial class Simulation
             bool wire=source=="wire";
             int title=wire?4:3;
             if(row.Length!=title+2 || row.Any(string.IsNullOrWhiteSpace) ||
-                !int.TryParse(row[2],out int photo) || photo is <0 or >=48)
+                !int.TryParse(row[2],out int photo) || photo is <0 or >=PhotoCount)
                 throw new InvalidDataException("新闻列数或插图索引无效 "+string.Join("|",row));
             if(!wire)
             {

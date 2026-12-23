@@ -39,7 +39,7 @@ public partial class IronFront
         _officers=[GD.Load<Texture2D>("res://Assets/Art/Cadre.png"),GD.Load<Texture2D>("res://Assets/Art/StaffEast.png")];
         _cover=GD.Load<Texture2D>("res://Assets/Art/Valley.png");
         _press=GD.Load<Texture2D>("res://Assets/Art/Press.png");
-        _sheets=[_press,GD.Load<Texture2D>("res://Assets/Art/Civic.png"),GD.Load<Texture2D>("res://Assets/Art/Routes.png"),GD.Load<Texture2D>("res://Assets/Art/Maritime.png")];
+        _sheets=[_press,GD.Load<Texture2D>("res://Assets/Art/Civic.png"),GD.Load<Texture2D>("res://Assets/Art/Routes.png"),GD.Load<Texture2D>("res://Assets/Art/Maritime.png"),GD.Load<Texture2D>("res://Assets/Art/Stations.png")];
         _insignia=GD.Load<Texture2D>("res://Assets/Art/Insignia.svg");
         _grad=Gradient(false,Colors.White,new Color(0,0,0,.4f));
         _wash=Gradient(true,new Color("0b141af8"),new Color("0b141a00"));

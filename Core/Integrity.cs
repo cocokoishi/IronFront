@@ -344,6 +344,6 @@ public sealed partial class Simulation
         Need(issues.Count==S.News.Count && S.Clippings.All(issues.Contains) &&
             S.Clippings.Distinct().Count()==S.Clippings.Count,"收藏夹");
         Need(S.News.Count>0 && S.NextNotice>0 && S.News.All(n=>n.Id>0 && n.Id<S.NextNotice && Index(n.At) &&
-            n.Day>=0 && n.Day<=D && Optional(n.Actor) && Optional(n.Other) && n.Photo>=0),"新闻索引");
+            n.Day>=0 && n.Day<=D && Optional(n.Actor) && Optional(n.Other) && n.Photo>=0 && n.Photo<PhotoCount),"新闻索引");
     }
 }

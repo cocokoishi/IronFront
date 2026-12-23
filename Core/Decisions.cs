@@ -78,7 +78,7 @@ public sealed partial class Simulation
             Expire=D+(key is "call" or "ultimatum"?12:35)};
         var choice=Examine(item).Decision;
         var n=Report("local",c.Tag,actor,at,choice.Body+" 请在 "+Format(item.Expire)+" 前答复。",severity:2);
-        n.Title=choice.Title;item.Id=n.Id;
+        n.Title=choice.Title;n.Photo=CabinetPhoto(key);item.Id=n.Id;
         S.Choices.Add(item);
     }
 
@@ -134,7 +134,7 @@ public sealed partial class Simulation
                 break;
         }
         string action=first?question.First:question.Second;
-        Report("decision",c.Tag,at:q.At,note:action+"。",amount:question.Title);
+        Report("decision",c.Tag,at:q.At,note:action+"。",amount:question.Title).Photo=CabinetPhoto(q.Key);
         return Result.Yes(action);
     }
 
