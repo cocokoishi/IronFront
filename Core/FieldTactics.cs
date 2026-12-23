@@ -79,7 +79,7 @@ public sealed partial class Simulation
             "flank" or "screen" when b.Directions<2=>"需要两个以上进攻方向",
             "dig" when b.Fort==0 && !b.Urban && !b.Troops.Any(t=>InSector(t,c,false) && t.DugIn>.13)=>"需要掘壕、城镇或要塞",
             "riposte" when b.Garrison.Reserve==0=>"正面没有预备师",
-            "riposte" when b.Garrison.Org<.39=>"防守组织度不足 39%",
+            "riposte" when b.LineState(false).Org<.39=>"防守组织度不足 39%",
             _=>""
         };
     }
@@ -186,8 +186,8 @@ public sealed partial class Simulation
             if(b.Forecast<.30)return;
             if(b.Assault.Tactic=="barrage" && b.Progress<.75 && Try("elastic"))return;
             if(b.Directions>1 && Try("screen"))return;
-            if(b.Garrison.Reserve>0 && b.Garrison.Org>.6 && Try("riposte"))return;
-            if(b.Garrison.Org<.35 && b.Progress<.52 && Try("elastic"))return;
+            if(b.Garrison.Reserve>0 && b.LineState(false).Org>.6 && Try("riposte"))return;
+            if(b.LineState(false).Org<.35 && b.Progress<.52 && Try("elastic"))return;
             Try("dig");
         }
     }

@@ -486,6 +486,23 @@ public partial class IronFront
         Step("assault panel",()=>
         {
             Check(_panel=="battle" && CurrentContact is {Directions:2,Active:true});
+            Tap("展开梯队");
+        });
+        Step("count front and reserve divisions",()=>
+        {
+            Check(_showLine && _viewCorps is {Unit:61,Committed:>0,Reserve:>0});
+            Tap("优先展开");
+        });
+        Step("give a division relief",()=>
+        {
+            Check(_viewCorps?.Rotation=="priority");
+            Tap("换下最疲惫的师");
+        });
+        Step("inspect a reserve order",()=>
+        {
+            Check(_viewCorps is {Swap:>0} && CurrentContact?.Troops.Find(t=>t.Unit==61)==_viewCorps);
+            Press(Key.Escape);
+            Check(!_showLine && _panel=="battle");
             Tap("攻防因素");
         });
         Step("damage breakdown",()=>{Check(_tab==1);Tap("战术命令");});

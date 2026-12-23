@@ -76,8 +76,8 @@ public partial class IronFront
         if(front.CutOff)return "进攻方与补给网失联";
         if(rear.CutOff)return "守军失去后方补给";
         if(rear.Divisions==0)return "未发现守军，攻方正在接近";
-        if(front.Org<.24)return "进攻方组织度过低";
-        if(rear.Org<.24)return "守军可能即将撤退";
+        if(b.LineState(true).Org<.24)return "进攻方组织度过低";
+        if(b.LineState(false).Org<.24)return "守军可能即将撤退";
         if(front.Supply<.45)return "进攻方补给不足";
         if(rear.ArmorFactor>1.08)return "进攻方难以击穿守军装甲";
         if(front.ArmorFactor>1.08)return "守军缺乏反装甲火力";
@@ -130,12 +130,16 @@ public partial class IronFront
         CenterText(125,292,316,"有效火力",15,White,_bold,2);
         HitArea(Rect(30,292,505,25),"有效火力",null,
             $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n数值每个作战日更新，阵地推进另计。");
-        BattleMeter(323,"组织度",b.Assault.Org,b.Garrison.Org,Green);
-        BattleMeter(349,"兵力",b.Assault.Strength,b.Garrison.Strength,Gold);
+        var first=b.LineState(true);var second=b.LineState(false);
+        BattleMeter(323,"组织度",first.Org,second.Org,Green);
+        BattleMeter(349,"兵力",first.Strength,second.Strength,Gold);
+        HitArea(Rect(31,319,503,55),"当前战斗力",null,"条形图为上次交火后的前线师均值。逐日战况保留交火开始时的数据。");
         BattleMeter(375,"补给",b.Assault.Supply,b.Garrison.Supply,Blue);
         Rule(31,403,503);
         LabelAt(31,410,$"正面 {b.Assault.Width} / {b.Width}    预备 {b.Assault.Reserve} 师",15,Paper,220);
-        CenterText(223,410,120,b.Directions+" 个方向",14,Muted);
+        Button(226,405,113,30,_showLine?"收起梯队":"展开梯队",()=>{
+            if(_showLine)_showLine=false;else InspectLine(b);
+        },$"{b.Directions} 个进攻方向 · 查看正面、轮换师和参战次序",active:_showLine,size:15);
         Right(534,410,$"预备 {b.Garrison.Reserve} 师    正面 {b.Garrison.Width} / {b.Width}",15,Paper,_zh,202);
         LabelAt(31,438,"损失 "+K(b.LossA)+" 人",16,Red,192,_bold);
         CenterText(210,439,146,b.Prisoners>0?"被俘 "+K(b.Prisoners):"人员损失",14,Muted);
@@ -154,6 +158,7 @@ public partial class IronFront
             Button(31+width*i,527,width-5,35,labels[i],()=>{_tab=index;_page=0;},active:_tab==index,size:preview?16:15);
         }
         if(preview)Right(533,534,"未计入后续增援与天气变化",15,Muted);
+        ReadLine(b,preview);
         if(_tab==3){ContactHistory(573,4);return;}
         if(_tab==5)BattleHistory(b);
         else if(_tab==4)ContactMethods(b);
@@ -220,9 +225,9 @@ public partial class IronFront
                 var u=Game.C(t.Tag).Armies.Find(s=>s.Id==t.Unit);
                 string role=t.Left>=0?"撤出":t.Committed==0?"预备":t.Role switch
                     {"lead"=>"主攻","attack"=>"协攻","support"=>"支援",_=>"防守"};
-                bool hot=HitArea(Rect(x,y,247,53),t.Name,()=>CenterOn(u?.At??t.At),
+                bool hot=HitArea(Rect(x,y,247,53),t.Name,()=>InspectLine(b,t),
                     $"{t.Name} · {t.Officer}   {AtName(t.At)}\n投入 {t.Committed} / {t.Divisions} 师 · 正面 {t.Width}  损失 {t.Loss:N0} 人\n"+
-                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}\n点击定位"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
+                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}\n点击查看师级梯队"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
                     t.Tag==S.Player && u!=null?()=>SelectArmy(t.Unit,true):null);
                 Bevel(x,y,247,53,hot?Worn:Inset,hot?Brass:Black);
                 Box(x+1,y+1,3,51,west?AttackInk:DefenseInk);
@@ -236,7 +241,7 @@ public partial class IronFront
             if(units.Length==0)CenterText(x,609,247,"没有部署在此的部队",15,Muted);
         }
         if(total>3)Pager(31,748,503,_page,total,3,v=>_page=v);
-        else Small(34,748,"绿色为组织度，金色为兵力。右键己方条目直接指挥。",Muted,498);
+        else Small(34,748,"点击查看每个师，右键己方部队直接指挥。",Muted,498);
     }
 
     private void ContactFactors(Engagement b)

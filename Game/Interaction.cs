@@ -263,6 +263,10 @@ public partial class IronFront
         if(m.ButtonIndex is MouseButton.WheelDown or MouseButton.WheelUp)
         {
             bool up=m.ButtonIndex==MouseButton.WheelUp;
+            if(_modal=="" && _showLine && LinePanel.HasPoint(m.Position))
+            {
+                _linePage=Math.Max(0,_linePage+(up?-1:1));RequestInterface();GetViewport().SetInputAsHandled();return;
+            }
             if(_modal=="" && FactoryOpen && m.Position.Y>104 && m.Position.X<824)
             {
                 ShiftProduction(m.Position,up?1:-1);RequestRedraw();GetViewport().SetInputAsHandled();return;

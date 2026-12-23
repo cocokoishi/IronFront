@@ -221,6 +221,7 @@ public partial class IronFront : Control
         _resume=true;
         if(S.Exercise!=null)PracticeMap(S.Exercise);
         else _former=null;
+        if(initial && Has("lineup") && CurrentContact is {} contact)InspectLine(contact);
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
         if(initial)BeginRecording();
         RequestRedraw();
@@ -261,6 +262,7 @@ public partial class IronFront : Control
         }
         else if(_atlasOnly)ToggleAtlas();
         else if(_order!=""){_lineStart=0;_selecting=_drawingLine=false;_order="";Notify("已取消地图指令");}
+        else if(_showLine){_showLine=false;RequestInterface();}
         else if(_panel=="battle")LeaveContact();
         else if(_panel=="forecast")Panel("army");
         else if(_panel!="")Panel("");
@@ -291,6 +293,7 @@ public partial class IronFront : Control
             }
             _beforeSupply=-1;_returnUnits=[];
         }
+        _showLine=false;_viewCorps=null;
         _tab=_page=_offset=0;_category="";_order="";
         if(name=="industry" && _panel!=name)ResetProduction();
         if(name=="build" && name!=_panel){_buildCount=1;_yardStamp=default;}

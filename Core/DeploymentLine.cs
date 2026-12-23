@@ -49,6 +49,28 @@ public sealed partial class Contingent
     }
 }
 
+public sealed partial class Engagement
+{
+    // Wings and the daily log describe the opening of the exchange. Reports
+    // and orders after the tick need the actual survivors on that line.
+    public (double Org,double Strength) LineState(bool attack)
+    {
+        int n=0;
+        double org=0,total=0;
+        foreach(var t in Troops)
+        {
+            if((t.Role=="defend")==attack || t.Left>=0 && t.Left<Last)continue;
+            foreach(var p in t.Line)
+            {
+                if(!p.OnLine)continue;
+                org+=p.Org;total+=p.Strength;n++;
+            }
+        }
+        var wing=attack?Assault:Garrison;
+        return n==0?(wing.Org,wing.Strength):(Limit(org/n),Limit(total/n));
+    }
+}
+
 public sealed partial class Simulation
 {
     public static string DutyName(string code)=>code switch
