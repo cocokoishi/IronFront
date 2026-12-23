@@ -134,7 +134,24 @@ public sealed partial class Simulation
             var host=Controller(n);
             if(host!=side && (!Allies(side,host) || !host.Hostile(attacker.Tag)))continue;
             double weight=(host==side?0:22)+Distance(side.Capital,n)-Map[n].Value*9-R(n).Rail*4;
-            if(Pinned(n))weight+=72;
+            // Prefer an exit whose supply route will survive losing the
+            // current field. Spread withdrawing columns across usable roads.
+            var distances=Network(side);
+            var routes=_routesByNation[side.Index]!;
+            if(!double.IsFinite(distances[n]))weight+=540;
+            else
+            {
+                for(int next=n;next is >0 and <BySea;next=routes.Parent[next])
+                    if(next==tile){weight+=315;break;}
+                double present=0;
+                foreach(var u in side.Armies)
+                    if(u.At==n || u.To==n)present+=u.Divisions*u.Demand;
+                weight+=Math.Min(310,148*present/Handling(side,n,routes.Parent[n]));
+                weight+=R(n).Damage*45;
+            }
+            if(Pinned(n))weight+=145;
+            foreach(int other in Map[n].Adjacent)
+                if(Controller(other)==attacker)weight+=15;
             if(weight>=score)continue;
             best=n;score=weight;
         }

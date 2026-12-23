@@ -15,8 +15,8 @@ internal static class Frontier
         var enemy=args.Length>4?args[4]:"SOV";
         var a=sim.C(side);var b=sim.C(enemy);
         int battles=0,remote=0,impossible=0,displaced=0,returns=0,voyages=0,walks=0;
-        int last=0;
-        int[] check=side=="GER"?new[]{"莫斯科","斯大林格勒","基辅","明斯克","列宁格勒","华沙","巴黎","斯摩棱斯克"}.Select(s=>Find(s)).ToArray():
+        int last=read>=0?sim.S.NextNotice-1:0;
+        int[] check=side=="GER" || enemy=="GER"?new[]{side=="GER"?"莫斯科":"柏林",side=="GER"?"斯大林格勒":"汉堡","基辅","明斯克","列宁格勒","华沙","巴黎","斯摩棱斯克"}.Select(s=>Find(s)).ToArray():
             new[]{"北平","天津","南京","上海","武汉","重庆","广州"}.Select(s=>Find(s)).ToArray();
         int AtBorder(string country,string against)=>sim.Lands(country).Count(i=>Map[i].Adjacent.Any(j=>sim.R(j).Control==against));
         double DistanceTo(int point,string country)=>sim.Lands(country).Select(j=>Distance(point,j)).DefaultIfEmpty(9999).Min();

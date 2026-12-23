@@ -87,7 +87,7 @@ public sealed partial class Simulation
         private readonly SupplyTree _tree;
         private readonly double[] _km;
         private readonly Dictionary<int,double> _load;
-        private readonly Dictionary<int,double> _limits=[];
+        private readonly Dictionary<int,double> _limits=[],_delivery=[];
         public TrafficEstimate(Simulation world,Country c,List<Army> waiting)
         {
             _world=world;_country=c;
@@ -122,15 +122,25 @@ public sealed partial class Simulation
             if(!double.IsFinite(_km[tile]))yield break;
             if(_tree.Detours.TryGetValue(tile,out var alt))
             {
-                for(int n=1;n<Math.Min(8,alt.Stops.Length);n++)yield return alt.Stops[n];
+                for(int n=1;n<Math.Min(13,alt.Stops.Length);n++)yield return alt.Stops[n];
                 yield break;
             }
             int id=_tree.Parent[tile];
-            for(int step=0;step<7 && id is >0 and <BySea;step++)
+            for(int step=0;step<12 && id is >0 and <BySea;step++)
             {
                 yield return id;
                 id=_tree.Parent[id];
             }
+        }
+        public double Forecast(int place,double weight)
+        {
+            if(!double.IsFinite(_km[place]))return 0;
+            if(!_delivery.TryGetValue(place,out var maximum))
+            {
+                double km=_tree.Detours.TryGetValue(place,out var alt)?alt.Km:_km[place];
+                _delivery[place]=maximum=_world.DeliveredFraction(_country,place,km,1);
+            }
+            return maximum*Share(place,weight);
         }
         public double Share(int place,double weight)
         {

@@ -301,10 +301,11 @@ public sealed partial class Desk
                     var war=Game.Conflict(c.Tag,enemy)!;
                     return new{enemy,sites,losses=war.A==c.Tag?war.LossA:war.LossB,
                         divisions=c.Armies.Where(a=>a.Theatre==enemy).Sum(a=>a.Divisions),
-                        battles=S.Battles.Count(b=>b.War==war.Id)};
+                        battles=S.Battles.Count(b=>b.War==war.Id),posture=Game.InspectSector(c,enemy)};
                 }).ToArray();
                 return Reply.Yes(lines.Length==0?"暂无战线":string.Join("\n",lines.Select(g=>
-                    $"{g.enemy} · 接壤 {g.sites.Length} 块   分配 {g.divisions} 师   交战 {g.battles} 处")),lines);
+                    $"{g.enemy} · 接壤 {g.sites.Length} 块   分配 {g.divisions} 师   交战 {g.battles} 处\n"+
+                    $"  {g.posture.Assessment}  抵达前沿 {g.posture.OnLine} 师  可机动 {g.posture.Fit} 师  断供 {g.posture.CutOff} 师  轮换 {g.posture.Reorganizing} 师")),lines);
             case "brief":
                 var neighbors=Game.Neighbors(c.Tag).ToArray();
                 var risks=c.Armies.Where(a=>a.Supply<.5 || a.Org<.36 || a.Strength<.7).Select(a=>new{a.Id,a.At,a.Supply,a.Org,a.Strength}).ToArray();

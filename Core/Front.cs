@@ -254,7 +254,9 @@ public sealed partial class Simulation
         bool reverse=right.Count>0 && Attacking(b,a.Tag);
         bool answerA=AI(a) && left.Count>0 && left.Any(e=>Map[e.To].Tag==a.Tag || R(e.To).Owner==a.Tag);
         bool answerB=AI(b) && right.Count>0 && right.Any(e=>Map[e.To].Tag==b.Tag || R(e.To).Owner==b.Tag);
-        if(!forward && !reverse && !answerA && !answerB)return;
+        bool probeA=LocalInitiative(a,b,left);
+        bool probeB=LocalInitiative(b,a,right);
+        if(!forward && !reverse && !answerA && !answerB && !probeA && !probeB)return;
         // A fortified western frontier is unattractive even to a superior army.
         double x=forward ? lead*AttackFactor(a,b)/left.Min(e=>Obstacle(a,b,e.To)):0;
         double y=reverse ? AttackFactor(b,a)/lead/right.Min(e=>Obstacle(b,a,e.To)):0;
@@ -265,11 +267,11 @@ public sealed partial class Simulation
         if(Ordered(a,b.Tag))x+=3;
         if(Ordered(b,a.Tag))y+=3;
         if(x>.76 && (x>=y || x>1.05))Launch(w,a,b,left,x);
-        else if(answerA)Launch(w,a,b,left,x,true);
+        else if(answerA || probeA)Launch(w,a,b,left,x,true,probeA);
         if(y>.76 && (y>x || y>1.05))Launch(w,b,a,right,y);
-        else if(answerB)Launch(w,b,a,right,y,true);
+        else if(answerB || probeB)Launch(w,b,a,right,y,true,probeB);
     }
-    private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage,bool counter=false)
+    private void Launch(War w,Country a,Country b,List<Edge> edges,double advantage,bool counter=false,bool limited=false)
     {
         bool manual=Ordered(a,b.Tag);
         int groups=a.Armies.Count(u=>u.Theatre==b.Tag && u.RestUntil<=D);
@@ -313,7 +315,9 @@ public sealed partial class Simulation
             if(group==null || !MayLead(a,group,b,e.To))continue;
             var p=Map[e.To];
             bool liberation=p.Tag==a.Tag || R(e.To).Owner==a.Tag;
-            if(counter && !liberation)continue;
+            bool sortie=counter && !liberation;
+            if(sortie && (!limited || !FitForSortie(a,group,b.Tag) ||
+                a.VictoryLoss>.1 && p.Tag!=a.Tag && !Map[e.To].Adjacent.Contains(a.Capital)))continue;
             int goal=selected?group.Objective:plan.Advancing?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
             if(selected && group.FieldPlan>0 && goal>0)
@@ -342,11 +346,12 @@ public sealed partial class Simulation
                 // Staffs can see the next field. They cannot use the whole
                 // theatre's strength to justify an unsupported local assault.
                 double willingness=a.Posture=="rapid"?.54:a.Posture=="cautious"?1.03:.73;
-                if(counter)willingness=1.32;
+                if(counter)willingness=sortie?1.46:1.32;
                 if(e.To==goal && !counter)willingness*=.58;
                 if(theirs>0 && odds<willingness || group.Org<(counter?.52:.26) ||
                     group.Supply<(liberation?.21:.27) || group.Strength<.17)continue;
-                if(counter && !liberation || counter && flanks<2 && p.Value<3)continue;
+                if(counter && flanks<2 && p.Value<3 && (!sortie || hold>0 || stationed.Count()<2))continue;
+                if(sortie && (group.Issued<.51 && group.Stocks<2 || R(e.To).Fort>=4 && hold>0))continue;
                 int exposed=Map[e.From].Adjacent.Count(i=>R(i).Control==b.Tag);
                 if(exposed>=4 && flanks<=1 && !liberation && e.To!=goal && p.Value<4)continue;
                 if(exposed>=3 && Map[e.From].Value>=6 && Map[e.From].Tag==a.Tag && stationed.Count()==1)continue;
@@ -356,6 +361,8 @@ public sealed partial class Simulation
             score+=Math.Min(2.5,odds)*1.6+Math.Min(3,directions)*1.55;
             if(theirs>0 && odds<1)score-=5;
             if(flanks>=3 && liberation)score+=6;
+            if(sortie && hold==0)score+=8;
+            if(counter && liberation)score+=16;
             if(e.To==goal)score+=22;
             if(!selected)
             {

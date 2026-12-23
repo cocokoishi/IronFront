@@ -284,12 +284,15 @@ public sealed partial class Simulation
         if(!double.IsFinite(km))return .12;
         var tree=LoadLines(c,network);
         if(tree.Detours.TryGetValue(i,out var alternate))km=alternate.Km;
+        return DeliveredFraction(c,i,km,AvailableFraction(c,i,tree));
+    }
+    private double DeliveredFraction(Country c,int i,double km,double share)
+    {
         var r=R(i);
         double local=.8+r.Rail*.036-r.Damage*.28-r.Resistance*.001;
         double route=1/(1+Math.Pow(km/SupplyReach(c),2.08)*.77);
         double stock=c.Guns<Math.Max(40,c.Divisions*18)?.83:1;
         double fuel=FuelReadiness(c,12);
-        double share=AvailableFraction(c,i,tree);
         return Limit(LocalStores(c,i)*share*local*route*stock*(1-.34*c.MaritimeStress)*(.76+.24*fuel)*(.61+.39*WeatherFactor(c,i)),.12,1);
     }
     public double UnitSupply(Country c,Army unit)

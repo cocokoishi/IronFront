@@ -117,7 +117,7 @@ public sealed partial class Simulation
             int pick=0;
             double load=army.Demand*army.Divisions;
             bool tired=!assembling && army.Org<.38;
-            if(tired && estimate.Share(army.At,load)>.76 &&
+            if(tired && estimate.Forecast(army.At,load)>.60 &&
                 !Map[army.At].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))
             {
                 PostUnit(side,army,foe.Tag,army.At,"recover",18);
@@ -132,24 +132,26 @@ public sealed partial class Simulation
                 if(price>=least)continue;
                 // Preserve a screen on an empty field, but penalize routing
                 // an entire army through one depot behind the front.
-                price+=(1-estimate.Share(id,load))*(used.ContainsKey(id)?435:176);
+                price+=(1-estimate.Forecast(id,load))*(used.ContainsKey(id)?435:176);
                 if(price>=least)continue;
                 least=price;pick=id;
             }
             if(pick==0){estimate.Add(army.At,army);continue;}
-            if(!assembling && (tired || used.GetValueOrDefault(pick)>=4 && estimate.Share(pick,load)<.74))
+            if(!assembling && (tired || used.GetValueOrDefault(pick)>=4 && estimate.Forecast(pick,load)<.53))
             {
                 // Keep follow-on formations in an adjacent second line
                 // while the assault echelon consumes the available lift.
                 int rear=0;
                 double score=0;
-                double tight=estimate.Share(pick,load);
+                double tight=estimate.Forecast(pick,load);
                 void ConsiderRear(int id)
                 {
                     if(Controller(id)!=side || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))return;
-                    double spare=estimate.Share(id,load)-tight;
-                    double value=spare*510-Distance(pick,id)-used.GetValueOrDefault(id)*9;
-                    if(tired)value+=168*estimate.Share(id,load)-.5*Distance(army.At,id);
+                    double arriving=estimate.Forecast(id,load);
+                    if(arriving<.38 || tired && arriving<.47)return;
+                    double spare=arriving-tight;
+                    double value=spare*640-Distance(pick,id)-used.GetValueOrDefault(id)*15;
+                    if(tired)value+=290*arriving-.45*Distance(army.At,id);
                     if(value<=score)return;
                     rear=id;score=value;
                 }
@@ -158,6 +160,11 @@ public sealed partial class Simulation
                 // back to the first usable staging yard. The troops remain
                 // on the map and will have to march forward again.
                 foreach(int id in estimate.Upstream(pick))ConsiderRear(id);
+                if(tired)
+                {
+                    foreach(int id in Map[army.At].Adjacent)ConsiderRear(id);
+                    foreach(int id in estimate.Upstream(army.At))ConsiderRear(id);
+                }
                 if(rear>0 && PostUnit(side,army,foe.Tag,rear,tired?"recover":"reserve",tired?24:21))
                 {
                     used[rear]=used.GetValueOrDefault(rear)+army.Divisions;

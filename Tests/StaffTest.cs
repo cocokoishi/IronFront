@@ -35,6 +35,25 @@ internal static class StaffTest
         check(rear.Org>.42 && rear.Duty!="recover" && (rear.To>0 || rear.At!=Find("科隆") || rear.Route.Count>0),
             "Reconstituted troops become available to the staff again");
 
+        var deployed=Simulation.Practice("assault",419);
+        var nation=deployed.Player!;var mission=deployed.S.Exercise!;
+        nation.Auto=true;nation.Posture="hold";nation.Supply=1;
+        var line=nation.Armies.Single(a=>a.Id==mission.Lead);
+        line.Order="auto";line.Theatre=mission.Enemy;
+        var supporting=nation.Armies.Single(a=>a.Id==mission.Support);
+        supporting.Order="auto";supporting.Theatre=mission.Enemy;
+        var reserveUnit=nation.Armies.Single(a=>a.Id==mission.Reserve);
+        reserveUnit.Theatre=mission.Enemy;
+        var before=deployed.Serialize();
+        var status=deployed.InspectSector(nation,mission.Enemy);
+        check(status.OnLine>=5 && status.Fit==5 && status.Assessment.Contains("局部") &&
+            status.StartingFields.Contains(line.At) && status.StartingFields.Contains(supporting.At) &&
+            new Desk(deployed).Run("fronts CHI").Ok && deployed.Serialize()==before,
+            "Staff inspection counts the fit divisions actually at the front and never orders an attack");
+        line.Org=.12;supporting.Stocks=0;supporting.Issued=.22;
+        var depleted=deployed.InspectSector(nation,mission.Enemy);
+        check(depleted.Fit==0 && depleted.Fatigued==line.Divisions && depleted.StartingFields.Length==0,
+            "Weak or unsupplied columns and manual holds cannot authorize a local offensive");
         var drill=Simulation.Practice("assault",184);
         var chi=drill.Player!;var ex=drill.S.Exercise!;
         var main=chi.Armies.First(a=>a.Id==ex.Lead);
