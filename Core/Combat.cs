@@ -70,6 +70,8 @@ public sealed partial class Simulation
         if(e.Landing)pace*=.70;
         double change=!defended?pace/Math.Sqrt(e.Terrain):
             Limit((ratio-.83)*.44,-.35,1.10)*pace/Math.Sqrt(e.Terrain);
+        if(change>0)change*=e.Assault.Tempo*e.Garrison.Tempo;
+        else if(e.Garrison.Tactic=="elastic" && defended)change*=.68;
         double previous=e.Progress;
         e.AdvanceKm=Limit(e.AdvanceKm+change,0,span);
         e.Progress=Limit(e.AdvanceKm/span);
@@ -89,7 +91,9 @@ public sealed partial class Simulation
                 e.Assault.CutOff?"补给线被切断":e.Supply<.42?"前线补给不足":e.Terrain>1.6?"地形和工事阻滞":
                 e.Garrison.ArmorFactor>1.1?"难以击穿守军装甲":ratio<.85?"守军火力占优":"进攻未取得进展";
             Repel(w,e,a,b,reason);
+            return;
         }
+        FieldCommand(e,true);FieldCommand(e,false);
     }
 
     private void Repel(War w,Engagement e,Country a,Country b,string reason)

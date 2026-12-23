@@ -143,7 +143,9 @@ public sealed partial class Desk
         string line=$"{b.Ground} · {b.Weather} · {b.Directions} 个方向 · 正面 {b.Assault.Width}/{b.Width} 对 {b.Garrison.Width}/{b.Width}";
         var units=b.Troops.Where(t=>t.Left<0).Select(t=>
             $"{t.Tag} #{t.Unit} {t.Name} {t.Committed}/{t.Divisions} 师  组织 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}  损失 {t.Loss:0}");
-        return title+"\n"+line+"\n"+string.Join("\n",units);
+        var orders=b.Instructions.TakeLast(4).Select(i=>
+            $"{i.Tag}  {Simulation.FieldMethods[i.Code].Name}  {Format(i.Day+1)} 至 {Format(i.Through)}");
+        return title+"\n"+line+"\n"+string.Join("\n",orders.Concat(units));
     }
 
     private static string StationText(Simulation.SupplyStop stop)=>
@@ -177,6 +179,23 @@ public sealed partial class Desk
                 var type=design?.Type??One(1,Simulation.UnitKinds);
                 var stats=Game.Characteristics(armyOwner,type,design);
                 return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
+            case "tactics":
+                if(Arg(1)=="")
+                    return Reply.Yes(string.Join("\n",Simulation.FieldMethods.Values.Select(m=>
+                        $"{(m.Attack?"攻":"守")} {m.Code} · {m.Name} · {m.Cost} 指挥点，{m.Days} 天   {m.Effect}")),
+                        Simulation.FieldMethods.Values);
+                int battleAt=Loc(1);
+                var action=S.Battles.FirstOrDefault(x=>x.To==battleAt);
+                if(action==null)return Reply.No("该地块没有正在进行的战斗");
+                var choices=Game.Tactics(Me,action);
+                string headline=BattleText(action);
+                return Reply.Yes(headline+"\n"+string.Join("\n",choices.Select(o=>
+                    $"{o.Method.Code} · {o.Method.Name}   "+(o.Available?$"{o.Method.Cost} 指挥点，{o.Method.Days} 天":o.Block))),
+                    new{action.Id,action.To,action.Attacker,action.Defender,action.Instructions,choices});
+            case "tactic":
+                int contactAt=Loc(1);
+                var activeBattle=S.Battles.FirstOrDefault(x=>x.To==contactAt);
+                return activeBattle==null?Reply.No("该地块没有正在进行的战斗"):Game.OrderTactic(Me,activeBattle,Key(2));
             case "battle":
                 int tile=Loc(1);
                 var at=S.Battles.Where(b=>b.To==tile || b.From==tile).ToArray();

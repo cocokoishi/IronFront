@@ -161,6 +161,8 @@
 研判|breakoff 交战地块 [退往地块]|撤回进攻或令守军撤向安全地块|breakoff 但泽|retreat
 研判|combatlog [TAG或all] [数量]|查看已结束战斗、交战部队与战损|combatlog GER 10|afteraction
 研判|combatstats 兵种 [TAG]|显示每个师的火力、装甲、正面宽度和防御能力|combatstats armor GER|divisionstats
+研判|tactics [地块]|查询全部战术，或列出指定战斗可下达的命令和不可用原因|tactics 但泽|maneuvers
+研判|tactic 地块 战术代号|在当前交战中消耗指挥点和随军储备，次日开始执行战术|tactic 但泽 probe|maneuver
 研判|battle 地块|查询一场地面战斗的交战双方、进度、天气和伤亡|battle 华沙|
 研判|losses [TAG]|按战区统计陆海空消耗|losses ITA|casualties
 研判|depots [TAG]|查找占领区铁路转运站和改轨工期|depots GER|railheads

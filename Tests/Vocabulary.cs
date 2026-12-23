@@ -53,9 +53,9 @@ internal static class Vocabulary
                         case "requestforces":Need("allowdiplo on");Need("ally AUS");Need("declarewar ITA GER");break;
                         case "ally":case "access":case "pact":case "declare":Need("allowdiplo on");break;
                         case "peace":Need("tag ETH");Need("allowdiplo on");break;
-                        case "support":case "odds":case "breakoff":
+                        case "support":case "odds":case "breakoff":case "tactics":case "tactic":
                             Need("declarewar GER POL");Need("tp 1 6539");
-                            if(entry.Name=="breakoff"){Need("attack 1 但泽");Need("step 1");}
+                            if(entry.Name is "breakoff" or "tactic" or "tactics"){Need("attack 1 但泽");Need("step 1");}
                             break;
                         case "attack":Need("declarewar GER POL");break;
                         case "land":Need("declarewar GER ENG");Need("tp 4 汉堡");break;

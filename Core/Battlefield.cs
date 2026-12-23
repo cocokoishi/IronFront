@@ -23,7 +23,9 @@ public sealed class BattleWing
     public int Width,Divisions,Reserve;
     public double Supply,Strength,Org,Armor,Pierce,Soft,Hard,Hardness,Fire,Cover,ArmorFactor=1,
         Kit,Command=1,Planning=1,Weather=1,Position=1,Air=1,AirPower,Encirclement=1,Coordination=1,Pressure;
-    public bool CutOff;
+    public bool CutOff,Countered;
+    public string Tactic="";
+    public double TacticalFire=1,Tempo=1,Risk=1;
 }
 
 public sealed partial class Engagement
@@ -305,6 +307,7 @@ public sealed partial class Simulation
         if(yWing.CutOff)yWing.Encirclement=.61;
         e.Supply=xWing.Supply;
         e.Terrain=Obstacle(a,b,e.To)*(1+R(e.To).Entrenchment*.25);
+        Maneuvers(e);
         Exchange(xWing,yWing,1);
         Exchange(yWing,xWing,Math.Sqrt(e.Terrain));
         // Covered fire still wears down organization. Uncovered fire is

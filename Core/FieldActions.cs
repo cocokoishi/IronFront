@@ -70,7 +70,7 @@ public sealed partial class Simulation
         if(wing.Divisions==0 || received<=0)return;
         double hazard=Limit(received/wing.Divisions/15,.03,4);
         double pace=offense && C(e.Attacker).Posture=="rapid"?1.1:1;
-        double volume=Range(.91,1.09)*(w.Type=="civil"?.74:1)*pace;
+        double volume=Range(.91,1.09)*(w.Type=="civil"?.74:1)*pace*wing.Risk;
         foreach(var t in e.Troops)
         {
             if((t.Role=="defend")==offense || t.Left>=0 || t.Committed==0)continue;

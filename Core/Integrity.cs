@@ -8,7 +8,7 @@ public sealed partial class Simulation
     // not just the aggregate economic invariants in Validate().
     private void ValidateReferences()
     {
-        static void Need(bool condition,string area)
+        static void Need([System.Diagnostics.CodeAnalysis.DoesNotReturnIf(false)] bool condition,string area)
         {
             if(!condition)throw new InvalidDataException("存档中的"+area+"无效");
         }
@@ -130,6 +130,12 @@ public sealed partial class Simulation
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
+            Need(b.Instructions.Count<=200 && b.Instructions.All(v=>
+                (v.Tag==b.Attacker || v.Tag==b.Defender) && FieldMethods.TryGetValue(v.Code,out var method) &&
+                method.Attack==(b.Attacker==v.Tag) && v.Day>=b.Begin && v.Day<=b.Last &&
+                v.Through==v.Day+method.Days && v.Cost==method.Cost && Useful(v.Cargo)) &&
+                (b.Assault.Tactic=="" || FieldMethods.ContainsKey(b.Assault.Tactic)) &&
+                (b.Garrison.Tactic=="" || FieldMethods.ContainsKey(b.Garrison.Tactic)),"战术命令");
             Need(b.Troops.All(t=>t.Unit>0 && Tag(t.Tag) && Land(t.At) && UnitKinds.Contains(t.Type) &&
                 t.Role is "defend" or "attack" or "lead" or "support" && t.Leader>=0 && t.Leader<=12 &&
                 t.Committed>=0 && t.Committed<=t.Divisions && t.Divisions>0 && Fraction(t.Org) &&
