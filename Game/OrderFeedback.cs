@@ -10,11 +10,21 @@ public partial class IronFront
     private readonly record struct FieldAnswer(string Text,bool Allowed=true,int[]? Path=null);
     private FieldQuery? _lastQuery;
     private FieldAnswer _lastAnswer;
+    private int HoveredOrderTile()
+    {
+        // The 3D ground plane extends beyond the window. Never project
+        // the offscreen pointer sentinel, nor a point over the HUD.
+        if(!Full.HasPoint(_pointer) || _pointer.Y<99 || _pointer.X<462 && _pointer.Y<884 ||
+            _pointer.Y>=705 && _pointer.X>=OrdersLeft && _pointer.X<OrdersLeft+OrdersWidth)return 0;
+        int index=HitAt(_pointer);
+        if(index>=0 && (_hits[index].Tile<=0 || _borderStart==0))return _hits[index].Tile;
+        if(index<0 && !_overMap && !_drawingLine && _borderStart==0)return 0;
+        return _map.Pick(_pointer);
+    }
     private void OrderFeedback(Army[] troops)
     {
         if(!ArmyTools || Unit is not {} lead || troops.Length==0)return;
-        int index=HitAt(_pointer);
-        int target=index>=0 && (_borderStart==0 || _hits[index].Tile==0)?_hits[index].Tile:_map.Pick(_pointer);
+        int target=HoveredOrderTile();
         bool extend=Input.IsKeyPressed(Key.Shift);
         var query=new FieldQuery(S,S.Day,S.Revision,lead.Id,target,_borderStart>0?_borderStart:_lineStart,
             _order,extend,Input.IsKeyPressed(Key.Ctrl));

@@ -53,7 +53,7 @@ public partial class IronFront
         double Mean(Func<Army,double> value)=>units.Sum(u=>u.Divisions*value(u))/Math.Max(1,divisions);
         void Readiness(float x,string name,double n,Color ink,string hint)
         {
-            bool hot=HitArea(Rect(x,259,133,45),name,name=="补给"?()=>OpenSupplies(lead.At,true):null,hint);
+            bool hot=HitArea(Rect(x,259,133,45),name,name=="补给"?()=>OpenSupplies(lead.Retreat?.To??lead.At,true):null,hint);
             if(hot)Box(x,259,133,45,Worn);
             LabelAt(x+3,261,name,15,Muted,66);
             Right(x+128,261,n.ToString("P0"),15,n<.36?Red:Bone,_mono,62);
@@ -130,7 +130,7 @@ public partial class IronFront
                     allReady?"全部就绪":"保留已经停驻、完成整编且组织度充足的部队",glyph:"army",size:16);
             Button(Left+209,664,201,42,single?"同一将领部队":"选择一半",single?
                 ()=>SelectForces(Side.Armies.Where(a=>a.Leader==lead.Leader).Select(a=>a.Id)):
-                ()=>SelectForces(units.Take((units.Length+1)/2).Select(a=>a.Id)),single?"选中同一将领麾下的所有部队":"缩小当前选择，不改变现有军令",glyph:"person",size:16);
+                ()=>SelectForces(units.OrderBy(a=>a.Id).Take((units.Length+1)/2).Select(a=>a.Id)),single?"选中同一将领麾下的所有部队":"缩小当前选择，不改变现有军令",glyph:"person",size:16);
         }
         Section(Left,724,Pane,"进攻姿态",units.Select(a=>a.Stance).Distinct().Count()>1?"多种姿态":"");
         string[] tips=["减少伤亡，及早停止受阻的进攻，召回追兵","兼顾损失和推进速度","保持进攻压力，优先追击溃散的敌军"];

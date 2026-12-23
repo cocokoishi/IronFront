@@ -554,6 +554,13 @@ public partial class IronFront : Control
 
     public override void _Notification(int what)
     {
+        if(what==NotificationWMMouseExit || what==NotificationWMWindowFocusOut)
+        {
+            _pointer=new(-99,-99);_overMap=false;_hoverIndex=-1;_lastPicked=0;_hoverSince=0;
+            _lastQuery=null;
+            if(IsNodeReady() && !_closing)RequestRedraw();
+            return;
+        }
         if(what==NotificationWMCloseRequest)
         {
             if(_resume && _modal!="exit")Modal("exit");

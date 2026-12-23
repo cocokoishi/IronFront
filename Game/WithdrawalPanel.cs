@@ -106,8 +106,8 @@ public partial class IronFront
         string detail=busy.Length==1?"撤退和整编期间无法下达调令。抵达次日起，有余力的队伍可阻滞敌军，整编完毕才投入战斗。":
             $"选中部队中有 {busy.Length} 军正在撤退整编，预计 {Format(busy.Max(a=>a.RegroupUntil))} 全部恢复。";
         Para(Left+2,726,Pane-4,detail,16,Muted,3);
-        if(units.Length>busy.Length)
-            Button(Left,812,Pane,49,"仅选择可调动部队",()=>SelectForces(units.Except(busy).Select(a=>a.Id)),glyph:"army");
+        if(units.Any(CanRetask))
+            Button(Left,812,Pane,49,"仅选择可调动部队",()=>SelectForces(units.Where(CanRetask).Select(a=>a.Id)),glyph:"army");
         else Button(Left,812,Pane,49,"查看接收地补给",()=>OpenSupplies(goal,true),"检查撤退方向的运输能力",glyph:"truck");
     }
 }
