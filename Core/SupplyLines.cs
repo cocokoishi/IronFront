@@ -107,6 +107,16 @@ public sealed partial class Simulation
                 if(i==BySea)break;
             }
         }
+        public IEnumerable<int> Upstream(int tile)
+        {
+            if(!double.IsFinite(_km[tile]))yield break;
+            int id=_tree.Parent[tile];
+            for(int step=0;step<7 && id is >0 and <BySea;step++)
+            {
+                yield return id;
+                id=_tree.Parent[id];
+            }
+        }
         public double Share(int place,double weight)
         {
             if(!double.IsFinite(_km[place]))return 0;

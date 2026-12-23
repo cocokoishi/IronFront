@@ -135,7 +135,10 @@ public sealed partial class Simulation
                 if(Pinned(u.At) || !HostileBase(a,b,u.At) || InAction(u.Id) && !e.Attacking(u.Id))continue;
                 if(automatic && u.At!=e.From && Map[u.At].Value>=6 && R(u.At).Owner==a.Tag &&
                     !e.Attacking(u.Id))continue;
-                offensive.Add(new(a,u,supporting || automatic && u.At!=e.From?"support":"attack"));
+                // Only the assault column occupies the field. A neighbouring
+                // formation offering automatic fire support must not abandon
+                // its own guard position, even when it shares the origin.
+                offensive.Add(new(a,u,supporting || automatic?"support":"attack"));
                 _axes.Add(u.At);
             }
         }
@@ -211,8 +214,7 @@ public sealed partial class Simulation
             int deployed=slots[j];
             t.Committed=deployed;t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
-            t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):UnitSupply(c,a);
-            if(Commander(c,a)?.Trait=="supply" && t.Supply>.12)t.Supply+=(1-t.Supply)*.20;
+            t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):ReadySupply(c,a);
             wing.Reserve+=a.Divisions-deployed;
             if(deployed==0)continue;
             wing.Kit+=a.Kit*deployed;

@@ -97,7 +97,8 @@ public sealed partial class Simulation
         S.Battles.RemoveAll(e=>e.Lead==a.Id);
         S.Movements.RemoveAll(m=>m.Id==a.Id);
         ResetOrder(a);a.Order="hold";a.At=target;a.Dig=0;a.RestUntil=D;a.LastMoved=D;
-        CargoChanged(c);a.Supply=UnitSupply(c,a);
+        CargoChanged(c);a.Issued=Issue(c,a);a.Supply=ReadySupply(c,a);
+        a.Distance=Math.Min(40000,TransitKm(c,target));
         return Result.Yes(a.Name+" → "+At(target));
     }
     public Result RemoveUnits(Country c,int id,bool recover)

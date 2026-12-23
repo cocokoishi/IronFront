@@ -308,7 +308,8 @@ public sealed partial class Simulation
             var chosen=stationed.FirstOrDefault(u=>u.Order=="attack" && u.Objective==e.To)
                 ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && u.Route.Count==0);
             bool selected=chosen!=null;
-            var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(UnitWeight);
+            var group=chosen??stationed.Where(u=>u.Order=="auto" && u.Route.Count==0).MaxBy(u=>
+                UnitWeight(u)*(.34+.66*u.Supply)*(.55+.45*u.Org));
             if(group==null || !MayLead(a,group,b,e.To))continue;
             var p=Map[e.To];
             bool liberation=p.Tag==a.Tag || R(e.To).Owner==a.Tag;
@@ -356,6 +357,27 @@ public sealed partial class Simulation
             if(theirs>0 && odds<1)score-=5;
             if(flanks>=3 && liberation)score+=6;
             if(e.To==goal)score+=22;
+            if(!selected)
+            {
+                // Re-open a road to stranded units before extending the
+                // salient. A recently repelled column looks for a flank.
+                int relief=0;
+                foreach(int neighbor in p.Adjacent)
+                {
+                    if(Controller(neighbor)!=a || double.IsFinite(TransitKm(a,neighbor)))continue;
+                    foreach(var trapped in a.Armies)
+                        if(trapped.At==neighbor)relief+=trapped.Divisions;
+                }
+                score+=Math.Min(38,relief*5);
+                if(!Ready("rest/"+a.Tag+"/"+e.To,82) && hold>0)score-=21;
+                if(goal>0 && goal!=e.To && p.Adjacent.Contains(goal) && Controller(goal)==b)
+                {
+                    int cut=Map[goal].Adjacent.Count(i=>Controller(i)==a);
+                    score+=9+Math.Min(cut,4)*2;
+                }
+                if(Map[e.From].Adjacent.Count(i=>Controller(i)==a)<2 && stationed.Count()==1 && hold>0)
+                    score-=6;
+            }
             if(group.Type is "armor" or "motor" && a.Posture=="rapid")score+=1.4;
             if(plan.Advancing && !selected)
             {
@@ -380,10 +402,34 @@ public sealed partial class Simulation
             }
             var selected=candidates.MaxBy(Priority);
             var edge=selected.edge;
+            if(!manual && guards.ContainsKey(edge.To) && !FieldAssessment(w,a,b,edge,selected.lead,counter))
+            {
+                // A strongly held field is not a valid shortcut to a
+                // strategic objective. Try another candidate this pulse.
+                candidates.RemoveAll(x=>x.edge.To==edge.To);
+                continue;
+            }
             var battle=Begin(w,a,b,edge.From,edge.To,selected.lead,false);
             engaged.Add(battle);
             candidates.RemoveAll(x=>x.edge.To==edge.To || x.lead==selected.lead);
         }
+    }
+
+    private bool FieldAssessment(War w,Country a,Country b,Edge edge,Army leader,bool counter)
+    {
+        // Scouts assess adjacent combatants using the actual frontage and
+        // locally available supporting fire. No dice, new order, news,
+        // ammunition expenditure or casualty record during the estimate.
+        var preview=new Engagement{From=edge.From,To=edge.To,Lead=leader.Id,Attacker=a.Tag,Defender=b.Tag,
+            War=w.Id,Begin=D,Last=D,Type="陆战",Km=Distance(edge.From,edge.To)};
+        EvaluateBattle(w,preview,leader);
+        if(preview.Garrison.Divisions==0)return true;
+        double balance=Math.Round(preview.Forecast*10)/10;
+        double minimum=counter?.5:a.Posture=="rapid"?.36:a.Posture=="cautious"?.51:.44;
+        if(preview.Garrison.CutOff || edge.To==a.Capital)minimum-=.09;
+        if(preview.Assault.Supply<.46)minimum+=.075;
+        if(!Ready("rest/"+a.Tag+"/"+edge.To,68))minimum+=.055;
+        return balance>=minimum;
     }
 
     private Engagement Begin(War w,Country a,Country b,int from,int to,Army lead,bool landing)

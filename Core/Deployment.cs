@@ -133,14 +133,20 @@ public sealed partial class Simulation
                 // while the assault echelon consumes the available lift.
                 int rear=0;
                 double score=0;
-                foreach(int id in Map[pick].Adjacent)
+                double tight=estimate.Share(pick,load);
+                void ConsiderRear(int id)
                 {
-                    if(Controller(id)!=side || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))continue;
-                    double spare=estimate.Share(id,load)-estimate.Share(pick,load);
-                    double value=spare*395-Distance(pick,id)-used.GetValueOrDefault(id)*12;
-                    if(value<=score)continue;
+                    if(Controller(id)!=side || Map[id].Adjacent.Any(j=>side.Hostile(Controller(j).Tag)))return;
+                    double spare=estimate.Share(id,load)-tight;
+                    double value=spare*510-Distance(pick,id)-used.GetValueOrDefault(id)*9;
+                    if(value<=score)return;
                     rear=id;score=value;
                 }
+                foreach(int id in Map[pick].Adjacent)ConsiderRear(id);
+                // When the whole sector shares a single track, follow it
+                // back to the first usable staging yard. The troops remain
+                // on the map and will have to march forward again.
+                foreach(int id in estimate.Upstream(pick))ConsiderRear(id);
                 if(rear>0 && PostUnit(side,army,foe.Tag,rear,"reserve",21))
                 {
                     used[rear]=used.GetValueOrDefault(rear)+army.Divisions;

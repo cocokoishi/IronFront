@@ -168,6 +168,8 @@ public sealed partial class Simulation
         if(a.Leader!=b.Leader && Commander(c,a) is {} officer && Assigned(c,a.Leader)+b.Divisions>officer.Capacity)
             return Result.No("合并会超出指挥官的带兵上限");
         double prop=b.Divisions/(double)(b.Divisions+a.Divisions);
+        a.Stocks+=(b.Stocks-a.Stocks)*prop;
+        a.Issued+=(b.Issued-a.Issued)*prop;a.Supply+=(b.Supply-a.Supply)*prop;
         a.Experience+=(b.Experience-a.Experience)*prop;a.Org+=(b.Org-a.Org)*prop;
         a.BlendEquipment(prop,b.Rifles,b.ArmorFleet,b.MotorPool);
         a.Strength+=(b.Strength-a.Strength)*prop;a.Divisions+=b.Divisions;

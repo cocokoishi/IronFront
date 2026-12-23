@@ -99,7 +99,9 @@ public sealed partial class Simulation
         foreach(var unit in group)
         {
             ResetOrder(unit);
+            double stored=unit.Stocks*unit.Demand;
             unit.Order="hold";unit.Type=role;unit.Design=design;
+            unit.Stocks=Math.Min(StorageLimit(c,unit),stored/unit.Demand);
             unit.Strength=unit.Rifles=unit.ArmorFleet=unit.MotorPool=1;
             unit.Prepared=unit.Dig=0;unit.Org=Math.Min(.3,unit.Org);
             unit.Experience*=.84;unit.RestUntil=D+Math.Max(12,model.Days/5);

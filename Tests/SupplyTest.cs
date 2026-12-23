@@ -59,7 +59,31 @@ internal static class SupplyTest
         var isolated=sea.TraceSupply(japan,saipan);
         check(!isolated.Linked && isolated.Stations.Length==0 && isolated.Delivery<=.12 &&
             sea.TraceSupply(japan,truk).Share==1,"A closed harbor cuts off the outpost and frees the remaining shipping");
+        var garrison=japan.Armies.First(u=>u.At==saipan);
+        var remaining=garrison.Stocks;
+        var forecast=sea.ReadySupply(japan,garrison);
+        check(forecast>.85 && sea.ReadySupply(japan,garrison)==forecast && garrison.Stocks==remaining,
+            "A freshly cut off garrison can draw on its carriage and previews never debit it");
+        sea.Advance(1);
+        check(garrison.Stocks<remaining && garrison.Stocks>remaining-1 && garrison.Issued<=.12 && garrison.Supply>.85,
+            "The daily ration consumes stocks once despite a route outage");
+        sea.Advance(22);
+        check(garrison.Stocks==0 && garrison.Supply<.2,
+            "An isolated formation loses its sustainment advantage after exhausting its carried stocks");
         sea.EditSite("port",saipan,3);
+        japan.Convoys=95;
+        sea.Advance(9);
+        check(garrison.Stocks>0 && garrison.Issued>.6 && garrison.Supply>.9,
+            "Restored shipping gradually replenishes the garrison");
+        var extra=garrison.Stocks*garrison.Divisions;
+        check(sea.Split(japan,garrison.Id).Ok,"Supply test column can detach");
+        var detachment=japan.Armies.Last();
+        check(Math.Abs(extra-garrison.Stocks*garrison.Divisions-detachment.Stocks*detachment.Divisions)<1e-8,
+            "Detaching preserves the total days of provisions in the formation");
+        detachment.Stocks=0;
+        extra=garrison.Stocks*garrison.Divisions;
+        check(sea.Merge(japan,garrison.Id,detachment.Id).Ok && Math.Abs(extra-garrison.Stocks*garrison.Divisions)<1e-8,
+            "Merging an exhausted detachment does not regenerate its stocks");
         sea.Advance(4);
         var saved=sea.Serialize();
         var copy=Simulation.Deserialize(saved);

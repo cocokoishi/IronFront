@@ -287,19 +287,42 @@ public sealed partial class Simulation
     }
     public double TransitKm(Country c,int i) => Friendly(c,i)?Network(c)[i]:double.PositiveInfinity;
 
+    public static double StorageLimit(Country c,Army u)
+    {
+        double pack=u.Type switch {"armor"=>4,"motor"=>5,"marines"=>6,"militia"=>4,_=>5};
+        if(u.Design?.Includes(DivisionDesign.Supply)==true)pack+=2;
+        if(c.Has("logistics"))pack+=1;
+        if(c.Has("motorpool"))pack+=1;
+        return pack;
+    }
+    private double Issue(Country c,Army a)
+    {
+        double delivered=UnitSupply(c,a);
+        return Commander(c,a)?.Trait=="supply" && delivered>.12?delivered+(1-delivered)*.20:delivered;
+    }
+    // Preparations can be inspected repeatedly. Only daily upkeep debits
+    // a formation's carriage, never a combat preview or a second opponent.
+    public double ReadySupply(Country c,Army a)
+    {
+        double issued=Issue(c,a);
+        return issued+Math.Min(1-issued,a.Stocks)*.89;
+    }
+    private void DrawRations(Country c,Army a)
+    {
+        bool active=c.AtWar || a.Order!="auto" || a.To!=0 || D-a.LastMoved<4;
+        if(active || D%28==Shift(c.Tag)%28)
+        {
+            a.Issued=Issue(c,a);
+            a.Distance=Math.Min(40000,TransitKm(c,a.At));
+        }
+        double charge=D-a.LastCombat<=1?1:a.To!=0 || D-a.LastMoved<=2?.79:c.AtWar?.55:.41;
+        a.Stocks=Limit(a.Stocks+a.Issued-charge,0,StorageLimit(c,a));
+        a.Supply=a.Issued+Math.Min(1-a.Issued,a.Stocks)*.89;
+    }
     private void SupplyArmies(Country c)
     {
-        if(!c.AtWar && c.Armies.All(a=>a.Order=="auto"))
-        {
-            foreach(var a in c.Armies){a.Supply=1;a.Distance=0;}
-            return;
-        }
-        var network=Network(c);
         foreach(var a in c.Armies)
         {
-            a.Supply=UnitSupply(c,a);
-            if(double.IsFinite(network[a.At]) && Commander(c,a)?.Trait=="supply")a.Supply+=(1-a.Supply)*.20;
-            a.Distance=Math.Min(40000,network[a.At]);
             if(!c.AtWar || a.Supply>.5)continue;
             double lack=.5-a.Supply;
             double wear=lack*(c.Has("repair")?.65:1);

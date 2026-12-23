@@ -103,7 +103,7 @@ public sealed partial class Simulation
                 15*(1-nearest/risk)+(Pinned(tile)?14:0)+Math.Min(9,Passing(tile).Oil*.3);
             own.Add(new(tile,threat,value,gap));
         }
-        int locked=c.Armies.Where(a=>Posted(a,D)).Sum(a=>a.Divisions);
+        int locked=c.Armies.Where(a=>Posted(a,D) && a.Duty=="guard").Sum(a=>a.Divisions);
         foreach(var site in own.OrderByDescending(s=>s.Value).ThenBy(s=>s.Tile))
         {
             int gap=site.Need;

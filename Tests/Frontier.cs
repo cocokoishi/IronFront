@@ -57,6 +57,21 @@ internal static class Frontier
             announced=true;
             var units=a.Armies.Where(u=>u.Theatre==enemy).ToArray();
             var present=units.Where(u=>Map[u.At].Adjacent.Any(i=>sim.R(i).Control==enemy)).ToArray();
+            if(args.Contains("--traffic"))
+            {
+                var hot=sim.BusyStations(a).Where(s=>s.Share<1).ToArray();
+                int supplied=present.Count(u=>u.Org>.4 && u.Supply>.52 && u.To==0);
+                int ready=units.Count(u=>u.Duty=="reserve");
+                var worst=string.Join("  ",hot.Take(4).Select(s=>
+                    $"{s.Name}({s.Demand:0.0}/{s.Capacity:0.0}, {s.Share:P0})"));
+                var troops=units.GroupBy(u=>u.At).OrderByDescending(g=>g.Sum(u=>u.Divisions)).Take(5);
+                var stacks=string.Join("  ",troops.Select(g=>
+                    $"{Map[g.Key].Name}×{g.Sum(u=>u.Divisions)} s{g.Average(u=>u.Supply):0.00} o{g.Average(u=>u.Org):0.00}"));
+                int fronts=a.Armies.Count(u=>u.Duty=="guard");
+                int repairs=a.Building.Count(g=>g.Kind is "port" or "rail" or "repair");
+                WriteLine($"  {sim.Today} {supplied}/{present.Length} fit · {ready} reserves · {fronts} guards · {repairs} projects · {hot.Length} overloaded {worst}");
+                WriteLine($"  {stacks}");
+            }
             string attacks=string.Join(" ",sim.S.Battles.Where(e=>e.War==w.Id).Select(e=>
                 $"{(e.Attacker==side?"+":"-")}{Map[e.To].Name}({e.Attack/Math.Max(.1,e.Defense):0.00}/{e.Progress:0.0})"));
             var nearest=string.Join(" ",check.Take(2).Select(id=>$"{Map[id].Name} {DistanceTo(id,side):0}"));

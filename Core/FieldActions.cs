@@ -61,7 +61,7 @@ public sealed partial class Simulation
         foreach(var e in fighting)
             if(e.Active && !ClearToFight(e,Conflict(e.Attacker,e.Defender)))Record(e,"cancel","接触中断");
         foreach(var side in S.Countries.Values)
-            if(side.AtWar)side.Armies.RemoveAll(u=>u.Strength<=.00001);
+            if(side.AtWar && side.Armies.RemoveAll(u=>u.Strength<=.00001)>0)CargoChanged(side);
     }
 
     private void ApplyLosses(War w,Engagement e,bool offense,double received)

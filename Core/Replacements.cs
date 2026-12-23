@@ -80,9 +80,9 @@ public sealed partial class Simulation
 
     private static void Reinforce(Country c,Army u)
     {
-        if(u.Replacement=="hold" || u.Supply<.21 || u.Distance>=39999)return;
+        if(u.Replacement=="hold" || u.Issued<.21 || u.Distance>=39999)return;
         double depth=1/(1+Math.Pow(u.Distance/1400,1.65));
-        double flow=u.Supply*depth*(u.To>0?.72:1);
+        double flow=u.Issued*depth*(u.To>0?.72:1);
         double daily=(c.AtWar?.006:.003)*flow;
         var model=u.Needs;
         int n=u.Divisions;

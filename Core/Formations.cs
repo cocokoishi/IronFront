@@ -136,6 +136,7 @@ public sealed partial class Desk
                 }
                 return Reply.Yes($"#{a.Id} {a.Name} · {Map[a.At].Name} · {a.Order} · {a.Divisions} 师\n"+
                     $"兵力 {a.Strength:P0} 组织度 {a.Org:P0} 补给 {a.Supply:P0} 指挥官 {Simulation.Commander(c,a)?.Name??"未任命"}\n"+
+                    $"本日送达 {a.Issued:P0}  随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(c,a):0} 天  "+
                     string.Join(" → ",a.Route.Select(i=>Map[i].Name)),a);
             case "cp" or "command_power":
                 c.CommandPower=Limit(c.CommandPower+Number(1,-100,100,100),0,100);

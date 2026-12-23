@@ -227,6 +227,7 @@ public sealed partial class Simulation
         double weighted=0,divs=0;
         foreach(var a in c.Armies)
         {
+            DrawRations(c,a);
             weighted+=a.Supply*a.Divisions;
             divs+=a.Divisions;
             bool quiet=D-a.LastMoved>8;
@@ -347,7 +348,9 @@ public sealed partial class Simulation
             {
                 target.BlendEquipment(r.Count/(double)(target.Divisions+r.Count));
                 target.Strength=Limit((target.Men+r.Count*personnel)/((target.Divisions+r.Count)*personnel));
+                target.Stocks=(target.Stocks*target.Divisions+4*r.Count)/(target.Divisions+r.Count);
                 target.Divisions+=r.Count;
+                CargoChanged(c);
                 target.Org*=.91;
             }
             else
