@@ -180,6 +180,25 @@ public sealed partial class Desk
                 var type=design?.Type??One(1,Simulation.UnitKinds);
                 var stats=Game.Characteristics(armyOwner,type,design);
                 return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
+            case "rotation":return Game.DeployLine(Me,Number(1,1),Key(2),Number(3,1,10000,0));
+            case "lineup":
+                int rosterPoint=Loc(1),occurrence=Number(2,1,145,1);
+                var roster=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+                    .Where(b=>b.To==rosterPoint).Skip(occurrence-1).FirstOrDefault();
+                if(roster==null)return Reply.No("没有找到对应的交战梯队");
+                var lineup=new List<string>();
+                foreach(var t in roster.Troops)
+                {
+                    lineup.Add($"{t.Tag} #{t.Unit} {t.Name}  投入 {t.Committed}/{t.Divisions} 师   "+
+                        (t.Left>=0?"已离场":Simulation.DutyName(t.Rotation))+(t.Swap==0?"":$"  待换 第 {t.Swap} 师"));
+                    for(int n=0;n<t.Line.Length;n++)
+                    {
+                        var p=t.Line[n];
+                        string wait=p.ReadyOn>roster.Last?" 至 "+Format(p.ReadyOn):"";
+                        lineup.Add($"  第 {n+1} 师  {p.StateAt(roster.Last)}{wait}   组织 {p.Org:P0}  兵力 {p.Strength:P0}  参战 {p.Days} 天  损失 {p.Loss:0} 人");
+                    }
+                }
+                return Reply.Yes(string.Join("\n",lineup),new{roster.Id,roster.To,roster.Last,roster.Width,roster.Troops});
             case "combatdays":
                 int point=Loc(1);
                 int index=Number(2,1,145,1);

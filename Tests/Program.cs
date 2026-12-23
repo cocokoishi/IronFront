@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="rotation"){RotationTest.Run(Check);return;}
 if(args.FirstOrDefault()=="methods"){MethodTest.Run(Check);return;}
 if(args.FirstOrDefault()=="staff"){StaffTest.Run(Check);return;}
 if(args.FirstOrDefault()=="works"){WorksTest.Run(Check);return;}
@@ -29,6 +30,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+RotationTest.Run(Check);
 MethodTest.Run(Check);
 StaffTest.Run(Check);
 SupplyTest.Run(Check);

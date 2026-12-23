@@ -9,7 +9,7 @@ namespace IronFront.Core;
 public sealed record EquipmentProfile(int Width,double Soft,double Hard,double Guard,double Breakthrough,
     double Hardness,double Armor,double Piercing);
 
-public sealed class Contingent
+public sealed partial class Contingent
 {
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
     public string Tag="",Name="",Type="",Role="",Officer="",Template="";
@@ -183,7 +183,7 @@ public sealed partial class Simulation
                 Officer=Commander(unit.Side,a)?.Name??"未任命",Divisions=a.Divisions,Joined=D};
             e.Troops.Add(found);
         }
-        found.Template=a.ModelName;found.Role=unit.Role;found.Org=a.Org;found.Strength=a.Strength;
+        found.Template=a.ModelName;found.Role=unit.Role;
         found.DugIn=a.Dig;found.Prepared=a.Prepared;found.Experience=a.Experience;
         return found;
     }
@@ -192,29 +192,13 @@ public sealed partial class Simulation
     private BattleWing MeasureWing(Engagement e,List<FieldUnit> stack,bool attack)
     {
         var wing=new BattleWing();
-        int available=e.Width;
-        // Commit one division at a time across formations. A large corps
-        // cannot take every available slot before the second axis joins.
-        Span<int> slots=stack.Count<=48?stackalloc int[stack.Count]:new int[stack.Count];
-        slots.Clear();
-        bool advanced=true;
-        while(advanced && available>=8)
-        {
-            advanced=false;
-            for(int j=0;j<stack.Count;j++)
-            {
-                var u=stack[j].Army;
-                int width=u.Width;
-                if(slots[j]>=u.Divisions || width>available)continue;
-                slots[j]++;available-=width;advanced=true;
-            }
-        }
+        DeployFront(e,stack,attack);
         double maxArmor=0,maxPierce=0;
         for(int j=0;j<stack.Count;j++)
         {
             var unit=stack[j];
             var a=unit.Army;var c=unit.Side;
-            var t=Join(e,unit);
+            var t=_deployed[j];
             var kit=Characteristics(c,a.Type,a.Design);
             t.Kit=a.Kit;
             double guns=Limit(a.Rifles/Math.Max(.15,a.Strength));
@@ -223,8 +207,8 @@ public sealed partial class Simulation
                 kit=kit with {Armor=kit.Armor*mechanized,Hardness=kit.Hardness*mechanized,
                     Hard=kit.Hard*(.15+.85*mechanized),Piercing=kit.Piercing*(.35+.65*mechanized)};
             if(guns<1)kit=kit with {Piercing=kit.Piercing*(.32+.68*guns)};
-            int deployed=slots[j];
-            t.Committed=deployed;t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
+            int deployed=t.Committed;
+            t.Width=deployed*kit.Width;t.Fire=t.Cover=0;
             t.Armor=kit.Armor;t.Pierce=kit.Piercing;
             t.Supply=attack && e.Landing?Limit(.74*c.SeaAccess+.15):ReadySupply(c,a);
             wing.Reserve+=a.Divisions-deployed;
@@ -232,7 +216,15 @@ public sealed partial class Simulation
             wing.Kit+=a.Kit*deployed;
             wing.Width+=t.Width;wing.Divisions+=deployed;
             double skill=(.55+.62*c.Training)*(.79+.26*c.Readiness)*(.87+.002*c.Support);
-            double combat=deployed*a.Strength*(.19+.81*a.Usable)*(.55+.45*a.Org)*(.87+.34*a.Experience)*skill*Capacity(t.Supply);
+            double fighting=0;
+            foreach(var division in t.Line)
+            {
+                if(!division.OnLine)continue;
+                fighting+=division.Strength*(.55+.45*division.Org);
+                wing.Strength+=division.Strength;
+                wing.Org+=division.Org;
+            }
+            double combat=fighting*(.19+.81*a.Usable)*(.87+.34*a.Experience)*skill*Capacity(t.Supply);
             double fuel=FuelReadiness(c,7);
             if(a.Type is "motor" or "armor")combat*=.55+.45*fuel;
             double leader=attack?AttackCommand(c,a,e,Map[e.To]):DefenseCommand(c,a);
@@ -252,7 +244,7 @@ public sealed partial class Simulation
             t.Fire=strength*kit.Soft;
             t.Cover=strength*(attack?kit.Breakthrough:kit.Guard);
             wing.Soft+=t.Fire;wing.Hard+=strength*kit.Hard;wing.Cover+=t.Cover;
-            wing.Supply+=t.Supply*deployed;wing.Strength+=a.Strength*deployed;wing.Org+=a.Org*deployed;
+            wing.Supply+=t.Supply*deployed;
             wing.Hardness+=kit.Hardness*deployed;wing.Pierce+=kit.Piercing*deployed;wing.Armor+=kit.Armor*deployed;
             maxArmor=Math.Max(maxArmor,kit.Armor);maxPierce=Math.Max(maxPierce,kit.Piercing);
             wing.Command+=(leader-1)*deployed;wing.Planning+=(plan-1)*deployed;

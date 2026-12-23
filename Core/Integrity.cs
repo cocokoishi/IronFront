@@ -159,6 +159,22 @@ public sealed partial class Simulation
                 t.Committed>=0 && t.Committed<=t.Divisions && t.Divisions>0 && Fraction(t.Org) &&
                 Fraction(t.Strength) && Useful(t.Loss) && t.Joined>=b.Begin && t.Joined<=D &&
                 (t.Left<0 || t.Left>=t.Joined && t.Left<=D)),"参战编组");
+            foreach(var t in b.Troops)
+            {
+                Need(t.Line!=null && t.Rotation is "auto" or "priority" or "reserve" && t.Swap>=0 && t.Swap<=t.Line.Length &&
+                    t.LastRelief<=D && t.Reliefs>=0,"轮换指令");
+                // Earlier saves have only corps averages. The first muster
+                // after loading builds their roster from those averages.
+                if(t.Line.Length==0)continue;
+                Need(t.Line.Length==t.Divisions && t.PerDivision>=8 && t.PerDivision*t.Committed==t.Width &&
+                    t.Line.All(p=>p!=null && Fraction(p.Strength) && Fraction(p.Org) && Useful(p.LastShock) &&
+                        Useful(p.Loss) && Useful(p.LastLoss) && p.LastLoss<=p.Loss+.01 &&
+                        p.Entered<=D && p.LastOut<=D && p.Days>=0 && p.ReadyOn>=0 && p.ReadyOn<=D+4) &&
+                    t.Line.Count(p=>p.OnLine)==t.Committed &&
+                    Math.Abs(t.Line.Average(p=>p.Org)-t.Org)<1e-6 &&
+                    Math.Abs(t.Line.Average(p=>p.Strength)-t.Strength)<1e-6 &&
+                    Math.Abs(t.Line.Sum(p=>p.Loss)-t.Loss)<.01,"师级战损与投入正面");
+            }
         }
         Need(S.Movements.All(m=>Land(m.From) && Land(m.To) && Tag(m.Side)) &&
             S.Strikes.All(s=>Land(s.At) && Index(s.From) && Tag(s.Side) && Tag(s.Target) && Useful(s.Attack) &&

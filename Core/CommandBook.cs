@@ -96,6 +96,11 @@ public sealed partial class Desk
             ("focus.autocomplete",1) or ("focus.nochecks",1) or ("godmode",1) or ("allowdiplo",1) or
             ("ai" or "forced_ai",2)=>["on","off"],
             ("posture",1)=>["rapid","balanced","cautious","hold"],
+            ("lineup" or "tactic" or "tactics",1)=>Game.S.Battles.Select(e=>Map[e.To].Name),
+            ("tactic",2)=>Simulation.FieldMethods.Keys,
+            ("rotation",1)=>Game.S.Battles.SelectMany(b=>b.Troops)
+                .Where(t=>t.Left<0 && t.Tag==Game.S.Player).Select(t=>t.Unit.ToString()),
+            ("rotation",2)=>["auto","priority","reserve","swap"],
             ("stance",2)=>["rapid","balanced","cautious"],
             ("occupation",1)=>["local","standard","guard"],
             ("move" or "attack" or "front" or "plan" or "land" or "hold" or "auto" or "execute" or
