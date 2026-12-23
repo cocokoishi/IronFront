@@ -167,6 +167,7 @@ public partial class IronFront
             if(plan.Running && a.At==a.Front && !plan.Line.Contains(a.At) &&
                 Map[a.At].Adjacent.Any(n=>Side.Hostile(Game.Controller(n).Tag)))return "掩护侧翼";
         }
+        if(a.Order=="auto" && a.Duty=="returning")return "向港口集结归航";
         if(a.Order=="auto" && a.Duty=="expedition")return "增援盟军战线";
         if(Game.InspectRecovery(Side,a) is {} rest)return rest.Title;
         if(a.Order=="auto" && a.Duty=="reserve")return "二线待命";

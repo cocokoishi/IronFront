@@ -3,8 +3,34 @@ using static IronFront.Core.Catalog;
 
 internal static class PortRailwaysTest
 {
+    private static void DistantRelief(Action<bool,string> check)
+    {
+        var game=new Simulation(613);var side=game.C("ITA");
+        foreach(var nation in game.Active)nation.Auto=nation==side;
+        game.RemoveUnits(side,0,false);
+        side.Fuel=30000;side.Convoys=350;side.NextPlan=1;
+        int port=Find("摩加迪沙");
+        int yard=game.Lands(side.Tag).Where(i=>!Map[i].Port && Distance(i,port)<1350 &&
+            !Map[i].Adjacent.Any(j=>side.Hostile(game.Controller(j).Tag)))
+            .Select(i=>game.TraceSupply(side,i)).Where(p=>p.Source==port && p.Stations.Length>=4)
+            .MaxBy(p=>p.Distance)!.Destination;
+        game.EditSite("rail",yard,1);
+        game.EditSite("depot",side.Capital,1);
+        game.Spawn(side,"infantry",yard,8);
+        var unit=side.Armies.Single();unit.Stocks=0;unit.Issued=.31;
+        var untroubled=Simulation.Deserialize(game.Serialize());
+        var fresh=untroubled.C(side.Tag).Armies.Single();fresh.Stocks=4;fresh.Issued=1;
+        game.Advance(1);untroubled.Advance(1);
+        bool Remote(Build item)=>item.Kind is "rail" or "depot" && Distance(item.At,port)<1500;
+        check(side.Building.Any(Remote) && !untroubled.C(side.Tag).Building.Any(Remote) &&
+            game.R(yard).Depot==0 && game.R(yard).Rail==1,
+            "An exhausted overseas force can justify paid rail works beyond the ordinary national depot target");
+        game.Validate();
+    }
+
     public static void Run(Action<bool,string> check)
     {
+        DistantRelief(check);
         var game=new Simulation(610,"ITA");
         var side=game.Player!;
         game.S.GlobalAI=false;

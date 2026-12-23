@@ -88,22 +88,46 @@ public sealed partial class Simulation
         return Result.Yes($"{At(at)} · "+(levels>0?$"铺轨 ×{levels}，":"")+"补给仓库已加入队列");
     }
 
+    // A stockless expedition can exhaust a whole army even when the
+    // ports are open. Count only men ashore on a particular landmass.
+    // A congested home front cannot justify yards on a different coast.
+    private Dictionary<int,int> StrandedDistricts(Country side)
+    {
+        var distressed=new Dictionary<int,int>();
+        if(!side.AtWar)return distressed;
+        foreach(var unit in side.Armies)
+        {
+            if(unit.Afloat || unit.Withdrawing(D) || unit.Stocks>.60 || unit.Issued>=.56 ||
+                Controller(unit.At)!=side || Connected(unit.At,side.Capital))continue;
+            int district=Landmass(unit.At);
+            distressed[district]=distressed.GetValueOrDefault(district)+unit.Divisions;
+        }
+        return distressed;
+    }
+
     private void PlanWarehouse(Country c,int slots)
     {
         if(c.Building.Count>=slots || CivilCapacity(c)<9 || !c.AtWar && (c.Aim=="" || c.Pressure<.32) ||
             c.Building.Count(b=>b.Kind=="depot")>=Math.Max(1,slots/4))return;
         int limit=1+c.Divisions/22;
-        if(Lands(c.Tag).Count(i=>R(i).Depot>0)>=limit)return;
+        int built=Lands(c.Tag).Count(i=>R(i).Depot>0);
+        var stranded=StrandedDistricts(c);
+        int extra=Math.Min(3,stranded.Values.Sum(x=>x/8));
+        if(built>=limit+extra)return;
         foreach(var candidate in WarehouseOptions(c))
         {
-            if(candidate.Value<8)break;
+            bool inlandShortage=stranded.GetValueOrDefault(Landmass(candidate.At))>=8 &&
+                candidate.CurrentKm-candidate.ProjectedKm>=170 && !candidate.Exposed;
+            if(candidate.Value<(inlandShortage?5.3:8) || built>=limit && !inlandShortage)continue;
             if(candidate.Exposed && candidate.RailNeeded>0)continue;
             if(candidate.RailNeeded+c.Building.Count>=slots)
             {
-                // A small civilian workforce can improve a remote track
-                // one level at a time. Reassess the route after handover.
-                if(!Connected(c.Capital,candidate.At) && candidate.RailNeeded>0 &&
-                    !c.Building.Any(job=>job.At==candidate.At) && Construct(c,"rail",candidate.At).Ok)break;
+                // Concentrate the affordable portion of a relief project
+                // here. Later decisions still have to pay for the yard.
+                if(Connected(c.Capital,candidate.At) || candidate.RailNeeded==0 ||
+                    c.Building.Any(job=>job.At==candidate.At))continue;
+                int levels=inlandShortage?Math.Min(candidate.RailNeeded,slots-c.Building.Count):1;
+                if(Construct(c,"rail",candidate.At,levels).Ok)break;
                 continue;
             }
             if(BuildWarehouse(c,candidate.At).Ok)break;

@@ -127,6 +127,7 @@ public sealed partial class Simulation
     {
         var plan=w.Crossing(side.Tag);
         if(plan.Unit!=e.Lead || plan.To!=e.To)return;
+        if(!captured)S.Timers["landing-failed/"+side.Tag+"/"+e.To]=D;
         if(side.Armies.Find(u=>u.Id==plan.Unit) is {} unit && unit.Duty=="landing")CancelPost(unit);
         plan.Preparation*=captured?.19:.37;
         plan.Status=captured?"桥头堡已建立":"登陆受阻";
@@ -205,6 +206,9 @@ public sealed partial class Simulation
             }
             if(p.Preparation<p.Required)continue;
             if(Weather(p.To) is "严寒" or "季风"){p.Status="等待天气转好";continue;}
+            // A last report may identify troops missed during planning.
+            // A fleet that has already sailed never reaches this branch.
+            if(ReconsiderBeach(side,enemy,unit,p))continue;
             StartCrossing(w,side,enemy,unit,p.From,p.To);p.Status="正在登陆";
             return;
         }
@@ -232,6 +236,8 @@ public sealed partial class Simulation
             }
             ports.Add((id,forward?0:assembly));
         }
+        var inland=BeachRoads(side,enemy);
+        double wave=FirstWave(side,enemy,plan);
         double reach=AmphibiousRange(side),oil=OilRisk(side);
         double best=double.NegativeInfinity;
         int port=0,target=0;
@@ -263,7 +269,11 @@ public sealed partial class Simulation
             double support=Math.Min(3.2,Math.Sqrt(AirCover(side,dest).Support)*.13);
             double berth=Math.Min(R(src).Port*(1-.6*R(src).Damage),ChartedPort(dest));
             double closer=(Distance(src,enemy.Capital)-Distance(dest,enemy.Capital))/1300;
-            double score=8*Math.Exp(-range/1500)+place.Value*.46-works*1.25+
+            double objective=place.Value*.46;
+            if(inland.TryGetValue(dest,out double road) && road>0)
+                objective=Math.Max(objective,3.7*Math.Exp(-road/330));
+            double resistance=BeachRisk(side,enemy,src,observation,guards,wave);
+            double score=8*Math.Exp(-range/1500)+objective-works*1.25-resistance+
                 Math.Clamp(closer,-3,3)+power*3+possible*2-Math.Min(14,guards*1.64)+support+Math.Sqrt(berth)-staging/800;
             if(S.LocalResources)
             {

@@ -135,9 +135,11 @@ public sealed partial class Simulation
 
     private bool Embark(Country c,Army a,int to)
     {
+        if(a.Duty=="returning" && !ReliefDepartureSafe(c,a))return false;
         var lift=InspectPassage(c,a,a.At,to);
         if(lift.Issue!="")return false;
         BoardShips(c,a,lift,false);
+        if(a.Duty=="returning")CancelPost(a);
         return true;
     }
     private void BoardShips(Country c,Army a,PassageReport lift,bool evacuation)

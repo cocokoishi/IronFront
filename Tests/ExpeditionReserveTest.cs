@@ -110,6 +110,59 @@ internal static class ExpeditionReserveTest
         game.Validate();
     }
 
+    private static Simulation GuardedPort(bool city)
+    {
+        var game=Quiet(887);var invader=game.C("ITA");var coast=game.C("ALB");
+        Require(game.Peace(invader,game.C("ETH"),true));
+        Require(game.RemoveUnits(invader,0,false));
+        Require(game.RemoveUnits(coast,0,false));
+        int origin=Find("巴里"),capital=coast.Capital;
+        Require(game.Spawn(invader,"infantry",origin,4));
+        Require(game.Spawn(invader,"infantry",invader.Capital,12));
+        var column=invader.Armies[0];column.Order="auto";column.Theatre=coast.Tag;
+        Require(game.Declare(invader,coast,true));
+        invader.Auto=true;invader.SeaMission="supremacy";invader.Ships=145;
+        invader.Convoys=310;invader.Fuel=25000;
+        Require(game.EditSite("airfield",origin,3));
+        Require(game.DeployWing(invader,origin,35,"reserve"));
+        foreach(int at in Origins[coast.Tag].Where(i=>Map[i].Port))
+        {
+            int guards=(at==capital)==city?2:0;
+            if(guards>0)Require(game.Spawn(coast,"infantry",at,guards));
+            var seen=new PatrolSighting(at,game.D,guards,0,game.R(at).Rail,game.R(at).Fort);
+            invader.Reports.Add(new(game.D,invader.Wings[0].Id,origin,at,coast.Tag,140,"晴朗",35,0,1,[seen]));
+        }
+        return game;
+    }
+
+    private static void BeachChoices(Action<bool,string> check)
+    {
+        var guarded=GuardedPort(true);
+        var exposed=GuardedPort(false);
+        var order=Simulation.Deserialize(guarded.Serialize());
+        int capital=guarded.C("ALB").Capital;
+        Require(order.SetNavalTask(order.C("ITA"),"supremacy",capital));
+        guarded.Advance(4);exposed.Advance(4);order.Advance(4);
+        int Target(Simulation game)=>game.Conflict("ITA","ALB")!.Crossing("ITA").To;
+        int selected=Target(guarded);
+        check(selected>0 && selected!=capital && Map[selected].Port &&
+            guarded.ObserveBeach(guarded.C("ITA"),selected) is { Known:true, Divisions:0 },
+            $"A small first wave can land near a defended mountain capital instead of attacking its garrison from the sea ({guarded.At(selected)})");
+        check(Target(exposed)==capital,"A report of lightly held central docks can reverse the staff's coastal choice");
+        check(Target(order)==capital,"An explicit naval objective keeps priority over a cheaper alternate beach");
+        guarded.Validate();exposed.Validate();
+        var latest=GuardedPort(true);
+        var group=latest.C("ITA").Armies[0];
+        var plan=latest.Conflict("ITA","ALB")!.Crossing("ITA");
+        plan.From=group.At;plan.Unit=group.Id;plan.To=capital;
+        plan.Preparation=plan.Required=220;plan.Review=latest.D+100;
+        group.Duty="landing";group.Post=group.Front=plan.From;group.Until=latest.D+60;
+        latest.Advance(4);
+        check(plan.To!=0 && plan.To!=capital && !group.Afloat && group.BeachLift==0,
+            "A recent defence report can divert a prepared assault before the ships sail");
+        latest.Validate();
+    }
+
     private static void CompetingObjective(Action<bool,string> check)
     {
         var game=Quiet(886);var side=game.C("JAP");
@@ -127,6 +180,7 @@ internal static class ExpeditionReserveTest
 
     public static void Run(Action<bool,string> check)
     {
-        Garrison(check);FuelDuty(check);FuelImports(check);CompetingObjective(check);
+        Garrison(check);FuelDuty(check);FuelImports(check);CompetingObjective(check);BeachChoices(check);
+        OverseasReliefTest.Run(check);
     }
 }
