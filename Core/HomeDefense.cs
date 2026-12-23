@@ -122,7 +122,8 @@ public sealed partial class Simulation
         bool pending=u.At==u.Post || u.Route.LastOrDefault()==u.Post;
         bool holding=u.Duty=="reserve" && u.Theatre=="" && c.AtWar && c.VictoryLoss<.06 &&
             (InTransit(u) || !Map[u.At].Adjacent.Any(i=>c.Hostile(R(i).Control)));
-        bool mission=u.Duty=="mission" && HasStation(c,Controller(u.Post),u.Post);
+        bool mission=u.Duty=="mission" && HasStation(c,Controller(u.Post),u.Post) ||
+            u.Duty=="returning" && u.Theatre=="" && InTransit(u) && IndochinaPort(u.At);
         bool bunker=u.Duty=="bunker" && u.Theatre!="" && AlertAtFrontier(c,C(u.Theatre)) && c.VictoryLoss<.32 && c.Besieged==0;
         if(u.Order=="auto" && (u.Duty=="bunker"?bunker:c.Hostile(u.Theatre) || mission || holding) && Friendly(c,u.Post) && pending && u.Until>=D)
             return true;

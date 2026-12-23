@@ -62,6 +62,7 @@ public sealed partial class Simulation
         if(BalticIssue(t.Key))return BalticPosition(t);
         if(NordicIssue(t.Key))return NordicChoice(t);
         if(AdriaticIssue(t.Key))return AdriaticChoice(t);
+        if(IndochinaIssue(t.Key))return IndochinaChoice(t);
         switch(t.Key)
         {
             case "armistice":return Weigh(b.Fatigue>7 || b.Rivals.Count>=2 || b.Supply<.85 || b.Divisions<130,

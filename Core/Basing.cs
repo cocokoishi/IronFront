@@ -139,6 +139,8 @@ public sealed partial class Simulation
 
     private string RegionalConstraint(Country a,Country b,Interest aim)
     {
+        if(a.Tag=="JAP" && aim.Kind=="oil" && (HarbourCompromise() || OnTable("modus")))
+            return "正在谈判或履行撤军条件，暂缓开辟新的南方战线";
         if(a.Tag=="GER" && aim.Kind is "strait" or "ore" && b.Tag is "DEN" or "NOR" && RulingParty(a)==2)
             return "北方港口由海峡交涉及明示的远征许可决定";
         if(a.Tag=="SOV" && aim.Kind=="security" && b.Tag is "LAT" or "LIT" or "EST")

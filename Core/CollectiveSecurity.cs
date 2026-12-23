@@ -119,7 +119,10 @@ public sealed partial class Simulation
             aggressor.Def.GreatPower && RulingParty(aggressor)!=RulingParty(donor))
         {
             double pressure=days*.047+recipient.VictoryLoss*52+Math.Max(0,S.Tension-30)*.28;
-            if(pressure>80 && donor.Support>=23 && Extraction(donor,"oil")>=30)Embargo(donor,aggressor);
+            bool reviewing=donor.Tag=="USA" && aggressor.Tag=="JAP" &&
+                (HarbourCompromise() || OnTable("modus") || JapaneseGarrison(SouthernDistricts) && !PacificWar());
+            if(!reviewing && pressure>80 && donor.Support>=23 && Extraction(donor,"oil")>=30)
+                Embargo(donor,aggressor);
         }
         if(days<(shared?42:280) || !shared && donor.Support<25 || donor.Supply<.65)return;
         if(!S.Agreements.Any(r=>r.Kind=="aid" && r.A==donor.Tag && r.B==recipient.Tag && r.Goods=="guns"))

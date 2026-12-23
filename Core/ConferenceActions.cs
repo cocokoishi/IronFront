@@ -46,6 +46,7 @@ public sealed partial class Simulation
         if(BalticIssue(t.Key)){BalticSettlement(t,n);return;}
         if(NordicIssue(t.Key)){NordicSettlement(t,n);return;}
         if(AdriaticIssue(t.Key)){AdriaticSettlement(t,n);return;}
+        if(IndochinaIssue(t.Key)){IndochinaSettlement(t,n);return;}
         switch(t.Key)
         {
             case "armistice":PartitionFrance();break;

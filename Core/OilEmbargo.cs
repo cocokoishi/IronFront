@@ -39,6 +39,8 @@ public sealed partial class Simulation
         foreach(var w in conflicts)
         {
             var target=C(w.A);
+            if(member.Tag=="USA" && target.Tag=="JAP" && (HarbourCompromise() || OnTable("modus") ||
+                JapaneseGarrison(SouthernDistricts) && !PacificWar()))continue;
             if(!target.Embargoed || !MayFight(member,target) || RestrictsOil(member,target))continue;
             if(member.Opinion(target.Tag)>-15 && !member.Guarantees.Contains(w.B) && !Allies(member,C(w.B)))continue;
             if(S.Agreements.Any(r=>r.Kind=="trade" && r.A==member.Tag && r.B==w.A))continue;

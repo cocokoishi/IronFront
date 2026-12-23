@@ -20,7 +20,7 @@
 
 在 **E → 谈判** 查看外交条件、提交照会或追踪历史答复。按 **~** 输入 `talks`、`talks history` 或 `agenda`，在输入框按 **F1** 查命令。观察员和 AI 终端读写同一份战局。
 
-[华北驻军、谈判与停火](Docs/ChinaCampaign.md) · [中欧边界与多方交涉](Docs/CentralEurope.md) · [西线、法国停战与海外抵抗](Docs/France.md) · [巴尔干的借道、协定、政变与驻防](Docs/Balkans.md) · [波兰东部交涉和逐格换防](Docs/EasternPoland.md) · [东线开战条件](Docs/EasternFront.md) · [波罗的海与芬兰](Docs/Baltic.md) · [北方矿运与丹麦海峡](Docs/NorthSea.md) · [全部 CLI 命令](Docs/Commands.md)
+[华北、淞沪与战时内迁](Docs/ChinaCampaign.md) · [滇越铁路、驻军与石油制裁](Docs/Indochina.md) · [中欧边界与多方交涉](Docs/CentralEurope.md) · [西线、法国停战与海外抵抗](Docs/France.md) · [巴尔干的借道、协定、政变与驻防](Docs/Balkans.md) · [波兰东部交涉和逐格换防](Docs/EasternPoland.md) · [东线开战条件](Docs/EasternFront.md) · [波罗的海与芬兰](Docs/Baltic.md) · [北方矿运与丹麦海峡](Docs/NorthSea.md) · [全部 CLI 命令](Docs/Commands.md)
 
 开发版还改动了全球政治地图、历史防线的朝向、远征调度和油料采购。下方的 v0.0.3 下载保留发布时的内容。
 

@@ -30,6 +30,77 @@ internal static class IndochinaTest
             g.Route(japan,start,162).Count==0,"Revoking a port concession closes the supply and passenger routes together");
         g.Validate();
         SurveyRoutes(check);
+        Crisis(check);
+    }
+
+    private static void Vote(Simulation g,string key,bool yes=true)
+    {
+        var topic=Simulation.Negotiations[key];
+        g.Switch(topic.From);
+        var request=g.Propose(key);
+        if(!request.Ok)throw new Exception(key+" · "+request.Message);
+        if(!topic.Internal){g.Switch(topic.To);g.Advance(1);}
+        var issue=g.S.Choices.Single(x=>x.Brief==key);
+        Require(g.Decide(issue.Id,yes?"a":"b"));
+        g.Validate();
+    }
+
+    private static void Crisis(Action<bool,string> check)
+    {
+        var g=new Simulation(203,"CHI");g.S.GlobalAI=false;g.S.Tension=75;
+        var japan=g.C("JAP");var china=g.C("CHI");var france=g.C("FRA");var usa=g.C("USA");
+        foreach(var c in g.Active){c.Power=500;c.SeaAccess=.95;c.Convoys=140;c.Fuel=8000;c.Support=68;}
+        Require(g.Declare(japan,china,true));
+        check(!g.Conference("yunnanrail").Available && !g.Conference("haiphong").Available,
+            "A war in northern China alone cannot enlist Yunnan or bypass an intact colonial administration");
+        Require(g.Ally(china,g.C("YUN"),true));
+        Vote(g,"yunnanrail");g.Advance(1);
+        var deal=g.S.Agreements.Single(r=>r.Relay=="yunnanrail");
+        check(deal.Freight is {Received:>0,Hulls:>0} invoice && invoice.RelayTrack.Contains(921) &&
+            invoice.RelayTrack.Contains(160) && invoice.Received==deal.Delivered &&
+            invoice.Loaded==deal.Shipped && france.Ledger.Outward.Guns>=invoice.Loaded &&
+            china.Ledger.Inward.Guns>=invoice.Received,"Signed transit actually dispatches French inventory through Haiphong");
+        var old=Simulation.Deserialize(g.Serialize());
+        old.R(162).Port=0;old.Advance(1);
+        check(old.S.Agreements.Single(r=>r.Relay=="yunnanrail").Delivered==0 && invoiceStatus(g)>0,
+            "Closing a transfer port halts daily deliveries without rewriting the original ledger");
+        static double invoiceStatus(Simulation game)=>game.S.Agreements.Single(r=>r.Relay=="yunnanrail").Freight!.Received;
+        france.Stability=31;
+        var independent=Simulation.Deserialize(g.Serialize());Vote(independent,"haiphong",false);
+        check(!independent.HasStation(independent.C("JAP"),independent.C("FRA")) &&
+            !independent.C("FRA").Hostile("JAP") && invoiceStatus(independent)>0,
+            "Refusing Japanese stationing neither hands over the port nor interrupts neutral aid");
+        Vote(g,"haiphong");
+        check(deal.Delivered>0 && g.HasStation(japan,france,162) && g.Friendly(japan,160) &&
+            !g.Friendly(japan,161) && !g.Friendly(japan,121) && !g.Conference("camranh").Available,
+            "Signing for the north leaves other districts closed and the railway running until a real arrival");
+        Require(g.Spawn(japan,"infantry",579,1));var north=japan.Armies[^1];
+        Require(g.Direct(japan,north.Id,"move",162));
+        g.Advance(1);
+        check(north.Afloat && deal.Delivered>0 && g.Controller(162)==france,"A convoy on the way is not yet a garrison");
+        g.Advance(22);
+        check(!north.Afloat && north.At==162 && deal.Delivered==0 && g.R(162).Owner=="FRA" &&
+            !g.LaunchRight(japan,france,china),"Inspection starts after the sea crossing with no annexation or offensive rights");
+        var second=g.C("VEN");Require(g.Embargo(second,japan));Vote(g,"camranh");
+        check(g.Friendly(japan,161) && !g.Friendly(japan,121) && !g.Conference("pacificban").Available,
+            "The second signature extends only to the southern districts and cannot trigger a ban before deployment");
+        Require(g.Spawn(japan,"infantry",579,1));var south=japan.Armies[^1];
+        Require(g.Direct(japan,south.Id,"move",161));g.Advance(25);
+        check(south.At==161 && g.Conference("pacificban").Available,"A southern deployment raises a separate American decision");
+        Vote(g,"pacificban");
+        check(g.RestrictsOil(usa,japan) && !usa.Hostile("JAP") && g.RestrictsOil(second,japan),
+            "Each supplier remains the authority for its own restrictions");
+        Vote(g,"modus");
+        check(g.RestrictsOil(usa,japan) && g.HasStation(japan,france),"A promise of withdrawal cannot release oil or invalidate passage at sea");
+        var missed=Simulation.Deserialize(g.Serialize());missed.Advance(63);
+        check(missed.RestrictsOil(missed.C("USA"),missed.C("JAP")) && missed.S.Timers.ContainsKey("modus/failed"),
+            "Leaving troops in place past the agreed deadline keeps the sanction in effect");
+        Require(g.Direct(japan,north.Id,"move",579));Require(g.Direct(japan,south.Id,"move",579));
+        g.Advance(2);var restored=Simulation.Deserialize(g.Serialize());g.Advance(35);restored.Advance(35);
+        check(north.At==579 && south.At==579 && !g.RestrictsOil(usa,japan) && g.RestrictsOil(second,japan) &&
+            !g.HasStation(japan,france) && invoiceStatus(g)>0 && g.Serialize()==restored.Serialize(),
+            "The actual withdrawal reopens the railway and only American exports, replaying from a save at sea");
+        g.Validate();g.ValidateNewsroom();
     }
 
     private static void SurveyRoutes(Action<bool,string> check)

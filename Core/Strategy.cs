@@ -165,12 +165,17 @@ public sealed partial class Simulation
     {
         var proposal=Consider(source,target,"embargo");
         if(!proposal.Available)return Result.No(proposal.Constraint);
-        source.Power-=proposal.Cost;target.Embargoed=true;
+        source.Power-=proposal.Cost;
+        SuspendOil(source,target);
+        return Result.Yes("禁运措施生效");
+    }
+    private void SuspendOil(Country source,Country target)
+    {
+        target.Embargoed=true;
         source.Decisions.Add("embargo/"+target.Tag);
         target.Trust[source.Tag]=-80;
         Report("embargo",source.Tag,target.Tag,note:$"{source.Name}暂停向{target.Name}供应石油，后者将面临重新安排燃料来源的压力。");
         S.Tension=Limit(S.Tension+5,0,100);
-        return Result.Yes("禁运措施生效");
     }
     partial void ForeignAffairs()
     {

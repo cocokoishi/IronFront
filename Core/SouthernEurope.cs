@@ -105,6 +105,7 @@ public sealed partial class Simulation
         if(BalticIssue(t.Key))return BalticTerms(t);
         if(NordicIssue(t.Key))return NordicTerms(t);
         if(AdriaticIssue(t.Key))return AdriaticTerms(t);
+        if(IndochinaIssue(t.Key))return IndochinaTerms(t);
         if(SinoJapaneseIssue(t.Key))return SinoJapaneseTerms(t);
         switch(t.Key)
         {

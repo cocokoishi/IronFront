@@ -236,6 +236,7 @@ public sealed partial class Simulation
         }
         if(D%7==0){NorthernDeployment();RestoreAthens();}
         ReviewSinoJapanese();
+        ReviewIndochina();
         if(!S.GlobalAI || D%7!=0)return;
         foreach(var t in Negotiations.Values)
         {
