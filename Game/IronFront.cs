@@ -532,8 +532,8 @@ public partial class IronFront : Control
         if(HasMap && _modal=="" && !_input.HasFocus())
         {
             MoveLens((float)Math.Min(.087,delta));
-            Vector2 axis=new((Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0)-(Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0),
-                (Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)-(Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0));
+            Vector2 axis=new((!CabinetKeys && Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0)-(!CabinetKeys && Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0),
+                (!CabinetKeys && Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)-(!CabinetKeys && Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0));
             if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_followVessel=false;_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
             if(!_paused && _screen==Screen.Campaign)
             {

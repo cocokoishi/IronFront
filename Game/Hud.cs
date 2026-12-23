@@ -94,7 +94,7 @@ public partial class IronFront
         if(Game.Fighting.Any())
         {
             var current=Game.Fighting.FirstOrDefault(f=>f.Involves(Side.Tag))??Game.Fighting.Last();
-            bool hot=HitArea(Rect(x,y,w,34),"战争总览",()=>OpenWarBriefing(current),"打开战区态势   U\n右键总览世界战事、损失与实力对比",()=>{_yearIndex=0;Modal("world");});
+            bool hot=HitArea(Rect(x,y,w,34),"战争总览",()=>OpenWarBriefing(current),"打开战区态势   "+Binding("Alt + U","U")+"\n右键总览世界战事、损失与实力对比",()=>{_yearIndex=0;Modal("world");});
             Casting(x,y,w,34,hot?Bronze:new Color("39322b"));
             Badge(5,x+19,y+16,24,hot);
             LabelAt(x+38,y+5,Name(current.A)+"  —  "+Name(current.B),14,Bone,181,_bold);
@@ -163,7 +163,7 @@ public partial class IronFront
             LabelAt(x+12,y+22,news.Title,14,over?Gold:White,w-26);
             Rule(x+12,y+46,w-24);y+=48;
         }
-        Button(x+9,y+6,w-18,27,"查看全部电讯",()=>Panel("wire"),"打开新闻档案   F8",size:14);
+        Button(x+9,y+6,w-18,27,"查看全部电讯",()=>Panel("wire"),"打开新闻档案   "+Binding("F9","F8"),size:14);
     }
 
     private void MiniLocator()
@@ -189,13 +189,13 @@ public partial class IronFront
         Casting(1558,614,36,223);
         HitArea(Rect(1558,614,36,223),"");
         Dot(1576,633,15,Black);Ring(1576,633,14,Copper,1);
-        HitArea(Rect(1560,616,32,34),"正北",()=>Orbit(-_map.Yaw,0),"朝北   Z / C 环视",ResetSurvey);
+        HitArea(Rect(1560,616,32,34),"正北",()=>Orbit(-_map.Yaw,0),"朝北   "+Binding("Alt + Z / C","Z / C")+" 环视",ResetSurvey);
         Button(1562,652,28,28,"",()=>CenterOn(Side.Capital),"定位首都   Home",glyph:"target");
-        Button(1562,682,28,28,"3D",ToggleGround,"切换近景   G\n俯仰 Q / E   环视 Z / C\nShift + 中键拖动   R 复位",_map.Perspective,size:13);
+        Button(1562,682,28,28,"3D",ToggleGround,"切换近景   G\n"+Binding("Alt + Q / E 俯仰   Alt + Z / C 环视\nShift + 中键拖动   Alt + R 复位","俯仰 Q / E   环视 Z / C\nShift + 中键拖动   R 复位"),_map.Perspective,size:13);
         Button(1562,712,28,28,"",()=>Dolly(WarTable.ScreenMid,1.21f),"放大",glyph:"plus");
         Button(1562,742,28,28,"",()=>Dolly(WarTable.ScreenMid,1/1.21f),"缩小",glyph:"minus");
-        Button(1562,772,28,28,"",ToggleAtlas,"隐藏界面   F10",glyph:"eye");
-        Button(1562,802,28,28,"M",()=>_showMini=!_showMini,"显示或收起小地图   M",_showMini,size:14);
+        Button(1562,772,28,28,"",ToggleAtlas,"隐藏界面   "+Binding("Ctrl + F9","F10"),glyph:"eye");
+        Button(1562,802,28,28,"M",()=>_showMini=!_showMini,"显示或收起小地图   "+Binding("Alt + M","M"),_showMini,size:14);
         if(_showTroops && _map.Mode is not (6 or WarTable.NavalMode) && _panel!="supply")
         {
             string[] labels=["敌我","全部","收牌"];
@@ -204,7 +204,7 @@ public partial class IronFront
             {
                 int choice=i;
                 Button(MiniX-7+64*i,_showMini?667:802,60,32,labels[i],i==0 && Player==null?null:()=>SetUnitFilter(choice),
-                    tips[i]+"   Y 切换，右键恢复自动",UnitFilter==i,size:15,secondary:()=>SetUnitFilter(-1));
+                    tips[i]+"   "+Binding("M","Y")+" 切换，右键恢复自动",UnitFilter==i,size:15,secondary:()=>SetUnitFilter(-1));
             }
         }
         if(_showMini)
@@ -222,7 +222,7 @@ public partial class IronFront
             int mode=i;float x=1589-(n-i)*35;
             bool active=_map.Mode==mode;
             var text=WarTable.Modes[i];
-            bool over=HitArea(Rect(x,845,34,46),text,()=>SetMode(mode),text+"地图   Tab 轮换");
+            bool over=HitArea(Rect(x,845,34,46),text,()=>SetMode(mode),text+"地图   "+Binding(OverlayKeys[i]+"   ","")+"Tab 轮换");
             Bevel(x,845,34,46,active?Bronze:over?Worn:Iron,active?Brass:Black,active);
             Badge(ModesImage[i],x+17,859,23,over || active);
             CenterText(x,871,34,text,12,active?Gold:Paper,_bold);

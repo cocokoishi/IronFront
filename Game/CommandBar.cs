@@ -10,6 +10,7 @@ public partial class IronFront
         ("贸易","T","industry",1,20),("建设","B","build",0,3),("生产","F3","industry",0,4),
         ("陆军","F6","military",0,5),("海空","V","fleet",0,6),("将领","J","command",0,12),("电讯","F8","wire",0,8)
     ];
+    private static readonly string[] OfficeLetters=["Q","W","E","R","T","Y","O","L","J","F9"];
     private void Indicator(int x,int w,int badge,string value,string label,string tip,Action click,Color? tint=null)
     {
         string text=label switch {
@@ -26,7 +27,7 @@ public partial class IronFront
     private void Standard(Country c)
     {
         bool over=HitArea(Rect(0,0,105,89),"国家",()=>TogglePanel("nation"),
-            $"查看{c.Name}内阁   F2\n{c.Government}    {(c.Bloc==""?"未结盟":c.Bloc)}\n右键回到首都",()=>CenterOn(c.Capital));
+            $"查看{c.Name}内阁   {Binding("Q","F2")}\n{c.Government}    {(c.Bloc==""?"未结盟":c.Bloc)}\n右键回到首都",()=>CenterOn(c.Capital));
         Casting(-2,-2,108,94,over?Bronze:Iron,true);
         Bevel(9,9,86,54,Black,Copper,true);
         Flag(Player==null?"":c.Tag,12,12,80,48);
@@ -78,7 +79,7 @@ public partial class IronFront
                 "command"=>"任命将领、编组、升职和战场能力",
                 _=>"检索、筛选、收藏与重读前线电讯"
             };
-            bool hot=HitArea(Rect(x,44,59,47),item.title,Go,item.title+"   "+item.key+"\n"+explain);
+            bool hot=HitArea(Rect(x,44,59,47),item.title,Go,item.title+"   "+Binding(OfficeLetters[i],item.key)+"\n"+explain);
             Bevel(x,44,59,47,active?Bronze:hot?Worn:new("2d322f"),hot || active?Copper:Black,active);
             Badge(item.image,x+29.5f,57,25,hot || active);
             CenterText(x+1,67,57,item.title,15,hot || active?White:Bone,_bold);
@@ -117,7 +118,7 @@ public partial class IronFront
         Badge(2,1490,28,45,hot);
         Bevel(1467,46,47,20,S.Tension>50?Rust:Inset,Copper);
         CenterText(1468,47,45,$"{S.Tension:0}%",13,Gold,_mono);
-        Button(1525,6,31,28,"",()=>Modal("help"),"玩法指南   F1",glyph:"news");
+        Button(1525,6,31,28,"",()=>Modal("help"),"玩法指南   "+Binding("F12","F1"),glyph:"news");
         Button(1559,6,31,28,"",()=>Modal("pause"),"系统菜单   Esc",glyph:"gear");
         Button(1525,38,31,28,"",()=>Modal("search"),"查找地名   F",glyph:"search");
         Button(1559,38,31,28,"",()=>Modal("console"),"指挥控制台   ` 或 /",glyph:"console");
@@ -147,7 +148,7 @@ public partial class IronFront
         if(p.AtWar && Warnings.Length>0)
         {
             int trapped=Warnings.Where(r=>r.Isolated).Sum(r=>r.Divisions);
-            Tag(13,trapped>0?"部队被围":"退路告急",$"共 {Warnings.Length} 处警报，被围 {trapped} 师\n检查退路和解围方向   O",()=>InspectPocket(),true,Warnings.Length);
+            Tag(13,trapped>0?"部队被围":"退路告急",$"共 {Warnings.Length} 处警报，被围 {trapped} 师\n检查退路和解围方向   "+Binding("Alt + O","O"),()=>InspectPocket(),true,Warnings.Length);
         }
         if(p.AtWar && !p.Decisions.Contains("delegate") && !p.Armies.Any(u=>u.Executing))Tag(5,"前线待命","目前自动防守，可委托作战或亲自指挥",()=>ToggleDesk("military",3),true);
         if(p.Fuel<Math.Max(100,p.Consumption*10))Tag(16,"燃料短缺","安排石油进口",()=>ToggleDesk("industry",1),true);

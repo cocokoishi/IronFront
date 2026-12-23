@@ -85,12 +85,12 @@ public partial class IronFront
     }
     private bool TeamKey(InputEventKey key)
     {
-        if(key.Keycode<Key.Key1 || key.Keycode>Key.Key9 || !key.CtrlPressed && !key.AltPressed)return false;
-        int n=(int)key.Keycode-(int)Key.Key1+1;
+        if(key.Keycode<Key.Key0 || key.Keycode>Key.Key9 || !key.CtrlPressed && !key.AltPressed)return false;
+        int n=(int)key.Keycode-(int)Key.Key0;
         if(key.CtrlPressed)
         {
             if(_team.Count==0)Notify("请左键拖框，或点选地图上的部队",true);
-            else {_savedTeams[n]=_team.ToArray();Notify($"已记住第 {n} 组 · Alt + {n} 选中");}
+            else {_savedTeams[n]=_team.ToArray();Notify($"已记住第 {n} 组 · {Binding(n.ToString(),"Alt + "+n)} 选中");}
         }
         else if(_savedTeams.TryGetValue(n,out var saved))
             SelectForces(saved,true);

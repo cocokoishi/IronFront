@@ -66,7 +66,7 @@ public partial class IronFront
         LabelAt(222,126,$"{c.Mills} 座军工厂    /    {c.Yards:0} 座船坞",17,Bone,233,_bold);
         Right(680,126,$"生产效率 {c.Efficiency:P0}   完好率 {c.IndustryHealth:P0}",16,c.IndustryHealth<.85?Gold:Muted,_zh,262);
         Flag(c.Tag,696,124,50,31);
-        Button(760,122,39,33,"",()=>Panel(""),"关闭生产   F3",glyph:"close");
+        Button(760,122,39,33,"",()=>Panel(""),"关闭生产   "+Binding("Y","F3"),glyph:"close");
         if(_tab!=0)
         {
             if(_tab==4){Tabs("生产线","进出口","合同","库存","弹药");AmmunitionBoard(c);}

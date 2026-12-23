@@ -146,7 +146,11 @@ public partial class IronFront
                 if(_panel!="wire")Panel("wire");
                 Modal("archive");GetViewport().SetInputAsHandled();return;
             }
-            if(key.Keycode==Key.F1){Modal("help");return;}
+            if(HandleCampaignKey(key))
+            {
+                RequestRedraw();GetViewport().SetInputAsHandled();return;
+            }
+            if(key.Keycode is Key.F1 or Key.F12){Modal("help");return;}
             if(!HasMap)
             {
                 if(key.Keycode==Key.Enter)Setup();
@@ -189,7 +193,7 @@ public partial class IronFront
                 case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
                 case Key.H:if(Unit!=null)GroupOrder("hold");break;
                 case Key.K:if(_panel=="battle")LeaveContact();else BattleView();break;
-                case Key.Y:SetUnitFilter(Player==null && UnitFilter==2?1:(UnitFilter+1)%3);break;
+                case Key.Y:CyclePieces();break;
                 case Key.M:_showMini=!_showMini;break;
                 case Key.U:OpenWarBriefing();break;
                 case Key.O:if(_panel=="pockets")Panel("");else InspectPocket();break;

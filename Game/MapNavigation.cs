@@ -61,7 +61,7 @@ public partial class IronFront
                 Mathf.Lerp(flight.StartTilt,flight.EndTilt,t),Mathf.Lerp(flight.StartYaw,flight.EndYaw,t));
             if(_travelTime>=flight.Duration){_flight=null;RequestInterface();}
         }
-        if(Input.IsKeyPressed(Key.Z)!=Input.IsKeyPressed(Key.C))
+        if((!CabinetKeys || Input.IsKeyPressed(Key.Alt)) && Input.IsKeyPressed(Key.Z)!=Input.IsKeyPressed(Key.C))
             Orbit((Input.IsKeyPressed(Key.Z)?1:-1)*60*dt,0);
     }
 

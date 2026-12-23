@@ -49,7 +49,7 @@ public partial class IronFront
         LabelAt(252,125,$"现役 {c.Divisions} 师   ·   {K(c.Fielded)} 人",17,Bone,233,_bold);
         Right(676,126,$"后备 {K(c.Reserves)} 人",16,Muted,_zh,190);
         Flag(c.Tag,696,124,50,31);
-        Button(760,122,39,33,"",()=>Panel(""),"关闭陆军   F6",glyph:"close");
+        Button(760,122,39,33,"",()=>Panel(""),"关闭陆军   "+Binding("O","F6"),glyph:"close");
         ArmyPane();
         Box(458,179,1,682,Black);Box(459,179,1,682,Op(Copper,.39f));
         Section(476,182,325,"兵种需求",c.Doctrine+"学说");

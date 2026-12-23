@@ -39,7 +39,7 @@ public partial class IronFront
             a.Hostile(b.Tag)?Red:Game.Allies(a,b)?Green:Muted,_bold);
         Right(677,125,b.Name,17,Bone,_bold,118);
         Flag(b.Tag,693,125,46,28);
-        Button(760,122,39,33,"",()=>Panel(""),"关闭外交   F7",glyph:"close");
+        Button(760,122,39,33,"",()=>Panel(""),"关闭外交   "+Binding("E","F7"),glyph:"close");
         DiplomacyPane();
         Box(458,179,1,682,Black);Box(459,179,1,682,Op(Copper,.39f));
         IntelligenceSheet(a,b,_intelligence!);

@@ -11,6 +11,10 @@ public partial class IronFront
     partial void LoadPrefs()
     {
         _prefs.Load(PrefFile);
+        _classicKeys=Has("smoke") || Opt("keys") switch
+        {
+            "classic"=>true,"legacy"=>false,_=>_prefs.GetValue("input","classic",true).AsBool()
+        };
         _englishMap=Opt("labels") switch {"zh"=>false,"en"=>true,_=>_prefs.GetValue("map","english",true).AsBool()};
         _showNames=_prefs.GetValue("map","names",true).AsBool();
         _showTroops=_prefs.GetValue("map","pieces",true).AsBool();
@@ -23,6 +27,7 @@ public partial class IronFront
     }
     private void SettingsChanged()
     {
+        _prefs.SetValue("input","classic",_classicKeys);
         _prefs.SetValue("map","names",_showNames);
         _prefs.SetValue("map","english",_englishMap);
         _prefs.SetValue("map","pieces",_showTroops);
@@ -97,8 +102,8 @@ public partial class IronFront
         const float x=603,w=394;
         CenterText(x,208,w,DateCn(S.Day)+"     ·     "+Name(S.Player),18,Gold,_bold);
         Button(x,253,w,50,"返回战局",Close,"Esc",true,"play",19);
-        Button(x,314,w,46,"保存战局",()=>SubWindow("save"),"快速保存   F5",glyph:"news");
-        Button(x,369,w,46,"读取存档",()=>SubWindow("load"),"快速读档   F9",glyph:"news");
+        Button(x,314,w,46,"保存战局",()=>SubWindow("save"),"快速保存   "+Binding("Ctrl + F5","F5"),glyph:"news");
+        Button(x,369,w,46,"读取存档",()=>SubWindow("load"),"快速读档   "+Binding("Ctrl + L","F9"),glyph:"news");
         Button(x,424,w,46,"世界局势",()=>SubWindow("world"),glyph:"globe");
         Button(x,479,w,46,"设置",()=>SubWindow("options"),glyph:"gear");
         Button(x,534,w,46,"玩法与快捷键",()=>SubWindow("help"),glyph:"search");
@@ -123,14 +128,16 @@ public partial class IronFront
             int index=i;
             Button(515+190*i,192,178,40,choices[i],()=>{_quality=index;SettingsChanged();},active:i==_quality);
         }
-        Toggle(242,"城市与政权名称",_showNames,()=>_showNames=!_showNames,"按 L 切换国名语言，F10 切换纯地图。");
-        Button(787,249,154,40,_englishMap?"英文国名":"中文国名",()=>{_englishMap=!_englishMap;SettingsChanged();},"切换中文或英文国名   L",size:16);
+        Toggle(242,"城市与政权名称",_showNames,()=>_showNames=!_showNames,Binding("Alt + L 切换语言，Ctrl + F9 纯地图。","按 L 切换国名语言，F10 切换纯地图。"));
+        Button(787,249,154,40,_englishMap?"英文国名":"中文国名",()=>{_englishMap=!_englishMap;SettingsChanged();},"切换中文或英文国名   "+Binding("Alt + L","L"),size:16);
         Toggle(320,"立体模型与部队标记",_showTroops,()=>_showTroops=!_showTroops,"关闭后仍能从陆军列表下达指令。");
         Toggle(398,"重大新闻自动展开",_stopMajor,()=>_stopMajor=!_stopMajor,"观察员模式始终连续推演。");
         Toggle(476,"主动接敌时暂停",_stopAttack,()=>_stopAttack=!_stopAttack,"手动进攻或登陆在首日暂停，战役计划照常执行。");
         Toggle(554,"自动保存",_autoSave,()=>_autoSave=!_autoSave,"每 90 天轮替写入 autosave 存档。");
-        Toggle(632,"配乐",_music,()=>_music=!_music,"原创配乐《站台夜班》。");
-        Toggle(710,"音效",_sfx,()=>_sfx=!_sfx,"按钮声、时钟与来电提示。");
+        Toggle(632,"经典键位",_classicKeys,()=>_classicKeys=!_classicKeys,
+            Binding("Q 至 I 直达各部，Z 前线，X 进攻线。关闭使用旧键位。","F2 至 F8 切换部门，WASD 平移，X 防线，P 进攻。"));
+        Button(515,719,270,44,_music?"配乐   开":"配乐   关",()=>{_music=!_music;SettingsChanged();},"原创配乐《站台夜班》",_music);
+        Button(804,719,274,44,_sfx?"音效   开":"音效   关",()=>{_sfx=!_sfx;SettingsChanged();},"按钮声、时钟与来电提示",_sfx);
         Small(515,792,"当前渲染器   "+RenderingServer.GetVideoAdapterName(),Muted,556);
     }
     private void Saves()
@@ -143,7 +150,7 @@ public partial class IronFront
         if(slots.Length==0)
         {
             CenterText(464,360,676,"尚无存档",24,Gold,_bold);
-            CenterText(464,407,676,"进入战局后可按 F5 快速保存。",18,Muted);
+            CenterText(464,407,676,"进入战局后可按 "+Binding("Ctrl + F5","F5")+" 快速保存。",18,Muted);
         }
         foreach(var (slot,i) in slots.Skip(_modalPage*6).Take(6).Select((s,j)=>(s,j)))
         {

@@ -22,7 +22,7 @@ public partial class IronFront
         Badge(0,425,139,25);
         LabelAt(447,126,$"政治点 {c.Power:0}",16,Bone,140,_bold);
         Right(736,125,c.AtWar?"战时政府":"和平时期",17,c.AtWar?Gold:Green,_bold,145);
-        Button(760,122,39,33,"",()=>Panel(""),"关闭内阁   F2",glyph:"close");
+        Button(760,122,39,33,"",()=>Panel(""),"关闭内阁   "+Binding("Q","F2"),glyph:"close");
         CabinetPane();
         Box(458,179,1,682,Black);Box(459,179,1,682,Op(Copper,.39f));
         switch(_tab)

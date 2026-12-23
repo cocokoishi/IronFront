@@ -43,7 +43,9 @@ public partial class IronFront
         _testSave=_desk.PathFor(slot);
         void Step(string label,Action act)=>_testSteps.Enqueue((label,act));
         void Check(bool good,string fail="Assertion failed"){if(!good)throw new InvalidOperationException(fail);}
-        void Press(Key key)=>_Input(new InputEventKey{Keycode=key,Pressed=true});
+        void Press(Key key,bool alt=false,bool ctrl=false,bool shift=false)=>_Input(new InputEventKey{
+            Keycode=key,Pressed=true,AltPressed=alt,CtrlPressed=ctrl,ShiftPressed=shift
+        });
         void Click(Vector2 position,MouseButton button=MouseButton.Left)
         {
             _Input(new InputEventMouseButton{Position=position,ButtonIndex=button,Pressed=true});
@@ -71,17 +73,40 @@ public partial class IronFront
         Step("choose Germany",()=>{Check(_pickedTag=="CHI");Tap("德国");});
         Step("start",()=>Tap("开始战役"));
         bool previousLanguage=false;
+        Step("classic offices",()=>
+        {
+            Check(CabinetKeys);
+            foreach(var (key,panel,tab) in new (Key,string,int)[]{
+                (Key.Q,"nation",0),(Key.W,"research",0),(Key.E,"diplomacy",0),(Key.R,"industry",1),
+                (Key.T,"build",0),(Key.Y,"industry",0),(Key.U,"military",1),(Key.I,"industry",3),
+                (Key.O,"military",0),(Key.P,"fleet",1),(Key.L,"fleet",0)})
+            {
+                Press(key);Check(_panel==panel && _tab==tab,"Classic office shortcut "+key);
+            }
+            Press(Key.Escape);
+        });
+        Step("classic overlays",()=>
+        {
+            foreach(var (key,mode) in new (Key,int)[]{(Key.F2,8),(Key.F3,6),(Key.F4,3),(Key.F5,1),(Key.F10,2),(Key.F1,0)})
+            {
+                Press(key);Check(_map.Mode==mode,"Classic map shortcut "+key);
+            }
+            _classicKeys=false;
+            Press(Key.F2);Check(_panel=="nation");Press(Key.Escape);
+            Press(Key.T);Check(_panel=="industry" && _tab==1);Press(Key.Escape);
+            _classicKeys=true;
+        });
         Step("country titles",()=>
         {
             Check(AtlasHeadings.Length==Nations.Count && AtlasHeadings.Select(x=>x.Tag).ToHashSet().SetEquals(Nations.Keys),
                 "Missing atlas titles");
             previousLanguage=_englishMap;
-            Press(Key.L);
+            Press(Key.L,alt:true);
         });
         Step("switch language",()=>
         {
             Check(_englishMap!=previousLanguage);
-            Press(Key.L);Press(Key.F10);
+            Press(Key.L,alt:true);Press(Key.F9,ctrl:true);
         });
         Step("political atlas",()=>
         {
@@ -121,8 +146,15 @@ public partial class IronFront
         });
         Step("restore troops",()=>
         {
-            _Input(new InputEventKey{Keycode=Key.Key6,Pressed=true,AltPressed=true});
+            Press(Key.Key6);
             Check(_savedTeams[6].ToHashSet().SetEquals(_team));
+            int before=_team.Count;
+            Press(Key.S);Check(_team.Count==(before+1)/2);
+            Press(Key.Z);Check(_order=="border");
+            Press(Key.C);Check(_order=="line");
+            Press(Key.V);Check(_order=="guard");
+            Press(Key.X,shift:true);Check(_order=="thrust");
+            Press(Key.Escape);
             SelectForces(Side.Armies.Take(2).Select(u=>u.Id));
             _map.Focus(Find("柏林"),2.1f,new(794,407));
         });
@@ -138,7 +170,7 @@ public partial class IronFront
             var order=ActivePlan();
             Check(order?.Kind=="line" && order.Line.Length>=2 && _tab==1);
             _map.Focus(Find("华沙"),4.7f,new(883,398));
-            Press(Key.P);Check(_order=="plan");
+            Press(Key.X);Check(_order=="plan");
         });
         Step("draw the objective",()=>
         {
@@ -385,7 +417,7 @@ public partial class IronFront
         Step("pause",()=>Press(Key.Space));
         Step("single day",()=>{Check(_paused);Press(Key.Period);});
         Step("map layers",()=>{Check(S.Day>=1);Tap("补给");});
-        Step("3D controls",()=>{Check(_map.Mode==3);float old=_map.Tilt;Press(Key.Q);Check(_map.Tilt<old);});
+        Step("3D controls",()=>{Check(_map.Mode==3);float old=_map.Tilt;Press(Key.Q,alt:true);Check(_map.Tilt<old);});
         Step("sea map",()=>Tap("海区"));
         Step("north sea",()=>
         {
@@ -793,7 +825,7 @@ public partial class IronFront
         {
             Check(_panel=="army" && Unit is {At:2061,Order:"move"} && Unit.Route[0]==2108);
             Check(Send("setcontroller POL 2108",false).Ok);
-            Press(Key.O);
+            Press(Key.O,alt:true);
         });
         Step("open the relief preview",()=>
         {
@@ -821,7 +853,7 @@ public partial class IronFront
         Step("select a dated sighting",()=>{Check(_panel=="fleet" && _tab==6);Tap("侦察 华沙");});
         Step("inspect an earlier flight",()=>{Check(_sighting==Find("华沙"));TapHint("前一份航报");});
         Step("return to squadrons",()=>{Check(CurrentPhoto()?.Day==4);Tap("返回联队");});
-        Step("open foreign affairs",()=>{Check(_modal=="" && AirDeskOpen);_foreign="POL";Press(Key.F7);});
+        Step("open foreign affairs",()=>{Check(_modal=="" && AirDeskOpen);_foreign="POL";Press(Key.E);});
         Step("compare military reports",()=>
         {
             Check(ForeignOpen && _intelligence is {Shared:false,Photos:2} && _staging is {Staging:>0});
@@ -891,7 +923,7 @@ public partial class IronFront
         Step("end the sea inspection",()=>
         {
             Check(_tab==1 && _panel=="fleet" && !PassageOpen);Game.Validate();
-            Check(Send("new 1936 GER",false).Ok);Close();Press(Key.F2);
+            Check(Send("new 1936 GER",false).Ok);Close();Press(Key.Q);
         });
         Step("inspect party support",()=>{Check(NationOpen);Tap("议会派");});
         Step("launch a political campaign",()=>Tap("争取支持    ·    22 政治点"));
@@ -921,8 +953,8 @@ public partial class IronFront
             Check(Send("tp 1 柏林",false).Ok && Send("tp 2 马格德堡",false).Ok);
             _map.Focus(Find("柏林"),1.22f,new(737,439));
         });
-        Step("toggle counter filter",()=>{Press(Key.Y);Check(UnitFilter==2);});
-        Step("restore visible counters",()=>{Check(!_hits.Any(h=>h.Units is {Length:>0}));Press(Key.Y);});
+        Step("toggle counter filter",()=>{Press(Key.M);Check(UnitFilter==2);});
+        Step("restore visible counters",()=>{Check(!_hits.Any(h=>h.Units is {Length:>0}));Press(Key.M);});
         Step("group nearby counters",()=>
         {
             var marker=_hits.First(h=>h.Label=="展开驻军" && h.Units?.Contains(1)==true);
@@ -948,6 +980,7 @@ public partial class IronFront
         if(part=="")return;
         (string start,string stop)=part switch
         {
+            "keys"=>("classic offices","open a two-axis battle"),
             "industry"=>("protect aircraft share","add line"),
             "battle"=>("open a two-axis battle","restore original world"),
             "coalition"=>("coalition setup",""),
