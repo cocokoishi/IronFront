@@ -757,7 +757,26 @@ public partial class IronFront
         Step("filter belligerents",()=>Tap("交战"));
         Step("inspect current opponent",()=>{Check(_countrySet==3);Tap(Selected.Name);});
         Step("link the photo archive",()=>{Check(_tab==0 && Selected.Tag=="POL");Tap("航报  2");});
-        Step("final state",()=>{Check(_modal=="" && _panel=="fleet" && CurrentPhoto()?.Day==8);Game.Validate();});
+        Step("check latest report",()=>
+        {
+            Check(_modal=="" && _panel=="fleet" && CurrentPhoto()?.Day==8);Game.Validate();
+            Check(Send("new 1936 GER",false).Ok);Close();_foreign="POL";Panel("diplomacy");
+        });
+        Step("relationship restrictions",()=>
+        {
+            Check(_hits.Any(h=>h.Label=="缔结同盟" && h.Left==null && h.Hint.Contains("+45")));
+            Tap("准备战争理由");
+        });
+        Step("review pending justification",()=>
+        {
+            Check(S.Orders.Any(o=>o.Target=="POL") && !Side.Hostile("POL"));Tap("取消战争准备");
+        });
+        Step("enable free diplomacy",()=>{Check(S.Orders.Count==0 && Send("allowdiplo on",false).Ok);});
+        Step("preview declaration",()=>Tap("宣战"));
+        Step("review the warning",()=>{Check(!Side.Hostile("POL"));Tap("暂缓");});
+        Step("revisit declaration",()=>{Check(!Side.Hostile("POL"));Tap("宣战");});
+        Step("sign declaration",()=>Tap("确认宣战"));
+        Step("final state",()=>{Check(Side.Hostile("POL"));Game.Validate();});
     }
 }
 

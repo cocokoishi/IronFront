@@ -110,7 +110,7 @@ public sealed partial class Desk
             ("group" or "order",2)=>orders,
             ("ability",2)=>Simulation.Directives.Keys,
             ("set_trait",2)=>Simulation.Specialties.Keys,
-            ("intel" or "staging",1 or 2) or ("forceplan" or "fueluse" or "recon",1)=>tags,
+            ("intel" or "staging" or "proposals",1 or 2) or ("forceplan" or "fueluse" or "recon",1)=>tags,
             ("wing",1)=>["create","task","rebase","disband"],
             ("wing",4) when parts[1]=="create"=>Simulation.AirOrders,
             ("wing",3) when parts[1]=="task"=>Simulation.AirOrders,

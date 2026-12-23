@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 261 条共享命令和 182 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 262 条共享命令和 183 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -104,6 +104,7 @@
 | `requestforces 盟友 共同对手 [地块]` | 花费 12 政治点请求盟军协防指定目标 | `requestforces AUS ITA 柏林` | `callforces` |
 | `expeditions [TAG]` | 查派出和接收的援军、实际位置和抵达状态 | `expeditions CHI` | `relief` |
 | `relations [TAG]` | 列出外交关系和约定 | `relations ENG` | `diplomacy` |
+| `proposals 目标 [本国]` | 查看改善关系、结盟、禁运等行动的费用、意愿和限制 | `proposals POL GER` | `propose` |
 | `improve TAG` | 消耗政治点改善双边关系 | `improve USA` |  |
 | `ally TAG` | 邀请对方结盟 | `ally ITA` |  |
 | `access TAG` | 寻求陆上双向军事通行权 | `access HUN` | `military_access` |

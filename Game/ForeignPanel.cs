@@ -4,6 +4,7 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
+    private string _confirmWar="";
     private void DiplomacyPane()
     {
         var b=Selected;var a=Side;
@@ -55,7 +56,9 @@ public partial class IronFront
         KeyValue(406,"对方看法",b.Opinion(a.Tag).ToString("+0;-0;0"));
         KeyValue(443,"对方独立保障",string.Join("、",Game.Active.Where(k=>k.Guarantees.Contains(b.Tag))
             .Select(k=>k.Name).Take(3).DefaultIfEmpty("无")));
-        Section(Left,488,Pane,"外交行动",b.Tag);
+        string pair=a.Tag+"/"+b.Tag;
+        Section(Left,488,Pane,_confirmWar==pair?"确认战争目标":hostile?"冲突概况":"外交行动",
+            Player==null?b.Tag:$"政治点  {Math.Floor(a.Power):N0}");
         if(Player==null || a==b || !b.Active)
         {
             Para(Left,541,Pane,!b.Active?"对方已失去独立指挥权。查看地图以了解占领情况。":a==b && Player!=null?"这是你正在指挥的政权。选择其他国家开展外交。":
@@ -67,31 +70,61 @@ public partial class IronFront
         else
         {
             var order=S.Orders.FirstOrDefault(o=>o.Side==a.Tag && o.Target==b.Tag);
-            string warWord=hostile?"提议停火":order==null && !S.FreeDiplomacy?"准备战争理由":order!=null && order.Due>S.Day?"正在准备 · "+(order.Due-S.Day)+" 天":"宣战";
+            bool declaring=!hostile && (S.FreeDiplomacy || order!=null && order.Due<=S.Day);
+            if(_confirmWar==pair && declaring && Game.MayFight(a,b))
+            {
+                var partners=Game.DefensePartners(a,b).Select(c=>c.Name).ToArray();
+                LabelAt(Left,531,"向"+b.Name+"宣战",21,Red,Pane,_bold);
+                Para(Left,571,Pane,partners.Length==0?"目前没有需要响应防御承诺的第三方。":
+                    "可能应邀参战的政权有"+string.Join("、",partners)+"。",16,Paper,3);
+                int rise=b.Def.GreatPower?13:9;
+                Small(Left,651,$"我方稳定度 −4    对方战争支持 +16    紧张度 +{rise}",Gold,Pane);
+                Button(Left,697,191,48,"暂缓",()=>_confirmWar="","返回外交事务");
+                Button(Left+201,697,210,48,"确认宣战",()=>{_confirmWar="";RunFor("declare "+b.Tag);},
+                    "立即开战，并向双方的防御伙伴发出通知",true,"army",17,Rust);
+                return;
+            }
             if(!hostile)
             {
-                void Act(int pos,string label,string cmd,string hint)
+                string[] labels=["改善关系","独立保障","缔结同盟","互不侵犯","军事通行","石油禁运"];
+                for(int i=0;i<labels.Length;i++)
                 {
-                    Button(Left+pos%2*209,535+pos/2*48,201,39,label,()=>RunFor(cmd+" "+b.Tag),hint,size:16);
+                    string cmd=Simulation.ForeignActions[i];
+                    var offer=Game.Consider(a,b,cmd);
+                    bool live=offer.Available;
+                    int x=Left+i%2*209,y=530+i/2*50;
+                    bool over=HitArea(Rect(x,y,201,43),labels[i],live?()=>RunFor(cmd+" "+b.Tag):null,offer.Hint);
+                    Bevel(x,y,201,43,over?Worn:live?Steel:Inset,over?Brass:Black);
+                    LabelAt(x+9,y+10,labels[i],16,live?White:Muted,78,_bold);
+                    string text=offer.Cost>0?offer.Cost+" 政治点":"免政治点";
+                    Right(x+193,y+11,live?text:offer.Constraint,14,live?Gold:new Color("d2a38b"),_zh,111);
                 }
-                Act(0,"改善关系","improve","24 政治点 · 增加互信");
-                Act(1,"独立保障","guarantee","48 政治点 · 对方遇袭后收到参战请求");
-                Act(2,"缔结同盟","ally","70 政治点 · 对方关系需要达到 +45");
-                Act(3,"互不侵犯","pact","38 政治点 · 对方关系需要达到 +20");
-                Act(4,"军事通行","access","对方关系需要达到 +32");
-                Act(5,"石油禁运","embargo","石油产能 30 · 35 政治点");
+                var proposal=Game.Consider(a,b,"justify");
+                bool ready=declaring && Game.MayFight(a,b);
+                string letter=order!=null && !declaring?$"正在准备 · 剩余 {order.Due-S.Day} 天":
+                    declaring?"宣战":"准备战争理由";
+                Action? act=ready?()=>_confirmWar=pair:!declaring && proposal.Available?()=>RunFor("justify "+b.Tag):null;
+                Button(Left,693,Pane,45,letter,act,ready?"查看可能参战的盟国并确认":proposal.Hint,true,"army",17,Rust);
+                if(order!=null)
+                {
+                    Meter(Left,742,Pane,5,(S.Day-order.Start)/(double)Math.Max(1,order.Due-order.Start),Brass);
+                    Button(Left,755,Pane,34,"取消战争准备",()=>RunFor("cancel justify "+b.Tag),size:15);
+                }
+                else if(!ready)
+                {
+                    string next=proposal.Available?$"{proposal.Cost} 政治点   ·   {proposal.Effect}":proposal.Constraint;
+                    CenterText(Left,755,Pane,next,15,Muted);
+                }
             }
             else
             {
                 var war=Game.Conflict(a.Tag,b.Tag)!;
                 Para(Left,538,Pane,war.Reason,16,Paper,2);
-                KeyValue(606,"开战日期",Catalog.Format(war.Start));
-                KeyValue(641,"双方军事损失",K(war.LossA)+"  /  "+K(war.LossB));
+                KeyValue(599,"开战日期",Catalog.Format(war.Start));
+                bool first=war.A==a.Tag;
+                KeyValue(641,"我方 / 对方损失",K(first?war.LossA:war.LossB)+"  /  "+K(first?war.LossB:war.LossA));
+                Button(Left,693,Pane,45,"提议停火",()=>RunFor("peace "+b.Tag),"对方可能拒绝停火",true,"flag",17,Olive);
             }
-            Button(Left,691,Pane,46,warWord,order!=null && order.Due>S.Day && !hostile?null:
-                ()=>RunFor((hostile?"peace":order!=null || S.FreeDiplomacy?"declare":"justify")+" "+b.Tag),
-                "准备完成后仍需再次确认宣战",true,"army",17,hostile?Olive:Rust);
-            if(order!=null)Button(Left,750,Pane,35,"取消战争准备",()=>RunFor("cancel justify "+b.Tag),size:15);
         }
         if(b!=Player && b.Active)
             Button(Left,809,Pane,47,"接管 "+b.Name,()=>Send("tag "+b.Tag),"原政权交由内阁继续指挥",Player==null,"flag");

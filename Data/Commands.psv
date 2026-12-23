@@ -66,6 +66,7 @@
 外交|requestforces 盟友 共同对手 [地块]|花费 12 政治点请求盟军协防指定目标|requestforces AUS ITA 柏林|callforces
 外交|expeditions [TAG]|查派出和接收的援军、实际位置和抵达状态|expeditions CHI|relief
 外交|relations [TAG]|列出外交关系和约定|relations ENG|diplomacy
+外交|proposals 目标 [本国]|查看改善关系、结盟、禁运等行动的费用、意愿和限制|proposals POL GER|propose
 外交|improve TAG|消耗政治点改善双边关系|improve USA|
 外交|ally TAG|邀请对方结盟|ally ITA|
 外交|access TAG|寻求陆上双向军事通行权|access HUN|military_access

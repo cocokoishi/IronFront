@@ -5,19 +5,18 @@ public sealed partial class Simulation
 {
     public Result Improve(Country a,Country b)
     {
-        if(a==b || a.Hostile(b.Tag) || !b.Active)return Result.No("当前无法改善关系");
-        if(a.Power<24)return Result.No("需要 24 政治点");
-        a.Power-=24;
+        var proposal=Consider(a,b,"improve");
+        if(!proposal.Available)return Result.No(proposal.Constraint);
+        a.Power-=proposal.Cost;
         b.Trust[a.Tag]=Limit(b.Opinion(a.Tag)+18,-100,100);
         a.Trust[b.Tag]=Limit(a.Opinion(b.Tag)+12,-100,100);
         return Result.Yes($"{b.Name}对我方的关系为 {b.Opinion(a.Tag):+0;-0;0}");
     }
     public Result Pact(Country a, Country b,bool forced=false)
     {
-        if(a==b || !b.Active || a.Hostile(b.Tag) || Agreement(a.Tag,b.Tag,"pact"))return Result.No("两国当前不能签署条约");
-        if(!forced && !S.FreeDiplomacy && (a.Power<38 || b.Opinion(a.Tag)<20))
-            return Result.No("需要 38 政治点及对方关系达到 +20");
-        if(!forced && !S.FreeDiplomacy)a.Power-=38;
+        var proposal=Consider(a,b,"pact",forced);
+        if(!proposal.Available)return Result.No(proposal.Constraint);
+        a.Power-=proposal.Cost;
         S.Agreements.Add(new Relation{ A=a.Tag,B=b.Tag,Kind="pact",Start=D,Until=D+540 });
         S.Pressures.Remove(a.Tag+"/"+b.Tag);
         S.Pressures.Remove(b.Tag+"/"+a.Tag);
@@ -26,9 +25,9 @@ public sealed partial class Simulation
     }
     public Result Guarantee(Country a,Country b,bool forced=false)
     {
-        if(a==b || !b.Active || a.Hostile(b.Tag) || a.Guarantees.Contains(b.Tag))return Result.No("无法提供重复或敌对保障");
-        if(!forced && !S.FreeDiplomacy && a.Power<48)return Result.No("需要 48 政治点");
-        if(!forced && !S.FreeDiplomacy)a.Power-=48;
+        var proposal=Consider(a,b,"guarantee",forced);
+        if(!proposal.Available)return Result.No(proposal.Constraint);
+        a.Power-=proposal.Cost;
         a.Guarantees.Add(b.Tag);
         b.Trust[a.Tag]=Limit(b.Opinion(a.Tag)+28,-100,100);
         Report("protect",a.Tag,b.Tag);
@@ -36,12 +35,10 @@ public sealed partial class Simulation
     }
     public Result Ally(Country a,Country b,bool forced=false)
     {
-        if(a==b || !a.Active || !b.Active || a.Hostile(b.Tag) || Allies(a,b))return Result.No("国家不可用、已有同盟或正在交战");
-        if(a.Bloc!="" && b.Bloc!="" && a.Bloc!=b.Bloc)return Result.No("双方已分属不同集团");
-        if(!forced && !S.FreeDiplomacy && (a.Power<70 || b.Opinion(a.Tag)<45))return Result.No("需要 70 政治点及对方关系达到 +45");
+        var proposal=Consider(a,b,"ally",forced);
+        if(!proposal.Available)return Result.No(proposal.Constraint);
+        a.Power-=proposal.Cost;
         var bloc=a.Bloc!=""?a.Bloc:b.Bloc!=""?b.Bloc:a.Name+"协定";
-        if(Active.Any(c=>c.Bloc==bloc && (a.Hostile(c.Tag) || b.Hostile(c.Tag))))return Result.No("不能与敌方组成同一阵营");
-        if(!forced && !S.FreeDiplomacy)a.Power-=70;
         var joined=a.Bloc==""?a:b;
         a.Bloc=b.Bloc=bloc;
         a.Trust[b.Tag]=b.Trust[a.Tag]=72;
@@ -51,10 +48,10 @@ public sealed partial class Simulation
 
     public Result Justify(Country a,Country b)
     {
-        if(!MayFight(a,b) || S.Orders.Any(o=>o.Side==a.Tag && o.Target==b.Tag))return Result.No("存在盟约、战争、准备中的命令或无效目标");
-        if(a.Power<45 && !S.FreeDiplomacy)return Result.No("动员外交资源需要 45 政治点");
-        int wait=Math.Clamp((int)(150-S.Tension*.78-a.Support*.42),24,140);
-        if(!S.FreeDiplomacy)a.Power-=45;
+        var proposal=Consider(a,b,"justify");
+        if(!proposal.Available)return Result.No(proposal.Constraint);
+        a.Power-=proposal.Cost;
+        int wait=proposal.Days;
         S.Orders.Add(new Order { Side=a.Tag,Target=b.Tag,Start=D,Due=D+wait,Kind="justify",Reason="准备战争理由" });
         S.Tension=Limit(S.Tension+2,0,100);
         Report("crisis",a.Tag,b.Tag,note:$"预计需要 {wait} 天完成准备，届时仍需决定是否宣战。");
@@ -72,6 +69,9 @@ public sealed partial class Simulation
         OpenWar(a,b,reason,true);
         return Result.Yes($"战争开始 · {a.Name} — {b.Name}");
     }
+
+    public IEnumerable<Country> DefensePartners(Country a,Country b)=>Active.Where(c=>c!=a && c!=b && MayFight(c,a) &&
+        (c.Guarantees.Contains(b.Tag) || Allies(c,b) && (c.Def.GreatPower || c.Overlord==b.Tag || c.Divisions>=4)));
 
     private void OpenWar(Country a,Country b,string reason,bool call,bool civil=false)
     {
@@ -105,8 +105,7 @@ public sealed partial class Simulation
         if(call)
         {
             // A defense commitment never forces the human into an offensive war.
-            foreach(var ally in Active.Where(c=>c!=a && c!=b && MayFight(c,a) &&
-                (c.Guarantees.Contains(b.Tag) || Allies(c,b) && (c.Def.GreatPower || c.Overlord==b.Tag || c.Divisions>=4))).ToArray())
+            foreach(var ally in DefensePartners(a,b).ToArray())
             {
                 if(!AI(ally))
                 {

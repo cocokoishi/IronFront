@@ -305,7 +305,7 @@ public partial class IronFront : Control
             _beforeSupply=-1;_returnUnits=[];
         }
         _showLine=false;_viewCorps=null;
-        _tab=_page=_offset=0;_category="";_order="";
+        _tab=_page=_offset=0;_category="";_order="";_confirmWar="";
         if(name=="industry" && _panel!=name)ResetProduction();
         if(name=="build" && name!=_panel){_buildCount=1;_yardStamp=default;}
         _panel=name;

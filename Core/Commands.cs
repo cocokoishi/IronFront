@@ -116,6 +116,12 @@ public sealed partial class Desk
                 case "trade":return Game.Buy(Me,NationAt(1),Key(2),Number(3,1,200));
                 case "aid" or "lendlease":return Game.Lend(Me,NationAt(1),Key(2),Number(3,1,5000));
                 case "embargo":return Game.Embargo(Me,NationAt(1));
+                case "proposals":
+                    var addressee=NationAt(1);
+                    var author=NationAt(2,Game.Player);
+                    var notesToSend=Simulation.ForeignActions.Select(act=>Game.Consider(author,addressee,act)).ToArray();
+                    return Reply.Yes(string.Join("\n",notesToSend.Select(p=>p.Action+"   "+
+                        (p.Available?"可执行":p.Constraint)+$"   {p.Cost} 政治点   "+p.Effect)),notesToSend);
                 case "improve":return Game.Improve(Me,NationAt(1));
                 case "evacuate":return Game.Evacuate(Me,Arg(1)==""?0:Loc(1));
                 case "refuges":
@@ -141,12 +147,7 @@ public sealed partial class Desk
                 case "ally":return Game.Ally(Me,NationAt(1));
                 case "pact":return Game.Pact(Me,NationAt(1));
                 case "guarantee":return Game.Guarantee(Me,NationAt(1));
-                case "access":
-                    var partner=NationAt(1);
-                    if(!partner.Active || partner==Me || Me.Hostile(partner.Tag) || Game.Agreement(Me.Tag,partner.Tag,"access"))return Reply.No("通行无效");
-                    if(partner.Opinion(Me.Tag)<32 && !S.FreeDiplomacy)return Reply.No("对方关系至少需达到 +32");
-                    S.Agreements.Add(new Relation {A=Me.Tag,B=partner.Tag,Start=S.Day,Kind="access"});
-                    return Reply.Yes("获得双向军事通行权");
+                case "access":return Game.Access(Me,NationAt(1));
                 case "leave":
                     if(Me.AtWar || Me.Bloc=="")return Reply.No("需要处于和平时期且已加入阵营");
                     Me.Bloc="";return Reply.Yes("已退出当前阵营");

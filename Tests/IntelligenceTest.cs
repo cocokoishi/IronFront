@@ -17,6 +17,17 @@ internal static class IntelligenceTest
         check(desk.Run("intel POL").Ok && desk.Run("recon").Ok &&
             !desk.Run("wing create 柏林 40 recon 重庆").Ok && trial==s.Serialize(),
             "Reading the intelligence desk and declining an impossible flight are side-effect free");
+        var alliance=s.Consider(c,pol,"ally");
+        check(desk.Run("proposals POL").Ok && !alliance.Available && alliance.Cost==70 &&
+            !s.Ally(c,pol).Ok && trial==s.Serialize(),
+            "Foreign affairs reports share the command checks without spending power");
+        var agency=Simulation.Deserialize(trial);
+        var official=agency.C("GER");var counterpart=agency.C("POL");
+        double before=official.Power;
+        var notes=agency.Consider(official,counterpart,"justify");
+        check(notes.Available && notes.Days>0 && agency.Justify(official,counterpart).Ok &&
+            agency.S.Orders.Single().Due==agency.S.Day+notes.Days && before-official.Power==notes.Cost &&
+            !agency.Consider(official,counterpart,"justify").Available,"Prospective costs and due dates match signed orders");
         check(desk.Run("ai off").Ok && desk.Run("ai off").Ok && !s.S.GlobalAI &&
             desk.Run("ai on").Ok && s.S.GlobalAI && desk.Run("ai").Ok && !s.S.GlobalAI,
             "Explicit global AI settings are idempotent and the shorthand still toggles");
