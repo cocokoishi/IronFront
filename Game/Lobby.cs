@@ -104,7 +104,8 @@ public partial class IronFront
             Flag(tag,x+11,y+11,45,28);
             LabelAt(x+68,y+10,c.Name,19,chosen?Gold:White,78,_bold);
         }
-        Section(39,411,313,"更多政权","02 / 02");
+        Section(39,411,313,"更多政权");
+        Button(209,401,143,40,"全部政权",()=>Modal("countries"),"按地区、名称、首都或代号查找    F",glyph:"search",size:16);
         var countries=Game.Active.Where(c=>!c.Def.GreatPower).ToArray();
         _countryPage=Math.Clamp(_countryPage,0,(countries.Length-1)/12);
         for(int i=0;i<12 && i+12*_countryPage<countries.Length;i++)

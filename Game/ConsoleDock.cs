@@ -37,6 +37,7 @@ public partial class IronFront
     private void LineEdited(string text)
     {
         _cycle=-1;_completions=[];_indexTop=0;
+        if(_modal=="countries")_navigated=0;
         if(_modal=="console")RequestInterface();else RequestRedraw();
     }
     private void AddTranscript(string content)

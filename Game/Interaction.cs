@@ -134,6 +134,20 @@ public partial class IronFront
         if(ev is InputEventKey {Pressed:true} key)
         {
             if(key.Keycode==Key.Escape && !key.Echo){Back();GetViewport().SetInputAsHandled();return;}
+            if(_modal=="countries")
+            {
+                int shift=key.Keycode switch
+                {
+                    Key.Up=>-8,Key.Down=>8,Key.Left when _input.Text==""=>-1,
+                    Key.Right when _input.Text==""=>1,Key.Enter or Key.KpEnter=>0,_=>-999
+                };
+                if(shift!=-999)
+                {
+                    if(shift!=0 || !key.Echo)BrowseCountry(shift);
+                    GetViewport().SetInputAsHandled();
+                }
+                return;
+            }
             if(_modal is "console" or "search" or "archive")
             {
                 if(_modal=="console" && ConsoleKey(key))GetViewport().SetInputAsHandled();
@@ -156,6 +170,10 @@ public partial class IronFront
             {
                 if(_panel!="wire")Panel("wire");
                 Modal("archive");GetViewport().SetInputAsHandled();return;
+            }
+            if(key.Keycode==Key.F && (_screen==Screen.Setup || ForeignOpen))
+            {
+                Modal("countries");GetViewport().SetInputAsHandled();return;
             }
             if(HandleCampaignKey(key))
             {

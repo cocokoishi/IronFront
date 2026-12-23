@@ -72,6 +72,7 @@ public partial class IronFront
             case "district":DistrictView();break;
             case "decision":DecisionView();break;
             case "console":ConsoleView();break;
+            case "countries":CountryDirectory();break;
             case "search":SearchView();break;
             case "archive":SearchPapers();break;
             case "help":Guide();break;

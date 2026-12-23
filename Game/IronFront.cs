@@ -68,6 +68,7 @@ public partial class IronFront : Control
         _quality=Math.Clamp(int.Parse(Opt("quality","1")),0,2);
         LoadArt();
         CreateCanvas();
+        CompileStandards();
         _desk=new Desk(new Simulation(_seed));
         LoadPrefs();
         SoundStart();
@@ -261,12 +262,24 @@ public partial class IronFront : Control
     {
         _modal=name;_modalPage=0;_returnTo="";
         if(_input!=null){_input.MaxLength=320;_input.Visible=false;}
-        if(name is "console" or "search" or "archive")
+        if(name is "console" or "search" or "archive" or "countries")
         {
             _input!.Position=name=="console"?new Vector2(70,688):new Vector2(522,266);
             _input.Size=name=="console"?new Vector2(820,43):new Vector2(560,41);
             if(name=="console"){Welcome();_cycle=-1;_indexTop=0;_typed="";}
             _input.Text=""; _input.PlaceholderText=name=="console"?"输入命令或中文关键词，Tab 补全，Enter 执行":"输入城市名、政权代号或地块编号";
+            if(name=="countries")
+            {
+                _regionFilter=_navigated=0;
+                _input.Position=new(65,110);_input.Size=new(419,44);
+                _input.PlaceholderText="按国名、首都或代号搜索";
+                if(Has("capture") && Has("query"))_input.Text=Opt("query");
+                else
+                {
+                    string current=_screen==Screen.Setup?_pickedTag:Selected.Tag;
+                    _navigated=Math.Max(0,Array.FindIndex(DirectoryEntries(),c=>c.Tag==current));
+                }
+            }
             if(name=="archive")
             {
                 _input.Text=_archiveQuery;
@@ -401,6 +414,7 @@ public partial class IronFront : Control
     private void Submitted(string input)
     {
         if(_modal=="designer"){_input.ReleaseFocus();RequestRedraw();return;}
+        if(_modal=="countries"){BrowseCountry(0);return;}
         if(_modal=="archive")
         {
             _archiveQuery=input.Trim();_page=0;Close();return;

@@ -33,6 +33,7 @@ public partial class IronFront
         Casting(22,112,790,54,Iron,true);
         Badge(2,51,139,36);
         LabelAt(80,121,"外交事务",22,Paper,135,_bold);
+        Button(188,122,43,33,"",()=>Modal("countries"),"打开外交名录    F",glyph:"search");
         Flag(a.Tag,251,125,46,28);
         LabelAt(309,125,a.Name,17,Bone,137,_bold);
         CenterText(448,126,120,a.Hostile(b.Tag)?"交战":Game.Allies(a,b)?"友方":"双边关系",16,

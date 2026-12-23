@@ -1057,6 +1057,49 @@ public partial class IronFront
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
         if(part=="")return;
+        if(part=="directory")
+        {
+            _testSteps=new(_testSteps.Take(3));
+            Step("all opening flags",()=>
+            {
+                Check(_colours!=null && _stamps.Count==Nations.Count && _stamps.Keys.All(Nations.ContainsKey));
+                Tap("全部政权");
+            });
+            Step("open full directory",()=>
+            {
+                Check(_modal=="countries" && DirectoryEntries().Length==86 && DirectoryEntries()[_navigated].Tag==_pickedTag);
+                Tap("东亚");
+            });
+            Step("filter for regional divisions",()=>
+            {
+                Check(DirectoryEntries().Length==16);Tap("川军");
+            });
+            Step("focus regional command",()=>
+            {
+                Check(_modal=="" && _pickedTag=="SIC" && _countryPage>0);Press(Key.F);
+            });
+            Step("find by abbreviation",()=>
+            {
+                _input.Text="lux";LineEdited("lux");Press(Key.Enter);Check(_pickedTag=="LUX");
+            });
+            Step("find by capital",()=>
+            {
+                Press(Key.F);_input.Text="南京";Press(Key.Enter);Check(_pickedTag=="CHI");
+            });
+            Step("cancel directory without selecting",()=>
+            {
+                Press(Key.F);Press(Key.Down);Press(Key.Escape);Check(_pickedTag=="CHI");Tap("开始战役");
+            });
+            Step("switch to diplomacy",()=>{Close();Press(Key.E);});
+            Step("same key from diplomacy",()=>{Check(_panel=="diplomacy");Press(Key.F);});
+            Step("inspect another command",()=>
+            {
+                Check(_modal=="countries");_input.Text="shx";Press(Key.Enter);
+                Check(Selected.Tag=="SHX" && Side.Tag=="CHI");
+            });
+            Step("validate section",()=>{Check(_modal=="" && ForeignOpen);Game.Validate();});
+            return;
+        }
         if(part=="home")
         {
             _testSteps=new(_testSteps.Take(4));
