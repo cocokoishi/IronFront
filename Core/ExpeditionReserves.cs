@@ -38,6 +38,16 @@ public sealed partial class Simulation
             side.VictoryLoss>.015 || side.Besieged!=0 || side.Ships<9 || side.Convoys<12 ||
             side.Rivals.Any(t=>Border(side,C(t)).Any(e=>Connected(side.Capital,e.From))))return 0;
         var foe=OutstandingExpedition(side);
+        if(foe==null)
+            foreach(string tag in side.Rivals)
+            {
+                var enemy=C(tag);
+                if(Conflict(side.Tag,tag)?.Crossing(side.Tag) is not {Unit:0,From:>0,To:>0,Preparation:>0} plan ||
+                    Controller(plan.To)!=enemy || !HostileBase(side,enemy,plan.From) ||
+                    !CoastalFront(side,enemy,plan.To,SailingKm(side,plan.From,plan.To)))continue;
+                foe=enemy;
+                break;
+            }
         if(foe==null && side.Aim!="" && side.Pressure>=.24 && SeaDispute(side,C(side.Aim)))foe=C(side.Aim);
         if(foe==null || Conflict(side.Tag,foe.Tag)?.Crossing(side.Tag).Unit>0)return 0;
         return Math.Clamp((int)Math.Ceiling(side.Divisions*.045),2,5);

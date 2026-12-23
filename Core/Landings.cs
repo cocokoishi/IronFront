@@ -161,7 +161,8 @@ public sealed partial class Simulation
             double distance=SailingKm(side,p.From,p.To);
             double logistics=LandingLogistics(side);
             bool remote=IsOverseas(enemy,p.To);
-            p.Required=LandingWork(side,enemy,remote,distance);
+            bool flank=serious && !remote && CoastalFront(side,enemy,p.To,distance);
+            p.Required=flank?FlankWork(p.To,distance):LandingWork(side,enemy,remote,distance);
             double build=Pulse*logistics*Limit(.66+air*.24,.5,1.15);
             if(serious && !remote)
             {
@@ -214,7 +215,7 @@ public sealed partial class Simulation
         }
     }
 
-    private bool SelectBeach(Country side,Country enemy,InvasionLanding plan)
+    private bool SelectBeach(Country side,Country enemy,InvasionLanding plan,bool flankOnly=false,bool riverStudy=false)
     {
         int home=HomeTerminal(side);
         var ports=new List<(int Port,double Staging)>();
@@ -223,6 +224,7 @@ public sealed partial class Simulation
         {
             var source=R(id);
             if(source.Port==0 || Pinned(id) || Controller(id)!=side && D-source.LastChange<15)continue;
+            if(riverStudy && !AI(side) && !side.Armies.Any(u=>u.At==id && LandingReserve(side,u,enemy.Tag)))continue;
             double assembly=Distance(id,side.Capital)*.16;
             bool forward=side.Armies.Any(u=>u.At==id && LandingReserve(side,u,enemy.Tag));
             if(!forward && !Connected(id,side.Capital))
@@ -241,6 +243,7 @@ public sealed partial class Simulation
         double reach=AmphibiousRange(side),oil=OilRisk(side);
         double best=double.NegativeInfinity;
         int port=0,target=0;
+        bool mandate=YangtzeMandate(side,enemy);
         foreach(int dest in Harbors(enemy))
         {
             var place=Map[dest];
@@ -259,7 +262,9 @@ public sealed partial class Simulation
                 src=candidate.Port;range=leg;staging=candidate.Staging;cost=leg+staging;
                 power=local;possible=supported;
             }
-            if(src==0)continue;
+            if(src==0 || flankOnly && !CoastalFront(side,enemy,dest,range))continue;
+            bool approach=(riverStudy || mandate) && RiverApproach(dest);
+            if(riverStudy && !approach || !riverStudy && RiverOperationPaused(side,enemy,dest))continue;
             var observation=ObserveBeach(side,dest);
             // National charts show the surveyed port and pre-war works.
             // A photograph of troops does not reveal today's construction.
@@ -287,6 +292,7 @@ public sealed partial class Simulation
             }
             if(R(dest).Owner!=enemy.Tag && Allies(side,C(R(dest).Owner)))score+=4;
             if(IsOverseas(enemy,dest))score-=2;
+            if(approach && mandate)score+=8;
             if(side.SeaTarget==dest)score+=20;
             if(side.Patrol>=0 && Oceans.Harbor[dest]==side.Patrol)score+=6;
             if(place.Tag==side.Tag)score+=7;

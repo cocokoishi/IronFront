@@ -14,7 +14,7 @@ public sealed partial class Simulation
         if(SharesGround(C(t.From)))
             return file is {Pending:false}?new(t,file.Outcome,file.Context,file.At,file.Parcels,file):Conference(t.Key);
         bool cabinet=t.Internal || file?.State==NoteStatus.Draft;
-        if(file==null || file.Pending && cabinet || file.Sent<0 && file.State!=NoteStatus.Signed)
+        if(t.Key is "huangpu" or "songhu" || file==null || file.Pending && cabinet || file.Sent<0 && file.State!=NoteStatus.Signed)
             return new(t,"尚未公开","",0,[],null){PublicOnly=true};
         bool closed=!file.Pending;
         string outcome=file.State==NoteStatus.Lapsed?"原有条款不再生效":file.Outcome;

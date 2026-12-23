@@ -54,7 +54,8 @@ public sealed partial class Simulation
             if(manual || p.To==0 && p.Review>D)continue;
             var foe=C(tag);
             bool land=Contact(side,foe);
-            if(land && (side.Doctrine!="制海" || side.Divisions<26 || D-w.LastAdvance<76 && p.Unit==0))continue;
+            if(land && (side.Doctrine!="制海" || side.Divisions<26 ||
+                D-w.LastAdvance<76 && p.Unit==0 && !CoastalFront(side,foe)))continue;
             if(side.Divisions<15 && foe.Def.GreatPower || Harbors(foe).Count==0)continue;
             if(p.Unit==0 && !side.Armies.Any(u=>LandingReserve(side,u,tag)))continue;
             var order=aims.FirstOrDefault(g=>g.Target==tag);
@@ -64,6 +65,7 @@ public sealed partial class Simulation
             if(threatened && !reclaim && !explicitOrder && p.Unit==0)continue;
             double score=(order?.Priority??0)*.042+(w.A==side.Tag?2:0)+(reclaim?6:0);
             if(land)score-=4;
+            if(YangtzeMandate(side,foe))score+=5;
             if(order?.Kind=="oil" && (OilPressure(side) || side.Fuel<side.Consumption*120))score+=5;
             if(foe.Def.GreatPower)score-=1.2;
             if(p.To!=0)score+=1.6+2.6*Limit(p.Preparation/Math.Max(1,p.Required));
@@ -81,6 +83,8 @@ public sealed partial class Simulation
                 ReadyPlanes(side)<1.55*(estimate.Airframes.Estimate+500))continue;
             bool valid=p.From>0 && p.To>0 && Controller(p.To)==foe && HostileBase(side,foe,p.From) &&
                 R(p.To).Port>0 && R(p.From).Port>0 && SailingKm(side,p.From,p.To)<=AmphibiousRange(side);
+            bool flankOnly=Contact(side,foe) && D-war.LastAdvance<76 && p.Unit==0;
+            if(flankOnly && valid && !CoastalFront(side,foe,p.To,SailingKm(side,p.From,p.To)))valid=false;
             bool review=p.Review<=D && p.Unit==0;
             if(valid && p.Review<=D && p.Unit!=0)
             {
@@ -96,7 +100,7 @@ public sealed partial class Simulation
                 }
                 if(!review)p.Review=D+28;
             }
-            if((!valid || review) && !SelectBeach(side,foe,p))continue;
+            if((!valid || review) && !SelectBeach(side,foe,p,flankOnly))continue;
             selected=war;break;
         }
         foreach(string tag in side.Rivals)

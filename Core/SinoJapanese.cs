@@ -10,7 +10,7 @@ public sealed partial class Simulation
         internal const string Breach="wanping/movement",Cabinet="wanping/authorised",Cooling="wanping/closed";
     }
 
-    private static bool SinoJapaneseIssue(string key)=>key is "wanping" or "northchina";
+    private static bool SinoJapaneseIssue(string key)=>key is "wanping" or "northchina" or "huangpu" or "songhu";
 
     private bool AlongRailway(Country owner,Country observer,Army u,int radius)=>
         !InTransit(u) && !u.Withdrawing(D) && !InAction(u.Id) && u.Strength>.3 &&
@@ -55,6 +55,7 @@ public sealed partial class Simulation
 
     private NegotiatingPosition SinoJapaneseTerms(Negotiation terms)
     {
+        if(terms.Key is "huangpu" or "songhu")return RiverTerms(terms);
         int site=BeipingDistrict.Bridge;
         var japan=C("JAP");var china=C("CHI");
         NegotiatingPosition Wait(string reason,bool assembling=false)=>new(reason,"",site,[],assembling);
@@ -97,6 +98,7 @@ public sealed partial class Simulation
 
     private (bool Yes,string Why) SinoJapaneseInitiative(Negotiation t)
     {
+        if(t.Key is "huangpu" or "songhu")return (true,"提交内阁审核沿海行动");
         var side=C(t.From);
         return side.VictoryLoss<.16 && side.Stability>=21 && side.Fatigue<62
             ?(true,"请前线代表先行协商，限制交火范围"):(false,"本土与现有战区正承受压力");
@@ -104,6 +106,7 @@ public sealed partial class Simulation
 
     private (bool Yes,string Why) SinoJapaneseChoice(Negotiation t)
     {
+        if(t.Key is "huangpu" or "songhu")return RiverChoice(t);
         var japan=C("JAP");var china=C("CHI");
         if(t.Key=="wanping")
         {
@@ -134,6 +137,7 @@ public sealed partial class Simulation
 
     private void SinoJapaneseAction(Negotiation t,DiplomaticNote n,bool accepted)
     {
+        if(t.Key is "huangpu" or "songhu"){RiverAction(t,n,accepted);return;}
         var japan=C("JAP");var china=C("CHI");
         if(t.Key=="wanping")
         {
@@ -190,6 +194,7 @@ public sealed partial class Simulation
 
     private void ReviewSinoJapanese()
     {
+        if(D%7==0)ReviewRiverActions();
         var local=Note("wanping");
         bool observing=local is {State:NoteStatus.Signed} && D-local.Closed<=71 && !WanpingBroken(local);
         if(D%7!=0 && !observing)return;

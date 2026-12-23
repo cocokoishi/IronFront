@@ -116,5 +116,6 @@ internal static class SinoJapaneseTest
             "An AI initiative uses the same proposal and negotiated standstill");
         Movement(check,opening);
         game.Validate();refused.Validate();unanswered.Validate();yes.Validate();auto.Validate();
+        SinoJapaneseCoastTest.Run(check);
     }
 }
