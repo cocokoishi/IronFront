@@ -320,7 +320,17 @@ public sealed partial class Simulation
         static bool Same(double x,double y)=>Math.Abs(x-y)<.00001;
         bool SafePath(Waybill f)
         {
-            if(!Index(f.Origin) || !Index(f.Destination))return false;
+            if(!Index(f.Origin) || !Index(f.Destination) || !Useful(f.RoadKm) || f.RoadKm>f.Km ||
+                f.RelayTrack.Length>4096 || f.RelayStops.Length>32 || !f.RelayTrack.All(Land) ||
+                !f.RelayStops.All(Land))return false;
+            if(f.RelayTrack.Length>0)
+            {
+                if(f.RelayStops.Length<2 || f.Stations.Length!=2 || f.RelayTrack[0]!=f.RelayStops[0] ||
+                    f.RelayTrack[^1]!=f.RelayStops[^1] || f.Stations[f.Waters.Length>0?1:0]!=f.RelayStops[0])return false;
+                for(int j=1;j<f.RelayTrack.Length;j++)
+                    if(!Map[f.RelayTrack[j-1]].Adjacent.Contains(f.RelayTrack[j]))return false;
+            }
+            else if(f.RelayStops.Length!=0 || f.RoadKm!=0)return false;
             if(f.Route is not ("海运" or "绕航"))
                 return f.Waters.Length==0 && f.Hulls==0 && f.Stations.Length%2==0;
             if(f.Waters.Length<1 || f.Stations.Length!=2 || f.Stations[0]==f.Stations[1] ||
@@ -343,10 +353,11 @@ public sealed partial class Simulation
                 Fraction(f.Efficiency) && Useful(f.Km) && Useful(f.Loaded) && Useful(f.ExporterHulls) && Useful(f.ImporterHulls) &&
                 f.Loaded<=deal.Amount+.00001 && Same(f.Loaded,deal.Shipped) && Same(f.Received,deal.Delivered) &&
                 Same(f.Received,f.Loaded*f.Efficiency) && Same(f.Payment,deal.Kind=="trade"?deal.Delivered*ImportPrice:0) &&
-                Same(f.Hulls,f.Waters.Length>0?VoyageCycles(f.Km)*.58*f.Loaded*CargoWeight(deal.Goods):0);
+                Same(f.Hulls,f.Waters.Length>0?VoyageCycles(f.Km-f.RoadKm)*.58*f.Loaded*CargoWeight(deal.Goods):0);
         }
         Need(S.Agreements.All(r=>ConsistentFreight(r) && Tag(r.A) && Tag(r.B) && r.A!=r.B && Useful(r.Amount) &&
             (!r.Relief || r.Kind=="aid" && Products.Contains(r.Goods)) &&
+            (r.Relay=="" || r.Kind=="aid" && r.Relay.Length<=40) &&
             (r.Kind switch { "trade"=>Raw.Contains(r.Goods),
                 "aid"=>r.Goods is "guns" or "planes" or "trucks" or "tanks" or "oil",
                 "pact" or "truce" or "access"=>true,"base"=>Optional(r.Goods) && r.A!=r.Goods && r.B!=r.Goods &&

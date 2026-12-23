@@ -68,10 +68,15 @@ public sealed partial class Simulation
         if(Transport(c,target).Efficiency==0)return Result.No("当前没有可用的援助通道");
         if(c.Stock(item)<rate)return Result.No("本国没有足够库存");
         if(S.Agreements.Any(r=>r.Kind=="aid" && r.A==c.Tag && r.B==target.Tag && r.Goods==item))return Result.No("已有同种援助计划");
-        S.Agreements.Add(new Relation{Kind="aid",A=c.Tag,B=target.Tag,Goods=item,Start=D,Amount=rate});
+        AddAid(c,target,item,rate,"");
+        return Result.Yes("援助运输开始");
+    }
+
+    private void AddAid(Country c,Country target,string item,double rate,string relay)
+    {
+        S.Agreements.Add(new Relation{Kind="aid",A=c.Tag,B=target.Tag,Goods=item,Start=D,Amount=rate,Relay=relay});
         target.Trust[c.Tag]=Limit(target.Opinion(c.Tag)+20,-100,100);
         Report("aid",c.Tag,target.Tag,note:$"核定每日上限 {rate:0.#} 单位{Goods(item)}。");
-        return Result.Yes("援助运输开始");
     }
     public void Cancel(Relation r)
     {

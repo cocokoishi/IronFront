@@ -62,10 +62,11 @@ public partial class IronFront
                 foreach(var p in sail.Points)points.Add(new((float)p.X,(float)p.Y));
                 points.Add(PlaceAt(bill.Stations[1]));
             }
-            else foreach(int id in bill.Stations)points.Add(PlaceAt(id));
+            else if(bill.RelayTrack.Length==0)foreach(int id in bill.Stations)points.Add(PlaceAt(id));
+            foreach(int site in bill.RelayTrack)points.Add(PlaceAt(site));
             if(bill.Destination>0)points.Add(PlaceAt(bill.Destination));
             _cargoPath=[..points];
-            _cargoStops=bill.Stations.Prepend(bill.Origin).Append(bill.Destination).Where(id=>id>0).Distinct().ToArray();
+            _cargoStops=bill.Stations.Concat(bill.RelayStops).Prepend(bill.Origin).Append(bill.Destination).Where(id=>id>0).Distinct().ToArray();
         }
         if(!frame || _cargoPath.Length<2)return;
         _flight=null;_map.Selected=bill is {At:>0}?bill.At:-1;
@@ -161,13 +162,13 @@ public partial class IronFront
         }
         LabelAt(Left+2,469,bill.Status,16,bill.Constraint==""?Green:Red,270,_bold);
         Right(End-1,469,trade?$"货款 {bill.Payment:N3}":"援助免付",15,Bone,_bold,133);
-        Section(Left,511,Pane,bill.Waters.Length==0?"铁路过境站":"装卸港与沿途海区","ROUTE");
+        Section(Left,511,Pane,bill.RelayName!=""?bill.RelayName:bill.Waters.Length==0?"铁路过境站":"装卸港与沿途海区","ROUTE");
         string itinerary=bill.Itinerary();
         Para(Left+2,549,Pane-4,itinerary,16,Bone,3);
         HitArea(Rect(Left,544,Pane,79),"过境线路",null,itinerary+"\n铁路虚线指示口岸之间的运输方向。海上航程计入往返与装卸工时。");
         if(bill.Stations.Length>0)
         {
-            int first=bill.Stations[0];int last=bill.Stations[^1];
+            int first=bill.Stations[0];int last=bill.RelayStops.LastOrDefault(bill.Stations[^1]);
             Button(Left,632,202,42,Map[first].Name,()=>FrameCargo(first),"放大始发口岸",glyph:"target",size:15);
             Button(241,632,202,42,Map[last].Name,()=>FrameCargo(last),"放大到达口岸",glyph:"target",size:15);
         }

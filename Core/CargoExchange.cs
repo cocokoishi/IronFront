@@ -8,12 +8,18 @@ public sealed record Waybill(int Day,string Route,double Efficiency,double Km,in
     double Loaded,double Received,double Payment,double ExporterHulls,double ImporterHulls,string Constraint,int At,int Origin=0,int Destination=0)
 {
     public double Hulls=>ExporterHulls+ImporterHulls;
+    public string RelayName { get; init; }="";
+    public int[] RelayTrack { get; init; }=[];
+    public int[] RelayStops { get; init; }=[];
+    public double RoadKm { get; init; }
     [System.Text.Json.Serialization.JsonIgnore] public string Status=>Constraint!=""?Constraint+(At>0?" · "+Map[At].Name:""):
         Loaded>Received+.001?"在途损失 "+(Loaded-Received).ToString("0.##"):"足额交付";
     public string Itinerary()
     {
+        string trace=RelayStops.Length>0?string.Join(" → ",RelayStops.Select(i=>Map[i].Name)):"";
         if(Waters.Length>0 && Stations.Length==2)return Map[Stations[0]].Name+" → "+
-            string.Join(" → ",Waters.Select(i=>Oceans.Waters[i].Name))+" → "+Map[Stations[1]].Name;
+            string.Join(" → ",Waters.Select(i=>Oceans.Waters[i].Name))+" → "+(trace==""?Map[Stations[1]].Name:trace);
+        if(trace!="")return trace;
         if(Stations.Length==0)return "无可用线路";
         return string.Join(" → ",Stations.Select(i=>Map[i].Name));
     }
@@ -95,9 +101,11 @@ public sealed partial class Simulation
             double received=amount*Route.Efficiency;
             double paid=Deal.Kind=="trade"?received*ImportPrice:0;
             if(amount>=Deal.Amount-.00001){Stop="";At=0;}
-            int[] stations=Route.Sea?Route.Stations.Select(s=>s.From).ToArray():
+            int[] stations=Route.Sea?Route.Stations.Take(2).Select(s=>s.From).ToArray():
+                Route.RelayStops.Length>1?[Route.RelayStops[0],Route.RelayStops[^1]]:
                 Route.Stations.SelectMany(s=>new[]{s.From,s.To}).ToArray();
-            return new(day,Route.Name,Route.Efficiency,Route.Km,stations,Route.Seas,amount,received,paid,FromHulls,ToHulls,Stop,At,Source.Capital,Target.Capital);
+            return new(day,Route.Name,Route.Efficiency,Route.Km,stations,Route.Seas,amount,received,paid,FromHulls,ToHulls,Stop,At,Source.Capital,Target.Capital)
+            {RelayName=Route.RelayName,RelayTrack=Route.RelayTrack,RelayStops=Route.RelayStops,RoadKm=Route.RoadKm};
         }
     }
 
@@ -125,11 +133,12 @@ public sealed partial class Simulation
     // same bids, then all shipments post together. A later pass reallocates
     // space left unused by another constraint. No incoming payment or import
     // can be pledged onward until the next day.
-    private List<Consignment> RouteOrders(int day,Relation? extra=null)
+    private List<Consignment> RouteOrders(int day,Relation? extra=null,AidRelay? trial=null)
     {
         var all=new List<Consignment>(S.Agreements.Count+1);
         var stock=new Dictionary<(int,string,bool),FreightQuota>();
         var terminals=new Dictionary<(int,int),FreightQuota>();
+        var corridors=new Dictionary<string,FreightQuota>();
         var money=new FreightQuota?[Nations.Count];
         var hulls=new FreightQuota?[Nations.Count];
         FreightQuota ShippingPool(Country side)=>hulls[side.Index]??=
@@ -139,10 +148,12 @@ public sealed partial class Simulation
             if(deal.Kind is not ("trade" or "aid"))return;
             bool trade=deal.Kind=="trade";
             var from=C(trade?deal.B:deal.A);var to=C(trade?deal.A:deal.B);
-            var path=Freight.Path(from,to,extra!=null);
+            var relay=deal.Relay==""?null:deal==extra && trial!=null?trial:
+                RegionalAidRoutes(from,to).FirstOrDefault(r=>r.Code==deal.Relay);
+            var path=deal.Relay==""?Freight.Path(from,to,extra!=null):RelayPath(from,to,relay);
             var job=new Consignment(deal,from,to,path);
             all.Add(job);
-            if(path.Efficiency<=0){job.Stop="通道中断";return;}
+            if(path.Efficiency<=0){job.Stop=path.Failure;job.At=path.BlockedAt;return;}
             string item=deal.Goods;
             if(trade && from.Tag=="SWE" && to.Tag=="GER" && item=="steel" && NorthernOreShare() is <.99999 and var quotaShare)
                 job.Uses.Add((new FreightQuota(deal.Amount*quotaShare,"北方矿运受阻",1072),1));
@@ -161,10 +172,16 @@ public sealed partial class Simulation
                 var fund=money[to.Index]??=new(to.Bank,"货款不足");
                 job.Uses.Add((fund,path.Efficiency*ImportPrice));
             }
+            if(relay!=null)
+            {
+                if(!corridors.TryGetValue(relay.Code,out var allotment))
+                    corridors.Add(relay.Code,allotment=new(path.RelayCapacity,"中转线路满载",relay.Stops[0]));
+                job.Uses.Add((allotment,job.Space));
+            }
             foreach(var stop in path.Stations)
             {
                 if(!terminals.TryGetValue(stop.Key,out var slot))
-                    terminals.Add(stop.Key,slot=new(stop.Capacity,path.Sea?"港口拥堵":"铁路拥堵",stop.From));
+                    terminals.Add(stop.Key,slot=new(stop.Capacity,stop.From==stop.To?"港口拥堵":"铁路拥堵",stop.From));
                 job.Uses.Add((slot,job.Space));
             }
             if(!path.Sea)return;

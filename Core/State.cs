@@ -231,7 +231,7 @@ public sealed class Relation
     public double Amount, Delivered, Shipped, Average;
     public bool Relief;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Waybill? Freight;
-    public string Route="";
+    public string Route="",Relay="";
     public bool Matches(string a,string b) => (A==a && B==b) || (A==b && B==a);
 }
 public sealed class Order { public string Side = "", Target = "", Kind = "", Reason = ""; public int Start, Due; }

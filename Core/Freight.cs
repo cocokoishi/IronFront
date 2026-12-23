@@ -16,7 +16,14 @@ internal sealed record FreightPath(string Name,double Efficiency,double Km,Freig
 {
     internal static readonly FreightPath Closed=new("中断",0,0,[],[]);
     internal bool Sea=>Seas.Length>0;
-    internal double HullsPerLoad=>Sea?Simulation.VoyageCycles(Km)*.58:0;
+    internal string RelayName { get; init; }="";
+    internal int[] RelayTrack { get; init; }=[];
+    internal int[] RelayStops { get; init; }=[];
+    internal double RoadKm { get; init; }
+    internal double RelayCapacity { get; init; }
+    internal int BlockedAt { get; init; }
+    internal string Failure { get; init; }="通道中断";
+    internal double HullsPerLoad=>Sea?Simulation.VoyageCycles(Km-RoadKm)*.58:0;
 }
 
 // Compress by connected, controlled land area, not country tag. A coastal
