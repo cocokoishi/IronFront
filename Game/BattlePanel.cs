@@ -183,7 +183,8 @@ public partial class IronFront
         },(b.Prisoners>0?$"被俘 {K(b.Prisoners)} 人\n":"")+"检查航空兵、指派支援联队并核对装备损耗",_showSupport,"air",14);
         Right(534,438,"损失 "+K(b.LossB)+" 人",16,Red,_bold,191);
         Bevel(31,468,503,51,Inset,Black,true);
-        LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+PressureTip(b),16,Bone,349,_bold);
+        string cause=b.Landing && b.LandingTonnage>0?$"出航 {b.LandingTonnage:0} 艘   船损 {b.LandingLost:0.#}":PressureTip(b);
+        LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+cause,16,Bone,349,_bold);
         Right(523,473,preview?$"火力 {b.Forecast:P0}":$"推进 {b.Progress:P0}",16,Gold,_bold,128);
         Meter(42,501,481,8,preview?b.Forecast:b.Progress,AttackInk);
         if(!preview)HitArea(Rect(31,468,503,51),"进度曲线",()=>{_tab=5;_page=0;},"查看每天的组织变化、参战师、推进和伤亡");

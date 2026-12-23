@@ -123,6 +123,18 @@ public sealed partial class Simulation
                 r.Positions.All(p=>Land(p.At) && p.Day==r.Day && p.Mobile>=0 && p.Divisions>=p.Mobile &&
                     p.Rail is >=0 and <=10 && p.Fort is >=0 and <=10)),"空中侦察报告");
             foreach(var u in c.Armies)
+                if(u.Convoy is {Recall:{} turn} recall)
+                {
+                    Need(recall.Homebound && recall.Diverted>0 && recall.Beach=="" && u.To==u.At &&
+                        Land(u.At) && Map[u.At].Port && Land(turn.Destination) && Map[turn.Destination].Port && turn.Destination!=u.At &&
+                        turn.Turn is >=0 and <=1 && turn.Course.Length>0 && turn.Course.Length<=Oceans.Waters.Length &&
+                        turn.Course.All(k=>k>=0 && k<Oceans.Waters.Length) && turn.Course[0]==Oceans.Harbor[u.At] &&
+                        turn.Course[^1]==Oceans.Harbor[turn.Destination] && turn.Course.Distinct().Count()==turn.Course.Length &&
+                        turn.Course.Zip(turn.Course.Skip(1)).All(pair=>Oceans.Lanes.Any(link=>
+                            link.From==pair.First && link.To==pair.Second || link.From==pair.Second && link.To==pair.First)) &&
+                        recall.Course(u).Waters.SequenceEqual(recall.Track),"返航航迹");
+                }
+            foreach(var u in c.Armies)
                 if(u.Convoy is {} sea)Need(Land(u.From) && u.From==u.At && Land(u.To) && Map[u.From].Port && Map[u.To].Port &&
                     Optional(sea.Beach) && sea.Beach!=c.Tag && Useful(sea.PaidFuel) &&
                     (sea.Beach==""?sea.Hulls==HullsRequired(u) || sea.Diverted>0 && sea.Hulls==AssaultHulls(u):

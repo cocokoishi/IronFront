@@ -3,6 +3,8 @@ using static IronFront.Core.Catalog;
 
 namespace IronFront.Core;
 
+public sealed record AbortedLanding(int Destination,int[] Course,double Turn);
+
 public sealed class TroopConvoy
 {
     public int Hulls,Zone=-1,Started,Diverted,Stranded;
@@ -11,9 +13,11 @@ public sealed class TroopConvoy
     public bool Homebound,Evacuating;
     public string Beach="";
     public double PaidFuel;
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public AbortedLanding? Recall;
     private SeaCourse? _course;
-    public SeaCourse Course(Army a)=>_course??=new(a.At,a.To,Track,Diverted>0);
-    public void Replot(int[] route){Track=route;_course=null;}
+    public SeaCourse Course(Army a)=>_course??=Recall is {} reverse?
+        new SeaCourse(a.At,reverse.Destination,reverse.Course).TurnBack(reverse.Turn):new(a.At,a.To,Track,Diverted>0);
+    public void Replot(int[] route){Track=route;Recall=null;_course=null;}
     public double Progress(Army a,double now)=>Stranded>0?1:
         Math.Clamp((now-a.Depart)/Math.Max(1,a.Arrive-a.Depart),0,1);
     public SeaPosition Position(Army a,double now)=>Course(a).Position(Progress(a,now));
@@ -230,6 +234,7 @@ public sealed partial class Simulation
 
     private void Divert(Country c,Army a,TroopConvoy v)
     {
+        if(v.Beach!="" && ReverseLanding(c,a,v))return;
         int best=0;double distance=double.PositiveInfinity;
         var map=Shipping(ClosedLanes(c));
         var here=Oceans.Waters[v.Zone];

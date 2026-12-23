@@ -36,8 +36,8 @@ public sealed partial class Simulation
         unit.Arrive=D+AssaultDays(side,from,target);unit.Route=[target];unit.Dig=0;
         unit.Convoy=new(){Hulls=ships,Zone=route[0],Track=route,Started=D,Beach=opponent.Tag,PaidFuel=cost};
         CargoChanged(side);
-        if(side.Tag==S.Player || Mark("sailing/"+side.Tag,40))
-            Report("trooplift",side.Tag,opponent.Tag,from,
+        if(side.Tag==S.Player || (Player==null || !S.Fog) && Mark("sailing/"+side.Tag,40))
+            Report("assault_sail",side.Tag,opponent.Tag,from,
                 $"{unit.Name}从{At(from)}启航，{ships} 艘运输船预计于 {Format(unit.Arrive)} 抵达{At(target)}外海。",unit.Divisions.ToString());
     }
 
@@ -66,6 +66,29 @@ public sealed partial class Simulation
         var e=Begin(war,side,enemy,from,to,unit,true);
         e.LandingDeparture=lift.Started;e.LandingTonnage=lift.Hulls;e.LandingLost=lift.Lost;
         CargoChanged(side);
+    }
+
+    private bool ReverseLanding(Country side,Army unit,TroopConvoy lift)
+    {
+        if(lift.Beach=="" || !Friendly(side,unit.At) || Pinned(unit.At) || R(unit.At).Port==0)return false;
+        double turned=lift.Progress(unit,D);
+        var returnLeg=lift.Course(unit).TurnBack(turned);
+        for(int i=1;i<returnLeg.Waters.Length;i++)
+            if(!LaneOpen(side,returnLeg.Waters[i-1],returnLeg.Waters[i]))return false;
+        if(Conflict(side.Tag,lift.Beach)?.Crossing(side.Tag) is {} order && order.Unit==unit.Id)
+        {
+            order.Unit=order.From=order.To=0;order.Preparation*=.4;order.Status="撤回登陆部队";order.Review=D+21;
+        }
+        var record=new AbortedLanding(unit.To,lift.Track,turned);
+        lift.Replot(returnLeg.Waters);
+        lift.Recall=record;lift.Zone=returnLeg.Waters[0];lift.Beach="";
+        lift.Stranded=0;lift.Diverted=D;lift.Homebound=true;
+        ResetOrder(unit);
+        unit.From=unit.To=unit.At;unit.Route=[unit.At];
+        unit.Depart=D;unit.Arrive=D+Math.Max(1,(int)Math.Ceiling(returnLeg.Length/352));
+        if(side.Tag==S.Player)Report("recall_sea",side.Tag,at:unit.At,
+            note:$"{unit.Name}沿原航路返航，预计 {Format(unit.Arrive)} 抵达{At(unit.At)}。");
+        return true;
     }
 
     private void ReleaseCraft(Country side,Army unit)

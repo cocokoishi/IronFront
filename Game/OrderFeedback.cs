@@ -112,7 +112,11 @@ public partial class IronFront
         if(q.Tool=="land")
         {
             bool open=war && Game.R(target).Port>0 && group.All(a=>Game.R(a.At).Port>0);
-            return open?new($"{name}   登陆准备需舰队和运输船"):new("登陆须从己方港口出发，以敌方港口为目标",false);
+            if(!open)return new("登陆须从己方港口出发，以敌方港口为目标",false);
+            int hulls=group.Sum(Simulation.AssaultHulls);
+            int transit=Game.AssaultDays(Side,lead.At,target);
+            return transit>0?new($"{name}   需船 {hulls} 艘   航程约 {transit} 天"+(Side.Convoys<hulls?"   船只不足":""),Side.Convoys>=hulls):
+                new("没有可用航路",false);
         }
         if(q.Tool=="support" || q.Tool=="" && q.Support && war && !q.Extend)
         {

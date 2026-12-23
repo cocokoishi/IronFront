@@ -72,13 +72,14 @@ public partial class IronFront
             Flag(Game.Controller(id).Tag,x+9,y+9,38,23);
             LabelAt(x+55,y+4,AtName(id),16,Paper,111,_bold);
             string level=Game.SharesGround(Game.Controller(id))?$"   {Game.R(id).Port} 级":"";
-            LabelAt(x+55,y+28,(end?"到达港":"出发港")+level,14,hue,111);
+            LabelAt(x+55,y+28,(end?trip.Assault?"登陆目标":"到达港":"出发港")+level,14,hue,111);
         }
         foreach(var id in trip.Route)
         {
             var sea=Oceans.Waters[id];
             var loc=Geo((float)sea.Longitude,(float)sea.Latitude);
             var pos=loc+new Vector2(-72,43);
+            if(following && Rect(pos.X,pos.Y,144,32).Intersects(Rect(focus.X-225,focus.Y-245,450,472)))continue;
             if(!VisibleMap.HasPoint(pos) || !Reserve(Rect(pos.X,pos.Y,144,32)))continue;
             bool active=trip.Zone==id;
             bool risk=trip.Weakest==id && trip.Danger>.44;

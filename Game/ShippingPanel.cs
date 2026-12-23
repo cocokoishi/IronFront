@@ -70,22 +70,35 @@ public partial class IronFront
         for(int i=0;i<2 && i+start<operations.Length;i++)
         {
             var report=operations[i+start];int y=290+i*262;
+            var unit=c.Armies.FirstOrDefault(a=>a.Id==report.Unit);
+            var voyage=unit?.Convoy;
+            var beach=S.Battles.Find(b=>b.Landing && b.Lead==report.Unit);
+            bool sailing=voyage is {Beach.Length:>0};
+            double progress=sailing?voyage!.Progress(unit!,S.Day):beach?.Progress??report.Preparation;
             Bevel(Left,y,Pane,251,Gun,Line);
             LabelAt(Left+14,y+12,AtName(report.From)+"   →   "+AtName(report.To),18,Paper,285,_bold);
             Right(End-12,y+14,report.Unit==0?"筹划中":"#"+report.Unit,15,Muted,_mono,84);
             Small(Left+14,y+51,report.Status,report.Security<.5?Red:Green,235);
-            Right(End-12,y+51,$"准备 {report.Preparation:P0}",16,Gold,_zh,127);
-            Meter(Left+14,y+83,Pane-28,8,report.Preparation,Brass);
+            Right(End-12,y+51,(sailing?"航程 ":beach!=null?"抢滩 ":"准备 ")+progress.ToString("P0"),16,Gold,_zh,127);
+            Meter(Left+14,y+83,Pane-28,8,progress,sailing?Blue:Brass);
             string danger=report.Hazard>=0?Oceans.Waters[report.Hazard].Name:"无可用航道";
             Small(Left+14,y+107,"最弱航段    "+danger,White,275);
             Right(End-12,y+107,$"{report.Security:P0}",16,report.Security<.5?Red:Green,_bold,82);
-            Small(Left+14,y+141,(report.RequiredConvoys>0?$"运输船 {report.RequiredConvoys} 艘":"等待分配部队")+
-                (report.ReadyDay>=0?"    装载完成 "+Format(report.ReadyDay):"    参谋部计划"),Muted,Pane-25);
-            Button(Left+12,y+187,117,43,"定位目标",()=>CenterOn(report.To),glyph:"target",size:15);
+            string lift=sailing?$"运输船 {voyage!.Hulls-voyage.Lost:0.#} 艘   途中损失 {voyage.Lost:N1} 艘":
+                beach!=null?$"滩头运力 {unit?.BeachLift:0.#} 艘   累计船损 {beach.LandingLost:N1} 艘":
+                (report.RequiredConvoys>0?$"需船 {report.RequiredConvoys} 艘":"等待分配部队")+
+                (report.ReadyDay>=0?$"   {Format(report.ReadyDay)} 备妥   航程约 {Game.AssaultDays(c,report.From,report.To)} 天":"    参谋部计划");
+            Small(Left+14,y+141,lift,Muted,Pane-25);
+            Button(Left+12,y+187,117,43,sailing?"跟踪船队":beach!=null?"查看战斗":"定位目标",()=>
+            {
+                if(sailing)ShippingDesk(report.Unit,true);
+                else if(beach!=null)BattleView(beach.Id);
+                else CenterOn(report.To);
+            },glyph:"target",size:15);
             Button(Left+134,y+187,143,43,"派舰掩护",report.Hazard>=0 && Player!=null?
                 ()=>RunFor("navy supremacy "+Oceans.Waters[report.Hazard].Code):null,"优先确保最弱航段的制海权",true,"navy",15);
-            Button(Left+282,y+187,116,43,report.Manual?"取消登陆":"查看部队",Player==null || report.Unit==0?null:()=>
-                {if(report.Manual)RunFor($"stop {report.Unit}");else SelectArmy(report.Unit,true);},size:15);
+            Button(Left+282,y+187,116,43,report.Manual?sailing?"召回船队":beach!=null?"停止抢滩":"取消登陆":"查看部队",Player==null || report.Unit==0?null:()=>
+                {if(!report.Manual)SelectArmy(report.Unit,true);else if(beach!=null)RunFor($"breakoff {beach.To}");else RunFor($"stop {report.Unit}");},size:15);
         }
         PageControls(operations.Length,2);
     }

@@ -32,6 +32,7 @@ internal static class Maritime
         s.Advance(1);resume.Advance(1);
         check(s.Serialize()==resume.Serialize() && unit.Convoy is {Beach:"ENG"} && unit.At==source &&
             unit.Arrive>s.D && s.S.Battles.All(b=>!b.Landing) && Math.Abs(reserve-c.Convoys-required)<1e-5 &&
+            s.S.News.Any(n=>n.Topic=="assault_sail" && n.At==source) &&
             s.TroopPassages(c).Any(v=>v.Id==unit.Id && v.Assault && v.Fuel>0 && v.Status=="驶向滩头") &&
             Math.Abs(Simulation.CommittedHulls(c)-required)<1e-5,
             "A prepared landing reserves real hulls and sails before a beach battle can begin");
@@ -43,6 +44,21 @@ internal static class Maritime
         detour.Advance(40,_=>!away.Afloat);
         check(!away.Afloat && away.At!=port && detour.Friendly(detour.Player,away.At) &&
             Math.Abs(detour.Player.Convoys-reserve)<1e-5,"Diverted lift returns only when the actual hulls reach a friendly quay");
+        var recall=Simulation.Deserialize(s.Serialize());
+        var turning=recall.Player!.Armies.Single(t=>t.Id==unit.Id);
+        if(turning.Arrive>recall.D+1)recall.Advance(1);
+        var start=turning.Convoy!.Position(turning,recall.D);
+        check(new Desk(recall).Run($"hold {turning.Id}").Ok && turning.Convoy is {Homebound:true,Recall:not null} &&
+            turning.To==source && turning.Arrive>recall.D && Math.Abs(recall.Player.Convoys-(reserve-required))<.00001,
+            "A recalled assault keeps its assigned ships and sails back to the embarkation port");
+        var pivot=turning.Convoy!.Position(turning,recall.D);
+        check(Math.Abs(start.X-pivot.X)+Math.Abs(start.Y-pivot.Y)<.00001 && start.Zone==pivot.Zone,
+            "Returning convoys turn at the exact point reached on the outbound course");
+        var returnSave=Simulation.Deserialize(recall.Serialize());
+        recall.Advance(16);returnSave.Advance(16);
+        check(recall.Serialize()==returnSave.Serialize() && !turning.Afloat && turning.At==source &&
+            Math.Abs(recall.Player.Convoys-reserve)<.00001 && !recall.S.BattleReports.Any(e=>e.Landing),
+            "A saved recall retraces only the travelled leg, unloads and releases the surviving hulls");
         var seaSave=Simulation.Deserialize(s.Serialize());
         while(s.D<landingDay)s.Advance(1);
         var beach=s.S.Battles.Single(b=>b.Landing && b.Lead==unit.Id);

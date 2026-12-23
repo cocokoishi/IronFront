@@ -106,6 +106,9 @@ public sealed partial class Simulation
     }
     private Result DirectArmy(Country c,Army a,string instruction,int at)
     {
+        if(instruction is "hold" or "stop" && a.Convoy is {Beach.Length:>0} lift)
+            return ReverseLanding(c,a,lift)?Result.Yes($"部队返航中，预计 {Format(a.Arrive)} 靠港"):
+                Result.No("原港或返程航路已被封锁，无法按原路召回");
         if(a.Afloat)return Result.No("部队已经登船，靠港后才能更改调令");
         if(a.Withdrawing(D))return Result.No($"部队正在撤退整编，预计 {Format(a.RegroupUntil)} 可调动");
         if(instruction is "hold" or "auto" or "stop")

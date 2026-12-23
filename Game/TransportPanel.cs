@@ -132,7 +132,7 @@ public partial class IronFront
         var trip=_trip;
         int area=trip.Weakest;
         string zone=area>=0?Game.MaritimeName(area):"航路中断";
-        string progress=trip.AtSea?"靠港  "+Format(trip.Arrival):"预计航程 "+trip.Days+" 天";
+        string progress=trip.AtSea?(trip.Assault?"抵滩  ":"靠港  ")+Format(trip.Arrival):"预计航程 "+trip.Days+" 天";
         Section(Left,577,Pane,trip.Name,progress);
         double part=_aboard?.Convoy is {} sea?sea.Progress(_aboard,S.Day):0;
         Meter(Left,615,Pane,9,part,Brass);
@@ -148,7 +148,8 @@ public partial class IronFront
             "持续跟随船队，拖动地图可解除",active:_followVessel,glyph:"target",size:16);
         Button(Left,808,256,48,set?"正在护航":area<0?"航道不可用":"派舰护航",area<0 || Player==null?null:
             ()=>RunFor("navy escort "+Oceans.Waters[area].Code),"将舰队任务改为护航，优先覆盖"+zone+"。",true,"navy",16,set?Olive:null);
-        Button(Left+264,808,146,48,trip.AtSea?"查看海区":"取消候船",trip.AtSea?
+        Button(Left+264,808,146,48,trip.Assault?"召回船队":trip.AtSea?"查看海区":"取消候船",
+            trip.Assault?Player==null?null:()=>RunFor("hold "+trip.Id):trip.AtSea?
             ()=>InspectSea(Oceans.Waters[trip.Zone],true):Player!=null?()=>RunFor("hold "+trip.Id):null,size:16);
     }
 }

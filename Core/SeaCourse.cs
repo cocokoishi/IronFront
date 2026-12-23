@@ -67,6 +67,25 @@ public sealed class SeaCourse
         Points=points.ToArray();
     }
 
+    // A recalled assault retraces only water it already crossed. The
+    // fractional start is the exact position of the outbound convoy.
+    private SeaCourse(SeaCourse outward,double progress)
+    {
+        var start=outward.Position(progress);
+        int index=Array.IndexOf(outward.Waters,start.Zone);
+        Waters=outward.Waters.Take(index+1).Reverse().ToArray();
+        double offset=outward.Length*progress;
+        _changes=outward._changes.Take(index).Reverse().Select(km=>Math.Max(0,offset-km)).ToArray();
+        List<Sounding> points=[new(start.X,start.Y,0)];
+        for(int i=outward.Points.Length-1;i>=0;i--)
+        {
+            var point=outward.Points[i];
+            if(point.Km<offset-.000001)points.Add(new(point.X,point.Y,offset-point.Km));
+        }
+        Points=[..points];
+    }
+    public SeaCourse TurnBack(double progress)=>new(this,Math.Clamp(progress,0,1));
+
     public int Sector(double progress)
     {
         int index=0;
