@@ -69,6 +69,8 @@ public sealed class Country
     public int BaseOil, BaseSteel, BaseRubber;
     public double OilDelta, SteelDelta, RubberDelta, FuelFulfilled=1;
     public double Crews=-1, AirStations;
+    public int NextWing=1;
+    public List<AirWing> Wings=[];
     public double SecurityNeed, SecurityFraction, OccupiedPopulation;
     public string Occupation="standard";
     public string Plan = "", PlanReason = "", Intel = "", LastAction = "", Goal = "",
@@ -182,7 +184,12 @@ public sealed partial class Engagement
     public bool Landing;
 }
 public sealed class Movement { public int Id, From, To, End, Start; public string Side = "", Kind = "march"; }
-public sealed class Strike { public string Side = "", Target = "", Kind = ""; public int At, Day; public double Damage; }
+public sealed class Strike
+{
+    public string Side="",Target="",Kind="";
+    public int At,Day,From,Wing;
+    public double Damage,Attack,Defense,Lost,Intercepted;
+}
 public sealed class Relation
 {
     public string Kind = "", A = "", B = "", Goods = "";

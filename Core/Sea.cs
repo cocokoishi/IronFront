@@ -31,36 +31,8 @@ public sealed partial class Simulation
                         SeaBattle(a,b,w,zone,x,y);
                 }
             }
-            Fly(a,b,t);Fly(b,a,t);
         }
-    }
-
-    private void Fly(Country a,Country b,Theatre t)
-    {
-        if(ReadyPlanes(a)<30 || a.AirMission=="reserve" || FuelReadiness(a,3)<.2)return;
-        int target=a.AirTarget;
-        if(target==0 || R(target).Control!=b.Tag)
-        {
-            var edges=t.Edges(a.Tag);
-            if(edges.Count!=0)target=edges[Random(edges.Count)].To;
-            else if(a.AirMission=="bomb" || ReadyPlanes(a)>1000)target=b.Capital;
-            else return;
-        }
-        if(target==0 || !Lands(a.Tag).Any(i=>R(i).Airfield>0 && Distance(i,target)<(a.Has("bomber")?1650:950)))return;
-        double af=GroundAir(a,b,target),bf=GroundAir(b,a,target);
-        double aa=R(target).Flak+R(target).Radar*(b.Has("radar")?1.8:1);
-        double lostA=Math.Min(ReadyPlanes(a),(Math.Min(af,bf)*Range(.004,.017)+aa*.68)/Math.Sqrt(a.Rivals.Count));
-        double lostB=Math.Min(ReadyPlanes(b),Math.Min(af,bf)*Range(.004,.016)/(1+aa*.05));
-        AirLoss(a,lostA,false);AirLoss(b,lostB,true);
-        if(a.AirMission=="bomb" && af>bf*.62)
-        {
-            double damage=Limit(af/15000,0,.16)*(a.Has("bomber")?1.4:1)*(b.Has("dispersion")?.6:1)/(1+.22*aa);
-            R(target).Damage=Limit(R(target).Damage+damage);
-            S.Strikes.Add(new Strike {At=target,Day=D,Side=a.Tag,Target=b.Tag,Kind="bomb",Damage=damage});
-            if(damage>.045 && Mark("bomb/"+b.Tag,107))Report("bomb",a.Tag,b.Tag,target,$"设施受损 {R(target).Damage:P0}。");
-        }
-        else if(lostA+lostB>45 && Mark("air/"+t.War.Id,168))
-            Report("air",a.Tag,b.Tag,target,$"两军合计损失 {lostA+lostB:0} 架飞机。");
+        AirOperations();
     }
 
     public static double AmphibiousRange(Country side)

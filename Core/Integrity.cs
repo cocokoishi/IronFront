@@ -58,6 +58,10 @@ public sealed partial class Simulation
             }
             Need(Index(c.Besieged) && c.IsolationDay<=D && Index(c.Capital) && Index(c.OriginalCapital) && Index(c.Priority) &&
                 Index(c.SeaTarget) && Index(c.AirTarget) && Optional(c.Overlord) && Optional(c.Aim),"地图目标");
+            Need(c.NextWing>=1 && c.Wings.Count<=48 && c.Wings.DistinctBy(w=>w.Id).Count()==c.Wings.Count &&
+                c.Wings.All(w=>w.Id>0 && w.Id<c.NextWing && Land(w.Home) && Index(w.Target) &&
+                    w.Size is >=10 and <=1000 && AirOrders.Contains(w.Mission) && w.Ready>=0 &&
+                    Useful(w.Sorties) && Useful(w.Losses)) && AirOrders.Contains(c.AirMission),"空军联队");
             Need(Fraction(c.MaritimeStress) && c.Approaches.All(route=>
                 route.Zone>=0 && route.Zone<Oceans.Waters.Length && route.Day<=D && Optional(route.Opponent) &&
                 Fraction(route.Traffic) && Fraction(route.Blocked) && Useful(route.Escort) &&
@@ -126,7 +130,8 @@ public sealed partial class Simulation
                 (t.Left<0 || t.Left>=t.Joined && t.Left<=D)),"参战编组");
         }
         Need(S.Movements.All(m=>Land(m.From) && Land(m.To) && Tag(m.Side)) &&
-            S.Strikes.All(s=>Land(s.At) && Tag(s.Side) && Tag(s.Target)),"军队位置");
+            S.Strikes.All(s=>Land(s.At) && Index(s.From) && Tag(s.Side) && Tag(s.Target) && Useful(s.Attack) &&
+                Useful(s.Defense) && Useful(s.Lost) && Useful(s.Intercepted) && Fraction(s.Damage)),"军队位置");
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
         Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
             Index(q.At)),"内阁议题");

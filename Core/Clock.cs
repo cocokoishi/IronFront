@@ -64,7 +64,7 @@ public sealed partial class Simulation
             }
         }
         S.Movements.RemoveAll(m=>m.End<D);
-        S.Strikes.RemoveAll(m=>m.Day<D-10);
+        S.Strikes.RemoveAll(m=>m.Day<D-42);
     }
     partial void Decisions();
     partial void ForeignAffairs();

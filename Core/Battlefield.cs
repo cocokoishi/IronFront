@@ -263,11 +263,11 @@ public sealed partial class Simulation
         var xWing=e.Assault=MeasureWing(e,_assault,true);
         var yWing=e.Garrison=MeasureWing(e,_defenders,false);
         var p=Map[e.To];
-        double airA=GroundAir(a,b,e.To),airB=GroundAir(b,a,e.To);
-        xWing.AirPower=airA;yWing.AirPower=airB;
-        double advantage=(airA-airB)/(airA+airB+225);
-        xWing.Air=1+Math.Max(0,advantage)*(a.AirMission=="support"?(a.Has("closeair")?.27:.18):.09);
-        yWing.Air=1+Math.Max(0,-advantage)*(b.AirMission=="support"?(b.Has("closeair")?.27:.18):.09);
+        var airA=AirCover(a,e.To);var airB=AirCover(b,e.To);
+        xWing.AirPower=airA.Power;yWing.AirPower=airB.Power;
+        double advantage=(airA.Power-airB.Power)/(airA.Power+airB.Power+185);
+        xWing.Air=SupportFactor(a,airA,advantage);
+        yWing.Air=SupportFactor(b,airB,-advantage);
         int elapsed=D-w.Start;
         double surprise=w.A==a.Tag?w.Surprise*Limit(1-elapsed/100.0):0;
         double doctrine=a.Doctrine switch {"机动"=>1.12,"纵深"=>.99,"筑垒"=>.92,"游击"=>.95,_=>1};

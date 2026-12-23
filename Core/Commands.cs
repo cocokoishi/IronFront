@@ -163,6 +163,7 @@ public sealed partial class Desk
                         string.Concat(dock.Approaches.OrderByDescending(t=>t.Traffic).Select(p=>
                         $"\n{Game.MaritimeName(p.Zone)}   份额 {p.Traffic:P0}   遭拦截 {p.Blocked:P0}   损失 {p.Lost:0.0} 艘")),
                         new{dock.Tag,dock.SeaAccess,dock.Blockade,dock.MaritimeStress,dock.Approaches});
+                case "airbases" or "wing" or "airwings" or "sorties" or "aircover":return AirDesk(verb);
                 case "air" or "navy":
                     if(Arg(1)=="")
                     {

@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 229 条共享命令和 150 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 234 条共享命令和 155 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -162,6 +162,11 @@
 
 | 语法 | 用途 | 示例 | 别名 |
 | --- | --- | --- | --- |
+| `airbases [TAG]` | 查看各基地的可用机位、独立联队配额和实际部署 | `airbases GER` | `airfields` |
+| `airwings [TAG]` | 查看本国联队、任务和实际可用机群 | `airwings GER` | `wings` |
+| `wing create/task/rebase/disband 参数` | 新建联队、下达任务、转场或撤编，详见命令 wing | `wing create 柏林 100 support 华沙` | `airwing` |
+| `aircover 地块 [TAG]` | 查询机场和航母在当前目标上的航空力量及任务构成 | `aircover 华沙 GER` | `airpower` |
+| `sorties [TAG]` | 查过去六周的空战、拦截、损失与设施损害 | `sorties GER` | `airlog` |
 | `air [任务] [地块]` | 查看航空兵或下达支援、制空、轰炸、待机任务 | `air superiority 上海` |  |
 | `crossings [TAG]` | 列出两栖计划、装运进度、最薄弱航段和阻碍原因 | `crossings ENG` | `landings` |
 | `blockade [TAG]` | 检查各港口海区的商运份额、拦截、护航和长期断运压力 | `blockade JAP` | `convoylosses` |

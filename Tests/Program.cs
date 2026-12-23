@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="aviation"){Aviation.Run(Check);return;}
 if(args.FirstOrDefault()=="maritime"){Maritime.Run(Check);return;}
 if(args.FirstOrDefault()=="programs"){ProgramsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="evacuate"){CivilDefenceTest.Run(Check);return;}
@@ -18,6 +19,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+Aviation.Run(Check);
 Maritime.Run(Check);
 ProgramsTest.Run(Check);
 CivilDefenceTest.Run(Check);

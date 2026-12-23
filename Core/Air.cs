@@ -35,6 +35,7 @@ public sealed partial class Simulation
 
     private void PrepareAir(Country c)
     {
+        RecoverWings(c);
         if(c.Crews<0)c.Crews=c.Def.Air;
         c.Crews+=CrewIntake(c);
     }

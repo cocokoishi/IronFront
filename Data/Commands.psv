@@ -109,6 +109,11 @@
 指挥|line 军号列表 起点 终点|沿连续的陆地部署防线|line 1,2 柏林 马格德堡|frontline
 指挥|stance 军号列表 rapid/balanced/cautious|调整指定部队的进攻姿态|stance 1,2 rapid|
 指挥|rename 军号 名称|重命名一支部队|rename 1 机动预备军|
+海空|airbases [TAG]|查看各基地的可用机位、独立联队配额和实际部署|airbases GER|airfields
+海空|airwings [TAG]|查看本国联队、任务和实际可用机群|airwings GER|wings
+海空|wing create/task/rebase/disband 参数|新建联队、下达任务、转场或撤编，详见命令 wing|wing create 柏林 100 support 华沙|airwing
+海空|aircover 地块 [TAG]|查询机场和航母在当前目标上的航空力量及任务构成|aircover 华沙 GER|airpower
+海空|sorties [TAG]|查过去六周的空战、拦截、损失与设施损害|sorties GER|airlog
 海空|air [任务] [地块]|查看航空兵或下达支援、制空、轰炸、待机任务|air superiority 上海|
 海空|crossings [TAG]|列出两栖计划、装运进度、最薄弱航段和阻碍原因|crossings ENG|landings
 海空|blockade [TAG]|检查各港口海区的商运份额、拦截、护航和长期断运压力|blockade JAP|convoylosses

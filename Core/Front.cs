@@ -186,22 +186,6 @@ public sealed partial class Simulation
         double attackPlan=c.Tag==w.A?1+w.Surprise*Limit(1-elapsed/135.0):1;
         return Math.Max(.32,operational*tech*kit*skill*motor*warWear*attackPlan*reorganization);
     }
-    private double GroundAir(Country c,Country enemy,int target)
-    {
-        double planes=ReadyPlanes(c)/Math.Max(1,c.Rivals.Count*.46);
-        if(c.AirTarget>0)planes*=Distance(c.AirTarget,target)<420?1.42:.7;
-        double cover=1,nearest=double.MaxValue;
-        foreach(int i in Lands(c.Tag))
-        {
-            if(R(i).Airfield<=0)continue;
-            nearest=Math.Min(nearest,Distance(i,target));
-        }
-        if(nearest>780)cover=.28;
-        else if(nearest>430)cover=.68;
-        return planes*cover*(c.Has("fighter")?1.2:1)*(c.Has("interceptor")?1.22:1)*(c.Has("jets")?1.35:1)
-            *(c.Has("aviation")?1.12:1)*(c.AirMission=="reserve"?.11:1)*(.31+.69*FuelReadiness(c,6));
-    }
-
     private double AttackFactor(Country a,Country b)
     {
         double fuel=FuelReadiness(a,12);

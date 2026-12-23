@@ -269,8 +269,11 @@ public sealed partial class Simulation
         _=>0 };
     public static double Burn(Country c)
     {
+        double flying=ReadyPlanes(c);
+        if(c.AirMission=="reserve")flying=Math.Min(flying,c.Wings.Where(w=>w.Mission!="reserve").Sum(w=>w.Size));
+        else if(c.Wings.Count>0)flying=Math.Max(0,flying-c.Wings.Where(w=>w.Mission=="reserve").Sum(w=>w.Size));
         double mechanized=c.Divisions*.06+Math.Min(c.Tanks,300*c.Divisions)*.00175+
-            Math.Min(c.Trucks,230*c.Divisions)*.00065+ReadyPlanes(c)*.0022*(c.AirMission=="reserve"?.18:1)+c.Ships*.085;
+            Math.Min(c.Trucks,230*c.Divisions)*.00065+(.18*ReadyPlanes(c)+.82*flying)*.0022+c.Ships*.085;
         double sea=c.SeaMission switch { "reserve"=>.75,"supremacy"=>1.15,_=>1 };
         return (c.AtWar?1.03:.25)*mechanized*(c.Posture=="rapid"?1.12:1)*sea*(c.Has("conservation")?.85:1);
     }

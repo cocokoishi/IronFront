@@ -225,6 +225,7 @@ public sealed partial class Simulation
             victor.Population+=loser.Population;
         }
         loser.WartimeSeat=0;loser.Column=null;
+        loser.Wings.Clear();
         loser.Armies.Clear();loser.Recruits.Clear();loser.Building.Clear();
         loser.Exists=surrender && !civil;
         loser.Defeated=true; loser.DefeatedDay=D;loser.Occupied=surrender;loser.VictoryLoss=1;
@@ -267,7 +268,8 @@ public sealed partial class Simulation
         "FRA"=>Map[i].Latitude<39 || Map[i].Longitude is >13 or < -10,
         "ITA"=>Map[i].Latitude<35,
         "ENG" or "BEL" or "HOL" or "POR" or "SPR"=>Distance(i,c.OriginalCapital)>1300,
-        "JAP"=>Distance(i,c.OriginalCapital)>1900,
+        "JAP"=>Map[Map[i].Hub].Name is "京城" or "釜山" or "平壤" or "大连" or "台北" or "高雄" or
+            "丰原" or "塞班" or "特鲁克" or "帕劳" or "夸贾林" or "硫磺岛" || Distance(i,c.OriginalCapital)>1900,
         "USA"=>Map[i].Latitude<24 || Map[i].Longitude< -130 || Map[i].Longitude>0,
         "AST" or "DEN"=>Distance(i,c.OriginalCapital)>2400,
         _=>false
