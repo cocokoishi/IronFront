@@ -408,7 +408,7 @@ public partial class IronFront
                 else text+="\n军事设施未核实";
             }
             if(S.DebugMap)text+=$"\n地块 {p.Id}  区域 {p.District}  据点 {p.Hub}  坐标 {p.X},{p.Y}\n核心 {string.Join(" ",Game.Cores(p.Id))}   归属 {r.Owner}   控制 {r.Control}";
-            if(TrunkLines.At(p.Id) is {Length:>0} line && (_map.Mode==3 || S.DebugMap))text+="\n铁路   "+line;
+            if(TrunkLines.At(p.Id) is {Length:>0} railway && (_map.Mode==3 || S.DebugMap))text+="\n铁路   "+railway;
             if(Simulation.FortLine(p.Id) is {Length:>0} belt)text+="\n"+belt+(report.Shared?"":"   战前设防区");
             if(report.Shared && r.Entrenchment>.05)text+=$"\n野战工事 {r.Entrenchment:P0}";
             if(_map.Mode==7)
