@@ -106,6 +106,7 @@ public sealed partial class Simulation
             (1-interception*.53)*(c.Has("radar")?1.12:1),.08,.98);
         int radius=35+(int)(127*quality);
         AirLoss(c,loss,false);
+        LogFlightHours(c,effective,group.Home,tile);
         wing.Sorties+=flying;wing.Losses+=loss;
 
         // A picture is an imperfect, dated observation of a patch of ground.

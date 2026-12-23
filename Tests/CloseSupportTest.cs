@@ -48,6 +48,10 @@ internal static class CloseSupportTest
             action.Fuel>0 && action.Fuel<=Simulation.FuelUse(c).Air && day.AirA!.Lost==action.Airframes &&
             Math.Abs(c.Fuel-control.Player!.Fuel)<.00001,
             "One paid mission reconciles wing, daily, fuel and national aircraft ledgers");
+        var posted=Simulation.Statements(c)[3];
+        check(posted.Wear>0 && posted.Wear<action.Sorties*.01 && Math.Abs(posted.Combat-action.Airframes)<1e-7 &&
+            Math.Abs(posted.Opening+posted.Made-posted.Combat-posted.Wear-posted.Closing)<1e-6 &&
+            grounded.Player!.Ledger.Wear.Planes==0,"Only flown sorties incur airframe wear, apart from combat losses");
         check(off.Assault.Aviation.Sorties==0 && cap.Assault.Aviation.Sorties>0 && cap.Assault.Aviation.Support==0 &&
             cap.Assault.Aviation.GroundLoss==0 && action.GroundLoss>0 && action.GroundLoss<day.LostB && action.Shock>0 &&
             on.LossB>off.LossB && rival.Armies[0].Org<grounded.C("EHB").Armies[0].Org,

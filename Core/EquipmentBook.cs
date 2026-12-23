@@ -30,10 +30,11 @@ public sealed class EquipmentBook
     public EquipmentLot Opening,Closing,Made,Inward,Outward,Replacements,Recruits,Combat,Wear;
     public EquipmentLot LossRate,IssueRate;
     internal bool Recording;
+    internal double FlightWear;
 
     internal void Begin(Country c)
     {
-        Recording=true;
+        Recording=true;FlightWear=0;
         Opening=EquipmentLot.AtDepot(c);
         Made=Inward=Outward=Replacements=Recruits=Combat=Wear=default;
     }

@@ -205,6 +205,7 @@ public sealed partial class Simulation
     {
         int from=army.At;
         if(from==dest || dest<=0)return;
+        MarchWear(c,army,from,dest,kind);
         CargoChanged(c);
         army.At=dest;army.LastMoved=D;army.Dig=0;
         // An ordinary rail transfer across several small cells must not

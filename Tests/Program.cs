@@ -3,6 +3,7 @@ using static IronFront.Core.Catalog;
 using static System.Console;
 
 if(args.FirstOrDefault()=="ammo"){OrdnanceTest.Run(Check);return;}
+if(args.FirstOrDefault()=="wear"){FieldMaintenanceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
@@ -44,6 +45,7 @@ static void Check(bool ok, string reason)
 OrdnanceTest.Run(Check);
 ExtractionTest.Run(Check);
 InventoryTest.Run(Check);
+FieldMaintenanceTest.Run(Check);
 CloseSupportTest.Run(Check);
 MusterTest.Run(Check);
 IntelligenceTest.Run(Check);

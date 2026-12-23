@@ -14,6 +14,7 @@ public sealed partial class Desk
         var route=Game.Route(c,start,goal,true);
         if(goal!=start && route.Count==0)return Reply.No("现有通行权和运输条件下没有连续路线");
         var result=new List<TripLeg>();
+        GearLoss wear=default;
         int total=0;
         foreach(int next in route)
         {
@@ -21,6 +22,7 @@ public sealed partial class Desk
             double km=sea?Game.SailingKm(c,start,next):Distance(start,next);
             if(!double.IsFinite(km))return Reply.No("无法通过目标航道");
             int days=enemy?0:Game.LegDays(c,unit,start,next);
+            if(!sea && !enemy)wear+=Game.MarchAttrition(c,unit,start,next,incurred:wear);
             total+=days;
             result.Add(new(start,next,Map[next].Name,Math.Round(km,1),days,enemy?"接敌":sea?"海运":"行军",
                 enemy?0:Math.Round(Game.SupplyAt(c,next),3),enemy));
@@ -32,8 +34,9 @@ public sealed partial class Desk
         double distance=result.Sum(s=>s.Km);
         return Reply.Yes($"{unit.Name} · {route.Count} 段 · {distance:N0} 公里 · 最低补给 {risk:P0}\n"+
             (hostile?"预计接敌 ":"预计抵达 ")+date+"，按当前补给与速度估算，战斗另计\n"+
+            $"按当前天气和配发状况估算沿途折损  {wear.Text}\n"+
             string.Join(" → ",result.Select(s=>s.Name+(s.Enemy?" 接敌":" "+s.Days+"天"))),
-            new{unit.Id,unit.At,goal,date,days=total,km=distance,hostile,weakestSupply=risk,legs=result});
+            new{unit.Id,unit.At,goal,date,days=total,km=distance,hostile,weakestSupply=risk,wear,legs=result});
     }
 
     private Reply Trial()

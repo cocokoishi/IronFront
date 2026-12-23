@@ -307,6 +307,8 @@ public sealed partial class Simulation
         double lost=Math.Min(ready,ready*(.006+.051*ratio+aa*.002)*Range(.6,1.33));
         double intercept=Math.Min(defense,Math.Min(ready,defense)*Range(.001,.009));
         AirLoss(c,lost,false);AirLoss(enemy,intercept,true);
+        LogFlightHours(c,ready-lost,group.Home,target);
+        LogFlightHours(enemy,Math.Min(ready,defense)-intercept,0,target);
         if(wing!=null){wing.Sorties+=ready;wing.Losses+=lost;}
         double damage=Limit((ready-lost)/2800,0,.24)*(1-.81*ratio)*(c.Has("bomber")?1.4:1)*
             (enemy.Has("dispersion")?.6:1)/(1+.22*aa);

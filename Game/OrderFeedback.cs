@@ -132,15 +132,17 @@ public partial class IronFront
         var path=Game.Route(Side,start,target,war);
         if(path.Count==0)return new($"{name}   主选部队没有连续可用的路线",false);
         int days=Math.Max(1,lead.RestUntil-S.Day);
-        bool sea=false;
+        bool sea=false;GearLoss wear=default;
         foreach(int next in path)
         {
             if(!Game.Friendly(Side,next))break;
             sea|=!Map[start].Adjacent.Contains(next);
+            wear+=Game.MarchAttrition(Side,lead,start,next,incurred:wear);
             days+=Game.LegDays(Side,lead,start,next);start=next;
         }
         string kind=append?"追加":war?"进攻":sea?"海运":"行军";
         var label=append?$"新路段 {path.Count} 格":$"主选约 {days} 天"+(war?"接敌":"抵达");
-        return new($"{kind} → {name}   {label}"+(sea?"   需可用运力":""),true,[..path]);
+        string risk=sea?"   需可用运力":wear.Tanks+wear.Trucks>=1?$"   车辆折损约 {wear.Tanks+wear.Trucks:0}":"";
+        return new($"{kind} → {name}   {label}"+risk,true,[..path]);
     }
 }

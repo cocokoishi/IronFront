@@ -122,6 +122,7 @@ public sealed partial class Simulation
             AirLoss(side,result.Airframes,home);
             foreach(var flight in result.Flights)
             {
+                LogFlightHours(side,flight.Sorties-flight.Lost,flight.Base,e.To);
                 if(flight.Wing==0)continue;
                 var wing=side.Wings.Find(w=>w.Id==flight.Wing);
                 if(wing==null)continue;

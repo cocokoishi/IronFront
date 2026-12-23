@@ -36,7 +36,8 @@ public sealed partial class Simulation
             Operations();
             if(S.Exercise!=null)JudgeExercise();
             Gazette();
-            foreach(var side in S.Countries.Values)if(side.Ledger.Recording)side.Ledger.Close(side,D);
+            foreach(var side in S.Countries.Values)
+                if(side.Ledger.Recording){ServiceAircraft(side);side.Ledger.Close(side,D);}
             if(Date.Day==1){foreach(var c in Active)OpinionMonth(c);MonthlyRecord();}
             if(S.Exercise?.End==D || stopAfter!=null && stopAfter(this))break;
         }
