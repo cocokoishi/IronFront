@@ -52,10 +52,12 @@ public sealed partial class Simulation
                 Ready("admiral/"+c.Tag,48))
             {
                 S.Timers["admiral/"+c.Tag]=D;
-                double enemy=c.Rivals.Sum(tag=>FleetPower(C(tag)));
+                double enemy=c.Rivals.Sum(tag=>StaffEstimate(c,C(tag)).Fleet.Estimate);
                 bool expedition=c.Rivals.Any(tag=>Conflict(c.Tag,tag)?.Crossing(c.Tag).To>0);
+                bool sailing=expedition && c.Rivals.Any(tag=>Conflict(c.Tag,tag)?.Crossing(c.Tag).Unit>0);
                 bool imports=c.Blockade>.38 || c.SeaAccess<.56 || c.MaritimeStress>.05;
-                c.SeaMission=imports?"escort":expedition || c.Ships>enemy*.68 && c.Ships<enemy*1.65?
+                c.SeaMission=sailing && c.SeaAccess>.25?"supremacy":imports?"escort":
+                    expedition || c.Ships>enemy*.68 && c.Ships<enemy*1.65?
                     "supremacy":c.Has("submarine") || c.Ships>enemy*1.65?"raid":"escort";
             }
             double radius=c.SeaMission=="reserve"?0:AmphibiousRange(c)*1.62;
@@ -69,7 +71,7 @@ public sealed partial class Simulation
                 {
                     if(!ports.TryGetValue(tag,out var areas) || areas[j]<=0)continue;
                     var hostile=C(tag);
-                    double need=Limit((hostile.Ships+Math.Min(hostile.Convoys*.15,30))/95,.18,1.3);
+                    double need=Limit((StaffEstimate(c,hostile).Fleet.Estimate+Math.Min(hostile.Def.Docks*1.5,30))/95,.18,1.3);
                     if(AI(c) && c.SeaMission=="raid")need=Math.Max(.81,need);
                     interest+=Math.Min(2.3,Math.Sqrt(areas[j])*.47)*need*(c.SeaMission=="raid"?1.45:1);
                 }
@@ -86,20 +88,34 @@ public sealed partial class Simulation
                     double extra=lane.Traffic*lane.Blocked*6;
                     missions[lane.Zone]+=extra;sum+=extra;
                 }
+            }
+            bool priority=target!=null && missions[target.Id]>0;
+            double transfer=priority?.47:0;
+            int[] cover=[];
+            if(S.InvasionAI && AI(c) && c.AtWar && c.SeaMission!="reserve" && target==null &&
+                (c.Fuel>=50 && c.Convoys>=12 && c.SeaAccess>=.21 ||
+                    c.Armies.Any(u=>u.Convoy is {Beach.Length:>0} || u.BeachLift>0)))
+            {
                 foreach(var opponent in c.Rivals)
                 {
                     if(Conflict(c.Tag,opponent)?.Crossing(c.Tag) is not {From:>0,To:>0} p ||
-                        R(p.From).Control!=c.Tag || R(p.To).Control!=opponent)continue;
-                    foreach(int leg in SeaRoute(c,Harbor[p.From],Harbor[p.To]))
-                    {
-                        if(reach[leg]>radius)continue;
-                        double effort=p.Unit==0?.48:2.6;
-                        missions[leg]+=effort;sum+=effort;
-                    }
+                        !HostileBase(c,C(opponent),p.From) || R(p.To).Control!=opponent ||
+                        R(p.From).Port<=0 || R(p.To).Port<=0)continue;
+                    int start=Harbor[p.From];
+                    var passage=SeaRoute(c,start,Harbor[p.To]);
+                    // A co-belligerent's staging harbour can support this
+                    // passage. It does not extend the rest of our patrols.
+                    if(passage.Length==0 || passage.Any(z=>reach[z]>radius && routes.Cost[start,z]>radius))continue;
+                    transfer=LandingShare(p);cover=passage;
+                    break;
                 }
             }
-            bool priority=target!=null && missions[target.Id]>0;
-            for(int i=0;i<n;i++)missions[i]=missions[i]/sum*(priority?.53:1);
+            for(int i=0;i<n;i++)missions[i]=missions[i]/sum*(1-transfer);
+            if(cover.Length>0)
+            {
+                double load=cover.Sum(z=>EscortNeed(c,z));
+                foreach(int water in cover)missions[water]+=transfer*EscortNeed(c,water)/load;
+            }
             if(priority)missions[target!.Id]+=.47;
         }
     }
