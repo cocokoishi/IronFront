@@ -17,7 +17,7 @@ public partial class IronFront : Control
     private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
     private int[] _mix=[40,20,20,20];
     private bool _paused=true,_moving,_moved,_overMap,_bench,_showNames=true,_showTroops=true;
-    private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_toastShown,_resume;
+    private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_stopAttack=true,_toastShown,_resume;
     private double _ticks,_now,_notifyEnd,_hoverSince,_lastRefresh;
     private Vector2 _dragAt;
     private string[] _args=[];
@@ -36,7 +36,7 @@ public partial class IronFront : Control
     private LineEdit _input=null!;
     private readonly List<string> _history=[];
     private int _past;
-    private static readonly int[] Rates=[1,3,8,24,90];
+    private static readonly float[] Rates=[.33f,1,3,12,48];
     private static readonly string[] Eras=["1936-01-01","1939-08-01","1941-06-01","1943-01-01"];
     private Simulation Game=>_desk.Game;
     private GameState S=>Game.S;
@@ -165,6 +165,7 @@ public partial class IronFront : Control
         if(!fromSave)Game.Switch(tag!="" && Game.C(tag).Active?tag:"");
         if(!Side.Active && Player==null)_pickedTag=Game.Active.OrderByDescending(c=>c.Mills).First().Tag;
         _foreign=Game.Active.FirstOrDefault(c=>c.Tag!=Side.Tag && c.Def.GreatPower)?.Tag??Side.Tag;
+        _returnAfterContact=[];
         _seatKey=default;_selectedSeat=0;_beforeSupply=-1;_returnUnits=[];
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
@@ -252,6 +253,7 @@ public partial class IronFront : Control
         }
         else if(_atlasOnly)ToggleAtlas();
         else if(_order!=""){_lineStart=0;_selecting=_drawingLine=false;_order="";Notify("已取消地图指令");}
+        else if(_panel=="battle")LeaveContact();
         else if(_panel=="forecast")Panel("army");
         else if(_panel!="")Panel("");
         else if(_screen==Screen.Campaign)Modal("pause");
@@ -272,6 +274,7 @@ public partial class IronFront : Control
         if(name!="" && _screen!=Screen.Campaign)return;
         if(name!="" && _atlasOnly)ToggleAtlas();
         if(_panel!=name && name!="")_rise=_now;
+        if(_panel=="battle" && name!="battle")_returnAfterContact=[];
         if(_panel=="supply" && name!="supply")
         {
             if(_beforeSupply>=0 && _map.Mode==3 && _beforeSupply!=3)
@@ -423,10 +426,32 @@ public partial class IronFront : Control
     }
     private void Jump(int days)
     {
-        Game.Advance(days,g=>g.S.EndDay==g.D || g.Player?.DefeatedDay==g.D ||
+        // A fast clock must not skip a short engagement that was ordered
+        // manually. A whole front can fight many battles without stopping.
+        bool watch=_stopAttack && !_paused && !Recording && !Has("continuous") && Player!=null && S.Exercise==null;
+        int contact=0;
+        bool NewAttack(Simulation sim)
+        {
+            if(!watch || sim.Player is not {} participant)return false;
+            foreach(var e in sim.S.Battles)
+            {
+                if(e.Begin!=sim.D || e.Attacker!=participant.Tag)continue;
+                var lead=participant.Armies.Find(u=>u.Id==e.Lead);
+                if(lead?.Order is not ("attack" or "land"))continue;
+                contact=e.Id;return true;
+            }
+            return false;
+        }
+        Game.Advance(days,g=>NewAttack(g) || g.S.EndDay==g.D || g.Player?.DefeatedDay==g.D ||
             (g.S.Choices.Count>0 && g.S.Choices.Any(q=>q.Id>_issue)) ||
             (_autoSave && g.D%90==0) || _stopMajor && g.Player!=null && g.S.LastMajor==g.D);
         AfterTurn();
+        if(contact==0)return;
+        _paused=true;_ticks=0;
+        if(_modal!="")return;
+        _returnAfterContact=_panel=="army"?_team.ToArray():[];
+        BattleView(contact);_tab=4;
+        Notify("已接敌，选择战术或按空格继续。");
     }
     public override void _Process(double delta)
     {

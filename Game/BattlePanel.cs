@@ -26,6 +26,12 @@ public partial class IronFront
         GroupOrder(command,into);
     }
 
+    private int[] _returnAfterContact=[];
+    private void LeaveContact()
+    {
+        if(_returnAfterContact.Length>0 && Player!=null)SelectForces(_returnAfterContact);
+        else Panel("");
+    }
     private int _engagement;
     private bool _allContacts;
     private static readonly Color AttackInk=new("ce7151"),DefenseInk=new("65a9b6");
@@ -100,7 +106,7 @@ public partial class IronFront
         Button(361,119,35,32,"",b!=null?()=>LookAtContact(b):null,"定位战场",glyph:"target");
         Button(403,119,35,32,"",b!=null?()=>CycleContact(-1):null,"上一场战斗",glyph:"prev");
         Button(440,119,35,32,"",b!=null?()=>CycleContact(1):null,"下一场战斗",glyph:"next");
-        Button(493,118,39,34,"",()=>Panel(preview?"army":""),"关闭战斗窗口   Esc",glyph:"close");
+        Button(493,118,39,34,"",()=>{if(preview)Panel("army");else LeaveContact();},"关闭战斗窗口   Esc",glyph:"close");
         if(b==null){ContactHistory(175,12);return;}
         string place=b.Ground==""?Map[b.To].Terrain:b.Ground;
         if(b.Urban)place+=" · 城区";
@@ -138,15 +144,18 @@ public partial class IronFront
         LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+PressureTip(b),16,Bone,349,_bold);
         Right(523,473,preview?$"火力 {b.Forecast:P0}":$"推进 {b.Progress:P0}",16,Gold,_bold,128);
         Meter(42,501,481,8,preview?b.Forecast:b.Progress,AttackInk);
-        string[] labels=["参战部队","攻防因素","调集增援","战斗记录"];
-        for(int i=0;i<(preview?2:4);i++)
+        string[] labels=["参战部队","攻防因素","战术命令","调集增援","战斗记录"];
+        int[] tabs=[0,1,4,2,3];
+        float width=preview?127:101.6f;
+        for(int i=0;i<(preview?2:5);i++)
         {
-            int index=i;
-            Button(31+127*i,527,122,35,labels[i],()=>{_tab=index;_page=0;},active:_tab==i,size:16);
+            int index=tabs[i];
+            Button(31+width*i,527,width-5,35,labels[i],()=>{_tab=index;_page=0;},active:_tab==index,size:16);
         }
         if(preview)Right(533,534,"未计入后续增援与天气变化",15,Muted);
         if(_tab==3){ContactHistory(573,4);return;}
-        if(_tab==2)ReinforceList(b);
+        if(_tab==4)ContactMethods(b);
+        else if(_tab==2)ReinforceList(b);
         else if(_tab==1)ContactFactors(b);
         else ContactTroops(b);
         if(preview)
@@ -324,7 +333,7 @@ public partial class IronFront
         string reason=o==null?"没有可用的战地指挥官":o.Cooldown>S.Day?$"{o.Name} 可在 {Format(o.Cooldown)} 再次下令":
             o.Name+" · "+spec.Cost+" 指挥点，持续 "+spec.Days+" 天\n"+spec.Effect;
         Rule(31,782,503);
-        LabelAt(32,788,$"地形防御 ×{b.Terrain:0.00}",15,Muted,212);
+        TacticsLine(b);
         Right(533,788,own && b.Active?"可用指挥点  "+(int)Side.CommandPower:"战斗编号  #"+b.Id,15,Gold);
         Button(31,819,158,45,own && b.Active?spec.Name:"定位战场",
             !own || !b.Active?()=>LookAtContact(b):ready?()=>RunFor($"ability {o!.Id} {skill}"):null,

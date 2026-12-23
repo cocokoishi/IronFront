@@ -14,6 +14,7 @@ public partial class IronFront
         _englishMap=Opt("labels") switch {"zh"=>false,"en"=>true,_=>_prefs.GetValue("map","english",true).AsBool()};
         _showNames=_prefs.GetValue("map","names",true).AsBool();
         _showTroops=_prefs.GetValue("map","pieces",true).AsBool();
+        _stopAttack=_prefs.GetValue("clock","on_contact",true).AsBool();
         _stopMajor=_prefs.GetValue("clock","bulletins",true).AsBool();
         _autoSave=_prefs.GetValue("clock","auto_save",true).AsBool();
         _quality=Has("quality")?_quality:Math.Clamp(_prefs.GetValue("map","quality",1).AsInt32(),0,2);
@@ -26,6 +27,7 @@ public partial class IronFront
         _prefs.SetValue("map","english",_englishMap);
         _prefs.SetValue("map","pieces",_showTroops);
         _prefs.SetValue("map","quality",_quality);
+        _prefs.SetValue("clock","on_contact",_stopAttack);
         _prefs.SetValue("clock","bulletins",_stopMajor);
         _prefs.SetValue("clock","auto_save",_autoSave);
         _prefs.SetValue("audio","music",_music);
@@ -105,7 +107,7 @@ public partial class IronFront
     }
     private void Preferences()
     {
-        Window(477,85,646,720,"设置","PREFERENCES");
+        Window(477,52,646,796,"设置","PREFERENCES");
         void Toggle(int y,string text,bool enabled,Action change,string hint)
         {
             LabelAt(515,y+5,text,18,White,365,_bold);
@@ -113,21 +115,22 @@ public partial class IronFront
             Button(960,y+8,118,39,enabled?"开启":"关闭",()=>{change();SettingsChanged();},hint,enabled);
             Rule(515,y+70,561);
         }
-        Section(515,183,561,"三维地形画质","LOD");
+        Section(515,152,561,"三维地形画质","LOD");
         string[] choices=["性能优先","均衡","精细"];
         for(int i=0;i<3;i++)
         {
             int index=i;
-            Button(515+190*i,226,178,40,choices[i],()=>{_quality=index;SettingsChanged();},active:i==_quality);
+            Button(515+190*i,192,178,40,choices[i],()=>{_quality=index;SettingsChanged();},active:i==_quality);
         }
-        Toggle(280,"城市与政权名称",_showNames,()=>_showNames=!_showNames,"按 L 切换国名语言，F10 切换纯地图。");
-        Button(787,287,154,40,_englishMap?"英文国名":"中文国名",()=>{_englishMap=!_englishMap;SettingsChanged();},"切换中文或英文国名   L",size:16);
-        Toggle(358,"立体模型与部队标记",_showTroops,()=>_showTroops=!_showTroops,"关闭后仍能从陆军列表下达指令。");
-        Toggle(436,"重大新闻自动展开",_stopMajor,()=>_stopMajor=!_stopMajor,"观察员模式始终连续推演。");
-        Toggle(514,"自动保存",_autoSave,()=>_autoSave=!_autoSave,"每 90 天轮替写入 autosave 存档。");
-        Toggle(592,"配乐",_music,()=>_music=!_music,"原创配乐《站台夜班》。");
-        Toggle(670,"音效",_sfx,()=>_sfx=!_sfx,"按钮声、时钟与来电提示。");
-        Small(515,754,"当前渲染器   "+RenderingServer.GetVideoAdapterName(),Muted,556);
+        Toggle(242,"城市与政权名称",_showNames,()=>_showNames=!_showNames,"按 L 切换国名语言，F10 切换纯地图。");
+        Button(787,249,154,40,_englishMap?"英文国名":"中文国名",()=>{_englishMap=!_englishMap;SettingsChanged();},"切换中文或英文国名   L",size:16);
+        Toggle(320,"立体模型与部队标记",_showTroops,()=>_showTroops=!_showTroops,"关闭后仍能从陆军列表下达指令。");
+        Toggle(398,"重大新闻自动展开",_stopMajor,()=>_stopMajor=!_stopMajor,"观察员模式始终连续推演。");
+        Toggle(476,"主动接敌时暂停",_stopAttack,()=>_stopAttack=!_stopAttack,"手动进攻或登陆在首日暂停，战役计划照常执行。");
+        Toggle(554,"自动保存",_autoSave,()=>_autoSave=!_autoSave,"每 90 天轮替写入 autosave 存档。");
+        Toggle(632,"配乐",_music,()=>_music=!_music,"原创配乐《站台夜班》。");
+        Toggle(710,"音效",_sfx,()=>_sfx=!_sfx,"按钮声、时钟与来电提示。");
+        Small(515,792,"当前渲染器   "+RenderingServer.GetVideoAdapterName(),Muted,556);
     }
     private void Saves()
     {

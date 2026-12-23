@@ -178,7 +178,7 @@ public partial class IronFront
                 case Key.L:_englishMap=!_englishMap;SettingsChanged();break;
                 case Key.Quoteleft:case Key.Slash:Modal("console");GetViewport().SetInputAsHandled();return;
                 case Key.H:if(Unit!=null)GroupOrder("hold");break;
-                case Key.K:if(_panel=="battle")Panel("");else BattleView();break;
+                case Key.K:if(_panel=="battle")LeaveContact();else BattleView();break;
                 case Key.M:_showMini=!_showMini;break;
                 case Key.J:if(_panel=="command")Panel("");else OpenStaff();break;
                 case Key.T:ToggleDesk("industry",1);break;

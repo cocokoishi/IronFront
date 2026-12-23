@@ -429,7 +429,12 @@ public partial class IronFront
             var mark=_hits.First(h=>h.Tile==Find("通县"));
             _Input(new InputEventMouseButton{Position=mark.Rect.GetCenter(),ButtonIndex=MouseButton.Right,Pressed=true,CtrlPressed=true});
             Check(Side.Armies.Single(u=>u.Id==64).Order=="support");
-            Game.Advance(1);_seen=S.NextNotice-1;
+            _paused=false;_stopAttack=true;
+            int issued=S.Day;Jump(16);
+            Check(_paused && _panel=="battle" && S.Day==issued+1 && CurrentContact?.To==Find("通县"),
+                "Fast-forward passed a player-ordered first contact");
+            Press(Key.Escape);
+            Check(_panel=="army" && _team.SetEquals([64]),"Contact inspection lost the previous selection");
             Press(Key.Escape);RequestRedraw();
         });
         Step("battle ticker",()=>Tap("交战 通县"));
@@ -438,7 +443,13 @@ public partial class IronFront
             Check(_panel=="battle" && CurrentContact is {Directions:2,Active:true});
             Tap("攻防因素");
         });
-        Step("damage breakdown",()=>{Check(_tab==1);Tap("调集增援");});
+        Step("damage breakdown",()=>{Check(_tab==1);Tap("战术命令");});
+        Step("order a coordinated attack",()=>{Check(_tab==4);Tap("侧翼包抄");});
+        Step("paid tactical order",()=>
+        {
+            Check(CurrentContact?.CurrentOrder(S.Player,S.Day)?.Code=="flank");
+            Tap("调集增援");
+        });
         double beforeAttack=0;
         Step("field actions",()=>{Check(_tab==2);beforeAttack=Side.CommandPower;Tap("集中突击");});
         Step("call off attack",()=>{Check(Math.Abs(beforeAttack-Side.CommandPower-30)<.0001 && Side.Officers.Any(o=>o.Using("assault",S.Day)));Tap("停止进攻");});
