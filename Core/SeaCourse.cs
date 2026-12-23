@@ -39,6 +39,14 @@ public sealed class SeaCourse
             Points=points.ToArray();
             return;
         }
+        if(!diverted && route.Length==2 && Oceans.Harbor[from]==route[0] && Oceans.Harbor[to]==route[1] &&
+            Oceans.Coast(from,to) is {} coastal)
+        {
+            Add(coastal.Shape);
+            Points=points.ToArray();
+            _changes[0]=(Points[coastal.Change-1].Km+Points[coastal.Change].Km)*.5;
+            return;
+        }
         if(!diverted && Oceans.Harbor[from]==route[0])Add(Oceans.Approaches[from]);
         for(int i=1;i<route.Length;i++)
         {

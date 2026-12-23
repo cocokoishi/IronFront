@@ -16,6 +16,55 @@ from scipy.sparse.csgraph import dijkstra
 from waters import afloat, clearance, coord, gates, km, nx, ny, rows, simplify, step, wet
 
 
+def short_sea(graph, terminals, codes, nearest):
+    """Direct water tracks for two connected basins without a political gate.
+
+    Go from a port in A to a port in B through their common sea boundary
+    exactly once. A one-way edge cut keeps Dijkstra from borrowing a third
+    basin or crossing back and forth. Store the pair of adjoining boundary
+    cells so navigation and interception agree on the actual handover.
+    """
+    basins = {zone: cell for cell, zone in codes.items()}
+    for code, _, _, _, edges in rows:
+        for edge in edges.split():
+            if ':' in edge:
+                continue
+            first, second = basins[code], basins[edge]
+            if first not in terminals or second not in terminals:
+                continue
+            if len(terminals[first]) > len(terminals[second]):
+                first, second = second, first
+            start, finish = terminals[first], terminals[second]
+            home, away = nearest == first, nearest == second
+            cells = np.flatnonzero(home | away)
+            part = graph[cells][:, cells]
+            paths = part + part.T
+            # A -> B is open. B -> A is omitted.
+            outward = home[cells]
+            paths.data[(~np.repeat(outward, np.diff(paths.indptr))) & outward[paths.indices]] = 0
+            paths.eliminate_zeros()
+            ports = np.searchsorted(cells, [v for _, v in finish])
+            for origin, source in start:
+                index = int(np.searchsorted(cells, source))
+                _, prior = dijkstra(paths, directed=True, indices=index, return_predecessors=True)
+                for (target, _), end in zip(finish, ports):
+                    if prior[end] < 0:
+                        continue
+                    one, two = [], []
+                    node = end
+                    while node >= 0:
+                        cell = int(cells[node])
+                        (one if outward[node] else two).append((cell % nx, cell // nx))
+                        if node == index:
+                            break
+                        node = prior[node]
+                    assert node == index and one and two
+                    a = simplify(one[::-1], home.reshape(ny, nx))
+                    b = simplify(two[::-1], away.reshape(ny, nx))
+                    points = [[x*step+step//2, y*step+step//2] for x, y in a+b]
+                    yield dict(start=origin, end=target, change=len(a), track=points)
+
+
 def routes():
     nav = wet.copy()
     for name, seq in gates.items():
@@ -105,6 +154,9 @@ def routes():
                 local.append(dict(start=left, end=right, track=track))
     Path('Data/Coasting.json').write_text(json.dumps(local, separators=(',', ':'))+'\n')
     print(len(local), 'inshore passages')
+    connections = list(short_sea(graph, terminals, codes, nearest))
+    Path('Data/CoastalLinks.json').write_text(json.dumps(connections, separators=(',', ':'))+'\n')
+    print(len(connections), 'adjacent sea passages')
     Path('Data/Harbours.json').write_text(json.dumps(approaches, separators=(',', ':'))+'\n')
     print(len(approaches), 'ports', sum(len(v['track']) for v in approaches.values()), 'coastal vertices')
 

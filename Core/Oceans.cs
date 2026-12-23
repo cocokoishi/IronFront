@@ -19,6 +19,10 @@ public static class Oceans
     private sealed record Inshore(int start,int end,int[][] track);
     private static readonly Dictionary<(int,int),(int[][] shape,double km)> _coasts=[];
     public static (int[][] shape,double km) InshoreTrack(int from,int to)=>_coasts[(from,to)];
+    private sealed record CoastalPair(int start,int end,int change,int[][] track);
+    public sealed record CoastalLeg(int[][] Shape,int Change,double Km);
+    private static readonly Dictionary<(int,int),CoastalLeg> _neighbours=[];
+    public static CoastalLeg? Coast(int from,int to)=>_neighbours.GetValueOrDefault((from,to));
     private sealed record PortLink(string zone,int[][] track);
     private static readonly Dictionary<string,Water> _codes;
     public static readonly int[] Gates;
@@ -82,6 +86,22 @@ public static class Oceans
             _coasts.Add((link.start,link.end),(link.track,km));
             _coasts.Add((link.end,link.start),(link.track.Reverse().ToArray(),km));
         }
+        var links=Lanes.Where(p=>p.Mask==0).SelectMany(p=>new[]{(p.From,p.To),(p.To,p.From)}).ToHashSet();
+        foreach(var pair in JsonSerializer.Deserialize<CoastalPair[]>(Text("CoastalLinks.json"))!)
+        {
+            var shape=pair.track;
+            if(pair.change<=0 || pair.change>=shape.Length || !links.Contains((Harbor[pair.start],Harbor[pair.end])) ||
+                !shape[0].SequenceEqual(Approaches[pair.start][0]) || !shape[^1].SequenceEqual(Approaches[pair.end][0]))
+                throw new InvalidDataException("近岸跨区航迹异常");
+            double length=0;
+            for(int i=1;i<shape.Length;i++)
+            {
+                var a=shape[i-1];var b=shape[i];
+                length+=Km(a[0]*360.0/Width-180,84-a[1]/32.0,b[0]*360.0/Width-180,84-b[1]/32.0);
+            }
+            _neighbours.Add((pair.start,pair.end),new(shape,pair.change,length));
+            _neighbours.Add((pair.end,pair.start),new(shape.Reverse().ToArray(),shape.Length-pair.change,length));
+        }
     }
     public static Water? Zone(string query)=>_codes.GetValueOrDefault(query.ToUpperInvariant())??
         Array.Find(Waters,w=>w.Name==query);
@@ -128,6 +148,19 @@ public static class Oceans
                 _next[i,j]=_next[i,k];
             }
         }
+        // The harbour pair can bypass the district centres only when this
+        // exact route traverses one shared and unrestricted water boundary.
+        internal double Voyage(int origin,int target,Routes open)
+        {
+            if(origin==target)return 0;
+            int a=Harbor[origin],b=Harbor[target];
+            if(a<0 || b<0)return double.PositiveInfinity;
+            if(a==b)return Math.Max(Distance(origin,target),InshoreTrack(origin,target).km);
+            if(_next[a,b]==b && Coast(origin,target) is {} direct)
+                return Math.Max(Distance(origin,target),direct.Km);
+            double shortest=open.Cost[a,b];
+            return Math.Max(Distance(origin,target),shortest*.7)+Math.Max(0,Cost[a,b]-shortest);
+        }
         internal int[] Path(int a,int b)
         {
             if(!double.IsFinite(Cost[a,b]))return [];
@@ -163,16 +196,8 @@ public sealed partial class Simulation
     public int[] SeaRoute(Country c,int source,int destination)=>
         Shipping(ClosedLanes(c)).Path(source,destination);
 
-    public double SailingKm(Country c,int origin,int target)
-    {
-        int a=Oceans.Harbor[origin],b=Oceans.Harbor[target];
-        if(a<0 || b<0)return double.PositiveInfinity;
-        if(a==b && origin!=target)
-            return Math.Max(Distance(origin,target),Oceans.InshoreTrack(origin,target).km);
-        double shortest=Shipping(0).Cost[a,b];
-        double detour=Shipping(ClosedLanes(c)).Cost[a,b]-shortest;
-        return Math.Max(Distance(origin,target),shortest*.7)+Math.Max(0,detour);
-    }
+    public double SailingKm(Country c,int origin,int target)=>
+        Shipping(ClosedLanes(c)).Voyage(origin,target,Shipping(0));
 
     public string MaritimeName(int id)=>Oceans.Waters[id].Name;
     public Water? TargetSea(Country c)=>c.Patrol>=0?Oceans.Waters[c.Patrol]:

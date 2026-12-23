@@ -135,6 +135,20 @@ internal static class ShippingTest
         s.MoveNow(usa,first,ny);s.MoveNow(usa,next,ny);
         var inspection=s.InspectPassage(usa,first,ny,liverpool);
         int dunkirk=Find("敦刻尔克");
+        int hamburg=Find("汉堡"),north=Oceans.Harbor[hamburg],channel=Oceans.Harbor[dover];
+        var passage=new SeaCourse(hamburg,dover,[north,channel]);
+        var homebound=new SeaCourse(dover,hamburg,[channel,north]);
+        check(passage.Length is >500 and <750 && Math.Abs(passage.Length-homebound.Length)<.001 &&
+            Enumerable.Range(0,101).All(k=>
+            {
+                var spot=passage.Position(k*.01);var back=homebound.Position(1-k*.01);
+                return Math.Abs(spot.X-back.X)<.001 && Math.Abs(spot.Y-back.Y)<.001 && spot.Zone==back.Zone;
+            }) && passage.Position(.5).Zone==north && passage.Position(.96).Zone==channel &&
+            s.SailingKm(usa,hamburg,dover)>=passage.Length-.0001,
+            "A Hamburg–Dover convoy follows the common sea boundary in both directions without passing Dover twice");
+        check(Oceans.Coast(hamburg,Find("基尔"))==null &&
+            Oceans.Coast(Find("马里乌波尔"),Find("塞瓦斯托波尔"))==null,
+            "Short sea crossings cannot defeat the Danish or Kerch straits");
         var crossing=new SeaCourse(dunkirk,dover,[Oceans.Harbor[dover]]);
         var reverse=new SeaCourse(dover,dunkirk,[Oceans.Harbor[dover]]);
         check(crossing.Length is >35 and <105 && Math.Abs(crossing.Length-reverse.Length)<.01 &&

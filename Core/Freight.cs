@@ -199,8 +199,7 @@ public sealed partial class Simulation
                 double unload=PortSize(b);
                 if(unload<=.01)continue;
                 double extra=Math.Max(0,travel-open.Cost[x,y]);
-                double direct=x==y?Math.Max(Distance(a,b),Oceans.InshoreTrack(a,b).km):
-                    Math.Max(Distance(a,b),open.Cost[x,y]*.7)+extra;
+                double direct=chart.Voyage(a,b,open);
                 double score=head+Distance(to.Capital,b)+6400/unload+direct*.38;
                 if(score>=best)continue;
                 first=a;last=b;best=score;miles=direct;detour=extra;
