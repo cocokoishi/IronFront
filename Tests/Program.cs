@@ -12,6 +12,7 @@ if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="trunks"){TrunkRailwaysTest.Run(Check);return;}
 if(args.FirstOrDefault()=="continental"){ContinentalTest.Run(Check);return;}
+if(args.FirstOrDefault()=="china"){SinoJapaneseTest.Run(Check);return;}
 if(args.FirstOrDefault()=="northsea"){NorthSeaTest.Run(Check);return;}
 if(args.FirstOrDefault()=="baltic"){BalticTest.Run(Check);return;}
 if(args.FirstOrDefault()=="central"){CentralEuropeTest.Run(Check);return;}
@@ -76,6 +77,7 @@ FrenchSettlementTest.Run(Check);
 CentralEuropeTest.Run(Check);
 ContinentalTest.Run(Check);
 NorthSeaTest.Run(Check);
+SinoJapaneseTest.Run(Check);
 BalticTest.Run(Check);
 TrunkRailwaysTest.Run(Check);
 IntelligenceTest.Run(Check);

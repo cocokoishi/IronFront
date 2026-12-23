@@ -5,6 +5,7 @@ public sealed partial class Simulation
 {
     private (bool Yes,string Why) Initiative(Negotiation t)
     {
+        if(SinoJapaneseIssue(t.Key))return SinoJapaneseInitiative(t);
         var c=C(t.From);
         if(t.Internal)return (true,"提交本国内阁表决");
         if(t.Key=="armistice")return SeekArmistice(c);
@@ -36,6 +37,7 @@ public sealed partial class Simulation
 
     private (bool Yes,string Why) Response(Negotiation t)
     {
+        if(SinoJapaneseIssue(t.Key))return SinoJapaneseChoice(t);
         var a=C(t.From);var b=C(t.To);var ger=C("GER");
         var rom=C("ROM");var ita=C("ITA");
         double pressure=t.Internal?0:SecurityBalance(b,a);

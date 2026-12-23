@@ -21,6 +21,7 @@ public sealed partial class Simulation
 
     private void Perform(Negotiation t,DiplomaticNote n,bool accepted)
     {
+        if(SinoJapaneseIssue(t.Key)){SinoJapaneseAction(t,n,accepted);return;}
         var a=C(t.From);var b=C(t.To);
         var ger=C("GER");var ita=C("ITA");var gre=C("GRE");
         if(!accepted)

@@ -90,6 +90,7 @@ public sealed partial class Simulation
 
     private bool ReviewRegionalDemand(Country c,Country b,Interest best,Assessment choice)
     {
+        if(SinoJapaneseDemand(c,b,best,choice))return true;
         if(c.Tag=="GER" && best.Kind=="coerce" && b.Tag=="CZE")
         {
             c.PlanReason=OnTable("sudeten")?"等待布拉格答复":"等待边界会议和军事保障磋商";
