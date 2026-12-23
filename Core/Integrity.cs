@@ -19,6 +19,15 @@ public sealed partial class Simulation
         static bool Fraction(double n)=>n is >=0 and <=1.00001;
         static bool Useful(double n)=>double.IsFinite(n) && n>=-.01;
         static bool Gear(GearLoss kit)=>Useful(kit.Guns) && Useful(kit.Tanks) && Useful(kit.Trucks);
+        bool Withdrawal(WithdrawalLog r)=>r.Unit>0 && r.Unit<S.NextArmy && Tag(r.Tag) &&
+            Land(r.From) && Land(r.To) && Index(r.Diverted) &&
+            (r.Diverted>0?Map[r.Diverted].Adjacent.Contains(r.To):Map[r.From].Adjacent.Contains(r.To)) &&
+            r.Start>=0 && r.Start<=D && r.Arrival>r.Start && r.Arrival<=D+95 && r.Gather is >=1 and <=6 &&
+            r.Pursuer>=0 && r.Pursuer<S.NextArmy && r.Caught>=0 && r.Caught<=D &&
+            (r.Caught==0 || r.Pursuer>0 && r.Caught>r.Start && r.Caught<=r.Arrival) &&
+            r.Outcome is "marching" or "arrived" or "cutoff" or "returned" &&
+            r.Prisoners>=0 && (r.Prisoners==0 || r.Outcome=="cutoff") &&
+            Useful(r.Losses) && Fraction(r.Cover) && Gear(r.Materiel);
         static bool Sorties(AirSummary? a,double casualties)=>a==null ||
             Useful(a.Sorties) && Useful(a.Support) && Useful(a.OnTarget) && Useful(a.Lost) &&
             Useful(a.GroundLoss) && Useful(a.Shock) && Useful(a.Fuel) && a.GroundLoss<=casualties+.01 &&
@@ -103,6 +112,19 @@ public sealed partial class Simulation
                         p.To==t.First && p.From==t.Second)) &&
                     sea.Started>=0 && sea.Started<=u.Depart && u.Depart<D+1 && u.Arrive>D && sea.Stranded<=D &&
                     sea.Diverted<=D && u.Route.FirstOrDefault()==u.To,"部队海运");
+            foreach(var u in c.Armies)
+            {
+                Need(u.LastPursuit>=-1 && u.LastPursuit<=D && u.RegroupUntil>=0 && u.RegroupUntil<=D+101 &&
+                    (!u.Regrouping(D) || u.To==0 && u.RestUntil>=u.RegroupUntil),"撤退整编");
+                if(u.Retreat is not {} r)continue;
+                Need(Withdrawal(r) && r.Outcome=="marching" && !u.Afloat && r.Unit==u.Id && r.Tag==c.Tag &&
+                    r.Battle>0 && r.Battle<S.NextBattle && Tag(r.Enemy) && r.Enemy!=c.Tag &&
+                    r.Road>0 && double.IsFinite(r.Road) && r.Start<=u.Depart && u.Depart==u.LastRetreat &&
+                    r.Arrival==u.Arrive && u.Arrive>D && r.Arrival+r.Gather==u.RegroupUntil &&
+                    u.RestUntil>=u.RegroupUntil && u.At==u.From && u.From==(r.Diverted>0?r.Diverted:r.From) &&
+                    u.To==r.To && u.Route.Count==1 && u.Route[0]==u.To && u.Order=="hold" && u.FieldPlan==0 &&
+                    !u.Executing && (r.PursuitDay==0 || r.PursuitDay==D+1 && r.Caught==0 && r.Pursuer>0),"陆路撤退");
+            }
             Need(c.Ordnance is {} depot && depot.Share is >=0 and <=AmmunitionLimit &&
                 Useful(depot.Stock) && Useful(depot.Expended) && Useful(depot.Produced) && Useful(depot.Issued) &&
                 Useful(depot.Requested) && Useful(depot.Tempo) && depot.Issued<=depot.Requested+.01,"弹药库收支");
@@ -174,6 +196,8 @@ public sealed partial class Simulation
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
+            Need(b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&
+                r.Tag!=b.Attacker) && b.Retreats.DistinctBy(r=>(r.Unit,r.Start)).Count()==b.Retreats.Count,"撤退战报");
             foreach(var side in new[]{b.Assault,b.Garrison})
                 Need(Useful(side.Expended) && Useful(side.RequestedRounds) && Useful(side.AvailableRounds) &&
                     side.Expended<=side.AvailableRounds+.001 && side.AvailableRounds<=side.RequestedRounds+.001,"参战弹药");

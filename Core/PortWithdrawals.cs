@@ -11,7 +11,7 @@ public sealed record PortExit(int From,int To,int Divisions,int Ships,double Fue
 public sealed partial class Simulation
 {
     public PortExit SeaExit(Country side,int from,int to=0)=>SeaExit(side,from,to,
-        side.Armies.Where(a=>a.At==from && !a.Afloat && a.Strength>.00001).ToArray());
+        side.Armies.Where(a=>a.At==from && !a.Afloat && !a.Withdrawing(D) && a.Strength>.00001).ToArray());
     private PortExit SeaExit(Country side,int from,int to,Army[] units)
     {
         PortExit No(string why)=>new(from,to,units.Sum(u=>u.Divisions),0,0,0,0,why);

@@ -45,7 +45,7 @@ public sealed partial class Simulation
     {
         foreach(var c in S.Countries.Values)
             foreach(var unit in c.Armies)
-                if(!unit.Afloat && Controller(unit.At)==c)_guarded[unit.At]=D;
+                if(!unit.Afloat && !unit.Withdrawing(D) && Controller(unit.At)==c)_guarded[unit.At]=D;
         foreach(var p in Map)
         {
             if(p.Id==0)continue;

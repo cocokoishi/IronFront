@@ -5,6 +5,7 @@ internal static class Tactics
 {
     public static void Run(Action<bool,string> check)
     {
+        RetreatTest.Run(check);
         int tile=Find("通县"),left=Find("北平"),right=Find("南苑");
         var s=new Simulation(47,"CHI");
         var c=s.Player!;var b=s.C("EHB");
@@ -56,7 +57,8 @@ internal static class Tactics
             cancel.S.BattleReports.Last().Outcome=="cancel" && cancel.Controller(tile).Tag=="EHB",
             "Breaking off leaves attackers on their bank and records the cancellation");
         var exit=Map[tile].Adjacent.First(i=>s.Controller(i)==b);
-        check(!s.BreakOff(b,tile,left).Ok && s.BreakOff(b,tile,exit).Ok && g.At==exit && g.RestUntil>s.D,
+        check(!s.BreakOff(b,tile,left).Ok && s.BreakOff(b,tile,exit).Ok && g.At==tile &&
+            g.To==exit && g.Retreat is {Forced:false} && g.Arrive>s.D && g.RestUntil>g.Arrive,
             "Organized withdrawal requires a friendly exit and costs recovery time");
         resume.BreakOff(resume.C(b.Tag),tile,exit);
         s.Advance(8);resume.Advance(8);

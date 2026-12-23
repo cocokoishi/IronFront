@@ -31,7 +31,7 @@ public sealed partial class Simulation
         tree.Loads.Clear();tree.Demand.Clear();tree.Detours.Clear();tree.Shipped=0;
         foreach(var unit in c.Armies)
         {
-            if(unit.Afloat || !double.IsFinite(network[unit.At]))continue;
+            if(unit.Afloat || unit.Retreat!=null || !double.IsFinite(network[unit.At]))continue;
             double load=unit.RequestedCargo;
             int id=unit.At;
             tree.Demand[id]=tree.Demand.GetValueOrDefault(id)+load;
@@ -116,7 +116,7 @@ public sealed partial class Simulation
             foreach(var u in c.Armies)
             {
                 if(u.Route.Count==0)continue;
-                if(!u.Afloat)Add(u.At,u,-1);
+                if(!u.Afloat && u.Retreat==null)Add(u.At,u,-1);
                 Add(u.Route[^1],u);
             }
             foreach(var u in waiting)Add(u.At,u,-1);

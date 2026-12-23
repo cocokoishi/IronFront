@@ -116,7 +116,7 @@ public sealed partial class Simulation
 
     private static double IssueLimit(Army a)
     {
-        if(a.Afloat || a.Distance>=39999 || a.Issued<=0)return 0;
+        if(a.Afloat || a.Retreat!=null || a.Distance>=39999 || a.Issued<=0)return 0;
         double space=Math.Max(0,Magazines*a.DailyRounds-a.Magazine);
         return Math.Min(space,1.42*a.DailyRounds*a.Request*a.Issued);
     }

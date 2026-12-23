@@ -86,6 +86,7 @@ public sealed partial class Simulation
 
     public static void ResetOrder(Army a)
     {
+        if(a.Retreat!=null)return;
         a.FieldPlan=a.Station=0;a.Host="";
         a.Order="auto";a.Objective=a.Front=0;
         if(!a.Afloat)a.To=a.Depart=a.Arrive=a.From=0;
@@ -106,6 +107,7 @@ public sealed partial class Simulation
     private Result DirectArmy(Country c,Army a,string instruction,int at)
     {
         if(a.Afloat)return Result.No("部队已经登船，靠港后才能更改调令");
+        if(a.Withdrawing(D))return Result.No($"部队正在撤退整编，预计 {Format(a.RegroupUntil)} 可调动");
         if(instruction is "hold" or "auto" or "stop")
         {
             ResetOrder(a);a.Order=instruction=="auto"?"auto":"hold";
@@ -171,7 +173,7 @@ public sealed partial class Simulation
     public Result Split(Country c,int id)
     {
         var a=c.Armies.Find(a=>a.Id==id);
-        if(a==null || a.Divisions<2 || a.To!=0 || InAction(a.Id))return Result.No("至少两个师，且须停止移动");
+        if(a==null || a.Divisions<2 || a.To!=0 || a.Regrouping(D) || InAction(a.Id))return Result.No("至少两个师，且须停止移动");
         var b=Detach(c,a,a.Divisions/2);
         ResetOrder(b);b.Order="hold";
         return Result.Yes($"组建新部队 #{b.Id}");
@@ -179,7 +181,8 @@ public sealed partial class Simulation
     public Result Merge(Country c,int first,int second)
     {
         var a=c.Armies.Find(a=>a.Id==first);var b=c.Armies.Find(a=>a.Id==second);
-        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Design!=b.Design || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0 || InAction(first) || InAction(second))
+        if(a==null || b==null || a==b || a.At!=b.At || a.Type!=b.Type || a.Design!=b.Design || a.Divisions+b.Divisions>24 || a.To!=0 || b.To!=0 ||
+            a.Regrouping(D) || b.Regrouping(D) || InAction(first) || InAction(second))
             return Result.No("部队须同地、同类、停止移动且合计不超过 24 师");
         if(a.Leader!=b.Leader && Commander(c,a) is {} officer && Assigned(c,a.Leader)+b.Divisions>officer.Capacity)
             return Result.No("合并会超出指挥官的带兵上限");
@@ -208,7 +211,8 @@ public sealed partial class Simulation
         // cost more organization than a fighting withdrawal of equal length.
         double fatigue=kind switch
         {
-            "return" or "retreat"=>.21,
+            "return"=>.21,
+            "retreat"=>0, // Disorganization is paid on departure.
             "landing"=>.085,
             "advance"=>.033,
             _=>Limit(Distance(from,dest)*.00029*Map[dest].Difficulty*(1.14-.066*R(dest).Rail),.008,.072)
@@ -228,7 +232,7 @@ public sealed partial class Simulation
     {
         foreach(var army in c.Armies)
         {
-            if(army.Afloat || Friendly(c,army.At))continue;
+            if(army.Afloat || army.Retreat!=null || Friendly(c,army.At))continue;
             int next=Lands(c.Tag).MinByOrDefault(i=>Distance(army.At,i));
             ResetOrder(army);
             if(next<=0)continue;
@@ -253,7 +257,7 @@ public sealed partial class Simulation
         foreach(var a in c.Armies)
         {
             if(a.Afloat){Sail(c,a);continue;}
-            if(a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
+            if(a.Withdrawing(D) || a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
             if(InAction(a.Id) || Pinned(a.At))continue;
             if(a.Arrive>D)continue;
             if(a.To!=0)

@@ -180,7 +180,8 @@ public sealed partial class Simulation
                 weight+=Math.Min(310,148*present/Handling(side,n,routes.Parent[n]));
                 weight+=R(n).Damage*45;
             }
-            if(Pinned(n))weight+=145;
+            weight+=RoadCost(tile,n)*.35-ExitScreen(side,attacker,n)*92;
+            if(Pinned(n))weight+=245;
             foreach(int other in Map[n].Adjacent)
                 if(Controller(other)==attacker)weight+=15;
             if(weight>=score)continue;
@@ -207,11 +208,7 @@ public sealed partial class Simulation
             CargoChanged(side);
             return;
         }
-        ResetOrder(unit);
-        if(!AI(side))unit.Order="hold";
-        unit.LastRetreat=D;unit.Prepared=0;unit.Theatre=enemy.Tag;
-        Rebase(side,unit,exit,"retreat");
-        unit.RestUntil=D+(forced?5:2);
+        StartWithdrawal(e,side,unit,exit,forced);
         e.Withdrawal+=unit.Divisions;
     }
 
@@ -228,7 +225,7 @@ public sealed partial class Simulation
             Record(e,"cancel","主动停止进攻");
             return Result.Yes("已停止进攻，部队留在出发地整顿");
         }
-        var defenders=c.Armies.Where(u=>!u.Afloat && u.At==tile).ToArray();
+        var defenders=c.Armies.Where(u=>!u.Afloat && !u.Withdrawing(D) && u.At==tile).ToArray();
         if(defenders.Length==0)return Result.No("该地没有可撤出的本国守军");
         int exit=destination==0?SafeExit(c,tile,C(e.Attacker)):destination;
         if(Map[tile].Port && (exit==0 || exit>0 && exit<Map.Length && Map[exit].Port && !Map[tile].Adjacent.Contains(exit)))
@@ -237,7 +234,8 @@ public sealed partial class Simulation
             (!Map[tile].Adjacent.Contains(exit) || !HostileBase(c,C(e.Attacker),exit)))
             return Result.No("找不到安全的相邻撤退地块");
         foreach(var u in defenders)Withdraw(e,c,u,exit,false);
-        return Result.Yes($"已从{At(tile)}撤向{At(exit)}，部队需要两天整顿");
+        RetireOrders();
+        return Result.Yes($"{defenders.Sum(u=>u.Divisions)} 师从{At(tile)}撤向{At(exit)}，预计 {Format(defenders.Max(u=>u.Arrive))} 全部抵达，{Format(defenders.Max(u=>u.RegroupUntil))} 整编完毕");
     }
 }
 

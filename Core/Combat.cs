@@ -8,6 +8,7 @@ public sealed partial class Simulation
     partial void Operations()
     {
         if(D%7==0)MaintainAid();
+        ProcessWithdrawals();
         GuidePlans();
         foreach(var c in Active)Travel(c);
         DirectContacts();
@@ -96,6 +97,7 @@ public sealed partial class Simulation
             Repel(w,e,a,b,reason);
             return;
         }
+        if(defended)CoverRetreat(e,b);
         FieldCommand(e,true);FieldCommand(e,false);
     }
 
@@ -141,7 +143,7 @@ public sealed partial class Simulation
             for(int k=side.Armies.Count-1;k>=0;k--)
             {
                 var u=side.Armies[k];
-                if(u.Afloat || u.At!=id || u.Strength<=.00001)continue;
+                if(u.Afloat || u.Retreat!=null || u.At!=id || u.Strength<=.00001)continue;
                 Withdraw(e,side,u,SafeExit(side,id,a),true);
             }
         }
@@ -173,6 +175,7 @@ public sealed partial class Simulation
             unit.Prepared=Limit(unit.Prepared-.15);
             Rebase(a,unit,id,e.Landing?"landing":"advance");unit.Theatre=b.Tag;
         }
+        if(!e.Landing)Pursue(e,a);
         SecureAdvance(a,b,id);
         if(e.Landing)EndCrossing(w,a,e,true);
         if(capital)b.CapitalLostDay=D;

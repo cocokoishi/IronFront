@@ -95,6 +95,7 @@ public sealed partial class Simulation
     public Result MoveNow(Country c,Army a,int target)
     {
         if(!c.Armies.Contains(a) || target<=0 || target>=Map.Length || !Friendly(c,target))return Result.No("瞬移目标必须为可通行的友军地块");
+        if(a.Withdrawing(D))return Result.No("部队正在撤退整编，暂时无法调动");
         S.Battles.RemoveAll(e=>e.Lead==a.Id);
         S.Movements.RemoveAll(m=>m.Id==a.Id);
         ReleaseShipping(c,a);ResetOrder(a);a.Order="hold";a.At=target;a.Dig=0;a.RestUntil=D;a.LastMoved=D;
@@ -106,7 +107,7 @@ public sealed partial class Simulation
     {
         var units=c.Armies.Where(a=>id==0 || a.Id==id).ToArray();
         if(units.Length==0)return Result.No("找不到指定编制");
-        if(recover && units.Any(a=>a.To!=0 || S.Battles.Any(b=>b.Lead==a.Id || b.To==a.At)))
+        if(recover && units.Any(a=>a.To!=0 || a.Regrouping(D) || S.Battles.Any(b=>b.Lead==a.Id || b.To==a.At)))
             return Result.No("部队正在移动或交战，暂时无法解散");
         foreach(var a in units)
         {

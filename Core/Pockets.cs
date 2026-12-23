@@ -100,7 +100,7 @@ public sealed partial class Simulation
         if(!c.Active || !c.AtWar || c.Armies.Count==0)return [];
         var net=Network(c);
         Interior(c,net);
-        var threatened=c.Armies.Where(u=>!u.Afloat && _holder[u.At]==c && u.At!=c.Capital &&
+        var threatened=c.Armies.Where(u=>!u.Afloat && !u.Withdrawing(D) && _holder[u.At]==c && u.At!=c.Capital &&
             (_rearDepth[u.At]<0 || _rearDepth[u.At]>1 || _rearDepth[u.At]==1 && _frontEdges[u.At]>=3));
         var list=new List<PocketRisk>();
         foreach(var stack in threatened.GroupBy(u=>u.At))
@@ -144,7 +144,7 @@ public sealed partial class Simulation
         if(risk==null)return Result.No("该处没有需要转移的危险编组");
         if(risk.Isolated)return Result.No(risk.Breach>0?$"退路已断，请先打通{At(risk.Breach)}":"退路已断，需要外线解围");
         if(risk.Pinned)return BreakOff(c,at,risk.Exit);
-        var army=c.Armies.Where(u=>!u.Afloat && u.At==at).ToArray();
+        var army=c.Armies.Where(u=>!u.Afloat && !u.Withdrawing(D) && u.At==at).ToArray();
         if(army.Any(u=>InAction(u.Id)))return Result.No("请先停止正在进行的进攻或支援");
         foreach(var u in army)
         {
@@ -160,7 +160,7 @@ public sealed partial class Simulation
         if(!AI(c) || !c.AtWar)return;
         var pockets=Pockets(c);
         if(pockets.Length==0)return;
-        var stacks=c.Armies.Where(u=>!u.Afloat).ToLookup(u=>u.At);
+        var stacks=c.Armies.Where(u=>!u.Afloat && !u.Withdrawing(D)).ToLookup(u=>u.At);
         var expected=new Dictionary<int,int>();
         foreach(var unit in c.Armies)
         {
@@ -245,7 +245,7 @@ public sealed partial class Simulation
         }
     }
 
-    private static bool HasScreen(Country c,int at)=>c.Armies.Any(u=>
+    private bool HasScreen(Country c,int at)=>c.Armies.Any(u=>!u.Withdrawing(D) &&
         (u.At==at && u.To==0 || u.Route.LastOrDefault()==at) && u.Org>.32 && u.Strength>.32);
 
     private void OpenCorridor(Country c,PocketRisk risk)

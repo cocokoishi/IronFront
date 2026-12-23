@@ -222,8 +222,9 @@ public sealed partial class Simulation
         double weighted=0,divs=0;
         foreach(var a in c.Armies)
         {
-            if(a.Afloat)
+            if(a.Afloat || a.Retreat!=null)
             {
+                if(a.Retreat!=null)ConsumeRetreatRations(c,a);
                 weighted+=a.Supply*a.Divisions;divs+=a.Divisions;
                 a.Prepared=Limit(a.Prepared-.028);
                 continue;

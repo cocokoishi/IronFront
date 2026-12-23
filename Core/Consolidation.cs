@@ -12,7 +12,7 @@ public sealed partial class Simulation
     private bool LocalScreen(Country c,int at,Army? except=null)
     {
         foreach(var u in c.Armies)
-            if(u!=except && u.At==at && u.To==0 && u.Route.Count==0 && u.Strength>.23 && u.Org>.21)
+            if(u!=except && !u.Withdrawing(D) && u.At==at && u.To==0 && u.Route.Count==0 && u.Strength>.23 && u.Org>.21)
                 return true;
         return false;
     }
@@ -51,7 +51,7 @@ public sealed partial class Simulation
         // A relief column is not a garrison until arrival. A short wait
         // is reasonable with rations left and an unblocked exit behind it.
         foreach(var u in c.Armies)
-            if(u.At!=risk.At && u.To==risk.At && u.Arrive<=D+4 && u.Org>.33 && u.Strength>.32 &&
+            if(!u.Withdrawing(D) && u.At!=risk.At && u.To==risk.At && u.Arrive<=D+4 && u.Org>.33 && u.Strength>.32 &&
                 (risk.Stocks>=1 || risk.Supply>.48))return true;
         return false;
     }
@@ -73,7 +73,7 @@ public sealed partial class Simulation
         int here=0;
         foreach(var a in c.Armies)
         {
-            if(a.At!=at || a.Route.Count!=0 || a.Strength<.14)continue;
+            if(a.At!=at || a.Withdrawing(D) || a.Route.Count!=0 || a.Strength<.14)continue;
             here+=a.Divisions;
             if(a.Order!="auto" || a.Org<.21)continue;
             if(point==null || UnitWeight(a)>UnitWeight(point))point=a;

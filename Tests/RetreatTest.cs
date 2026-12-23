@@ -1,0 +1,143 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class RetreatTest
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var world=new Simulation(18,"GER");
+        var c=world.Player!;var foe=world.C("POL");
+        world.S.GlobalAI=false;
+        int rear=c.Capital;
+        int neck=Map[rear].Adjacent.First(i=>Map[i].Adjacent.Length>=5 && !Map[i].Port);
+        int tip=Map[neck].Adjacent.First(i=>i!=rear && !Map[rear].Adjacent.Contains(i) &&
+            !Map[i].Port && Map[i].Adjacent.Length>=4);
+        int flank=Map[tip].Adjacent.First(i=>Map[neck].Adjacent.Contains(i));
+        int enemy=Map[tip].Adjacent.First(i=>i!=neck && !Map[neck].Adjacent.Contains(i));
+        var circle=Map[tip].Adjacent.Where(i=>i!=neck).ToArray();
+        world.RemoveUnits(c,0,false);world.RemoveUnits(foe,0,false);
+        world.Declare(foe,c,true);
+        world.Reassign(foe,circle,false);
+        world.Spawn(c,"infantry",tip,3);
+        world.Spawn(foe,"armor",enemy,5);
+        var guard=c.Armies.Single();var armor=foe.Armies.Single();
+        armor.Stance="rapid";armor.Stocks=8;foe.Posture="balanced";foe.Fuel=20000;
+        guard.Stocks=6;guard.Org=.93;
+        world.R(neck).Damage=.88;world.R(neck).Rail=1;
+        world.Direct(foe,armor.Id,"attack",tip);
+        world.Advance(1);
+        var e=world.S.Battles.Single(b=>b.To==tip);
+        var start=world.Serialize();
+        var route=world.InspectRetreat(c,tip);
+        check(route is {Days:>=2,Gather:>0} && route.To==neck && route.Divisions==guard.Divisions &&
+            world.InspectRetreat(c,tip,enemy)==null && start==world.Serialize(),
+            "The retreat estimate counts the real road, recovery time and local troops without changing the battle");
+        int departure=world.D;
+        var desk=new Desk(world);
+        check(!world.BreakOff(c,tip,enemy).Ok && desk.Run($"breakoff {tip} {neck}").Ok &&
+            guard.At==tip && guard.To==neck && guard.Depart==departure && guard.Arrive==departure+route!.Days &&
+            guard.RegroupUntil==guard.Arrive+route.Gather && guard.Retreat is {Forced:false} &&
+            !e.TakingPart(guard.Id) && !world.BreakOff(c,tip).Ok,
+            "An organized withdrawal leaves the line once and takes the forecast time on the chosen road");
+        string marching=world.Serialize();
+        check(!world.Direct(c,guard.Id,"hold").Ok && !world.Direct(c,guard.Id,"attack",enemy).Ok &&
+            !world.CommandMany(c,[guard.Id],"move",guard.At).Ok && !world.MarkPlan(c,[guard.Id],"line",neck,rear).Ok &&
+            !world.Waypoint(c,[guard.Id],rear).Ok && !world.Split(c,guard.Id).Ok && !world.MoveNow(c,guard,rear).Ok &&
+            !world.FallBack(c,tip).Ok && world.Serialize()==marching,
+            "Individual, group, plan, fallback and scenario orders cannot clear a live withdrawal");
+        double food=guard.Stocks;
+        world.Advance(1);
+        check(guard.At==tip && guard.Retreat!=null && guard.Stocks<food && guard.Issued==0 &&
+            e.Garrison.Divisions==0 && e.Withdrawal==guard.Divisions && e.Retreats.Count==1,
+            "A marching column lives off carried stock, never draws at the old tile or joins its defense twice");
+        var travel=Simulation.Deserialize(world.Serialize());
+        int remaining=guard.Arrive-world.D;
+        world.Advance(remaining);travel.Advance(remaining);
+        check(world.Serialize()==travel.Serialize() && guard.At==neck && guard.Retreat==null && guard.Regrouping(world.D) &&
+            e.Retreats.Single().Outcome=="arrived" && !world.Direct(c,guard.Id,"move",rear).Ok &&
+            !world.Split(c,guard.Id).Ok,"Road arrival and a distinct regrouping interval survive a mid-march save");
+        world.Spawn(foe,"infantry",flank,2);
+        check(world.Estimate(foe,[foe.Armies.Last().Id],neck,out var after).Ok && after!.Garrison.Divisions==0,
+            "A force still reassembling cannot defend another position on the following day");
+        world.Advance(guard.RegroupUntil-world.D);
+        check(!guard.Regrouping(world.D) && world.Direct(c,guard.Id,"move",rear).Ok,
+            "A reassembled column accepts fresh orders on the advertised date");
+        var routed=Simulation.Deserialize(start);
+        var g=routed.Player!.Armies.Single();
+        var pulse=routed.S.Battles.Single(b=>b.To==tip);
+        var pursuer=routed.C(foe.Tag).Armies.Single();
+        pulse.AdvanceKm=pulse.Km;pulse.Progress=.96;g.Org=.05;
+        routed.Advance(1);
+        check(g.Retreat is {Forced:true} r && r.Gather>route!.Gather && r.Pursuer==pursuer.Id &&
+            r.Materiel.Guns>e.Retreats[0].Materiel.Guns && pursuer.At==tip && g.At==tip &&
+            g.To==neck && !routed.Direct(routed.Player!,g.Id,"auto").Ok,
+            "A field lost under fire forces a slower, costlier rout and exposes the rear to an advancing mobile unit");
+        var pursuit=routed.Serialize();
+        double before=g.Men;
+        var replay=Simulation.Deserialize(pursuit);
+        routed.Advance(1);replay.Advance(1);
+        var rec=pulse.Retreats.Single();
+        check(routed.Serialize()==replay.Serialize() && rec.Caught==routed.D && rec.Losses>0 &&
+            Math.Abs(rec.Losses-(before-g.Men))<.01 && pursuer.LastPursuit==routed.D &&
+            pursuer.RestUntil>routed.D && pursuer.At==tip && routed.Controller(neck)==routed.Player &&
+            Math.Abs(pulse.LossB-pulse.DailyLog.Sum(d=>d.LostB))<.01,
+            "A pursuing detachment pays time, strikes once, and neither occupies another tile nor double-counts daily losses");
+        double losses=rec.Losses;
+        routed.Advance(1);
+        check(rec.Losses==losses && g.Retreat!=null,"Pursuit is limited to one contact before the column reassembles");
+        var cautious=Simulation.Deserialize(pursuit);
+        cautious.C(foe.Tag).Armies.Single().Stance="cautious";
+        cautious.Advance(1);
+        check(cautious.Player!.Armies.Single().Retreat is {Pursuer:0,Caught:0,Losses:0},
+            "A cautious order can recall the pursuing detachment before contact");
+        var trapped=replay.Player!;
+        var closing=replay.C(foe.Tag);
+        var column=trapped.Armies.Single();
+        var battle=replay.S.BattleReports.Single(b=>b.Id==pulse.Id);
+        double surrendered=column.Men;double initial=trapped.Losses;
+        check(replay.Reassign(closing,[neck],false).Ok && column.At==tip && column.To==neck,
+            "A severed exit cannot repatriate a moving army behind enemy lines");
+        replay.Advance(column.Arrive-replay.D);
+        var cutoff=battle.Retreats.Single();
+        check(trapped.Armies.Count==0 && cutoff.Outcome=="cutoff" &&
+            cutoff.Prisoners==(int)Math.Round(before-cutoff.Losses) && Math.Abs(trapped.Losses-initial-surrendered)<.01,
+            "With both ends lost and no exposed flank, survivors surrender once and appear in the original report");
+        var spare=Simulation.Deserialize(pursuit);
+        var friends=spare.Player!;
+        var diverted=friends.Armies.Single();
+        spare.Reassign(friends,[flank],false);
+        spare.Reassign(spare.C(foe.Tag),[neck],false);
+        spare.Advance(diverted.Arrive-spare.D);
+        check(diverted.Retreat is {} leg && leg.Diverted==neck && diverted.At==neck && diverted.To==flank &&
+            diverted.Arrive>spare.D && !spare.Direct(friends,diverted.Id,"move",rear).Ok,
+            "A surviving flank shared by both ends of the road requires a second timed leg around the blockade");
+        var turn=Simulation.Deserialize(spare.Serialize());
+        int turnDays=diverted.Arrive-spare.D;
+        spare.Advance(turnDays);turn.Advance(turnDays);
+        check(diverted.At==flank && diverted.Regrouping(spare.D) && spare.Serialize()==turn.Serialize(),
+            "An interrupted diversion rejoins the same friendly flank on the same date");
+        var allies=Simulation.Deserialize(start);
+        var host=allies.C("DEN");var home=allies.Player!;var enemySide=allies.C(foe.Tag);
+        home.Bloc=host.Bloc="cooperation";
+        allies.Reassign(host,[neck],false);
+        check(allies.Friendly(home,neck) && allies.InspectRetreat(home,tip,neck)==null &&
+            !allies.BreakOff(home,tip,neck).Ok,
+            "An allied neutral with passage rights does not supply a fighting exit");
+        allies.Declare(enemySide,host,true);
+        var bare=allies.InspectRetreat(home,tip,neck);
+        allies.Spawn(host,"infantry",neck,6);
+        var screened=allies.InspectRetreat(home,tip,neck);
+        check(bare!=null && screened!=null && screened.Cover>bare.Cover && allies.BreakOff(home,tip,neck).Ok,
+            "A co-belligerent posted at the receiving end screens an allied withdrawal");
+        var friend=home.Armies.Single();
+        allies.Advance(friend.Arrive-allies.D);
+        check(friend.At==neck && allies.Controller(neck)==host && friend.Regrouping(allies.D),
+            "Allied arrivals leave the host's control and garrison intact");
+        var broken=Simulation.Deserialize(marching);
+        broken.Player!.Armies.Single().Route=[rear];
+        bool rejected=false;
+        try{Simulation.Deserialize(broken.Serialize());}
+        catch(InvalidDataException){rejected=true;}
+        check(rejected,"An inconsistent retreat route cannot bypass the day-boundary save validator");
+    }
+}

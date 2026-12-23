@@ -26,6 +26,7 @@ public sealed partial class Simulation
             if(!side.Active || side.Convoys<1 && !side.Armies.Any(a=>a.Afloat))continue;
             foreach(var unit in side.Armies)
             {
+                if(unit.Retreat!=null)continue;
                 int site=unit.Afloat?unit.To:unit.At;
                 int goal=unit.Route.LastOrDefault(site);
                 if(Controller(goal)!=side && Allies(side,Controller(goal)) && Connected(side.Capital,site))site=goal;

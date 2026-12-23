@@ -192,7 +192,7 @@ public sealed partial class Simulation
                 if(side==loser || side==victor || !side.Hostile(victor.Tag))continue;
                 foreach(var u in side.Armies)
                 {
-                    if(u.Afloat || u.Strength<=.00001 || _holder[u.At]!=loser)continue;
+                    if(u.Afloat || u.Withdrawing(D) || u.Strength<=.00001 || _holder[u.At]!=loser)continue;
                     double strength=FieldWeight(side,u);
                     if(!guards.TryGetValue(u.At,out var incumbent) || strength>incumbent.force)
                         guards[u.At]=(side,strength);

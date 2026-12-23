@@ -365,7 +365,7 @@ public sealed partial class Simulation
     }
     // Preparations can be inspected repeatedly. Only daily upkeep debits
     // a formation's carriage, never a combat preview or a second opponent.
-    public double ReadySupply(Country c,Army a)=>ReadyRations(a,Issue(c,a));
+    public double ReadySupply(Country c,Army a)=>ReadyRations(a,a.Retreat!=null?0:Issue(c,a));
     private void DrawRations(Country c,Army a)
     {
         bool active=c.AtWar || a.Order!="auto" || a.To!=0 || D-a.LastMoved<4;
@@ -382,7 +382,7 @@ public sealed partial class Simulation
     {
         foreach(var a in c.Armies)
         {
-            if(a.Afloat || !c.AtWar || a.Supply>.5)continue;
+            if(a.Afloat || a.Retreat!=null || !c.AtWar || a.Supply>.5)continue;
             double lack=.5-a.Supply;
             double wear=lack*(c.Has("repair")?.65:1);
             if(a.Needs.Trucks>0)a.MotorPool=Limit(a.MotorPool-wear*.012);
