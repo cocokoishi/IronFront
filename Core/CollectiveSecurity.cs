@@ -85,7 +85,7 @@ public sealed partial class Simulation
         var aims=Goals.GetValueOrDefault(member.Tag,[]);
         foreach(var leader in powers)
         {
-            if(leader==member || !AI(leader) || leader.Bloc=="" || leader.Hostile(member.Tag) ||
+            if(leader==member || !AI(leader) || leader.Bloc is "" or CommonFront || leader.Hostile(member.Tag) ||
                 leader.VictoryLoss>.18 || member.Opinion(leader.Tag)<-17 || leader.Opinion(member.Tag)<-17 ||
                 aims.Any(i=>i.Target==leader.Tag) || Goals.GetValueOrDefault(leader.Tag,[]).Any(i=>i.Target==member.Tag))continue;
             int enemies=leader.Rivals.Count(member.Hostile);

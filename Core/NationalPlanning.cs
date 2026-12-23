@@ -48,6 +48,23 @@ public sealed partial class Simulation
         return recovery==null?claims:[..claims,..recovery];
     }
 
+    // An intercontinental colonial contact or one coastal road into an
+    // enclave cannot sustain an offensive against a continental great power.
+    private bool ContinentalFront(Country actor,Country enemy,int need)
+    {
+        if(!Connected(actor.Capital,actor.OriginalCapital) || !Connected(enemy.Capital,enemy.OriginalCapital))return false;
+        int frontage=Math.Clamp((int)Math.Ceiling(need/7.0),2,7);
+        var fields=new HashSet<int>();
+        foreach(var e in Border(actor,enemy))
+        {
+            if(!Connected(actor.Capital,e.From) || !Connected(enemy.Capital,e.To) ||
+                R(e.From).Damage>.68 || R(e.From).Rail==0 || R(e.From).Resistance>58)continue;
+            fields.Add(e.From);
+            if(fields.Count>=frontage && fields.Any(i=>Distance(i,e.From)>=Math.Min(225,28*frontage)))return true;
+        }
+        return false;
+    }
+
     private (int ready,int free,int deployed,int strained) StrategicReserve(Country c)
     {
         int ready=0,free=0,deployed=0,strained=0;
@@ -343,6 +360,7 @@ public sealed partial class Simulation
         else if(kind is "coerce" or "union" && (fronts>0 || ratio<1.2))why="施压力度不足";
         else if(kind=="corridor" && (a.Readiness<.72 || ratio<1.15 || fronts!=0 ||
             a.Support<44 || a.Captures==0 && S.Tension<23))why="重整军备或外交准备尚未完成";
+        else if(kind=="depth" && !ContinentalFront(a,b,need))why="缺乏连通两国本土、能承载主力的宽正面";
         else if(kind=="depth" && (fronts>0 || a.Readiness<.75 || ratio<.45 || a.Mills<Math.Max(10,need*.28) ||
             a.Fuel<300 && a.Trucks<a.Divisions*14))why="主力集中、工业准备或侧翼安全不足";
         else if(kind=="bypass" && flank==null)why="没有连通两国本土、能够打开新侧翼的陆路";

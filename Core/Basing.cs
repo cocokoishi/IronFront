@@ -90,6 +90,18 @@ public sealed partial class Simulation
 
     private bool ReviewRegionalDemand(Country c,Country b,Interest best,Assessment choice)
     {
+        if(c.Tag=="GER" && best.Kind=="coerce" && b.Tag=="CZE")
+        {
+            c.PlanReason=OnTable("sudeten")?"等待布拉格答复":"等待边界会议和军事保障磋商";
+            return true;
+        }
+        if(c.Tag=="GER" && b.Tag=="POL" && best.Kind=="corridor" && R(935).Owner=="POL" &&
+           (OnTable("danzig") || Note("danzig")==null && ThreatensDanube() && Held("POL",935) &&
+               (!C("CZE").Active || !FormerCession())))
+        {
+            c.PlanReason="先等待但泽港交涉结果";
+            return true;
+        }
         if(RegionalConstraint(c,b,best)!="")
         {
             DisputePaid(c,b,28);return true;
@@ -99,6 +111,19 @@ public sealed partial class Simulation
 
     private string RegionalConstraint(Country a,Country b,Interest aim)
     {
+        if(a.Tag=="GER" && b.Tag=="CZE" && aim.Kind=="coerce" &&
+            (RulingParty(a)!=2 || FormerCession() || Declined("sudeten")))
+            return "中欧边界已转入独立谈判";
+        if(a.Tag=="GER" && b.Tag=="POL" && aim.Kind=="corridor")
+        {
+            if(Signed("danzig") && Held("GER",935))return "港口争端已经解决";
+            if(FormerCession() && C("CZE").Active && !Settled("prague") && !Settled("green") &&
+                !Settled("bratislava") && !a.AtWar && (Note("sudeten")?.Closed??-1000)>D-200)
+                return "捷方仍在重组，须评估南侧防务";
+        }
+        if(aim.Kind=="recovery" && (a.Tag=="CZE" && FormerCession() ||
+            a.Tag=="LIT" && b.Tag=="GER" && Signed("memel") ||
+            a.Tag=="FRA" && b.Tag=="VIC" && Signed("armistice")))return "现有划界条款限制军事追索";
         if(a.Tag=="ITA" && RulingParty(a)==2 && b.Tag is "ALB" or "GRE")
             return "内阁正在评估亚得里亚海通牒、运输船和南翼驻军";
         if(a.Tag=="GER" && RulingParty(a)==2 && b.Tag=="YUG")

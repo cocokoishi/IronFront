@@ -101,12 +101,13 @@ public sealed partial class Simulation
             return When(count>=needed && Means(a,needed),"无法形成有效突击。"+evidence,evidence,enemy.Capital);
         }
         if(!t.Internal && t.Key!="armistice" && a.Hostile(t.To))return When(false,"双方已经交战，原有外交条款无法执行","");
+        if(CentralIssue(t.Key))return CentralTerms(t);
         switch(t.Key)
         {
             case "armistice":case "levies":case "anton":return WesternTerms(t);
             case "tirana":
                 return When(ItalianReach() && b.Overlord=="" && b.Bloc=="" && MayFight(a,b) &&
-                    (ThreatensDanube() && (Held("GER","布拉格") || Signed("sudeten") || ger.AtWar) || a.Captures>0 && S.Tension>=48 && ger.Captures>=2) && Means(a,9,8) &&
+                    (ThreatensDanube() && (Held("GER","布拉格") || Signed("bratislava") || ger.AtWar && ger.Captures>1) || a.Captures>0 && S.Tension>=48 && ger.Captures>=2) && Means(a,9,8) &&
                     Held("ALB",1006) && Origins["ALB"].Any(i=>Held("ALB",i) && R(i).Port>0),
                     "需要受威胁的亚得里亚海、可用舰队和独立的阿尔巴尼亚",
                     $"意大利拥有 {a.Ships:0} 艘军舰，阿尔巴尼亚可用 {b.Divisions} 师。",1006);

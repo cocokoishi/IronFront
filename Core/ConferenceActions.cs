@@ -31,6 +31,7 @@ public sealed partial class Simulation
                 a.Trust[t.To]=Limit(a.Opinion(t.To)-12,-100,100);
                 b.Trust[t.From]=Limit(b.Opinion(t.From)-10,-100,100);
             }
+            if(CentralIssue(t.Key) && CentralRefusal(t))return;
             if(t.Key=="regency")a.Stability=Limit(a.Stability-4,5,100);
             Report(t.Internal?"reserved":"nonassent",t.To,t.Internal?"":t.From,n.At,t.Refuse+"。",t.Title);
             return;
@@ -40,6 +41,7 @@ public sealed partial class Simulation
             a.Trust[t.To]=Limit(a.Opinion(t.To)+10,-100,100);
             b.Trust[t.From]=Limit(b.Opinion(t.From)+7,-100,100);
         }
+        if(CentralIssue(t.Key)){CentralSettlement(t,n);return;}
         switch(t.Key)
         {
             case "armistice":PartitionFrance();break;
@@ -121,6 +123,7 @@ public sealed partial class Simulation
             if(count<need && AI(target) && !target.AtWar && line.Any(e=>InSight(target,side,e.From)))
                 StageReserves(target,side,line.Select(e=>new Edge(e.To,e.From)).ToList(),.45);
         }
+        if(Declined("sudeten") || Declined("prague"))Prepare(ger,C("CZE"),"green",.35);
         if(Declined("athens") && AlbanianFoothold())Prepare(ita,C("GRE"),"epirus",.34);
         if(Declined("bessarabia") && !sov.Hostile("GER"))Prepare(sov,C("ROM"),"sovpressure",.14);
         if(SouthAlarm())Prepare(ger,C("YUG"),"danube",.26);

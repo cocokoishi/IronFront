@@ -128,23 +128,6 @@ public sealed partial class Simulation
             double barrier=best.Kind switch {"union"=>1.1,"coerce"=>1.45,_=>2};
             if(AI(b) && advantage>barrier)
             {
-                // A government with intact defenses can concede disputed
-                // border districts before losing control of the whole state.
-                var disputed=Lands(b.Tag).Where(i=>Map[i].Flags.Contains('f') &&
-                    Map[i].Adjacent.Any(j=>R(j).Control==c.Tag)).ToArray();
-                if(best.Kind=="coerce" && disputed.Length>0 && b.Stability>35 && !b.Decisions.Contains("concession"))
-                {
-                    foreach(int at in disputed)Transfer(at,c.Tag,true);
-                    b.Decisions.Add("concession");
-                    b.Stability-=14;
-                    b.Support+=9;
-                    S.Tension=Limit(S.Tension+5,0,100);
-                    c.Cooldown[b.Tag]=D+35;
-                    S.Pressures[key]=best.Cost*.63;
-                    Report("diplomacy",c.Tag,b.Tag,disputed[0],
-                        $"为避免立即开战，{b.Name}让出了{string.Join("、",disputed.Select(At))}等边境设防区。失去工事后，剩余领土更难防守。",severity:3);
-                    return;
-                }
                 Annex(c,b,"union");
                 return;
             }
