@@ -1063,6 +1063,46 @@ public partial class IronFront
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
         if(part=="")return;
+        if(part=="negotiations")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            Step("create an allied corridor",()=>
+            {
+                Close();
+                foreach(string cmd in new[]{"annex AUS","allowdiplo on","ally ITA","ally ROM","declarewar ITA GRE"})
+                    Check(Send(cmd,false).Ok,cmd);
+                Close();Press(Key.E);
+            });
+            Step("open conference registry",()=>Tap("谈判"));
+            Step("select an offer",()=>{Check(_tab==5);Tap("索非亚的借道条件");});
+            Step("read the terms",()=>{Check(_noteKey=="sofia");Tap("定位 索非亚");});
+            Step("prepare a note",()=>{Check(_area==985);Tap("拟发照会");});
+            Step("return to the file",()=>{Check(S.Notes.Count==0);Tap("取消");});
+            Step("read again",()=>{Check(S.Notes.Count==0);Tap("拟发照会");});
+            Step("send the diplomatic note",()=>Tap("确认发出   −26"));
+            Step("change to the addressee",()=>
+            {
+                Check(S.Notes.Single(n=>n.Key=="sofia").State==NoteStatus.Sent);
+                Check(!Game.Friendly(Side,985));Check(Send("tag BUL",false).Ok);
+                Check(Send("step 1",false).Ok);
+            });
+            Step("read the cabinet decision",()=>
+            {
+                Check(S.Choices.Any(q=>q.Brief=="sofia"));Close();Press(Key.E);
+            });
+            Step("open Sofia file",()=>Tap("谈判"));
+            Step("answer through the registry",()=>Tap("答复照会"));
+            Step("approve transit",()=>{Check(_modal=="decision" && CurrentQuestion()?.Brief=="sofia");Press(Key.A);});
+            Step("check independent command",()=>
+            {
+                Check(Game.Signed("sofia") && Game.LaunchRight(Game.C("GER"),Side,Game.C("GRE")) && !Side.AtWar);
+                Close();Panel("diplomacy");_tab=5;
+            });
+            Step("open the archive",()=>Tap("已归档"));
+            Step("verify the signed record",()=>{Check(_negotiations.Any(v=>v.Terms.Key=="sofia" &&
+                v.Note?.State==NoteStatus.Signed));Game.Validate();});
+            return;
+        }
         if(part=="directory")
         {
             _testSteps=new(_testSteps.Take(3));

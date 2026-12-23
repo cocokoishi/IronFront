@@ -5,7 +5,7 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private bool ForeignOpen=>_screen==Screen.Campaign && _panel=="diplomacy" && _tab<3 && !_atlasOnly;
+    private bool ForeignOpen=>_screen==Screen.Campaign && _panel=="diplomacy" && (_tab<3 || _tab==5) && !_atlasOnly;
     private int _countrySet;
     private bool _studyPath;
     private CampaignWindow? _staging;
@@ -26,7 +26,7 @@ public partial class IronFront
 
     private void ForeignBoard()
     {
-        ForeignBook();
+        if(_tab!=5)ForeignBook();
         var a=Side;var b=Selected;
         Plate(14,104,806,781);
         HitArea(Rect(14,104,806,781),"");
@@ -34,15 +34,27 @@ public partial class IronFront
         Badge(2,51,139,36);
         LabelAt(80,121,"外交事务",22,Paper,135,_bold);
         Button(188,122,43,33,"",()=>Modal("countries"),"打开外交名录    F",glyph:"search");
-        Flag(a.Tag,251,125,46,28);
-        LabelAt(309,125,a.Name,17,Bone,137,_bold);
-        CenterText(448,126,120,a.Hostile(b.Tag)?"交战":Game.Allies(a,b)?"友方":"双边关系",16,
-            a.Hostile(b.Tag)?Red:Game.Allies(a,b)?Green:Muted,_bold);
-        Right(677,125,b.Name,17,Bone,_bold,118);
-        Flag(b.Tag,693,125,46,28);
+        if(_tab==5)
+        {
+            Flag(a.Tag,251,125,46,28);
+            LabelAt(309,125,a.Name,17,Bone,137,_bold);
+            CenterText(425,126,160,"外交谈判记录",16,Muted,_bold);
+            int outstanding=S.Notes.Count(n=>n.Pending && Simulation.Negotiations[n.Key].Includes(a.Tag));
+            Right(735,125,$"待处理   {outstanding}",17,outstanding>0?Gold:Muted,_bold,138);
+        }
+        else
+        {
+            Flag(a.Tag,251,125,46,28);
+            LabelAt(309,125,a.Name,17,Bone,137,_bold);
+            CenterText(448,126,120,a.Hostile(b.Tag)?"交战":Game.Allies(a,b)?"友方":"双边关系",16,
+                a.Hostile(b.Tag)?Red:Game.Allies(a,b)?Green:Muted,_bold);
+            Right(677,125,b.Name,17,Bone,_bold,118);
+            Flag(b.Tag,693,125,46,28);
+        }
         Button(760,122,39,33,"",()=>Panel(""),"关闭外交   "+Binding("E","F7"),glyph:"close");
         DiplomacyPane();
         Box(458,179,1,682,Black);Box(459,179,1,682,Op(Copper,.39f));
+        if(_tab==5)return;
         IntelligenceSheet(a,b,_intelligence!);
         StudyDesk(a,b,_staging!);
     }

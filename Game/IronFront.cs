@@ -82,7 +82,7 @@ public partial class IronFront : Control
         AddChild(_input);
         _slot=_desk.Saves().FirstOrDefault()??"";
         _pickedTag=Opt("country","GER").ToUpperInvariant();
-        if(!Nations.ContainsKey(_pickedTag) || _pickedTag=="SPA")_pickedTag="GER";
+        if(!Capitals.ContainsKey(_pickedTag))_pickedTag="GER";
         if(Has("exercise"))PracticeStart(Opt("exercise","assault"));
         else if(Has("load"))
         {
@@ -398,7 +398,7 @@ public partial class IronFront : Control
         if(reply.Ok && _screen==Screen.Campaign)
         {
             _sellerKey=default;_quoteKey=default;
-            _fileKey=default;_pocketStamp=default;_yardStamp=default;_tripStamp=default;_councilStamp=default;
+            _talkStamp=default;_fileKey=default;_pocketStamp=default;_yardStamp=default;_tripStamp=default;_councilStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);

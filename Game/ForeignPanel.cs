@@ -8,7 +8,8 @@ public partial class IronFront
     private void DiplomacyPane()
     {
         var b=Selected;var a=Side;
-        Tabs("外交","各国","研判","援助","协防");
+        Tabs("外交","各国","研判","援助","协防","谈判");
+        if(_tab==5){TalksPanel();return;}
         if(_tab==4){CoalitionPane();return;}
         if(_tab==1){CountryIndex(a,b);return;}
         if(_tab==3){TradePane(true);return;}
