@@ -459,6 +459,12 @@ public partial class IronFront
             Tap("战斗记录");
         });
         Step("read previous battle",()=>{Check(_tab==3);Tap("通县战报");});
+        Step("inspect a daily record",()=>Tap("逐日战况"));
+        Step("plot milestones",()=>
+        {
+            Check(_tab==5 && CurrentContact?.DailyLog.Count==1);
+            Tap("逐日曲线");
+        });
         Step("battle hotkey",()=>{Press(Key.Escape);Press(Key.K);Check(_panel=="battle");});
         Step("restore original world",()=>{Check(Send("load "+slot,false).Ok);});
         Step("validate",()=>{Check(S.Player=="GER" && S.Clippings.Contains(S.News[0].Id));Game.Validate();Press(Key.Escape);});

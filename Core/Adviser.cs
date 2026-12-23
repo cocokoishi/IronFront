@@ -179,6 +179,17 @@ public sealed partial class Desk
                 var type=design?.Type??One(1,Simulation.UnitKinds);
                 var stats=Game.Characteristics(armyOwner,type,design);
                 return Reply.Yes($"{armyOwner.Tag} · {design?.Name??Simulation.UnitName(type)+"师"}  正面 {stats.Width}  对软 {stats.Soft:0.0}  对硬 {stats.Hard:0.0}  突破 {stats.Breakthrough:0.0}  防御 {stats.Guard:0.0}  装甲 {stats.Armor:0}  穿甲 {stats.Piercing:0}",stats);
+            case "combatdays":
+                int point=Loc(1);
+                int index=Number(2,1,145,1);
+                var item=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
+                    .Where(b=>b.To==point).Skip(index-1).FirstOrDefault();
+                if(item==null)return Reply.No("没有找到对应场次的战斗记录");
+                var logs=item.DailyLog.Select(d=>
+                    $"{Format(d.Day)}  {d.Weather}  进度 {d.Advance:P0}  火力 {d.Attack:0.0}/{d.Defense:0.0}  "+
+                    $"投入 {d.CommittedA}/{d.CommittedB} 师  当日损失 {d.LostA:0}/{d.LostB:0} 人");
+                return Reply.Yes(item.DailyLog.Count==0?"这场战斗没有逐日战况":string.Join("\n",logs),
+                    new{item.Id,item.Attacker,item.Defender,item.To,item.Outcome,item.DailyLog});
             case "tactics":
                 if(Arg(1)=="")
                     return Reply.Yes(string.Join("\n",Simulation.FieldMethods.Values.Select(m=>

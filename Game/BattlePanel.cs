@@ -144,17 +144,19 @@ public partial class IronFront
         LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+PressureTip(b),16,Bone,349,_bold);
         Right(523,473,preview?$"火力 {b.Forecast:P0}":$"推进 {b.Progress:P0}",16,Gold,_bold,128);
         Meter(42,501,481,8,preview?b.Forecast:b.Progress,AttackInk);
-        string[] labels=["参战部队","攻防因素","战术命令","调集增援","战斗记录"];
-        int[] tabs=[0,1,4,2,3];
-        float width=preview?127:101.6f;
-        for(int i=0;i<(preview?2:5);i++)
+        if(!preview)HitArea(Rect(31,468,503,51),"进度曲线",()=>{_tab=5;_page=0;},"查看每天的组织变化、参战师、推进和伤亡");
+        string[] labels=["参战部队","攻防因素","战术命令","调集增援","逐日战况","战斗记录"];
+        int[] tabs=[0,1,4,2,5,3];
+        float width=preview?127:84.66f;
+        for(int i=0;i<(preview?2:6);i++)
         {
             int index=tabs[i];
-            Button(31+width*i,527,width-5,35,labels[i],()=>{_tab=index;_page=0;},active:_tab==index,size:16);
+            Button(31+width*i,527,width-5,35,labels[i],()=>{_tab=index;_page=0;},active:_tab==index,size:preview?16:15);
         }
         if(preview)Right(533,534,"未计入后续增援与天气变化",15,Muted);
         if(_tab==3){ContactHistory(573,4);return;}
-        if(_tab==4)ContactMethods(b);
+        if(_tab==5)BattleHistory(b);
+        else if(_tab==4)ContactMethods(b);
         else if(_tab==2)ReinforceList(b);
         else if(_tab==1)ContactFactors(b);
         else ContactTroops(b);

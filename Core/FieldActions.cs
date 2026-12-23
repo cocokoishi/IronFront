@@ -55,7 +55,14 @@ public sealed partial class Simulation
             if(!e.Active)continue;
             var conflict=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,conflict))Record(e,"cancel","出发地、目标或部队命令改变");
-            else Fight(conflict!,e);
+            else
+            {
+                double lossA=e.LossA,lossB=e.LossB;int taken=e.Prisoners;
+                Fight(conflict!,e);
+                var a=e.Assault;var b=e.Garrison;
+                e.DailyLog.Add(new(D,e.Progress,e.Attack,e.Defense,a.Org,b.Org,a.Supply,b.Supply,
+                    a.Divisions,b.Divisions,e.LossA-lossA,e.LossB-lossB,e.Prisoners-taken,e.Weather,a.Tactic,b.Tactic));
+            }
         }
         foreach(var e in fighting)if(e.Active && (e.Begin==D || e.Garrison.Divisions==0 || D%3==0))Respond(e);
         foreach(var e in fighting)

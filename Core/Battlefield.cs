@@ -28,8 +28,18 @@ public sealed class BattleWing
     public double TacticalFire=1,Tempo=1,Risk=1;
 }
 
+// A day is a record of actual resolution, not a forecast. Fire, strength
+// and organization are those committed at the start of the exchange.
+public sealed record EngagementDay(int Day,double Advance,double Attack,double Defense,double AttackerOrg,double DefenderOrg,
+    double AttackerStock,double DefenderStock,int CommittedA,int CommittedB,double LostA,double LostB,int Prisoners,
+    string Weather,string AttackOrder,string DefenseOrder)
+{
+    [JsonIgnore] public double Share=>Attack/(Attack+Defense+.01);
+}
+
 public sealed partial class Engagement
 {
+    public List<EngagementDay> DailyLog=[];
     public int Id,Width,Directions,Finish=-1,Prisoners,Withdrawal,Fort;
     public bool River,Urban;
     public string Outcome="",Reason="",Ground="";

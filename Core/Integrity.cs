@@ -130,6 +130,19 @@ public sealed partial class Simulation
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
+            int previous=b.Begin-1;
+            foreach(var sample in b.DailyLog)
+            {
+                Need(sample.Day>previous && sample.Day<=b.Last && Fraction(sample.Advance) &&
+                    Fraction(sample.AttackerOrg) && Fraction(sample.DefenderOrg) && Fraction(sample.AttackerStock) &&
+                    Fraction(sample.DefenderStock) && Useful(sample.Attack) && Useful(sample.Defense) &&
+                    Useful(sample.LostA) && Useful(sample.LostB) && sample.Prisoners>=0 &&
+                    sample.CommittedA>=0 && sample.CommittedB>=0 &&
+                    (sample.AttackOrder=="" || FieldMethods.TryGetValue(sample.AttackOrder,out var atk) && atk.Attack) &&
+                    (sample.DefenseOrder=="" || FieldMethods.TryGetValue(sample.DefenseOrder,out var def) && !def.Attack),
+                    "逐日战况");
+                previous=sample.Day;
+            }
             Need(b.Instructions.Count<=200 && b.Instructions.All(v=>
                 (v.Tag==b.Attacker || v.Tag==b.Defender) && FieldMethods.TryGetValue(v.Code,out var method) &&
                 method.Attack==(b.Attacker==v.Tag) && v.Day>=b.Begin && v.Day<=b.Last &&
