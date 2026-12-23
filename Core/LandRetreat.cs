@@ -7,6 +7,7 @@ public class WithdrawalLog
 {
     public int Unit,From,To,Start,Arrival,Gather,Pursuer,Caught,Diverted,Prisoners;
     public string Tag="",Outcome="marching";
+    public List<int> Via=[];
     public bool Forced;
     public double Cover,Losses;
     public GearLoss Materiel;
@@ -16,7 +17,7 @@ public sealed class LandRetreat : WithdrawalLog
 {
     public int Battle,PursuitDay;
     public string Enemy="";
-    public double Road;
+    public double Road,Screen=-1;
 }
 
 public sealed partial class Engagement
@@ -64,7 +65,7 @@ public sealed partial class Simulation
         return Limit(strength/3.5)*(Pinned(exit)?.4:1);
     }
 
-    private (int days,int gather,double cover) ExitTerms(Engagement e,Country side,Army u,int to,bool forced)
+    private (int days,int gather,double cover,double screen) ExitTerms(Engagement e,Country side,Army u,int to,bool forced)
     {
         double screen=ExitScreen(side,C(e.Attacker),to);
         double cover=Limit((forced?.04:.17)+.13*u.Dig+.12*u.Org+.09*u.Experience+
@@ -74,7 +75,7 @@ public sealed partial class Simulation
         bool rallied=Commander(side,u)?.Using("rally",D)==true;
         int gather=Math.Clamp((forced?4:2)+(u.Org<.22?1:0)+(u.Supply<.42?1:0)-
             (cover>=.55?1:0)-(rallied?1:0),1,6);
-        return (WithdrawalDays(side,u,to,forced),gather,cover);
+        return (WithdrawalDays(side,u,to,forced),gather,cover,screen);
     }
 
     private double ColumnPace(Country side,Army u,int to)
@@ -112,9 +113,9 @@ public sealed partial class Simulation
 
     private void StartWithdrawal(Engagement e,Country side,Army u,int to,bool forced)
     {
-        var (days,gather,cover)=ExitTerms(e,side,u,to,forced);
+        var (days,gather,cover,screen)=ExitTerms(e,side,u,to,forced);
         var r=new LandRetreat{Unit=u.Id,Tag=side.Tag,Battle=e.Id,Enemy=e.Attacker,Forced=forced,
-            From=u.At,To=to,Start=D,Arrival=D+days,Gather=gather,Cover=cover,Road=RoadCost(u.At,to)};
+            From=u.At,To=to,Start=D,Arrival=D+days,Gather=gather,Cover=cover,Screen=screen,Road=RoadCost(u.At,to)};
         ResetOrder(u);
         u.Order="hold";u.Prepared=u.Dig=0;u.Theatre=e.Attacker;
         u.Org=Limit(u.Org-(forced?.23:.08)*(1-.55*cover),.04,1);
@@ -219,6 +220,13 @@ public sealed partial class Simulation
         var enemy=C(r.Enemy);
         var point=enemy.Armies.Find(a=>a.Id==r.Pursuer);
         r.PursuitDay=0;
+        if(r.Screen>=0)
+        {
+            // A promised guard may have departed or come under fire.
+            double present=CanReceive(side,enemy,r.To)?ExitScreen(side,enemy,r.To):0;
+            r.Cover=Limit(r.Cover+.41*(present-r.Screen),0,.92);
+            r.Screen=present;
+        }
         double pressure=0;
         if(point!=null && point.At==r.From && point.To==0 && point.Route.Count==0 && point.LastPursuit<D &&
             point.LastCombat<D && !point.Withdrawing(D) && point.Order is not ("attack" or "support" or "land") &&
@@ -235,7 +243,7 @@ public sealed partial class Simulation
             point.RestUntil=Math.Max(point.RestUntil,D+1);
             r.Caught=D;
             u.Org=Limit(u.Org-.115*pressure,.04,1);
-            u.Stocks*=1-.17*pressure;
+            u.Stocks*=1-.17*pressure;u.Supply=ReadyRations(u,0);
             RetreatLoss(w,side,u,r,.034*pressure);
         }
         else r.Pursuer=0;
@@ -272,15 +280,29 @@ public sealed partial class Simulation
         // turn onto an open flank shared by BOTH ends. Never pathfind
         // through the enemy position to reach a remote friendly enclave.
         int start=u.At,blocked=r.To;
-        int exit=CanReceive(side,enemy,start)?start:0;
-        if(exit==0 && r.Diverted==0)
+        if(r.Via.Count==0 && r.Diverted!=0)r.Via.Add(r.Diverted);
+        // A second interception need not mean surrender. Re-check the
+        // shared flank after every leg, but never repeat a directed road.
+        bool Open(int next)
         {
-            exit=Map[start].Adjacent.Where(i=>Map[blocked].Adjacent.Contains(i) && CanReceive(side,enemy,i))
+            if(!CanReceive(side,enemy,next))return false;
+            int at=r.From;
+            foreach(int via in r.Via)
+            {
+                if(at==blocked && via==next)return false;
+                at=via;
+            }
+            return true;
+        }
+        int exit=Open(start)?start:0;
+        if(exit==0)
+        {
+            exit=Map[start].Adjacent.Where(i=>Map[blocked].Adjacent.Contains(i) && Open(i))
                 .MinByOrDefault(i=>RoadCost(blocked,i)+(Pinned(i)?350:0)-70*ExitScreen(side,enemy,i));
         }
         if(exit>0)
         {
-            r.Diverted=blocked;r.To=exit;
+            r.Via.Add(blocked);r.Diverted=blocked;r.To=exit;
             u.At=blocked; // Edge of the tile, in transit only.
             r.Road=RoadCost(blocked,exit);
             r.Arrival=D+WithdrawalDays(side,u,exit,true);

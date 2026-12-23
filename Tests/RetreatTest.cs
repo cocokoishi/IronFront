@@ -137,12 +137,29 @@ internal static class RetreatTest
         check(diverted.Retreat is {} leg && leg.Diverted==neck && diverted.At==neck && diverted.To==flank &&
             diverted.Arrive>spare.D && !spare.Direct(friends,diverted.Id,"move",rear).Ok,
             "A surviving flank shared by both ends of the road requires a second timed leg around the blockade");
+        var crossing=Simulation.Deserialize(spare.Serialize());
+        var tail=crossing.Player!.Armies.Single();
+        crossing.Reassign(crossing.C(foe.Tag),[flank],false);
+        crossing.Advance(tail.Arrive-crossing.D);
+        check(tail.Retreat is {} redirected && redirected.Via.SequenceEqual([neck,flank]) &&
+            Map[neck].Adjacent.Contains(tail.To) && Map[flank].Adjacent.Contains(tail.To) &&
+            crossing.Controller(tail.To)==crossing.Player && tail.Arrive>crossing.D,
+            "A second intercepted road still allows a timed turn onto an open shared flank");
+        var twice=Simulation.Deserialize(crossing.Serialize());
+        var survivor=twice.Player!.Armies.Single();
+        int destination=survivor.To;
+        twice.Advance(survivor.Arrive-twice.D);
+        check(survivor.At==destination && survivor.Regrouping(twice.D),
+            "An officer following consecutive diversions reaches the receiving flank after a reload");
         var turn=Simulation.Deserialize(spare.Serialize());
         int turnDays=diverted.Arrive-spare.D;
         spare.Advance(turnDays);turn.Advance(turnDays);
         check(diverted.At==flank && diverted.Regrouping(spare.D) && spare.Serialize()==turn.Serialize(),
             "An interrupted diversion rejoins the same friendly flank on the same date");
         var allies=Simulation.Deserialize(start);
+        allies.R(neck).Damage=0;allies.R(neck).Rail=7;
+        check(allies.InspectRetreat(allies.Player!,tip,neck) is {} repaired && repaired.Days<route!.Days,
+            "A repaired railway shortens the same withdrawal in the same weather");
         var host=allies.C("DEN");var home=allies.Player!;var enemySide=allies.C(foe.Tag);
         home.Bloc=host.Bloc="cooperation";
         allies.Reassign(host,[neck],false);

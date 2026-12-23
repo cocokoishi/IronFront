@@ -60,7 +60,7 @@ public sealed partial class Simulation
         ResetOrder(unit);
         unit.Order=AI(side)?"auto":"hold";
         unit.Theatre=e.Attacker;unit.Prepared=0;
-        unit.LastRetreat=D;unit.LastMoved=D;unit.Route=[route.To];
+        unit.RegroupUntil=0;unit.LastRetreat=D;unit.LastMoved=D;unit.Route=[route.To];
         unit.Org=Limit(unit.Org-(forced?.27:.15),.04,1);
         // Store the passage before the enemy takes control of the quay.
         // Once at sea it follows the same route, losses and diversions as

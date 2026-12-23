@@ -19,9 +19,24 @@ public sealed partial class Simulation
         static bool Fraction(double n)=>n is >=0 and <=1.00001;
         static bool Useful(double n)=>double.IsFinite(n) && n>=-.01;
         static bool Gear(GearLoss kit)=>Useful(kit.Guns) && Useful(kit.Tanks) && Useful(kit.Trucks);
+        static bool RetreatPath(WithdrawalLog r)
+        {
+            // Older records only store the previous diversion.
+            if(r.Via.Count==0)return Map[r.Diverted==0?r.From:r.Diverted].Adjacent.Contains(r.To);
+            if(r.Via.Count>=Map.Length || r.Via[^1]!=r.Diverted)return false;
+            var used=new HashSet<(int,int)>();
+            int last=0,at=r.From;
+            foreach(int next in r.Via.Append(r.To))
+            {
+                if(!Land(next) || !Map[at].Adjacent.Contains(next) || !used.Add((at,next)))return false;
+                if(last>0 && next!=last && !Map[last].Adjacent.Contains(next))return false;
+                last=at;at=next;
+            }
+            return true;
+        }
         bool Withdrawal(WithdrawalLog r)=>r.Unit>0 && r.Unit<S.NextArmy && Tag(r.Tag) &&
             Land(r.From) && Land(r.To) && Index(r.Diverted) &&
-            (r.Diverted>0?Map[r.Diverted].Adjacent.Contains(r.To):Map[r.From].Adjacent.Contains(r.To)) &&
+            RetreatPath(r) &&
             r.Start>=0 && r.Start<=D && r.Arrival>r.Start && r.Arrival<=D+95 && r.Gather is >=1 and <=6 &&
             r.Pursuer>=0 && r.Pursuer<S.NextArmy && r.Caught>=0 && r.Caught<=D &&
             (r.Caught==0 || r.Pursuer>0 && r.Caught>r.Start && r.Caught<=r.Arrival) &&
@@ -119,7 +134,8 @@ public sealed partial class Simulation
                 if(u.Retreat is not {} r)continue;
                 Need(Withdrawal(r) && r.Outcome=="marching" && !u.Afloat && r.Unit==u.Id && r.Tag==c.Tag &&
                     r.Battle>0 && r.Battle<S.NextBattle && Tag(r.Enemy) && r.Enemy!=c.Tag &&
-                    r.Road>0 && double.IsFinite(r.Road) && r.Start<=u.Depart && u.Depart==u.LastRetreat &&
+                    r.Road>0 && double.IsFinite(r.Road) && (r.Screen==-1 || Fraction(r.Screen)) &&
+                    r.Start<=u.Depart && u.Depart==u.LastRetreat &&
                     r.Arrival==u.Arrive && u.Arrive>D && r.Arrival+r.Gather==u.RegroupUntil &&
                     u.RestUntil>=u.RegroupUntil && u.At==u.From && u.From==(r.Diverted>0?r.Diverted:r.From) &&
                     u.To==r.To && u.Route.Count==1 && u.Route[0]==u.To && u.Order=="hold" && u.FieldPlan==0 &&
