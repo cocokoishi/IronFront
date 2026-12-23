@@ -144,6 +144,11 @@ public partial class IronFront
             x+=width+5;
         }
         if(S.Choices.Any(q=>q.Tag==p.Tag))Tag(21,"内阁待议","处理有期限的内阁议题",()=>{_issue=S.Choices.First(q=>q.Tag==p.Tag).Id;Modal("decision");},true);
+        if(p.AtWar && Warnings.Length>0)
+        {
+            int trapped=Warnings.Where(r=>r.Isolated).Sum(r=>r.Divisions);
+            Tag(13,trapped>0?"部队被围":"退路告急",$"共 {Warnings.Length} 处警报，被围 {trapped} 师\n检查退路和解围方向   O",()=>InspectPocket(),true,Warnings.Length);
+        }
         if(p.AtWar && !p.Decisions.Contains("delegate") && !p.Armies.Any(u=>u.Executing))Tag(5,"前线待命","目前自动防守，可委托作战或亲自指挥",()=>ToggleDesk("military",3),true);
         if(p.Fuel<Math.Max(100,p.Consumption*10))Tag(16,"燃料短缺","安排石油进口",()=>ToggleDesk("industry",1),true);
         if(p.Focus=="" && p.Policies.Count<Simulation.Focuses.Count)Tag(21,"国家任务","选择内政或国防计划",()=>ToggleDesk("nation",1));

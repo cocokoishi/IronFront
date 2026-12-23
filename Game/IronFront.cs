@@ -205,6 +205,7 @@ public partial class IronFront : Control
         if(initial && Has("article"))OpenArticle(S.News.Last().Id);
         if(initial && Has("cmd"))
             foreach(var line in Opt("cmd").Split(';',StringSplitOptions.RemoveEmptyEntries))Send(line,false);
+        if(initial && _panel=="pockets")InspectPocket(_area);
         if(initial && Has("select") && Player!=null)
         {
             var selection=Opt("select").Split(',').Select(value=>int.TryParse(value,out int n)?n:0);
@@ -323,6 +324,7 @@ public partial class IronFront : Control
         if(announce)Notify(reply.Message.Split('\n')[0],!reply.Ok);
         if(reply.Ok && _screen==Screen.Campaign)
         {
+            _pocketStamp=default;
             if(commandName is "load" or "new" || S.Player!=before || S!=oldWorld)
             {
                 StartGame(S.Player,true);

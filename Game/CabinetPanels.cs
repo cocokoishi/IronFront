@@ -9,7 +9,7 @@ public partial class IronFront
     private const int Left=33,Pane=410,End=Left+Pane;
     private static readonly Dictionary<string,(string title,string icon)> Titles=new()
     {
-        ["command"]=("将领与编组","army"),["supply"]=("后勤运输","truck"),
+        ["pockets"]=("退路与解围","target"),["command"]=("将领与编组","army"),["supply"]=("后勤运输","truck"),
         ["nation"]=("国家与内阁","policy"),["industry"]=("工业与贸易","factory"),["build"]=("工程建设","build"),
         ["research"]=("技术研究","science"),["military"]=("陆军司令部","army"),["diplomacy"]=("外交事务","world"),
         ["fleet"]=("海空指挥部","navy"),["wire"]=("前线电讯","news"),["army"]=("野战指挥","army"),["area"]=("地块详情","target"),["waters"]=("海区情报","navy")
@@ -38,6 +38,7 @@ public partial class IronFront
             case "supply":SupplyPane();break;
             case "command":OfficerPanel();break;
             case "nation":CabinetPane();break;
+            case "pockets":PocketsPane();break;
             case "industry":IndustryPane();break;
             case "build":BuildPane();break;
             case "research":ProgramsPane(false);break;

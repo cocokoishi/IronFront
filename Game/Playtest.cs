@@ -650,7 +650,35 @@ public partial class IronFront
             Tap("施工队列");
         });
         Step("construction order is visible",()=>{Check(_panel=="build" && _tab==1);SelectArmy(Side.Armies[0].Id);});
-        Step("final state",()=>{Check(_modal=="" && Unit!=null);Game.Validate();});
+        Step("open a narrow salient",()=>
+        {
+            Check(_modal=="" && Unit!=null);Game.Validate();
+            Check(Send("new 1936 GER",false).Ok);
+            Check(Send("declarewar GER POL",false).Ok && Send("tp 1 2061",false).Ok);
+            foreach(int site in Map[2061].Adjacent.Where(i=>i!=2108))
+                Check(Send($"setcontroller POL {site}",false).Ok);
+            Close();
+        });
+        Step("open pocket warning",()=>Tap("退路告急"));
+        Step("choose the field to evacuate",()=>{Check(_panel=="pockets");InspectPocket(2061);});
+        Step("issue a staged fallback",()=>
+        {
+            Check(Warnings.Any(r=>r.At==2061 && !r.Isolated && r.Route[0]==2108));
+            TapHint("编组下达撤退命令");
+        });
+        Step("display the planned withdrawal",()=>
+        {
+            Check(_panel=="army" && Unit is {At:2061,Order:"move"} && Unit.Route[0]==2108);
+            Check(Send("setcontroller POL 2108",false).Ok);
+            Press(Key.O);
+        });
+        Step("open the relief preview",()=>
+        {
+            Check(_panel=="pockets" && Warnings.Any(r=>r.At==2061 && r.Isolated));
+            var report=Warnings.First(r=>r.At==2061);
+            Check(report.Breach!=0);Tap("评估解围 · "+AtName(report.Breach));
+        });
+        Step("final state",()=>{Check(_modal=="" && _panel=="forecast" && Unit!=null);Game.Validate();});
     }
 }
 

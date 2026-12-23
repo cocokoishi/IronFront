@@ -186,6 +186,7 @@ public partial class IronFront
                 case Key.K:if(_panel=="battle")LeaveContact();else BattleView();break;
                 case Key.M:_showMini=!_showMini;break;
                 case Key.U:OpenWarBriefing();break;
+                case Key.O:if(_panel=="pockets")Panel("");else InspectPocket();break;
                 case Key.J:if(_panel=="command")Panel("");else OpenStaff();break;
                 case Key.T:ToggleDesk("industry",1);break;
                 case Key.V:TogglePanel("fleet");break;

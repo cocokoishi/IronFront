@@ -61,6 +61,7 @@ public partial class IronFront
             if(_map.Mode!=6){PlanMarkers();FieldInk();}
         }
         if(_panel=="supply" && !_atlasOnly)SupplyMap();
+        if(_panel=="pockets" && !_atlasOnly)DrawRetreat();
         if(_map.Zoom>.36f && _showNames)
         {
             if(_map.Zoom>=1.78f)
