@@ -33,6 +33,7 @@ public partial class IronFront
         _mono=GD.Load<FontFile>("res://Assets/Type/IBMPlexMono-Medium.ttf");
         _display=GD.Load<FontFile>("res://Assets/Type/BarlowCondensed-Bold.ttf");
         _serif=GD.Load<FontFile>("res://Assets/Type/Cinzel.ttf");
+        _technical=[GD.Load<Texture2D>("res://Assets/Art/Foundry.png"),GD.Load<Texture2D>("res://Assets/Art/Admiralty.png")];
         _brassIcons=GD.Load<Texture2D>("res://Assets/Art/Brass.png");
         _officers=[GD.Load<Texture2D>("res://Assets/Art/Cadre.png"),GD.Load<Texture2D>("res://Assets/Art/StaffEast.png")];
         _cover=GD.Load<Texture2D>("res://Assets/Art/Valley.png");

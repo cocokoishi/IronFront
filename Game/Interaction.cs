@@ -119,6 +119,7 @@ public partial class IronFront
             if(key.Echo && key.Keycode is not (Key.Q or Key.E))return;
             if(_modal!="")
             {
+                if(_modal=="programs")TreeKey(key.Keycode);
                 if(key.Keycode is Key.Space or Key.Enter && _modal=="article")Back();
                 if(key.Keycode is Key.Left or Key.Right && _modal=="article")TurnEdition(key.Keycode==Key.Left?-1:1);
                 return;

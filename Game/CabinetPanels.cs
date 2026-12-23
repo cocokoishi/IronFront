@@ -162,65 +162,62 @@ public partial class IronFront
     {
         var c=Side;
         var lib=focus?Simulation.Focuses:Simulation.Techs;
-        float top=focus?234:185;
-        Section(Left,top,Pane,focus?"当前任务":"研究席位",focus?"10 PP":$"{c.Studies.Count} / {c.ResearchSlots}");
-        if(focus)
+        var goals=Simulation.Targets(c,focus);
+        int top=focus?232:180;
+        Button(Left,top,246,46,focus?"打开国家任务树":"打开科技树",()=>OpenTree(focus),
+            "查看各分支的解锁条件并规划长期目标",true,focus?"flag":"science",18);
+        Button(Left+253,top,157,46,"排期   "+goals.Count,()=>OpenTree(focus,schedule:true),"按时间查看执行顺序",glyph:"policy",size:16);
+        top+=64;
+        Section(Left,top,Pane,focus?"当前任务":"研究席位",focus?$"{c.Power:0} 政治点":$"{c.Studies.Count} / {c.ResearchSlots}");
+        top+=38;
+        int count=focus?1:c.ResearchSlots;
+        for(int n=0;n<count;n++)
         {
-            if(c.Focus!="")
+            int y=top+n*52;
+            string id=focus?c.Focus:c.Studies.ElementAtOrDefault(n)?.Id??"";
+            if(id=="")
             {
-                var current=lib[c.Focus];
-                LabelAt(Left,top+38,current.Name,18,Paper,230,_bold);
-                Meter(Left,top+72,295,6,c.FocusProgress/current.Days,Green);
-                Button(End-108,top+39,108,35,"取消",()=>RunFor("focus cancel"),"已投入的时间和政治点不返还",size:15);
+                Button(Left,y,Pane,45,focus?"选择国家任务   ·   10 政治点":"空闲席位   "+(n+1),()=>OpenTree(focus),
+                    "进入分支图，或直接点击下方可用项目",glyph:"plus",size:16);
+                continue;
             }
-            else Small(Left,top+43,"选择任务后，将消耗政治点并持续投入行政资源。",Muted,Pane);
+            var p=lib[id];
+            bool hot=HitArea(Rect(Left,y,Pane-44,46),"查看 "+p.Name,()=>OpenTree(focus,p.Id),p.Effect);
+            Bevel(Left,y,Pane-45,45,hot?Steel:Gun,Line);
+            ProjectArt(p.Id,Rect(Left+4,y+3,39,39));
+            LabelAt(Left+50,y+3,p.Name,16,White,200,_bold);
+            Right(End-56,y+4,$"余 {Simulation.Remaining(c,focus,p)} 天",15,Gold,_zh,119);
+            Meter(Left+50,y+31,302,6,Simulation.Completion(c,focus,p),PlanGreen);
+            Button(End-39,y,39,45,"",Player!=null?()=>RunFor(focus?"focus cancel":"cancel research "+p.Id):null,
+                "取消项目会清除当前进度和依赖它的目标，已付政治点不退还",glyph:"close");
         }
-        else
-        {
-            for(int k=0;k<c.ResearchSlots;k++)
-            {
-                int index=k;float y=top+37+42*k;
-                if(index>=c.Studies.Count)
-                {
-                    Bevel(Left,y,Pane,35,Ink,Steel);
-                    LabelAt(Left+12,y+6,"空闲席位  "+(index+1),15,Brass);
-                    continue;
-                }
-                var study=c.Studies[index];var t=lib[study.Id];
-                LabelAt(Left+2,y,t.Name,16,Paper,215,_bold);
-                Right(End-61,y,$"余 {Math.Ceiling((t.Days-study.Progress)/Simulation.ResearchSpeed(c))} 天",15,Muted,_zh,165);
-                Meter(Left,y+26,353,6,study.Progress/t.Days,Green);
-                Button(End-39,y,39,31,"",()=>RunFor("cancel research "+t.Id),"取消研究，已投入的时间不返还",glyph:"close");
-            }
-        }
-        float ytop=focus?top+100:top+46+c.ResearchSlots*42;
+        top+=count*52+9;
         string[] options=focus?["可选","全部","已完成"]:["可研究","全部","已掌握"];
-        string choice=options[Math.Clamp(_offset,0,2)];
-        Selector(ytop,options,s=>{_offset=Array.IndexOf(options,s);_page=0;},choice,3);
-        ytop+=47;
-        var content=lib.Values.Where(t=>_offset==0?Game.AvailableProgram(c,t,focus) && c.Focus!=t.Id && !c.Studies.Any(s=>s.Id==t.Id):_offset==1 || c.Has(t.Id))
-            .OrderBy(t=>t.Group).ThenBy(t=>t.Days).ToArray();
-        int count=Math.Clamp((int)((818-ytop)/91),3,6);
-        int first=LimitPage(content.Length,count);
-        for(int k=0;k<count && first+k<content.Length;k++)
+        Selector(top,options,s=>{_offset=Array.IndexOf(options,s);_page=0;},options[Math.Clamp(_offset,0,2)],3,34);
+        var content=lib.Values.Where(t=>_offset==0?Game.AvailableProgram(c,t,focus) && !Simulation.Working(c,focus,t.Id):
+            _offset==1 || c.Has(t.Id)).OrderBy(t=>t.Group).ThenBy(t=>t.Days).ToArray();
+        top+=47;
+        int pageSize=Math.Max(1,(819-top)/83);
+        int first=LimitPage(content.Length,pageSize);
+        for(int k=0;k<pageSize && first+k<content.Length;k++)
         {
-            var t=content[first+k];float y=ytop+k*91;
-            bool complete=c.Has(t.Id),available=Game.AvailableProgram(c,t,focus),inQueue=c.Focus==t.Id || c.Studies.Any(s=>s.Id==t.Id);
-            bool ready=available && !inQueue && (focus?c.Focus=="":c.Studies.Count<c.ResearchSlots);
-            string needs=string.Join("、",t.Needs.Where(n=>!c.Has(n)).Select(n=>lib[n].Name));
-            string tip=t.Name+"  /  "+t.Days+" 天\n"+t.Effect+(needs==""?"":"\n先决条件  "+needs);
-            bool hot=HitArea(Rect(Left,y,Pane,83),t.Name,ready?()=>RunFor((focus?"focus ":"research ")+t.Id):null,tip);
-            Bevel(Left,y,Pane,83,hot&&ready?Steel:Gun,hot?Brass:Line);
-            LabelAt(Left+12,y+7,t.Name,17,complete?Green:Paper,230,_bold);
-            string right=complete?"已完成":inQueue?"进行中":!available?"未解锁":t.Days+" 天";
-            Right(End-13,y+9,t.Group+"  ·  "+right,14,ready?Gold:Muted,_zh,160);
-            LabelAt(Left+12,y+35,needs!=""?"前置："+needs:t.Effect,15,needs!=""?Dim:White,Pane-24);
-            Box(Left+12,y+66,5,6,complete?Green:ready?Gold:Dim);
-            LabelAt(Left+24,y+58,ready?(focus?"点击执行":"点击研究"):t.Role,13,ready?Gold:Muted,218);
-            if(ready)Icon("next",End-19,y+66,12,Brass);
+            var p=content[first+k];
+            int y=top+k*83;
+            bool active=Simulation.Working(c,focus,p.Id),done=c.Has(p.Id);
+            bool ready=Player!=null && Game.AvailableProgram(c,p,focus) && !active &&
+                (focus?c.Focus=="" && c.Power>=10:c.Studies.Count<c.ResearchSlots);
+            string state=ready?(focus?"执行":"研究"):StateOf(c,p,focus);
+            string tip=p.Name+"  /  "+p.Days+" 天\n"+p.Effect+"\n"+(ready?"左键直接开始，右键查看路线":"点击查看路线");
+            bool hover=HitArea(Rect(Left,y,Pane,76),p.Name,ready?()=>RunFor((focus?"focus ":"research ")+p.Id):
+                ()=>OpenTree(focus,p.Id),tip,()=>OpenTree(focus,p.Id));
+            Bevel(Left,y,Pane,76,hover?Steel:Gun,hover?Brass:Line);
+            ProjectArt(p.Id,Rect(Left+6,y+7,62,62),!done && !active && !Game.AvailableProgram(c,p,focus));
+            LabelAt(Left+79,y+7,p.Name,17,done?Green:Paper,211,_bold);
+            Right(End-11,y+8,ready?$"{p.Days} 天   {state}":state,15,ready?Gold:Muted,_zh,125);
+            LabelAt(Left+79,y+40,p.Effect,15,White,Pane-88);
         }
-        if(content.Length==0)CenterText(Left,ytop+37,Pane,"本页暂无项目",17,Muted);
-        PageControls(content.Length,count);
+        if(content.Length==0)CenterText(Left,top+40,Pane,"本页暂无项目",17,Muted);
+        PageControls(content.Length,pageSize);
     }
 
     private void NewsPane()

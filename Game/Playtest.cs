@@ -499,7 +499,18 @@ public partial class IronFront
             Tap("驻地 "+_refuges[0].Name);
         });
         Step("move wartime government",()=>Tap("转往"+AtName(_selectedSeat)));
-        Step("final state",()=>{Check(Side.Column?.Goal==_selectedSeat && Side.Column.At==Side.Capital);Game.Validate();});
+        Step("check convoy",()=>{Check(Side.Column?.Goal==_selectedSeat && Side.Column.At==Side.Capital);Tap("科研");});
+        Step("open technology chart",()=>Tap("打开科技树"));
+        Step("change research branch",()=>{Check(_modal=="programs" && !_focusTree);Press(Key.Right);});
+        Step("inspect dependency",()=>{Check(_treeBranch=="电子");Tap("机电计算装置");});
+        Step("queue a research route",()=>{Check(_project=="computing");Tap("规划至此");});
+        Step("research calendar",()=>{Check(Side.ResearchTargets.Contains("computing"));Press(Key.Tab);});
+        Step("calendar entry",()=>{Check(_seeSchedule);Tap("排期 机电计算装置");});
+        Step("open national objectives",()=>Tap("国家任务树"));
+        Step("plan across policy branches",()=>{Check(_focusTree && !_seeSchedule);Tap("后方总动员");});
+        Step("queue national projects",()=>Tap("规划至此"));
+        Step("close planning table",()=>{Check(Side.Focus=="works" && Side.NationalTargets.Contains("mobilize"));Press(Key.Escape);});
+        Step("final state",()=>{Check(_modal=="");Game.Validate();});
     }
 }
 
