@@ -42,6 +42,22 @@ internal static class FrenchSettlementTest
         check(!recover.C("VIC").Exists && !recover.S.Choices.Any(a=>a.Id==q.Id) &&
             recover.Conference("armistice").Note?.State==NoteStatus.Lapsed,
             "Recapturing Paris while diplomats talk voids the note without a vote");
+        Require(recover.Reassign(recover.C("GER"),[121],false));
+        recover.Advance(1);
+        check(recover.Conference("armistice").Available && recover.S.PriorNotes.Single().State==NoteStatus.Lapsed,
+            "A second genuine loss of Paris allows fresh armistice talks while preserving the earlier lapse");
+        recover.Switch("FRA");Require(recover.Propose("armistice"));recover.Switch("GER");recover.Advance(1);
+        var nextQuestion=recover.S.Choices.Single(i=>i.Brief=="armistice");
+        Require(recover.Decide(nextQuestion.Id,"a"));
+        var records=recover.ReadConferences("FRA",true).Where(f=>f.Terms.Key=="armistice").ToArray();
+        check(records.Length==2 && records.Select(f=>f.Id).Distinct().Count()==2 &&
+            records.Any(f=>f.Note!.State==NoteStatus.Lapsed) && records.Any(f=>f.Note!.State==NoteStatus.Signed) &&
+            Simulation.Deserialize(recover.Serialize()).ReadConferences("FRA",true).Count(f=>f.Terms.Key=="armistice")==2,
+            "Two separate conferences survive in the player's archive and after reloading");
+        Require(refuse.Reassign(refuse.C("FRA"),[121],false));refuse.Advance(1);
+        Require(refuse.Reassign(refuse.C("GER"),[121],false));refuse.Advance(1);
+        check(refuse.Conference("armistice").Note?.State==NoteStatus.Declined &&
+            !refuse.Conference("armistice").Available,"Losing Paris twice cannot erase an explicit refusal");
         double pop=fr.Population,ships=fr.Ships,air=fr.Aircraft,convoys=fr.Convoys,crews=fr.Crews;
         double oil=fr.Fuel,arms=fr.Guns,stores=fr.Ordnance.Stock;
         double captured=ger.Guns;

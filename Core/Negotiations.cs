@@ -21,6 +21,7 @@ public sealed record Negotiation(string Key,string From,string To,int Cost,int D
 public sealed record ConferenceView(Negotiation Terms,string Block,string Evidence,int At,int[] Parcels,DiplomaticNote? Note)
 {
     public bool PublicOnly { get; init; }
+    public string Id=>Note is {Pending:false} record?Terms.Key+"/"+record.Opened:Terms.Key;
     public bool Available=>!PublicOnly && Block.Length==0 && Note==null;
     public string State=>Note?.State switch
     {
@@ -37,6 +38,13 @@ public sealed partial class Simulation
         .ToDictionary(x=>x.Key,StringComparer.OrdinalIgnoreCase);
     private DiplomaticNote? Note(string key)=>S.Notes.FindLast(n=>n.Key==key);
     public bool Signed(string key)=>Note(key)?.State==NoteStatus.Signed;
+    private void FileAway(DiplomaticNote note)
+    {
+        if(note.Pending || !S.Notes.Remove(note))return;
+        S.PriorNotes.Add(note);
+        S.Timers.Remove("note/"+note.Key);
+        S.Revision++;
+    }
     private bool Declined(string key)=>Note(key)?.State==NoteStatus.Declined;
     private bool Settled(string key)=>Note(key)?.State is NoteStatus.Signed or NoteStatus.Declined;
     private bool OnTable(string key)=>Note(key)?.Pending==true;
@@ -188,6 +196,7 @@ public sealed partial class Simulation
     private void ReviewNotes()
     {
         if(S.Exercise!=null)return;
+        if(Note("armistice") is {State:NoteStatus.Lapsed} old && RenewFrenchRequest(old))FileAway(old);
         foreach(var n in S.Notes.Where(n=>n.Pending).ToArray())
         {
             var t=Negotiations[n.Key];

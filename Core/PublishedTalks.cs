@@ -7,11 +7,12 @@ public sealed partial class Simulation
     // A public dossier explains the possible terms, without announcing that a
     // government has the divisions, political funds or fuel to send a note.
     // A recipient learns the parcels and deadline once the text is delivered.
-    public ConferenceView ReadConference(string key)
+    public ConferenceView ReadConference(string key)=>PublishedFile(Negotiations[key],Note(Negotiations[key].Key));
+
+    private ConferenceView PublishedFile(Negotiation t,DiplomaticNote? file)
     {
-        var t=Negotiations[key];
-        if(SharesGround(C(t.From)))return Conference(key);
-        var file=Note(t.Key);
+        if(SharesGround(C(t.From)))
+            return file is {Pending:false}?new(t,file.Outcome,file.Context,file.At,file.Parcels,file):Conference(t.Key);
         bool cabinet=t.Internal || file?.State==NoteStatus.Draft;
         if(file==null || file.Pending && cabinet || file.Sent<0 && file.State!=NoteStatus.Signed)
             return new(t,"尚未公开","",0,[],null){PublicOnly=true};
@@ -29,8 +30,17 @@ public sealed partial class Simulation
         foreach(var t in Negotiations.Values)
         {
             if(tag!="" && !t.Includes(tag))continue;
+            if(closed && Note(t.Key) is not {Pending:false})continue;
             var file=ReadConference(t.Key);
             if((file.Note is {Pending:false})==closed)yield return file;
+        }
+        if(!closed)yield break;
+        foreach(var past in S.PriorNotes)
+        {
+            var t=Negotiations[past.Key];
+            if(tag!="" && !t.Includes(tag))continue;
+            var file=PublishedFile(t,past);
+            if(file.Note!=null)yield return file;
         }
     }
 

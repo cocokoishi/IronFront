@@ -23,7 +23,7 @@ public sealed class GameState
     public List<int> Clippings = [];
     public List<Incident> Choices = [];
     public EasternNegotiations? Eastern;
-    public List<DiplomaticNote> Notes=[];
+    public List<DiplomaticNote> Notes=[],PriorNotes=[];
     public List<Relation> Agreements = [];
     public List<Order> Orders = [];
     public List<Month> History = [];

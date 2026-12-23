@@ -307,7 +307,8 @@ public sealed partial class Simulation
             S.Strikes.All(s=>Land(s.At) && Index(s.From) && Tag(s.Side) && Tag(s.Target) && Useful(s.Attack) &&
                 Useful(s.Defense) && Useful(s.Lost) && Useful(s.Intercepted) && Fraction(s.Damage)),"军队位置");
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
-        Need(S.Notes.All(n=>Negotiations.TryGetValue(n.Key,out var t) && Land(n.At) && n.Parcels.All(Land) &&
+        Need(S.PriorNotes.All(n=>!n.Pending && n.Notice==0) &&
+            S.Notes.Concat(S.PriorNotes).All(n=>Negotiations.TryGetValue(n.Key,out var t) && Land(n.At) && n.Parcels.All(Land) &&
             n.Parcels.Distinct().Count()==n.Parcels.Length && n.Opened>=0 && n.Opened<=D && n.Due>=n.Opened &&
             Enum.IsDefined(n.State) && n.Sent>=-1 && n.Sent<=D && (n.Pending?n.Closed==-1:n.Closed>=n.Opened && n.Closed<=D) &&
             (n.Notice==0 || n.Pending && S.Choices.Any(q=>q.Id==n.Notice && q.Brief==n.Key && t.Includes(q.Tag)))) &&

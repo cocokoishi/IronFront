@@ -27,7 +27,7 @@ public partial class IronFront
             },k==3?other?"查看"+Selected.Name+"参加的交涉":"先从各国列表选择要查看的国家":"",
                 active:_talkSet==k,size:16);
         }
-        var stamp=(S,S.Day,S.Revision,tag,opposite,_talkSet,S.Notes.Count,S.Choices.Count);
+        var stamp=(S,S.Day,S.Revision,tag,opposite,_talkSet,S.Notes.Count+S.PriorNotes.Count,S.Choices.Count);
         if(_talkStamp!=stamp)
         {
             bool archive=_talkSet==2;
@@ -38,14 +38,14 @@ public partial class IronFront
         }
         int start=LimitPage(_negotiations.Length,7);
         var page=_negotiations.Skip(start).Take(7).ToArray();
-        if(!page.Any(t=>t.Terms.Key==_noteKey)){_noteKey=page.FirstOrDefault()?.Terms.Key??"";_signing="";}
-        var current=page.FirstOrDefault(v=>v.Terms.Key==_noteKey);
+        if(!page.Any(t=>t.Id==_noteKey)){_noteKey=page.FirstOrDefault()?.Id??"";_signing="";}
+        var current=page.FirstOrDefault(v=>v.Id==_noteKey);
         for(int i=0;i<page.Length;i++)
         {
             var v=page[i];var t=v.Terms;
             int y=278+i*78;
-            bool selected=t.Key==_noteKey;
-            bool hover=HitArea(Rect(Left,y,Pane,72),t.Title,()=>{_noteKey=t.Key;_signing="";},
+            bool selected=v.Id==_noteKey;
+            bool hover=HitArea(Rect(Left,y,Pane,72),t.Title,()=>{_noteKey=v.Id;_signing="";},
                 t.Text+"\n"+(v.Note?.Outcome is {Length:>0} done?done:v.Block!=""?v.Block:v.Evidence));
             Bevel(Left,y,Pane,72,selected?Olive:hover?Steel:Gun,selected?Gold:Line);
             Flag(t.From,Left+10,y+11,43,27);

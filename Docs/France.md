@@ -20,3 +20,7 @@
 各区按游戏地块归类，舰队和人口采用分配比例。历史背景见[美国大屠杀纪念馆关于法国占领区与维希的资料](https://encyclopedia.ushmm.org/content/en/article/france)和[法国国防部的自由法国资料](https://www.cheminsdememoire.gouv.fr/sites/default/files/2022-10/France_libre.pdf)。
 
 运行 `./dotnet run --project Tests -c Release -- france` 检查拒绝、失地、收复、军队位置、存档、库存守恒和重新统一。
+
+## 巴黎易手后的重新谈判
+
+外交照会送出后，法国若夺回巴黎，原有停战条件就会失效。此时不会接管维希或殖民地。若德军以后再次实际占领巴黎，且法国仍失去足够多的工业与战略据点，双方能从头商议新条件。之前的失效记录会留在 **外交 → 谈判 → 已归档** 与 `talks history FRA`，读档后仍能分别查询。德国或法国明确拒绝的方案不会仅因首都再度易手而复活。

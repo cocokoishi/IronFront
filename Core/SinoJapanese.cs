@@ -205,8 +205,8 @@ public sealed partial class Simulation
             // Earlier public reports remain in the campaign news.
             if(D-last.Closed<180 || japan.Cooldown.GetValueOrDefault(china.Tag)>D ||
                 japan!=Player && (japan.Aim!=china.Tag || japan.Pressure<.54))return;
-            S.Notes.Remove(local);
-            if(vote!=null)S.Notes.Remove(vote);
+            FileAway(local);
+            if(vote!=null)FileAway(vote);
             foreach(string key in new[]{"note/wanping","note/northchina",BeipingDistrict.Cabinet,BeipingDistrict.Breach})
                 S.Timers.Remove(key);
             return;

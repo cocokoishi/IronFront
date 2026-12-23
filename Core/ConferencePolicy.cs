@@ -7,6 +7,10 @@ public sealed partial class Simulation
     {
         if(SinoJapaneseIssue(t.Key))return SinoJapaneseInitiative(t);
         var c=C(t.From);
+        // A government can wait for the outcome of the campaign in France
+        // instead of permanently refusing at the first report from Brussels.
+        if(t.Key=="intervention" && AI(c) && !Held("GER",121) && C("FRA").VictoryLoss<=.28)
+            return (false,"等待法国本土战况明朗");
         if(t.Internal)return (true,"提交本国内阁表决");
         if(t.Key=="armistice")return SeekArmistice(c);
         if(c.VictoryLoss>.2 || c.Stability<20 || c.Fatigue>66)return (false,"优先保卫本土与恢复秩序");

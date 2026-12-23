@@ -34,11 +34,16 @@ public sealed partial class Simulation
             "政府仍有后方据点和动员能力，可以继续抵抗");
     }
 
+    // A second loss of Paris or recovery of the southern seat can restore
+    // the possibility of discussions. An explicit refusal remains binding.
+    private bool RenewFrenchRequest(DiplomaticNote old)=>old.State==NoteStatus.Lapsed &&
+        Math.Max(R(121).LastChange,R(145).LastChange)>=old.Closed && FrenchCrisis(C("FRA"));
+
     private bool AwaitFrenchTerms(Country france)
     {
         if(!FrenchCrisis(france))return false;
         var file=Note("armistice");
-        if(file!=null)return file.Pending && D<=file.Due;
+        if(file!=null && !RenewFrenchRequest(file))return file.Pending && D<=file.Due;
         return S.GlobalAI && (AI(france) || Player==france) && D-R(121).LastChange<=18;
     }
 
