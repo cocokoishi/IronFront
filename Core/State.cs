@@ -22,6 +22,7 @@ public sealed class GameState
     public List<Notice> News = [];
     public List<int> Clippings = [];
     public List<Incident> Choices = [];
+    public EasternNegotiations? Eastern;
     public List<Relation> Agreements = [];
     public List<Order> Orders = [];
     public List<Month> History = [];

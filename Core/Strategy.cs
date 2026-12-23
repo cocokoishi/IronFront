@@ -26,6 +26,7 @@ public sealed partial class Simulation
 
     private void Consider(Country c)
     {
+        if(EasternPriority(c))return;
         var options=NationalInterests(c);
         if(options.Length==0)
         {
@@ -108,6 +109,7 @@ public sealed partial class Simulation
                 return;
             }
         }
+        if(AwaitEasternReply(c,b))return;
         S.Pressures.Remove(key);
         c.Cooldown[b.Tag]=D+200;
         c.Pressure=0;
@@ -165,6 +167,7 @@ public sealed partial class Simulation
     }
     partial void ForeignAffairs()
     {
+        ReviewEasternPoland();
         if(D%7!=0)return;
         S.Tension=Limit(S.Tension-(Fighting.Any()?.003:.035),0,100);
         var spain=C("SPR");

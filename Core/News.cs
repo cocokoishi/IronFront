@@ -4,7 +4,7 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    public static readonly Dictionary<string,string[]> Wire = Rows("Wire").ToDictionary(p=>p[0]);
+    public static readonly Dictionary<string,string[]> Wire = Rows("Wire").Concat(Rows("EasternPoland")).ToDictionary(p=>p[0]);
     public static readonly string[][] Press = Rows("Press").Concat(Rows("Correspondents")).Concat(Rows("Homefront")).ToArray();
 
     // Editorial variations have their own stable selector. Adding a story

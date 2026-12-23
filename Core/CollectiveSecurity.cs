@@ -23,7 +23,7 @@ public sealed partial class Simulation
         if(!power.Def.GreatPower || RulingParty(power)!=0 || power.Power<48 || power.Stability<35 ||
             power.Support<27 || power.VictoryLoss>.05 || power.Fatigue>34 ||
             !Ready("guarantee/"+power.Tag,112))return;
-        double best=0;Country? beneficiary=null;
+        double best=0;Country? beneficiary=null,threat=null;
         foreach(var rival in challengers)
         {
             if(rival==power || !MayFight(power,rival) || power.Opinion(rival.Tag)>20 ||
@@ -41,10 +41,38 @@ public sealed partial class Simulation
                 if(aim.Kind=="strait" && !rival.AtWar)continue;
                 double value=aim.Priority*.3+Math.Min(14,rival.Captures*4)-
                     Distance(state.Capital,power.Capital)/1800+power.Opinion(state.Tag)*.08;
-                if(value>best){beneficiary=state;best=value;}
+                if(value>best){beneficiary=state;threat=rival;best=value;}
             }
         }
-        if(beneficiary!=null && Guarantee(power,beneficiary).Ok)S.Timers["guarantee/"+power.Tag]=D;
+        if(beneficiary==null || threat==null || !Guarantee(power,beneficiary).Ok)return;
+        S.Timers["guarantee/"+power.Tag]=D;
+        // An AI guarantee negotiated against a named expansionist power
+        // creates a commitment to that dispute. Other conflicts still
+        // prompt consultation, as do broader, directly issued guarantees.
+        string basis="guarantee/"+beneficiary.Tag+"/";
+        power.Decisions.RemoveAll(key=>key.StartsWith(basis,StringComparison.Ordinal));
+        power.Decisions.Add(basis+threat.Tag);
+        Report("mandate",power.Tag,beneficiary.Tag,beneficiary.Capital,amount:threat.Name);
+    }
+
+    private static bool CoveredThreat(Country guarantor,Country aggressor,Country beneficiary)
+    {
+        if(!guarantor.Guarantees.Contains(beneficiary.Tag))return true;
+        string basis="guarantee/"+beneficiary.Tag+"/";
+        string? clause=guarantor.Decisions.Find(key=>key.StartsWith(basis,StringComparison.Ordinal));
+        return clause==null || clause==basis+aggressor.Tag;
+    }
+
+    private bool HonourGuarantee(Country ally,Country invader,Country defender)
+    {
+        if(Allies(ally,defender) || CoveredThreat(ally,invader,defender))return true;
+        // Consultation on a different attack. A shared frontier or a
+        // threatened homeland can make intervention worth another front.
+        if(!Contact(ally,invader) || ally.Supply<.55 || ally.VictoryLoss>.12 ||
+            ally.Fatigue>38 || ally.Support<38)return false;
+        var reserve=StrategicReserve(ally);
+        return reserve.free>=Math.Max(4,StaffEstimate(ally,invader).Divisions.Low*.37);
+
     }
 
     private void SeekCoalition(Country member,Country[] powers)

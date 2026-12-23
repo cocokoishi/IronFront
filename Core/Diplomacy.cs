@@ -112,7 +112,7 @@ public sealed partial class Simulation
                     if(ally.Tag==S.Player)InviteToWar(ally,b,a);
                     continue;
                 }
-                if(ally.AtWar && ally.VictoryLoss>.47 || ally.Stability<17)continue;
+                if(ally.AtWar && ally.VictoryLoss>.47 || ally.Stability<17 || !HonourGuarantee(ally,a,b))continue;
                 OpenWar(ally,a,"履行对"+b.Name+"的防御承诺",false);
             }
         }

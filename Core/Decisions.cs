@@ -6,6 +6,9 @@ public sealed partial class Simulation
 {
     public static readonly Dictionary<string,Dilemma> Dilemmas=new()
     {
+        ["eastpact"]=new("互不侵犯谈判","","","","b"),
+        ["eastentry"]=new("东部边境干预","","","","b"),
+        ["eastline"]=new("协商军队分界线","","","","b"),
         ["strike"]=new("工厂提出轮休方案","","","","b"),
         ["shelter"]=new("战地医院申请专列","","","","b"),
         ["university"]=new("大学申请借调工程师","","","","b"),
@@ -38,6 +41,7 @@ public sealed partial class Simulation
 
     public ChoiceReview Examine(Incident item)
     {
+        if(IsEasternIncident(item.Key))return EasternReview(item);
         var c=C(item.Tag);
         if(Domestic(item.Key))return HomeQuote(c,item.Key,item.At);
         var d=ForeignDilemma(item);
@@ -104,6 +108,7 @@ public sealed partial class Simulation
 
     private Result Respond(Country c,Incident q,bool first,Dilemma question)
     {
+        if(IsEasternIncident(q.Key))return AnswerEastern(q,first);
         switch(q.Key)
         {
             case "relocate":
