@@ -62,7 +62,7 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { LocalResources=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail= p.Id==0 ? 0 : Math.Clamp((p.Value>=4?3:1)+(p.Flags.Contains('a')?2:0)+(p.Flags.Contains('i')?1:0)
@@ -261,6 +261,19 @@ public sealed partial class Simulation
         S=s;
         if(s.Schema!=2 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
+        if(!s.LocalResources)
+        {
+            // In older campaigns completed programmes wrote flat bonuses
+            // directly to the national base. Remove those entries once;
+            // retain manual base edits and all existing stocks.
+            foreach(var side in s.Countries.Values)
+            {
+                if(side.Policies.Contains("heavy"))side.BaseSteel=Math.Max(0,side.BaseSteel-12);
+                if(side.Policies.Contains("oilfields"))side.BaseOil=Math.Max(0,side.BaseOil-5);
+                if(side.Policies.Contains("investment"))side.BaseRubber=Math.Max(0,side.BaseRubber-6);
+            }
+            s.LocalResources=true;
+        }
         // AZOV was appended to the chart. Existing patrol fractions keep
         // their original indices and the new district starts unassigned.
         foreach(var c in s.Countries.Values)

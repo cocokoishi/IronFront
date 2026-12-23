@@ -263,11 +263,7 @@ public sealed partial class Simulation
         "oil"=>c.Consumption,"steel"=>SteelNeed(MillRate(c),c.Yards,c.Production),
         "rubber"=>RubberNeed(MillRate(c),c.Production),
         _=>0 };
-    public static double Extraction(Country c,string item) => item switch {
-        "oil"=>Math.Max(0,c.BaseOil+c.OilDelta+c.StoredOil)*(c.Has("refining")?1.2:1),
-        "steel"=>Math.Max(0,c.BaseSteel+c.SteelDelta)*(c.Has("metallurgy")?1.25:1),
-        "rubber"=>Math.Max(0,c.BaseRubber+c.RubberDelta)+(c.Has("synthetic")?c.RailStock:0),
-        _=>0 };
+    public static double Extraction(Country c,string item)=>SourceOutput(c,item).Net;
 
     // Today's deliveries can still power vehicles when storage is empty.
     // Sustained operations additionally require a reserve for shortfalls.

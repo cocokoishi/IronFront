@@ -65,9 +65,8 @@ public sealed partial class Simulation
         {
             case "works": c.CivBonus+=2; break;
             case "electrify": c.CivBonus+=3; c.Stability+=3; break;
-            case "heavy": c.ArmsBonus+=3; c.BaseSteel+=12; break;
+            case "heavy": c.ArmsBonus+=3;break;
             case "reserve": c.Fuel+=1600; c.Steel+=900; c.Rubber+=400;break;
-            case "oilfields":c.BaseOil+=5;break;
             case "arsenal":c.ArmsBonus+=2;c.Support+=5;break;
             case "standard":c.Guns+=4500;c.Efficiency+=.07;break;
             case "armored":c.Tanks+=440;c.Trucks+=800;break;
@@ -100,7 +99,7 @@ public sealed partial class Simulation
                     C(t).Trust[c.Tag]=Limit(C(t).Opinion(c.Tag)+15,-100,100);
                 }
                 c.Power+=40;break;
-            case "investment":c.CivBonus+=2;c.BaseRubber+=6;break;
+            case "investment":c.CivBonus+=2;break;
             case "mobilize":c.ArmsBonus+=3;break;
         }
         if(c.Tag==S.Player || c.Def.GreatPower && Mark("plan/"+f.Id,400))

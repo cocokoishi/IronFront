@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="muster"){MusterTest.Run(Check);return;}
 if(args.FirstOrDefault()=="intel"){IntelligenceTest.Run(Check);return;}
@@ -38,6 +39,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+ExtractionTest.Run(Check);
 CloseSupportTest.Run(Check);
 MusterTest.Run(Check);
 IntelligenceTest.Run(Check);

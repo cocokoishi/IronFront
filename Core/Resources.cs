@@ -12,6 +12,15 @@ public readonly record struct Yield(double Oil, double Steel, double Rubber)
     public double Get(string item) => item switch { "oil"=>Oil, "steel"=>Steel, "rubber"=>Rubber, _=>0 };
 }
 
+// Every field and plant is already discounted for control, damage and
+// disrupted access by the local industry survey. Programme yields therefore
+// rise and fall with those sites. Only the scripted scenario editor can
+// explicitly adjust a country’s starting endowment.
+public readonly record struct CommodityOutput(double Fields,double Plants,double Projects,double Processing)
+{
+    public double Net=>Fields+Plants+Projects+Processing;
+}
+
 internal static class ResourceMap
 {
     internal static Yield[] Load()
@@ -69,6 +78,32 @@ internal static class ResourceMap
 
 public sealed partial class Simulation
 {
+    public static CommodityOutput SourceOutput(Country c,string item)
+    {
+        double fields,plants=0,projects=0,rate=0;
+        switch(item)
+        {
+            case "oil":
+                fields=Math.Max(0,c.BaseOil+c.OilDelta);
+                plants=c.StoredOil;
+                if(c.Has("oilfields"))projects=Math.Min(5,fields*.18+plants*.1);
+                if(c.Has("refining"))rate=.20;
+                break;
+            case "steel":
+                fields=Math.Max(0,c.BaseSteel+c.SteelDelta);
+                if(c.Has("heavy"))projects=Math.Min(12,fields*.12);
+                if(c.Has("metallurgy"))rate=.25;
+                break;
+            case "rubber":
+                fields=Math.Max(0,c.BaseRubber+c.RubberDelta);
+                if(c.Has("synthetic"))plants=c.RailStock;
+                if(c.Has("investment"))projects=Math.Min(6,fields*.24);
+                break;
+            default:return default;
+        }
+        return new(fields,plants,projects,(fields+plants+projects)*rate);
+    }
+
     public Yield Accessible(int id)
     {
         var p=Map[id];

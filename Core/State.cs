@@ -6,6 +6,7 @@ namespace IronFront.Core;
 // and the random stream. A save resumes at a day boundary, never mid-update.
 public sealed class GameState
 {
+    public bool LocalResources;
     public int Schema = 2, Seed, Day, NextArmy = 1, NextNotice = 1, NextWar = 1;
     public ulong RandomState;
     public string Player = "";
