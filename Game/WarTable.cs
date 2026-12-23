@@ -86,7 +86,7 @@ public sealed class WarTable
         bool useSmall=Perspective && _capturedZoom>0 && (_movingRaster?_stableCalls<3:movement);
         if(useSmall==_movingRaster)return;
         _movingRaster=useSmall;
-        View.Size=useSmall?Quality switch {0=>new Vector2I(656,369),1=>new Vector2I(832,468),_=>new Vector2I(1184,666)}:StillSize;
+        View.Size=useSmall?Quality switch {0=>new Vector2I(528,297),1=>new Vector2I(672,378),_=>new Vector2I(960,540)}:StillSize;
         _terrain.SetShaderParameter("in_motion",useSmall);
         Invalidate();
     }

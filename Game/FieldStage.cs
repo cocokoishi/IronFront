@@ -62,6 +62,7 @@ public sealed partial class FieldStage
     private float _time,_day,_size;
     private bool _march;
     private int _quality=-1;
+    private bool _travel;
     private readonly HashSet<int> _stacks=[];
     private static readonly Rect2 Window=new(-165,-136,1930,1172);
     public FieldStage(Node parent,WarTable map)
@@ -125,11 +126,12 @@ public sealed partial class FieldStage
         var previous=Count;
         Count=Formations=Sorties=Ships=0;
         _size=Math.Clamp(5.05f/Mathf.Sqrt(_map.Zoom),1.84f,5.88f);
-        if(_quality!=_map.Quality)
+        if(_quality!=_map.Quality || _travel!=_map.FastMotion)
         {
             _quality=_map.Quality;
-            _view.Size=_quality switch {0=>new(960,540),1=>new(1280,720),_=>new(1600,900)};
-            _view.Msaa3D=_quality==2?Viewport.Msaa.Msaa2X:Viewport.Msaa.Disabled;
+            _travel=_map.FastMotion;
+            _view.Size=_travel?_map.View.Size:_quality switch {0=>new(960,540),1=>new(1280,720),_=>new(1600,900)};
+            _view.Msaa3D=_quality==2 && !_travel?Viewport.Msaa.Msaa2X:Viewport.Msaa.Disabled;
         }
         _map.SetLens(Lens,_map.Center);
         if(on)

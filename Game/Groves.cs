@@ -92,12 +92,12 @@ internal sealed partial class ModelBuilder
                 float ground=table.Ground(wx,wz);
                 if(Math.Abs(ground-slope)>1.78f)continue;
                 b.Tree(new(wx,ground-.045f,wz),height,pine,frost,jitter,k,sparse);
-                shade.ShadeLot(table,wx,wz,height*.6f,height*.81f);
+                if(!sparse)shade.ShadeLot(table,wx,wz,height*.6f,height*.81f);
                 trees++;
             }
         }
         if(trees==0)return (null,0);
-        var mesh=b.Make();shade.Surface(mesh,true);
+        var mesh=b.Make();if(!sparse)shade.Surface(mesh,true);
         return (mesh,trees);
     }
 }
@@ -112,7 +112,7 @@ public sealed partial class Miniatures
     {
         if(_table.Mode is not (0 or 1 or 5) || _table.Zoom<4.7f || _table.Quality==0 && _table.Zoom<7)return;
         bool winter=sim.Date.Month is 12 or 1 or 2;
-        bool sparse=_table.Quality==0 || _table.Zoom<6.5f;
+        bool sparse=_table.FastMotion || _table.Quality==0 || _table.Zoom<6.5f;
         const int size=64;
         var view=_table.ForestView;
         int l=Math.Max(0,(int)Math.Floor(view.Position.X/size));
