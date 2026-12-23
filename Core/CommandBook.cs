@@ -80,6 +80,9 @@ public sealed partial class Desk
             ("focus",1)=>Simulation.Focuses.Keys.Prepend("cancel"),
             ("complete_focus",1)=>Simulation.Focuses.Keys,
             ("build" or "setbuilding",1)=>Simulation.Buildings.Keys,
+            ("motorize",2)=>["1","2","3","0"],
+            ("motorize",1) when c!=null=>c.Columns.Keys.Select(i=>i.ToString()).Concat(
+                Game.BusyStations(c).Where(n=>n.At>0 && Game.Controller(n.At)==c).Select(n=>n.Name)).Distinct(),
             ("law",1)=>["draft","economy"],
             ("doctrine",1)=>["机动","筑垒","纵深","制海","步兵","游击"],
             ("spawn" or "train",1)=>Simulation.UnitKinds,

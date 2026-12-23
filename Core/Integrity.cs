@@ -63,6 +63,9 @@ public sealed partial class Simulation
                 c.Designs.DistinctBy(d=>d.Id).Count()==c.Designs.Count &&
                 c.Armies.All(a=>a.Design==null || a.Design.Valid && a.Design.Type==a.Type) &&
                 c.Recruits.All(a=>a.Design==null || a.Design.Valid && a.Design.Type==a.Kind),"师编制");
+            Need(c.Columns.All(p=>Land(p.Key) && R(p.Key).Control==c.Tag &&
+                p.Value.Companies is >=1 and <=3 && p.Value.TravelDays>0 && p.Value.Due>=0 && p.Value.LastBusy>=0 &&
+                p.Value.Vehicles>=0 && p.Value.Vehicles<=p.Value.Companies*LorriesPerCompany),"运输连");
             Need(c.NextWing>=1 && c.Wings.Count<=48 && c.Wings.DistinctBy(w=>w.Id).Count()==c.Wings.Count &&
                 c.Wings.All(w=>w.Id>0 && w.Id<c.NextWing && Land(w.Home) && Index(w.Target) &&
                     w.Size is >=10 and <=1000 && AirOrders.Contains(w.Mission) && w.Ready>=0 &&

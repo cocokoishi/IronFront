@@ -20,7 +20,8 @@ internal static class Frontier
             new[]{"北平","天津","南京","上海","武汉","重庆","广州"}.Select(s=>Find(s)).ToArray();
         int AtBorder(string country,string against)=>sim.Lands(country).Count(i=>Map[i].Adjacent.Any(j=>sim.R(j).Control==against));
         double DistanceTo(int point,string country)=>sim.Lands(country).Select(j=>Distance(point,j)).DefaultIfEmpty(9999).Min();
-        bool announced=false;
+        bool announced=false,contacts=args.Contains("--contacts");
+        var reports=new List<Engagement>();
         while(sim.D<stop && sim.S.EndDay<0)
         {
             sim.Advance(1);
@@ -42,6 +43,32 @@ internal static class Frontier
                 {
                     displaced++;
                     WriteLine($"! {sim.Today} {m.Side} #{m.Id} {Map[m.From].Name} → {Map[m.To].Name} ({Distance(m.From,m.To):0}km)");
+                }
+            }
+            if(contacts && w!=null)
+            {
+                for(int k=sim.S.BattleReports.Count-1;k>=0;k--)
+                {
+                    var report=sim.S.BattleReports[k];if(report.Finish<sim.D)break;
+                    if(report.War!=w.Id)continue;
+                    reports.Add(report);
+                    if(report.Prisoners>0)
+                        WriteLine($"  pocket {sim.Today} {report.Attacker} {Map[report.To].Name} #{report.To} {report.Prisoners} prisoners");
+                }
+                if(sim.D%28==0 || sim.D==stop)
+                {
+                    foreach(string t in new[]{side,enemy})
+                    {
+                        var finished=reports.Where(r=>r.Attacker==t).ToArray();
+                        int taken=finished.Count(r=>r.Outcome=="taken"),failed=finished.Count(r=>r.Outcome=="repelled");
+                        var forces=sim.C(t).Armies.Where(u=>u.Theatre==(t==side?enemy:side)).ToArray();
+                        var cut=forces.Where(u=>!double.IsFinite(sim.TransitKm(sim.C(t),u.At))).Sum(u=>u.Divisions);
+                        int risk=forces.Where(u=>Map[u.At].Adjacent.Count(i=>sim.Controller(i).Tag==t)==1).Sum(u=>u.Divisions);
+                        WriteLine($"  ledger {sim.Today} {t} {taken} taken {failed} repulses {finished.Length-taken-failed} cancelled "+
+                            $"losses {finished.Sum(r=>r.LossA):0}/{finished.Sum(r=>r.LossB):0} prisoners {finished.Sum(r=>r.Prisoners)} "+
+                            $"isolated {cut} exposed {risk} of {forces.Sum(u=>u.Divisions)}");
+                    }
+                    reports.Clear();
                 }
             }
             if(sim.D%28!=0)continue;

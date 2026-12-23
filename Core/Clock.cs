@@ -18,9 +18,11 @@ public sealed partial class Simulation
             foreach(var c in S.Countries.Values)
             {
                 if(!c.Active)continue;
+                DriveColumns(c);
                 CivilDefence(c);
                 SiegeDay(c);
                 EconomyDay(c);
+                RouteColumns(c);
                 Cabinet(c);
                 CommandDay(c);
                 if(AI(c) && Every(c,52))Shopping(c);

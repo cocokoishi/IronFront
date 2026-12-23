@@ -149,7 +149,8 @@ public sealed partial class Desk
     }
 
     private static string StationText(Simulation.SupplyStop stop)=>
-        (stop.At==0?"":$"#{stop.At} ")+$"{stop.Name} · {stop.Role}  需求 {stop.Demand:0.0} / 运力 {stop.Capacity:0.0}  通过 {stop.Share:P0}";
+        (stop.At==0?"":$"#{stop.At} ")+$"{stop.Name} · {stop.Role}  需求 {stop.Demand:0.0} / 运力 {stop.Capacity:0.0}  通过 {stop.Share:P0}"+
+        (stop.MotorCapacity>0?$"  其中车队 {stop.MotorCapacity:0.0}":"");
     private Reply AnalysisDesk(string verb)
     {
         switch(verb)

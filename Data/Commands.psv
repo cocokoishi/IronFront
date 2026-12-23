@@ -43,6 +43,8 @@
 内政|production [枪 坦克 卡车 飞机 [运输船]]|按百分比分配军工并可同时设定运输船份额|production 40 25 15 20|produce
 内政|factoryplan [枪 坦克 卡车 飞机 [运输船]]|试算调厂后日产、30 天产量、装备需求与原料短缺|factoryplan 40 25 15 20 60|output
 内政|dockyards [运输船百分比]|查看船坞产量或在运输船与军舰之间分配船坞|dockyards 60|shipbuilding
+内政|motorize 地块 [连数]|试算运力，派出 1 至 3 个运输连，每连扣 120 辆卡车，0 为召回|motorize 柏林 1|haul
+内政|truckfleet [TAG]|查看增援车站、车况、到达时间与燃料负担|truckfleet GER|motorposts
 内政|build 类型 地块 [数目]|在本国控制的地块安排工程|build rail 天津 2|construct
 内政|cancel 类别 编号|取消 train、build、research、deal 或 justify|cancel build 1|
 内政|prioritize 序号|将施工队列中的项目移到队首|prioritize 2|

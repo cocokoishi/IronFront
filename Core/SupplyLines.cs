@@ -75,7 +75,8 @@ public sealed partial class Simulation
             }
             throughput=branch*(r.Owner==c.Tag?1:.70+.25*recovery)*(c.Has("rails")?1.12:1);
         }
-        return Math.Max(.01,throughput*(1-.73*r.Damage)*(1-.004*r.Resistance)*(c.Has("logistics")?1.10:1));
+        double line=Math.Max(.01,throughput*(1-.73*r.Damage)*(1-.004*r.Resistance)*(c.Has("logistics")?1.10:1));
+        return c.Columns.Count>0?line+RoadHandling(c,id,parent):line;
     }
 
     // The current battlefield and the staff's deployment estimate share
@@ -209,6 +210,7 @@ public sealed partial class Simulation
 
     public sealed record SupplyStop(int At,string Name,string Role,int Rail,int Port,double Damage,double Demand,double Capacity)
     {
+        public double MotorCapacity { get; init; }
         public double Share=>Demand<=0?1:Math.Min(1,Capacity/Demand);
         public double Shortage=>Math.Max(0,Demand-Capacity);
     }
@@ -225,7 +227,8 @@ public sealed partial class Simulation
         var r=R(id);
         int next=tree.Parent[id];
         string name=next==BySea?"海运接卸":next>0 && !tree.Depots.ContainsKey(id)?"沿线转运":id==c.Capital?"总仓库":Map[id].Tag==c.Tag?"本土仓库":"前进仓库";
-        return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next));
+        return new(id,At(id),name,r.Rail,r.Port,r.Damage,tree.Loads.GetValueOrDefault(id),Handling(c,id,next))
+            {MotorCapacity=RoadHandling(c,id,next)};
     }
     public SupplyLine TraceSupply(Country c,int at)
     {

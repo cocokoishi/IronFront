@@ -31,7 +31,7 @@ public sealed partial class Simulation
 
     public double SupplyReach(Country c)
     {
-        double motor=Limit(c.Trucks/(Math.Max(1,c.Divisions)*70));
+        double motor=Limit((c.Trucks+MotorFleet(c))/(Math.Max(1,c.Divisions)*70));
         return (565+340*motor+Math.Min(230,c.TotalFactories*1.6))*
             (1+(c.Has("logistics")?.14:0)+(c.Has("motorpool")?.16:0)+(c.Has("rails")?.12:0)+(c.Has("operations")?.06:0));
     }

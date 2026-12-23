@@ -68,6 +68,16 @@ public sealed partial class Desk
                 case "design" or "draftdesign" or "retiretemplate" or "refit" or "designs":return DesignDesk(verb);
                 case "train" or "recruit":return Game.Enlist(Me,Key(1),Number(2,1,24,1),_args.Length>3?Loc(3):0);
                 case "production" or "factoryplan" or "dockyards":return FactoryDesk(verb);
+                case "motorize":
+                    if(Arg(2)!="")return Game.Dispatch(Me,Loc(1),Number(2,0,3));
+                    var lift=Game.EstimateLift(Me,Loc(1));
+                    return Reply.Yes(lift.Available==0?lift.Reason:
+                        $"可派 {lift.Available} 连，约 {lift.Days} 天抵达。每连 {Simulation.LorriesPerCompany} 辆，运力 +{lift.ExtraCapacity:0.0}，日耗 {lift.Fuel:0.00}",lift);
+                case "truckfleet":
+                    var carrier=Arg(1)==""?Me:NationAt(1);
+                    var posts=carrier.Columns.Keys.Order().Select(i=>Game.PostStatus(carrier,i)!).ToArray();
+                    return Reply.Yes(posts.Length==0?"没有调派运输连":string.Join("\n",posts.Select(p=>
+                        $"#{p.At} {p.Place}  {p.Companies} 连  {p.Trucks} 辆  {p.Stage}  {p.Days} 天  运力 +{p.Capacity:0.0}  油耗 {p.Fuel:0.00}")),posts);
                 case "roadmap":return ProgramDesk();
                 case "tech" or "research":
                     if(Arg(1)=="")return ProgramsView(false);

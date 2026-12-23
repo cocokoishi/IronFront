@@ -233,6 +233,7 @@ public sealed partial class Simulation
         var p=R(id);
         if(annex && p.Owner!=to){p.Owner=to;S.Revision++;if(p.Control==to)p.Resistance=0;}
         if(p.Control==to) return;
+        LoseColumns(C(p.Control),id,C(to));
         _areas[p.Control].Remove(id);
         var land=_areas[to];
         int k=land.BinarySearch(id);

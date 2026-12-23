@@ -264,7 +264,7 @@ public sealed partial class Simulation
         double mechanized=c.Divisions*.06+Math.Min(c.Tanks,300*c.Divisions)*.00175+
             Math.Min(c.Trucks,230*c.Divisions)*.00065+(.18*ReadyPlanes(c)+.82*flying)*.0022+c.Ships*.085;
         double sea=c.SeaMission switch { "reserve"=>.75,"supremacy"=>1.15,_=>1 };
-        return (c.AtWar?1.03:.25)*mechanized*(c.Posture=="rapid"?1.12:1)*sea*(c.Has("conservation")?.85:1);
+        return (c.AtWar?1.03:.25)*mechanized*(c.Posture=="rapid"?1.12:1)*sea*(c.Has("conservation")?.85:1)+TransportFuel(c);
     }
 
     // Today's deliveries can still power vehicles when storage is empty.

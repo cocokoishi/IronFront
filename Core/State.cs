@@ -85,6 +85,7 @@ public sealed class Country
     public int[] Production = [45,15,20,20];
     public double[] Tooling=[1,1,1,1];
     public int MerchantShare=50;
+    public Dictionary<int,Haulage> Columns=[];
     public List<string> Technologies = [], Policies = [], Decisions = [], Rivals = [];
     public List<Study> Studies = [];
     public List<string> ResearchTargets=[],NationalTargets=[];
