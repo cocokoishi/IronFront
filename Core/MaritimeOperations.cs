@@ -4,6 +4,7 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
+    private static int ChartedPort(int at)=>Map[at].Port?Math.Clamp(Map[at].Value,2,8):0;
     private readonly int[] _expeditionDay=new int[Nations.Count];
     private readonly War?[] _expedition=new War?[Nations.Count];
 
@@ -66,7 +67,7 @@ public sealed partial class Simulation
             if(threatened && !reclaim && !explicitOrder && p.Unit==0)continue;
             double score=(order?.Priority??0)*.042+(w.A==side.Tag?2:0)+(reclaim?6:0);
             if(land)score-=4;
-            if(order?.Kind=="oil" && (side.Embargoed || side.Fuel<side.Consumption*120))score+=5;
+            if(order?.Kind=="oil" && (OilPressure(side) || side.Fuel<side.Consumption*120))score+=5;
             if(foe.Def.GreatPower)score-=1.2;
             if(p.To!=0)score+=1.6+2.6*Limit(p.Preparation/Math.Max(1,p.Required));
             if(p.Unit!=0)score+=18;

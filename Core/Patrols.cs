@@ -18,16 +18,20 @@ public sealed partial class Simulation
     {
         int n=Waters.Length;
         var ports=new Dictionary<string,double[]>();
+        var charts=new Dictionary<string,double[]>();
         foreach(var c in Active)
         {
             double[] bases=ports[c.Tag]=new double[n];
+            double[] survey=charts[c.Tag]=new double[n];
             if(c.FleetShare.Length!=n)c.FleetShare=new double[n];
             else Array.Clear(c.FleetShare);
             foreach(int id in Harbors(c))
             {
                 int sector=Harbor[id];
-                if(sector<0 || R(id).Port<=0)continue;
+                if(sector<0)continue;
+                survey[sector]+=ChartedPort(id);
                 var r=R(id);
+                if(r.Port<=0)continue;
                 double facilities=r.Port*(1-.75*r.Damage);
                 if(r.Owner!=c.Tag)facilities*=Limit(.18+(D-r.LastChange)/115.0);
                 bases[sector]+=facilities;
@@ -69,7 +73,7 @@ public sealed partial class Simulation
                 double interest=.15+Math.Sqrt(bases[j]/maximum);
                 foreach(var tag in c.Rivals)
                 {
-                    if(!ports.TryGetValue(tag,out var areas) || areas[j]<=0)continue;
+                    if(!charts.TryGetValue(tag,out var areas) || areas[j]<=0)continue;
                     var hostile=C(tag);
                     double need=Limit((StaffEstimate(c,hostile).Fleet.Estimate+Math.Min(hostile.Def.Docks*1.5,30))/95,.18,1.3);
                     if(AI(c) && c.SeaMission=="raid")need=Math.Max(.81,need);

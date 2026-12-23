@@ -36,6 +36,31 @@ public sealed partial class Simulation
         return Limit(total/horizon);
     }
 
+    // Use the same net fuel outlook for a land offensive or a fleet
+    // sailing away from home. Future adversaries are unreliable suppliers.
+    private (double demand,double assured,double days) CampaignFuel(Country actor,Country target)
+    {
+        var use=FuelUse(actor);
+        double demand=(use.Total-use.Civil)*(actor.AtWar?1.22:4.05)+use.Civil;
+        double assured=Extraction(actor,"oil");
+        foreach(var deal in S.Agreements)
+        {
+            if(deal.Goods!="oil")continue;
+            bool receiving=deal.Kind=="trade"?deal.A==actor.Tag:deal.Kind=="aid" && deal.B==actor.Tag;
+            string other=deal.A==actor.Tag?deal.B:deal.A;
+            if(!receiving)
+            {
+                if(deal.A==actor.Tag || deal.B==actor.Tag)assured-=Math.Max(0,deal.Shipped);
+                continue;
+            }
+            if(other==target.Tag || Allies(C(other),target) || C(other).Guarantees.Contains(target.Tag))continue;
+            assured+=Math.Max(0,deal.Average)*(deal.Route=="陆运"?.91:.58);
+        }
+        assured=Math.Max(0,assured);
+        double days=assured>=demand?365:Math.Min(365,actor.Fuel/(demand-assured));
+        return (demand,assured,days);
+    }
+
     // Compare overland options from the actual assembly areas. A route is
     // provisional. No frontline is moved, foreign order inspected, fuel
     // spent, or combat outcome sampled by this report.
@@ -95,24 +120,7 @@ public sealed partial class Simulation
         int min=(int)Math.Ceiling(Math.Min(actor.Divisions*.44,Math.Max(5,enemy.Divisions.Estimate*.59)));
         min=Math.Max(1,min);
         double supply=ready>0?cargo/ready:0;
-        var use=FuelUse(actor);
-        double demand=(use.Total-use.Civil)*(actor.AtWar?1.22:4.05)+use.Civil;
-        double assured=Extraction(actor,"oil");
-        foreach(var deal in S.Agreements)
-        {
-            if(deal.Goods!="oil")continue;
-            bool receiving=deal.Kind=="trade"?deal.A==actor.Tag:deal.Kind=="aid" && deal.B==actor.Tag;
-            string other=deal.A==actor.Tag?deal.B:deal.A;
-            if(!receiving)
-            {
-                if(deal.A==actor.Tag || deal.B==actor.Tag)assured-=Math.Max(0,deal.Shipped);
-                continue;
-            }
-            if(other==target.Tag || Allies(C(other),target) || C(other).Guarantees.Contains(target.Tag))continue;
-            assured+=Math.Max(0,deal.Average)*(deal.Route=="陆运"?.91:.58);
-        }
-        assured=Math.Max(0,assured);
-        double days=assured>=demand?365:Math.Min(365,actor.Fuel/(demand-assured));
+        var (demand,assured,days)=CampaignFuel(actor,target);
         double minRoad=distance>=570?.855:.835;
         string wait=ready<min?$"集结尚缺 {min-ready} 个可战师":
             supply<.48?"集结军需不足，等待补给或改道":

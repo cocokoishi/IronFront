@@ -19,6 +19,19 @@ public sealed partial class Simulation
 {
     private const string PreparingLanding="筹备运输船和掩护舰队";
 
+    private static double LandingLogistics(Country side)=>
+        (.36+Math.Min(1.06,side.Convoys/290))*side.SeaAccess*(side.Has("landing")?1.25:.61);
+
+    private static double LandingWork(Country side,Country enemy,bool remote,double km)
+    {
+        bool serious=enemy.Def.GreatPower;
+        double baseCost=serious?(remote?315:1140):115;
+        double work=baseCost*(.89+Math.Min(.45,km/11800));
+        if(serious && enemy.Rivals.Count<=1)work*=1.22;
+        if(!serious && side.Doctrine=="制海")work*=.72;
+        return work;
+    }
+
     // Only vessels covering the weakest leg of the real passage can open a
     // route. Reserve fleets in port cannot be counted as a covering force.
     public (double control,int zone) SeaControl(Country side,int from,int to)=>RouteControl(side,from,to,0);
@@ -145,12 +158,9 @@ public sealed partial class Simulation
             bool serious=enemy.Def.GreatPower;
             double air=ReadyPlanes(side)/(estimate.Airframes.Estimate+500);
             double distance=SailingKm(side,p.From,p.To);
-            double logistics=(.36+Math.Min(1.06,side.Convoys/290))*side.SeaAccess*(side.Has("landing")?1.25:.61);
+            double logistics=LandingLogistics(side);
             bool remote=IsOverseas(enemy,p.To);
-            double baseCost=serious?(remote?315:1140):115;
-            p.Required=baseCost*(.89+Math.Min(.45,distance/11800));
-            if(serious && enemy.Rivals.Count<=1)p.Required*=1.22;
-            if(!serious && side.Doctrine=="制海")p.Required*=.72;
+            p.Required=LandingWork(side,enemy,remote,distance);
             double build=Pulse*logistics*Limit(.66+air*.24,.5,1.15);
             if(serious && !remote)
             {
@@ -158,7 +168,7 @@ public sealed partial class Simulation
                     t.Ships>40 && t.Convoys>85 && ReadyPlanes(t)>1200);
                 if(!coalition && air<1.15 && enemy.VictoryLoss<.23)build*=.44;
                 if(side.Fatigue>40 || side.Convoys<90)build*=.5;
-                if(estimate.Fleet.Estimate<side.Ships*.15 && enemy.SeaAccess<.46)p.Required*=.79;
+                if(estimate.Fleet.Estimate<side.Ships*.15 && SeaControl(side,p.From,p.To).control>.77)p.Required*=.79;
             }
             p.Preparation=Math.Min(p.Required,p.Preparation+build);
             p.Status=PreparingLanding;
@@ -253,12 +263,15 @@ public sealed partial class Simulation
             }
             if(src==0)continue;
             var observation=ObserveBeach(side,dest);
-            double prior=Math.Min(4,.55+place.Value*.13+R(dest).Port*.22+R(dest).Fort*.18);
+            // National charts show the surveyed port and pre-war works.
+            // A photograph of troops does not reveal today's construction.
+            int works=(place.Flags.Contains('f')?4:0)+(place.Capital?1:0);
+            double prior=Math.Min(4,.55+place.Value*.13+ChartedPort(dest)*.22+works*.18);
             double guards=prior+(observation.Divisions-prior)*observation.Confidence;
             double support=Math.Min(3.2,Math.Sqrt(AirCover(side,dest).Support)*.13);
-            double berth=Math.Min(R(src).Port*(1-.6*R(src).Damage),R(dest).Port*(1-.6*R(dest).Damage));
+            double berth=Math.Min(R(src).Port*(1-.6*R(src).Damage),ChartedPort(dest));
             double closer=(Distance(src,enemy.Capital)-Distance(dest,enemy.Capital))/1300;
-            double score=8*Math.Exp(-range/1500)+place.Value*.46-R(dest).Fort*1.25+
+            double score=8*Math.Exp(-range/1500)+place.Value*.46-works*1.25+
                 Math.Clamp(closer,-3,3)+power*3+possible*2-Math.Min(14,guards*1.64)+support+Math.Sqrt(berth)-staging/800;
             if(S.LocalResources)
             {

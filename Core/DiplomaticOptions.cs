@@ -46,7 +46,7 @@ public sealed partial class Simulation
                 (side.Hostile(c.Tag) || other.Hostile(c.Tag)))=>"阵营中有交战方",
             "access" when Agreement(side.Tag,other.Tag,"access")=>"已有通行权",
             "access" when Allies(side,other)=>"盟友自动通行",
-            "embargo" when other.Embargoed=>"已受制裁",
+            "embargo" when RestrictsOil(side,other)=>"本国已停止供油",
             "embargo" when Extraction(side,"oil")<30=>"石油产能需 30",
             "justify" when !MayFight(side,other)=>"同盟或条约限制",
             "justify" when S.Orders.Any(o=>o.Side==side.Tag && o.Target==other.Tag)=>"已有战争准备",

@@ -23,9 +23,11 @@ internal static class CoastOperationsTest
         check(selected>0 && hidden.MoveNow(def,def.Armies.Single(),selected).Ok &&
             !hidden.ObserveBeach(staff,selected).Known,
             "A remote enemy column is moved to the intended beach outside the attacker's sight");
+        hidden.EditSite("fort",selected,10);
+        hidden.EditSite("damage",selected,82);
         hidden.Advance(4);
         check(hidden.Conflict(side.Tag,target.Tag)!.Crossing(side.Tag).To==selected,
-            "The hidden deployment cannot redirect an otherwise identical invasion");
+            "An unobserved deployment, fortification and port repairs cannot redirect an otherwise identical invasion");
     }
 
     public static void Run(Action<bool,string> check)

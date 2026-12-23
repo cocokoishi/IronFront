@@ -14,18 +14,7 @@ public sealed partial class Simulation
             var a=C(w.A);var b=C(w.B);
             w.Occupied=Origins[b.Tag].Count(i=>R(i).Control==a.Tag) - Origins[a.Tag].Count(i=>R(i).Control==b.Tag);
             w.HighWater=Math.Max(w.Occupied,w.HighWater);
-            if(w.Type=="limited" && AI(a) && AI(b) && (w.Occupied>=2 || w.Occupied>=1 && D-w.Start>90 || w.LossA>62000))
-            {
-                int disputed=Origins[b.Tag].Where(i=>Map[i].Adjacent.Any(j=>Map[j].Tag==a.Tag)).MinByOrDefault(i=>Distance(i,Find("列宁格勒")));
-                Peace(a,b,true);
-                a.Decisions.Add("buffer/"+b.Tag);
-                if(disputed!=0 && w.Occupied>=1)
-                {
-                    Transfer(disputed,a.Tag,true);b.Decisions.Add("border_lost");
-                    Report("diplomacy",a.Tag,b.Tag,disputed,$"停火附加条款将{At(disputed)}交给{a.Name}。{b.Name}保留独立。",severity:2);
-                }
-                continue;
-            }
+            if(w.Type=="limited")NegotiateFrontier(w,a,b);
         }
         foreach(var c in Active.Where(c=>c.AtWar).ToArray())
         {

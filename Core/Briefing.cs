@@ -236,9 +236,7 @@ public sealed partial class Desk
                 return Reply.Yes(plans.Length==0?"暂无集中进攻计划":string.Join("\n",plans.Select(op=>
                     $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}"+
                     (op.Waiting==""?"":" · "+op.Waiting))),Game.OperationsOf(command));
-            case "why" or "explain":
-                var c=side??Me;
-                return Reply.Yes(c.Plan+" · "+c.PlanReason,new{c.Plan,c.Aim,c.PlanReason,c.Pressure,c.LastAction,operations=Game.OperationsOf(c),alternatives=Game.Assess(c)});
+            case "why" or "explain":return ExplainStrategy(side??Me);
             case "armies" or "army":
                 var units=(side??Me).Armies;
                 if(side!=null && !Game.SharesGround(side))

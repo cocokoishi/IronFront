@@ -105,7 +105,8 @@ public sealed partial class Simulation
     {
         var a=C(r.A);var b=C(r.B);
         if(!a.Active || !b.Active || a.Hostile(b.Tag) || r.Until>=0 && day>=r.Until)return false;
-        if(r.Kind=="trade" && Refuses(b,a))return false;
+        if(r.Kind=="trade" && Refuses(b,a,r.Goods))return false;
+        if(r.Kind=="aid" && r.Goods=="oil" && RestrictsOil(a,b))return false;
         return !r.Relief || b.AtWar && Allies(a,b) && day-r.Start<60 &&
             a.Stock(r.Goods)>=r.Amount*10 && (day-r.Start<=10 || r.Average>=r.Amount*.1);
     }

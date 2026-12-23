@@ -9,9 +9,9 @@ public sealed partial class Simulation
         "oil" or "fuel"=>"燃料","steel"=>"钢铁","rubber"=>"橡胶","coal" or "basecoal"=>"煤炭","guns"=>"步兵装备","trucks"=>"卡车",
         "tanks"=>"坦克","planes"=>"战机","ships"=>"军舰","convoys"=>"运输船",_=>g
     };
-    private bool Refuses(Country exporter,Country buyer) =>
+    private bool Refuses(Country exporter,Country buyer,string item) =>
         exporter.Hostile(buyer.Tag) || exporter.Opinion(buyer.Tag)<-77 ||
-        (buyer.Embargoed && (exporter.Bloc=="同盟" || exporter.Tag is "USA" or "INS" or "HOL")) ||
+        (item=="oil" && RestrictsOil(exporter,buyer)) ||
         (exporter.AtWar && exporter.Rivals.Any(t=>C(t).Bloc!="" && C(t).Bloc==buyer.Bloc));
     public double Offers(Country seller,string item) => Math.Max(0,Offered(seller,item));
     private double Offered(Country seller,string item) =>
@@ -22,7 +22,7 @@ public sealed partial class Simulation
         var result=new List<Seller>();
         foreach(var source in Active)
         {
-            if(source==buyer || Refuses(source,buyer))continue;
+            if(source==buyer || Refuses(source,buyer,item))continue;
             bool current=S.Agreements.Any(r=>r.Kind=="trade" && r.A==buyer.Tag && r.B==source.Tag && r.Goods==item);
             double amount=Offers(source,item);
             if(!current && amount<1)continue;
@@ -47,7 +47,7 @@ public sealed partial class Simulation
     public Result Buy(Country c,Country seller,string item,double rate)
     {
         if(!Raw.Contains(item) || !double.IsFinite(rate) || rate<=0 || rate>200)return Result.No("每日进口量需在 0 至 200 之间");
-        if(seller==c || !seller.Active || Refuses(seller,c))return Result.No("该国目前拒绝这项交易");
+        if(seller==c || !seller.Active || Refuses(seller,c,item))return Result.No("该国目前拒绝这项交易");
         if(!S.FreeDiplomacy && Offered(seller,item)<rate-.01)return Result.No($"供货方可承诺余量 {Math.Max(0,Offered(seller,item)):0.#}");
         if(c.TradeSlots+SlotCost(item,rate)>ContractSlots(c))return Result.No("超过可用民用工厂额度");
         var old=S.Agreements.Find(r=>r.Kind=="trade" && r.A==c.Tag && r.B==seller.Tag && r.Goods==item);
@@ -64,6 +64,7 @@ public sealed partial class Simulation
         if(!new[]{"guns","oil","tanks","trucks","planes"}.Contains(item) || !double.IsFinite(rate) || rate<=0 || rate>5000)
             return Result.No("援助品类或数量错误");
         if(target==c || c.Hostile(target.Tag) || !target.Active)return Result.No("不能向该国提供援助");
+        if(item=="oil" && RestrictsOil(c,target))return Result.No("本国已经停止向该国供应石油");
         if(Transport(c,target).Efficiency==0)return Result.No("当前没有可用的援助通道");
         if(c.Stock(item)<rate)return Result.No("本国没有足够库存");
         if(S.Agreements.Any(r=>r.Kind=="aid" && r.A==c.Tag && r.B==target.Tag && r.Goods==item))return Result.No("已有同种援助计划");
@@ -102,7 +103,7 @@ public sealed partial class Simulation
             double value=0,qty=0;
             foreach(var exporter in Active)
             {
-                if(exporter==c || Extraction(exporter,item)<.6 || Refuses(exporter,c) || deals.Any(d=>d.B==exporter.Tag))continue;
+                if(exporter==c || Extraction(exporter,item)<.6 || Refuses(exporter,c,item) || deals.Any(d=>d.B==exporter.Tag))continue;
                 double share=Math.Min(Offered(exporter,item),need*1.15);
                 if(share<.5)continue;
                 var lane=Transport(exporter,c);

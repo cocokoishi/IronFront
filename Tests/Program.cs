@@ -10,6 +10,7 @@ if(args.FirstOrDefault()=="freight"){FreightTest.Run(Check);return;}
 if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
+if(args.FirstOrDefault()=="strategy"){StrategyTest.Run(Check);return;}
 if(args.FirstOrDefault()=="domestic"){PoliticalChoicesTest.Run(Check);return;}
 if(args.FirstOrDefault()=="hospitals"){HospitalsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="muster"){MusterTest.Run(Check);return;}
@@ -58,6 +59,7 @@ CloseSupportTest.Run(Check);
 MusterTest.Run(Check);
 HospitalsTest.Run(Check);
 PoliticalChoicesTest.Run(Check);
+StrategyTest.Run(Check);
 IntelligenceTest.Run(Check);
 AtlasVisibilityTest.Run(Check);
 ReadinessTest.Run(Check);
