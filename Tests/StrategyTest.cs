@@ -144,6 +144,11 @@ internal static class StrategyTest
         var game=Quiet(619);
         var side=game.C("ITA");var claim=Simulation.Interests.Single(g=>g.Actor==side.Tag && g.Kind=="rival");
         side.Fuel=30000;side.Support=72;side.Convoys=300;side.Ships=140;game.S.Tension=80;
+        check(game.Evaluate(side,claim).Value==0,
+            "The Italian cabinet must clear the Adriatic ultimatum before a generic rival claim can start a war");
+        // A different government has no outstanding historical ultimatum.
+        // Keep the same ports, reserves, opponent and expeditionary costs.
+        side.Government="王室";
         var prepared=game.Evaluate(side,claim);
         check(prepared is {Value:>=38,Forecast:{OpeningDays:>35}} &&
             prepared.Forecast.OpeningDays<prepared.Forecast.FuelDays,

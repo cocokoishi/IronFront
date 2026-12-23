@@ -6,7 +6,7 @@ namespace IronFront.Core;
 // and the random stream. A save resumes at a day boundary, never mid-update.
 public sealed class GameState
 {
-    public bool LocalResources,FiniteAmmo,CoalLedger,PreparedBelts;
+    public bool LocalResources,FiniteAmmo,CoalLedger,PreparedBelts,AdriaticPorts;
     public int Schema = 2, Seed, Day, NextArmy = 1, NextNotice = 1, NextWar = 1;
     public ulong RandomState;
     public string Player = "";
@@ -23,6 +23,7 @@ public sealed class GameState
     public List<int> Clippings = [];
     public List<Incident> Choices = [];
     public EasternNegotiations? Eastern;
+    public List<DiplomaticNote> Notes=[];
     public List<Relation> Agreements = [];
     public List<Order> Orders = [];
     public List<Month> History = [];
@@ -60,6 +61,7 @@ public sealed class Country
     public int Capital, OriginalCapital, DefeatedDay = -1, WarDays, PeaceDays, Mobilization,
         Conscription = 1, Economy = 1, NextPlan, LastPolicy = -100, NextInitiative, LastTraining,
         LastDraft, LastTech, LastAttack, NextResponse, NextReport, LastAirAction;
+    public int[] Jurisdiction=[];
     public bool Exists = true, Defeated, Auto = true, Occupied, Embargoed;
     public double Stability, Support, Power, Experience, Unity, Fatigue, Training, Readiness,
         Population, Reserves, IndustryBase, ArmsBase, Yards, CivBonus, ArmsBonus,
@@ -239,7 +241,7 @@ public sealed class Notice
 }
 public sealed class Incident
 {
-    public string Tag = "", Key = "", Other = "", Requester = "";
+    public string Tag = "", Key = "", Other = "", Requester = "", Brief = "";
     public int Id, Expire, At;
 }
 public sealed class Month

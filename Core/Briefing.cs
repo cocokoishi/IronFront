@@ -289,7 +289,7 @@ public sealed partial class Desk
                 var topics=S.Choices.Where(i=>i.Tag==S.Player).Select(i=>
                 {
                     var r=Game.Examine(i);
-                    return new{i.Id,i.Tag,i.At,i.Key,i.Other,i.Requester,deadline=Format(i.Expire),decision=r.Decision,
+                    return new{i.Id,i.Tag,i.At,i.Key,i.Brief,i.Other,i.Requester,deadline=Format(i.Expire),decision=r.Decision,
                         r.Recommended,r.Reason,r.FirstAllowed,r.SecondAllowed,r.FirstBlock,r.SecondBlock,r.FirstDetail,r.SecondDetail,r.Expiry};
                 }).ToArray();
                 return Reply.Yes(string.Join("\n",topics.Select(t=>$"#{t.Id} {t.decision.Title}   截止 {t.deadline}   建议 {t.Recommended.ToUpperInvariant()}  {t.Reason}\n"+

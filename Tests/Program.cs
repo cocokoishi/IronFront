@@ -10,6 +10,7 @@ if(args.FirstOrDefault()=="freight"){FreightTest.Run(Check);return;}
 if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
+if(args.FirstOrDefault()=="balkans"){BalkanTest.Run(Check);return;}
 if(args.FirstOrDefault()=="belts"){FortificationsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="eastern"){EasternPolandTest.Run(Check);return;}
 if(args.FirstOrDefault()=="strategy"){StrategyTest.Run(Check);return;}
@@ -64,6 +65,7 @@ PoliticalChoicesTest.Run(Check);
 StrategyTest.Run(Check);
 EasternPolandTest.Run(Check);
 FortificationsTest.Run(Check);
+BalkanTest.Run(Check);
 IntelligenceTest.Run(Check);
 AtlasVisibilityTest.Run(Check);
 ReadinessTest.Run(Check);

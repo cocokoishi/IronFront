@@ -19,7 +19,7 @@ public sealed partial class Simulation
         foreach(var c in Active.Where(c=>c.AtWar).ToArray())
         {
             if(!c.AtWar)continue;
-            int[] home=c.Tag=="SPA"?Origins["SPR"]:Origins[c.Tag];
+            int[] home=c.Jurisdiction.Length>0?c.Jurisdiction:c.Tag=="SPA"?Origins["SPR"]:Origins[c.Tag];
             double total=0,lost=0;
             var enemyShares=new Dictionary<string,double>();
             foreach(int i in home)

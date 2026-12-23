@@ -65,6 +65,7 @@ public sealed partial class Simulation
 
     private bool HonourGuarantee(Country ally,Country invader,Country defender)
     {
+        if(!RegionalWarConsent(ally,invader))return false;
         if(Allies(ally,defender) || CoveredThreat(ally,invader,defender))return true;
         // Consultation on a different attack. A shared frontier or a
         // threatened homeland can make intervention worth another front.
@@ -98,6 +99,7 @@ public sealed partial class Simulation
             if(value>best){best=value;candidate=leader;}
         }
         if(candidate==null)return;
+        if(ReviewRegionalAlliance(member,candidate))return;
         // A friendly government must first be won over and both types of
         // diplomacy pay the normal political price.
         var attempt=candidate.Opinion(member.Tag)<45?Improve(member,candidate):Ally(member,candidate);
@@ -140,7 +142,7 @@ public sealed partial class Simulation
             foreach(string tag in ally.Rivals)
             {
                 var foe=C(tag);
-                if(!MayFight(side,foe))continue;
+                if(!MayFight(side,foe) || !RegionalWarConsent(side,foe))continue;
                 var war=Conflict(ally.Tag,tag)!;
                 bool defending=war.B==ally.Tag && war.Type is "land" or "sea" or "limited";
                 bool assisting=war.Type=="response" && war.A==ally.Tag &&

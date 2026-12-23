@@ -62,7 +62,7 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,AdriaticPorts=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail=SurveyRail(p),
@@ -118,6 +118,7 @@ public sealed partial class Simulation
 
     private Country Create(Nation n)
     {
+        if(LaterGovernments.Contains(n.Tag))return Unformed(n);
         int cap=Capitals.GetValueOrDefault(n.Tag);
         bool poor=n.Tag is "PRC" or "ETH" or "CHI" or "MAN" or "SHX" or "GXC" or "XSM" or "SIK" or "YUN" or "TIB" or "NIN" or "YUE" or "EHB" or "SIC";
         bool open=n.Government is "议会" or "共和";
@@ -259,6 +260,8 @@ public sealed partial class Simulation
     private Simulation(GameState s)
     {
         S=s;
+        foreach(string tag in LaterGovernments)
+            if(!s.Countries.ContainsKey(tag))s.Countries.Add(tag,Unformed(Nations[tag]));
         if(s.Schema!=2 || s.Regions.Length!=Map.Length || s.Countries.Count!=Nations.Count)
             throw new InvalidDataException("存档版本或地图不匹配");
         if(!s.FiniteAmmo)
@@ -310,6 +313,12 @@ public sealed partial class Simulation
         ValidateReferences();
         Reindex();
         RestoreBelts();
+        if(!S.AdriaticPorts)
+        {
+            foreach(int i in Origins["ALB"])
+                if(Map[i].Port && R(i).Port==0 && R(i).LastChange<0 && R(i).Damage==0)R(i).Port=Math.Clamp(Map[i].Value,2,8);
+            S.AdriaticPorts=true;
+        }
         if(!s.CoalLedger)RestoreCoalSurvey();
         if(Active.Any(c=>c.FleetShare.Length==0))DeployFleets();
         foreach(var c in Active.Where(c=>c.Crews<0))

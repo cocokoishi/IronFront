@@ -76,6 +76,12 @@ public sealed partial class Simulation
     public void Cancel(Relation r)
     {
         if(!S.Agreements.Remove(r))return;
+        if(r.Kind is "base" or "access")
+        {
+            _berthDay=-1;_networks.Clear();S.Revision++;
+            if(C(r.A).Active)ReturnForces(C(r.A));
+            if(r.Kind=="access" && C(r.B).Active)ReturnForces(C(r.B));
+        }
         if(r.Kind=="trade")C(r.A).TradeSlots=Math.Max(0,C(r.A).TradeSlots-SlotCost(r.Goods,r.Amount));
     }
     private void Shopping(Country c)

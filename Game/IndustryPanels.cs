@@ -106,14 +106,14 @@ public partial class IronFront
         {
             int n=first+i;
             var r=list[n];int y=293+i*83;
-            string label=r.Kind switch{"trade"=>"贸易","pact"=>"互不侵犯","truce"=>"停战","access"=>"通行权","aid"=>"援助",_=>r.Kind};
+            string label=r.Kind switch{"trade"=>"贸易","pact"=>"互不侵犯","truce"=>"停战","access"=>"通行权","base"=>"驻军协定","aid"=>"援助",_=>r.Kind};
             bool rate=r.Kind is "trade" or "aid";
             bool hot=HitArea(Rect(Left,y,Pane,76),"查阅协定 "+(n+1),()=>_agreement=r,"查看协议条款和履约进度");
             Bevel(Left,y,Pane,76,_agreement==r?Olive:hot?Steel:Gun,_agreement==r?Gold:Line);
             LabelAt(Left+10,y+8,label+"    "+Name(r.A==c.Tag?r.B:r.A),17,Paper,292,_bold);
             string direction=r.Kind=="trade"?r.A==c.Tag?"进口":"出口":r.A==c.Tag?"援出":"接收";
-            Small(Left+10,y+40,rate?$"{direction}{Simulation.Goods(r.Goods)} · {(r.Route==""?"待发运":r.Route)}   {r.Delivered:0.#} / {r.Amount:0.#}":"生效于 "+Format(r.Start),Muted,280);
-            if(rate || r.Kind=="access")Button(End-93,y+19,81,35,"终止",()=>RunFor($"cancel deal {n+1}"),size:15);
+            Small(Left+10,y+40,rate?$"{direction}{Simulation.Goods(r.Goods)} · {(r.Route==""?"待发运":r.Route)}   {r.Delivered:0.#} / {r.Amount:0.#}":r.Kind=="base"?Simulation.BaseClause(r):"生效于 "+Format(r.Start),Muted,280);
+            if(rate || r.Kind is "access" or "base")Button(End-93,y+19,81,35,"终止",()=>RunFor($"cancel deal {n+1}"),size:15);
         }
         if(list.Length==0)Small(Left,325,"尚无有效协定。");
         PageControls(list.Length,6);

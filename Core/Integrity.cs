@@ -87,6 +87,7 @@ public sealed partial class Simulation
         }
         foreach(var c in S.Countries.Values)
         {
+            Need(c.Jurisdiction.All(Land) && c.Jurisdiction.Distinct().Count()==c.Jurisdiction.Length,"政权辖区");
             Need(Index(c.WartimeSeat) && (c.WartimeSeat==0 || Map[c.WartimeSeat].IsHub),"战时驻地");
             if(c.Column is {} moving)
             {
@@ -304,7 +305,13 @@ public sealed partial class Simulation
             S.Strikes.All(s=>Land(s.At) && Index(s.From) && Tag(s.Side) && Tag(s.Target) && Useful(s.Attack) &&
                 Useful(s.Defense) && Useful(s.Lost) && Useful(s.Intercepted) && Fraction(s.Damage)),"军队位置");
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
+        Need(S.Notes.All(n=>Negotiations.TryGetValue(n.Key,out var t) && Land(n.At) && n.Parcels.All(Land) &&
+            n.Parcels.Distinct().Count()==n.Parcels.Length && n.Opened>=0 && n.Opened<=D && n.Due>=n.Opened &&
+            Enum.IsDefined(n.State) && n.Sent>=-1 && n.Sent<=D && (n.Pending?n.Closed==-1:n.Closed>=n.Opened && n.Closed<=D) &&
+            (n.Notice==0 || n.Pending && S.Choices.Any(q=>q.Id==n.Notice && q.Brief==n.Key && t.Includes(q.Tag)))) &&
+            S.Notes.Select(n=>n.Key).Distinct().Count()==S.Notes.Count,"外交照会");
         Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
+            (q.Key!="negotiation" || Note(q.Brief) is {Pending:true} n && n.Notice==q.Id) &&
             Optional(q.Requester) && (q.Key is "call" or "joint" or "joinfront" or "ultimatum"?Tag(q.Other):true) &&
             Land(q.At)),"内阁议题");
         static bool Same(double x,double y)=>Math.Abs(x-y)<.00001;
@@ -339,7 +346,7 @@ public sealed partial class Simulation
             (!r.Relief || r.Kind=="aid" && Products.Contains(r.Goods)) &&
             (r.Kind switch { "trade"=>Raw.Contains(r.Goods),
                 "aid"=>r.Goods is "guns" or "planes" or "trucks" or "tanks" or "oil",
-                "pact" or "truce" or "access"=>true,_=>false })),"外交协议");
+                "pact" or "truce" or "access"=>true,"base"=>Optional(r.Goods) && r.A!=r.Goods && r.B!=r.Goods,_=>false })),"外交协议");
         var issues=S.News.Select(a=>a.Id).ToHashSet();
         Need(issues.Count==S.News.Count && S.Clippings.All(issues.Contains) &&
             S.Clippings.Distinct().Count()==S.Clippings.Count,"收藏夹");

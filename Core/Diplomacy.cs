@@ -77,7 +77,7 @@ public sealed partial class Simulation
     {
         if(!MayFight(a,b))return;
         bool eastern=a.Tag=="GER" && b.Tag=="SOV";
-        bool naval=!Contact(a,b);
+        bool naval=!Contact(a,b) && !StagingFront(a,b);
         int initial=R(b.Capital).Control==b.Tag?b.Capital:Lands(b.Tag).FirstOrDefault();
         var war=new War { Id=S.NextWar++,A=a.Tag,B=b.Tag,Start=D,LastAdvance=D,LastBattle=D,
             Reason=reason,Type=civil?"civil":!call?"response":naval?"sea":"land",Naval=naval,Eastern=eastern,
@@ -203,6 +203,8 @@ public sealed partial class Simulation
             EndWar(war,war.Other(loser.Tag));
         foreach(var r in S.Agreements.Where(r=>r.A==loser.Tag||r.B==loser.Tag).ToArray())Cancel(r);
         S.Orders.RemoveAll(o=>o.Side==loser.Tag || o.Target==loser.Tag);
+        foreach(var note in S.Notes.Where(n=>n.Pending && Negotiations[n.Key].Includes(loser.Tag)).ToArray())
+            Lapse(note,loser.Name+"已停止独立运作");
         S.Choices.RemoveAll(o=>o.Tag==loser.Tag);
         foreach(int i in surrenderedArea)
         {

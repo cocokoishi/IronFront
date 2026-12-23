@@ -116,6 +116,7 @@ public sealed partial class Simulation
             }
         }
         if(AwaitEasternReply(c,b))return;
+        if(ReviewRegionalDemand(c,b,best,choice))return;
         S.Pressures.Remove(key);
         c.Cooldown[b.Tag]=D+200;
         c.Pressure=0;

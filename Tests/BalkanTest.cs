@@ -1,0 +1,148 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class BalkanTest
+{
+    private static void Require(Result r){if(!r.Ok)throw new Exception(r.Message);}
+    private static Simulation Quiet(string side="GER")
+    {
+        var g=new Simulation(1936,side);
+        g.S.GlobalAI=false;g.S.Tension=73;
+        foreach(var c in g.Active){c.Power=500;c.Stability=64;c.Support=60;c.Supply=1;c.Readiness=.86;}
+        return g;
+    }
+
+    private static Simulation Europe()
+    {
+        var g=Quiet();
+        var ger=g.C("GER");
+        Require(g.Annex(ger,g.C("AUS"),"union"));
+        Require(g.Annex(ger,g.C("CZE"),"union"));
+        Require(g.Declare(ger,g.C("FRA"),true));
+        Require(g.Reassign(ger,[Find("巴黎")],false));
+        Require(g.Pact(ger,g.C("SOV"),true));
+        return g;
+    }
+    private static Incident Send(Simulation g,string key)
+    {
+        var t=Simulation.Negotiations[key];
+        g.Switch(t.From);
+        var cmd=new Desk(g);
+        var open=cmd.Run("negotiate "+key);
+        if(!open.Ok)throw new Exception(key+" "+open.Message);
+        if(!t.Internal){g.Switch(t.To);g.Advance(1);}
+        return g.S.Choices.Single(q=>q.Brief==key);
+    }
+    private static void Answer(Simulation g,string key,bool yes=true)
+    {
+        int id=Send(g,key).Id;
+        Require(g.Decide(id,yes?"a":"b"));
+        g.Validate();
+    }
+
+    public static void Run(Action<bool,string> check)
+    {
+        var early=Quiet();
+        var desk=new Desk(early);
+        check(Simulation.Negotiations.Values.All(t=>Nations.ContainsKey(t.From) && Nations.ContainsKey(t.To) &&
+            t.Cost>=0 && t.Reply>0 && t.Delay>=0 && early.Conference(t.Key).Terms==t),
+            "All diplomatic dossiers reference valid participants, costs and response windows");
+        check(desk.Run("talks belgrade").Ok && desk.Run("talks ROM").Ok && desk.Run("talks history").Ok &&
+            !desk.Run("negotiate sofia").Ok && !desk.Run("negotiate tirana").Ok && early.S.Notes.Count==0,
+            "Tension alone grants neither a Balkan ultimatum nor foreign decisions");
+        check(early.Lands("ALB").Count(i=>early.R(i).Port>0 && Oceans.Harbor[i]>=0)==3 &&
+            Find("都拉斯")==Find("地拉那") && Find("弗洛勒")>0 && early.R(Find("萨兰达")).Port>0,
+            "Albania has usable approaches at Durres, Vlore and Sarande without changing old tile IDs");
+        early.ValidateNewsroom();
+        var g=Europe();var before=g.C("ITA").Power;
+        var q=Send(g,"tirana");int id=q.Id;
+        check(g.C("ITA").Power<before && g.C("ALB").Overlord=="" && !g.C("ITA").Hostile("ALB") &&
+            g.Examine(q).Decision.First.Contains("保护") && new Desk(g).Run("agenda").Message.Contains("亚得里亚"),
+            "An ultimatum charges the sender and leaves the Albanian cabinet uncommitted");
+        var accepted=Simulation.Deserialize(g.Serialize());
+        Require(accepted.Decide(id,"a"));
+        check(accepted.C("ALB").Overlord=="ITA" && accepted.C("ALB").Active && !accepted.C("ALB").Hostile("GRE") &&
+            accepted.LaunchRight(accepted.C("ITA"),accepted.C("ALB"),accepted.C("GRE")) &&
+            !accepted.LaunchRight(accepted.C("ITA"),accepted.C("ALB"),accepted.C("YUG")),
+            "A cabinet can accept a protectorate without an annexation or a general war");
+        Require(g.Decide(id,"b"));
+        check(g.C("ALB").Overlord=="" && !g.C("ITA").Hostile("ALB") && !g.Decide(id,"a").Ok,
+            "Refusal alone cannot land an army, trigger a war or be voted on twice");
+        Answer(g,"adriatic");
+        check(g.C("ITA").Hostile("ALB") && Origins["ALB"].All(i=>g.Controller(i).Tag=="ALB"),
+            "A second Italian vote opens a war with zero free territory");
+        g=accepted;
+        Answer(g,"steel");
+        check(g.Allies(g.C("ITA"),g.C("GER")) && !g.C("ITA").Hostile("FRA"),
+            "A signature does not drag Italy into Germany's existing war");
+        q=Send(g,"bessarabia");id=q.Id;
+        var rival=Simulation.Deserialize(g.Serialize());
+        int lost=rival.Conference("bessarabia").Parcels.First();
+        Require(rival.Reassign(rival.C("HUN"),[lost],false));
+        check(!rival.Decide(id,"a").Ok && rival.S.Choices.Any(x=>x.Id==id) && rival.R(lost).Control=="HUN",
+            "A changed occupation invalidates assent without overwriting a third party");
+        rival.Advance(1);
+        check(rival.S.Choices.All(x=>x.Id!=id) && rival.Conference("bessarabia").Note?.State==NoteStatus.Lapsed,
+            "The abandoned proposal is archived on review");
+        bool untouched=g.R(977).Owner=="ROM";
+        Require(g.Decide(id,"a"));
+        check(untouched && g.R(977).Owner=="SOV" && g.R(979).Owner=="SOV" && g.R(980).Owner=="ROM" &&
+            g.R(982).Owner=="ROM" && g.R(975).Owner=="ROM" && g.C("ROM").Active,
+            "The eastern settlement distinguishes Bessarabia and Northern Bukovina from Romanian Moldavia and the oilfields");
+        Answer(g,"transylvania");Answer(g,"dobruja");
+        check(g.R(976).Owner=="HUN" && g.R(984).Owner=="HUN" && g.R(981).Owner=="ROM" &&
+            g.R(978).Owner=="ROM" && Origins["ROM"].Count(i=>g.R(i).Owner=="BUL")>=3,
+            "Separate votes transfer northern Transylvania and southern Dobruja, retaining Timisoara and Constanta");
+        var rom=g.C("ROM");var ger=g.C("GER");
+        Answer(g,"mission");
+        check(g.Friendly(ger,975) && !g.Friendly(rom,ger.Capital) && !g.Allies(rom,ger) &&
+            ger.Guarantees.Contains("ROM") && !g.LaunchRight(ger,rom,g.C("SOV")),
+            "The oilfield mission grants directional movement, no alliance and no launch right into the USSR");
+        var cancel=Simulation.Deserialize(g.Serialize());
+        var station=cancel.S.Agreements.Single(r=>r.Kind=="base" && r.B=="ROM");
+        cancel.Cancel(station);
+        check(!cancel.Friendly(cancel.C("GER"),975) && !cancel.Conference("bucharest").Available,
+            "Revoking a mission closes the corridor and removes its follow-up terms");
+        Answer(g,"budapest");Answer(g,"bucharest");
+        check(g.Allies(ger,rom) && g.Allies(ger,g.C("HUN")) && !rom.Hostile("FRA") && !g.C("HUN").Hostile("FRA"),
+            "Romania and Hungary can join separately and retain war powers");
+        Answer(g,"athens",false);
+        var ita=g.C("ITA");var gre=g.C("GRE");
+        Require(g.MoveNow(ita,ita.Armies[0],1006));
+        Require(g.MoveNow(ita,ita.Armies[1],1007));
+        Answer(g,"epirus");
+        check(ita.Hostile("GRE") && !ger.Hostile("GRE") && !rom.Hostile("GRE"),
+            "Rejected Italian terms plus a real assembly start the Greek campaign, leaving the other governments neutral");
+        Answer(g,"sofia");
+        var bul=g.C("BUL");var yug=g.C("YUG");
+        check(!bul.AtWar && g.LaunchRight(ger,bul,gre) && g.LaunchRight(ger,bul,yug) &&
+            !g.LaunchRight(ger,bul,g.C("TUR")) && g.Route(ger,ger.Capital,985).Count>0,
+            "A land corridor reaches Sofia with named targets and no Bulgarian declaration of war");
+        Answer(g,"belgrade");
+        check(g.Agreement("GER","YUG","pact") && !g.Allies(ger,yug) && !g.Friendly(ger,989) &&
+            !g.MayFight(ger,yug) && !yug.AtWar,"Yugoslavia's reservation excludes both transit and joint command");
+        var loyal=Simulation.Deserialize(g.Serialize());
+        Answer(loyal,"regency",false);
+        check(loyal.Agreement("GER","YUG","pact") && !loyal.Conference("danube").Available,
+            "Retaining the cabinet prevents the anti-Yugoslav offensive");
+        Answer(g,"regency");
+        check(!g.Agreement("GER","YUG","pact") && !ger.Hostile("YUG") && yug.Government=="军政",
+            "A coup suspends the political undertaking but cannot itself start the invasion");
+        foreach(var u in ger.Armies.Take(3))Require(g.MoveNow(ger,u,985));
+        Answer(g,"danube");
+        check(ger.Hostile("YUG") && !bul.Hostile("YUG") && !rom.Hostile("YUG"),
+            "After staging, Germany can invade from allied territory without a general Balkan call-up");
+        Require(g.Annex(ger,yug,"defeat"));
+        Answer(g,"zagreb");
+        check(g.C("CRO").Active && g.C("CRO").Overlord=="GER" && g.R(990).Owner=="YUG" &&
+            g.R(990).Control=="CRO" && g.R(990).Resistance>=20 && g.R(989).Control=="GER" &&
+            g.R(997).Control=="HUN" && g.R(993).Control=="BUL","The occupation creates a dependent administration, distinct sectors and local resistance");
+        var saved=g.Serialize();var replay=Simulation.Deserialize(saved);
+        check(replay.Serialize()==saved && replay.C("CRO").Jurisdiction.Length!=0 &&
+            new Desk(replay).Run("talks history").Message.Contains("贝尔格莱德"),"The archive and new government round trip without changing any forces or decisions");
+        var a1=Simulation.Deserialize(saved);var a2=Simulation.Deserialize(saved);
+        a1.Advance(20);a2.Advance(20);
+        check(a1.Serialize()==a2.Serialize() && a1.S.Notes.Count==g.S.Notes.Count,
+            "AI-off replay of a partition is deterministic and schedules no further treaties");
+    }
+}

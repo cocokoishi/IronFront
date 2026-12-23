@@ -24,14 +24,23 @@ public sealed partial class Simulation
         foreach(var side in S.Countries.Values)
         {
             if(!side.Active || side.Convoys<1 && !side.Armies.Any(a=>a.Afloat))continue;
+            // Treaty ports can be assessed for embarkation before the first
+            // formation departs. BerthShare still accounts for actual use.
+            foreach(var treaty in S.Agreements)
+                if(treaty.Kind=="base" && treaty.A==side.Tag && C(treaty.B).Active)
+                {
+                    var ports=_foreignQuays[side.Index]??=[];
+                    foreach(int pier in Harbors(C(treaty.B)))ports.Add(Landmass(pier));
+                }
             foreach(var unit in side.Armies)
             {
                 if(unit.Retreat!=null)continue;
                 int site=unit.Afloat?unit.To:unit.At;
                 int goal=unit.Route.LastOrDefault(site);
-                if(Controller(goal)!=side && Allies(side,Controller(goal)) && Connected(side.Capital,site))site=goal;
+                if(Controller(goal)!=side && (Allies(side,Controller(goal)) || HasStation(side,Controller(goal))) &&
+                    Connected(side.Capital,site))site=goal;
                 var host=Controller(site);
-                if(!Allies(side,host) || Connected(side.Capital,site))continue;
+                if((!Allies(side,host) && !HasStation(side,host)) || Connected(side.Capital,site))continue;
                 int area=Landmass(site);
                 if(host!=side)
                 {
@@ -63,7 +72,7 @@ public sealed partial class Simulation
         foreach(int region in places)
         {
             var owner=_holder[region];
-            if(!owner.Active || owner==side || !Allies(owner,side))continue;
+            if(!owner.Active || owner==side || !Allies(owner,side) && !HasStation(side,owner))continue;
             foreach(int pier in Harbors(owner))
                 if(R(pier).Port>0 && Connected(region,pier))yield return pier;
         }

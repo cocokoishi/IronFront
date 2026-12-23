@@ -194,6 +194,8 @@ public sealed partial class Simulation
         bool gauge=c.Has("gauge");
         bool repairsKnown=c.Has("repair");
         foreach(var ally in S.Countries.Values)_access[ally.Index]=Allies(c,ally);
+        foreach(var post in S.Agreements)
+            if(post.Kind=="base" && post.A==c.Tag && !c.Hostile(post.B))_access[C(post.B).Index]=true;
         void Consider(int id,double score,double cycles=0)
         {
             if(score>=km[id])return;

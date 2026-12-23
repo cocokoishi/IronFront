@@ -67,6 +67,8 @@
 内政|roadmap research [preview/add/first/remove/clear] [项目]|查看、预览、追加、优先或移除科研目标，自动排入所需技术|roadmap research add jets|programqueue
 内政|refuges [TAG]|列出可选战时驻地、行程、车队位置和设备接收地|refuges CHI|seats
 内政|evacuate [地块]|战争时花费 20 政治点向后方转移政府和部分设备|evacuate 重庆|relocate
+外交|talks [TAG或议题代码或history] [TAG]|列出外交照会、提交条件、条款、地块和答复记录|talks belgrade|crises
+外交|negotiate 议题代码|向对方送交照会，或把国内的军事选择提交内阁表决|negotiate sofia|
 外交|coordinate 共同对手|协调中央与地方防务，在外部入侵时加入统一战线|coordinate JAP|unitedfront
 外交|assist 军号列表 受援国 共同对手 [地块]|派出部队协防盟友，沿可用陆路和海运航线前进|assist all CHI JAP 武汉|expedition
 外交|recall 军号列表|撤回本国派出的协防部队|recall all|recallforces

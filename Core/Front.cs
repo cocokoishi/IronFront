@@ -17,6 +17,11 @@ public sealed partial class Simulation
         foreach(var subject in S.Countries.Values)
             if(subject.Overlord==a.Tag && subject.Active && (!war || subject.Hostile(b.Tag)))
                 result.AddRange(Border(subject,b));
+        foreach(var station in S.Agreements)
+            if(station.Kind=="base" && station.A==a.Tag && station.Goods==b.Tag &&
+                LaunchRight(a,C(station.B),b) && (C(station.B).Overlord!=a.Tag || war && !C(station.B).Hostile(b.Tag)))
+                foreach(var edge in Border(C(station.B),b))
+                    if(!result.Contains(edge))result.Add(edge);
         // Expeditionary forces can attack from an active coalition partner.
         if(war)foreach(var army in a.Armies)
         {
@@ -110,7 +115,8 @@ public sealed partial class Simulation
         var free=new List<Army>();
         foreach(var a in c.Armies)
         {
-            if(a.Order=="auto" && a.Theatre==c.Aim && a.Theatre!="" && c.Pressure>=.28 && a.Front>0 &&
+            if(a.Order=="auto" && a.Theatre!="" && a.Front>0 &&
+                (a.Theatre==c.Aim && c.Pressure>=.28 || !Ready("reserved/"+c.Tag+"/"+a.Theatre,26)) &&
                 !assigned.ContainsKey(a.Theatre) && c.VictoryLoss<.1 && !crisis)continue;
             if(a.Afloat || a.To!=0 || a.Withdrawing(D) || a.FieldPlan>0)
             {

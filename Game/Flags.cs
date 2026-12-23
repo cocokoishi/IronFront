@@ -72,6 +72,7 @@ public partial class IronFront
         switch(tag)
         {
             case "GER":Band(black,ivory,red);break;
+            case "VIC":
             case "FRA":Vertical(blue,ivory,red);break;
             case "POL":Band(ivory,red);break;
             case "ITA":Vertical(green,ivory,red);Box(x+w*.43f,y+h*.31f,w*.14f,h*.36f,red);Box(x+w*.48f,y+h*.31f,w*.04f,h*.36f,ivory);Box(x+w*.43f,y+h*.43f,w*.14f,h*.08f,ivory);break;
@@ -164,6 +165,12 @@ public partial class IronFront
                 Bar(.414f,.354f,.586f,.646f,yellow,.057f);Bar(.414f,.646f,.586f,.354f,yellow,.057f);
                 Disc(.5f,.5f,.065f,ivory);break;
             case "JAP":Roundel(ivory,red);break;
+            case "SLO":Band(ivory,blue,red);break;
+            case "CRO":
+                Band(red,ivory,blue);Shield(.5f,.5f,.235f,ivory);
+                for(int i=0;i<5;i++)for(int j=0;j<4;j++)
+                    if((i+j)%2==1)Patch(.4f+i*.04f,.3f+j*.095f,.04f,.095f,red);
+                break;
             case "CZE":Band(ivory,red);Tri(new(x,y),new(x,y+h),new(x+w*.47f,y+h/2),blue);break;
             case "ROM":Vertical(blue,yellow,red);break;
             case "BEL":Vertical(black,yellow,red);break;

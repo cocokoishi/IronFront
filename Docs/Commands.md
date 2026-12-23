@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-开发版现有 273 条共享命令和 197 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+开发版现有 275 条共享命令和 198 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -105,6 +105,8 @@
 
 | 语法 | 用途 | 示例 | 别名 |
 | --- | --- | --- | --- |
+| `talks [TAG或议题代码或history] [TAG]` | 列出外交照会、提交条件、条款、地块和答复记录 | `talks belgrade` | `crises` |
+| `negotiate 议题代码` | 向对方送交照会，或把国内的军事选择提交内阁表决 | `negotiate sofia` |  |
 | `coordinate 共同对手` | 协调中央与地方防务，在外部入侵时加入统一战线 | `coordinate JAP` | `unitedfront` |
 | `assist 军号列表 受援国 共同对手 [地块]` | 派出部队协防盟友，沿可用陆路和海运航线前进 | `assist all CHI JAP 武汉` | `expedition` |
 | `recall 军号列表` | 撤回本国派出的协防部队 | `recall all` | `recallforces` |

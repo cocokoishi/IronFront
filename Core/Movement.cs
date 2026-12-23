@@ -4,7 +4,7 @@ namespace IronFront.Core;
 public sealed partial class Simulation
 {
     public bool Friendly(Country c,int at) => at>0 && (R(at).Control==c.Tag || Allies(c,Controller(at)) ||
-        Agreement(c.Tag,R(at).Control,"access"));
+        Agreement(c.Tag,R(at).Control,"access") || HasStation(c,Controller(at)));
 
     private readonly record struct Link(int To,double Base);
     private static readonly Link[][] Roads=Map.Select(p=>p.Adjacent.Select(to=>
@@ -33,6 +33,7 @@ public sealed partial class Simulation
         foreach(var contact in S.Countries.Values)_marchAccess[contact.Index]=Allies(c,contact);
         foreach(var deal in S.Agreements)
         {
+            if(deal.Kind=="base" && deal.A==c.Tag && !c.Hostile(deal.B))_marchAccess[C(deal.B).Index]=true;
             if(deal.Kind!="access")continue;
             if(deal.A==c.Tag)_marchAccess[C(deal.B).Index]=true;
             else if(deal.B==c.Tag)_marchAccess[C(deal.A).Index]=true;

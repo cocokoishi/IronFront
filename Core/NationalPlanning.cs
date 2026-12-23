@@ -281,9 +281,10 @@ public sealed partial class Simulation
         if(!MayFight(a,b))return Stop("有效条约仍在约束行动");
         if(a.Overlord!="" && a.Autonomy<75)return Stop("尚无独立对外开战的权限");
         if(a.Cooldown.GetValueOrDefault(b.Tag)>D)return Stop("上一轮行动后尚在整顿");
+        if(RegionalConstraint(a,b,aim) is {Length:>0} reservation)return Stop(reservation);
 
         bool diplomatic=kind is "union" or "coerce" or "security" or "protector";
-        bool access=Contact(a,b) || Active.Any(x=>x.Overlord==a.Tag && Contact(x,b));
+        bool access=Contact(a,b) || StagingFront(a,b) || Active.Any(x=>x.Overlord==a.Tag && Contact(x,b));
         bool maritime=!access && kind is "ore" or "oil" or "protector" or "rival" or "recovery";
         var partners=DefensePartners(a,b).ToArray();
         int fronts=a.Rivals.Count(tag=>Border(a,C(tag)).Any(e=>Connected(a.Capital,e.From)));

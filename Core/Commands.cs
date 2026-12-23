@@ -165,6 +165,8 @@ public sealed partial class Desk
                     var alarm=Game.CapitalAlert(office,cities.FirstOrDefault()?.Days??0);
                     return Reply.Yes(transfer+"\n"+alarm.Summary+string.Concat(cities.Select(p=>$"\n{p.Name} {p.Host} · 距前线约 {p.FrontKm} 千米 · {p.Days} 天 · 厂址 {Map[p.Workshop].Name}")),
                         new{office.GovernmentAt,office.Capital,office.Column,cities,alarm});
+                case "talks":return TalkFiles();
+                case "negotiate":return Game.Propose(Key(1));
                 case "coordinate":return Game.Coordinate(Me,NationAt(1));
                 case "assist":return Game.AidForces(Me,NationAt(2),NationAt(3),ListOfUnits(1),Arg(4)==""?0:Loc(4));
                 case "recall":return Game.RecallAid(Me,Arg(1)=="all"?Me.Armies.Where(u=>u.Host!="").Select(u=>u.Id).ToArray():ListOfUnits(1));

@@ -32,6 +32,9 @@ internal static class Vocabulary
                     }
                     switch(entry.Name)
                     {
+                        case "negotiate":
+                            Need("annex AUS");Need("allowdiplo on");Need("ally ITA");
+                            Need("ally ROM");Need("declarewar ITA GRE");break;
                         case "portexit":Need("tag USA");Need("tp 48 纽约");break;
                         case "save":case "load":case "saves":Need("save east");break;
                         case "build":case "train":case "path":case "air":Need("tag CHI");break;

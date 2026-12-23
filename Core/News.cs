@@ -10,7 +10,7 @@ public sealed partial class Simulation
         "shelter"=>48,"relocate"=>50,"refugee" or "grain"=>51,"ration"=>52,"university"=>53,
         "refit"=>55,"strike" or "election"=>56,"officers"=>57,"airraid"=>58,_=>0
     };
-    public static readonly Dictionary<string,string[]> Wire = Rows("Wire").Concat(Rows("EasternPoland")).ToDictionary(p=>p[0]);
+    public static readonly Dictionary<string,string[]> Wire = Rows("Wire").Concat(Rows("EasternPoland")).Concat(Rows("DiplomaticWire")).ToDictionary(p=>p[0]);
     public static readonly string[][] Press = Rows("Press").Concat(Rows("Correspondents")).Concat(Rows("Homefront")).ToArray();
 
     // Editorial variations have their own stable selector. Adding a story

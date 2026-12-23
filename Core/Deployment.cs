@@ -5,11 +5,11 @@ namespace IronFront.Core;
 public sealed partial class Simulation
 {
     // A passage right permits movement. It does not turn a neutral territory
-    // into an attack base, even when the territory is a subject of the attacker.
+    // into an attack base. A named launch agreement is a separate commitment.
     private bool HostileBase(Country a,Country b,int tile)
     {
         var host=Controller(tile);
-        return host==a || Allies(host,a) && host.Hostile(b.Tag);
+        return host==a || Allies(host,a) && host.Hostile(b.Tag) || LaunchRight(a,host,b);
     }
     private void RallySubjects(Country senior,Country enemy)
     {
