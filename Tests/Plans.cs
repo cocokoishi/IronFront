@@ -5,6 +5,7 @@ internal static class Plans
 {
     internal static void Run(Action<bool,string> check)
     {
+        BorderAndGuard(check);
         var s=new Simulation(614,"CHI");
         var desk=new Desk(s);
         s.S.GlobalAI=false;
@@ -58,5 +59,53 @@ internal static class Plans
         check(!staff.Run("waypoint 1 巴黎").Ok && back.Serialize()==initial,"Blocked route extension is atomic");
         back.Advance(70);
         check(army.At==next && army.Order=="hold","The column reaches its final waypoint");
+    }
+
+    private static void BorderAndGuard(Action<bool,string> check)
+    {
+        var game=new Simulation(321,"GER");
+        var side=game.Player!;var next=game.C("POL");
+        var desk=new Desk(game);
+        game.S.GlobalAI=false;
+        int home=side.Capital,port=Find("汉堡");
+        int[] border=game.Lands(side.Tag).Where(i=>Map[i].Adjacent.Any(n=>game.Controller(n)==next)).ToArray();
+        int[] whole=border.Select(tile=>game.FrontSector(side,next,tile)).MaxBy(a=>a.Length)!;
+        int local=whole[0],other=whole[^1];
+        int picked=Map[local].Adjacent.First(i=>game.Controller(i)==next);
+        int remote=border.Except(whole).First();
+        check(whole.Length>=4 && whole.All(border.Contains) && game.FrontOpponent(side,picked)==next &&
+            game.FrontSector(side,next,picked).ToHashSet().SetEquals(whole) &&
+            game.FrontSector(side,next,next.Capital).Length>0,
+            "Clicking an opposing border selects only the connected frontier touching it");
+        game.Spawn(side,"infantry",local,3);game.Spawn(side,"infantry",local,2);
+        var troops=side.Armies.TakeLast(2).ToArray();string ids=string.Join(',',troops.Select(u=>u.Id));
+        check(desk.Run($"borderplan {ids} POL {picked}").Ok && game.S.FieldPlans.Single().Line.ToHashSet().SetEquals(whole),
+            "The selected connected border can be occupied without an invasion");
+        string old=game.Serialize();
+        check(!desk.Run($"borderplan {ids} POL {local} {remote}").Ok && old==game.Serialize(),
+            "Dragging across disconnected frontiers preserves all existing assignments");
+        int stop=whole[whole.Length/2];
+        check(desk.Run($"borderplan {ids} POL {local} {stop}").Ok,"A bounded border segment accepts two endpoints");
+        var span=game.S.FieldPlans.Single();
+        check(span.Line[0]==local && span.Line[^1]==stop && span.Line.Length<whole.Length &&
+            span.Line.Zip(span.Line.Skip(1)).All(pair=>Map[pair.First].Adjacent.Contains(pair.Second)) &&
+            troops.Select(u=>u.Station).ToHashSet().SetEquals([local,stop]),
+            "A drawn sector keeps both flank posts and never crosses a neutral shortcut");
+        check(desk.Run($"guardarea {ids} {home} {port} {home}").Ok &&
+            game.S.FieldPlans.Single() is {Kind:"guard",Anchors.Length:2} &&
+            troops.Select(u=>Map[u.Station].District).ToHashSet().SetEquals([Map[home].District,Map[port].District]) &&
+            troops.All(u=>u.Order=="front" && !u.Executing && u.At==local),
+            "Area defense covers distinct districts with real marching orders instead of distant teleports");
+        var saved=game.Serialize();
+        check(!desk.Run($"guardarea {ids} {home} {next.Capital}").Ok && saved==game.Serialize(),
+            "An inaccessible district cannot cancel a legal guard order");
+        var restored=Simulation.Deserialize(saved);
+        game.Advance(3);restored.Advance(3);
+        check(game.Serialize()==restored.Serialize() && troops.All(u=>u.To!=0) && !side.AtWar,
+            "Guard district priorities, stations and road progress survive reloading");
+        var plan=game.S.FieldPlans.Single();
+        check(!game.Operate(side,plan.Id,"run").Ok && game.Operate(side,plan.Id,"erase").Ok &&
+            troops.All(u=>u.FieldPlan==0 && u.Order=="hold"),
+            "Area defense is active immediately and can be retired without launching an offensive");
     }
 }

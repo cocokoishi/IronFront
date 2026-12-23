@@ -76,7 +76,11 @@ public sealed partial class Simulation
         foreach(var plan in S.FieldPlans)
         {
             Need(plan.Id>0 && plan.Id<S.NextFieldPlan && plans.Add(plan.Id) && Tag(plan.Tag) && Optional(plan.Enemy) &&
-                plan.Kind is "line" or "border" or "advance" or "thrust" &&
+                plan.Kind is "line" or "border" or "advance" or "thrust" or "guard" &&
+                plan.Anchors.Length<Map.Length && plan.Anchors.All(Land) &&
+                (plan.Kind!="guard" || plan.Anchors.Length>0 && !plan.Running && plan.Enemy=="" &&
+                    plan.Anchors.DistinctBy(i=>Map[i].District).Count()==plan.Anchors.Length) &&
+                (plan.Kind!="border" || plan.Enemy!="" && plan.Anchors.Length<=2) &&
                 plan.Line.Length>0 && plan.Line.All(Land) && plan.Goals.All(Land) &&
                 (!plan.Offensive || plan.Goals.Length>0 && plan.Enemy!="") && plan.Created<=D &&
                 plan.Started<=D && plan.Finished<=D,"战役计划标绘");

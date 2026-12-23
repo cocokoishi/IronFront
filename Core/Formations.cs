@@ -112,7 +112,7 @@ public sealed partial class Desk
             case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
-            case "plans" or "operation" or "borderplan" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
+            case "plans" or "operation" or "borderplan" or "guardarea" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
             case "line":return Game.CommandMany(c,ListOfUnits(1),"line",Loc(2),Loc(3));
             case "order" or "group":
                 int captain=verb=="group"?Number(1,1,12):0;

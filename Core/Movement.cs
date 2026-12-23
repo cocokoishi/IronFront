@@ -270,7 +270,7 @@ public sealed partial class Simulation
             int next=a.Route[0];
             if(!Friendly(c,next))
             {
-                if(a.Host!="")a.Route.Clear();
+                if(a.Host!="" || a.FieldPlan>0 && FormationPlan(a)?.Kind=="guard")a.Route.Clear();
                 else if(!c.Hostile(R(next).Control) || a.Objective!=next)ResetOrder(a);
                 continue;
             }

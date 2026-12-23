@@ -7,12 +7,12 @@ public sealed class FieldPlan
 {
     public int Id,Created,Started=-1,Finished=-1,NextReview;
     public string Tag="",Enemy="",Kind="",Note="";
-    public int[] Line=[],Goals=[];
+    public int[] Line=[],Goals=[],Anchors=[];
     public bool Running;
     [JsonIgnore] public bool Offensive=>Kind is "advance" or "thrust";
     [JsonIgnore] public string Mode=>Kind switch
     {
-        "advance"=>"全线进攻","thrust"=>"集中突破","border"=>"沿界布防",_=>"后撤防线"
+        "advance"=>"全线进攻","thrust"=>"集中突破","border"=>"国境前线","guard"=>"区域防卫",_=>"防御线"
     };
 }
 
@@ -30,7 +30,8 @@ public sealed partial class Simulation
         int ready=force.Where(a=>a.Route.Count==0 && a.To==0 && a.RestUntil<=D && a.Org>=.3).Sum(a=>a.Divisions);
         int count=force.Count(a=>InAction(a.Id));
         int held=p.Goals.Count(i=>Allies(c,Controller(i)));
-        string place=p.Offensive?GoalLabel(p.Goals):GoalLabel(p.Line);
+        string place=p.Kind=="guard"?Map[p.Anchors[0]].DistrictName+(p.Anchors.Length>1?$"等 {p.Anchors.Length} 区":""):
+            p.Offensive?GoalLabel(p.Goals):GoalLabel(p.Line);
         double prep=force.Sum(a=>a.Divisions*a.Prepared)/Math.Max(1,size);
         string phase=p.Finished>=0?"达成目标":p.Running && !c.Hostile(p.Enemy)?"等待开战":
             count>0?"交火":p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
@@ -134,16 +135,24 @@ public sealed partial class Simulation
     private static bool Deployable(Country c,Army[] units,int[] ids)=>units.Length>0 &&
         units.Length==ids.Distinct().Count() && c.Active;
 
-    public Result MarkPlan(Country c,int[] ids,string kind,int start,int end=0,string enemy="")
+    public Result MarkPlan(Country c,int[] ids,string kind,int start,int end=0,string enemy="",int[]? areas=null)
     {
-        if(kind is not ("advance" or "thrust" or "border" or "line"))return Result.No("未知战役计划");
+        if(kind is not ("advance" or "thrust" or "border" or "line" or "guard"))return Result.No("未知战役计划");
         var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
         if(!Deployable(c,group,ids))return Result.No("请选择本国现役部队");
         if(group.Any(a=>a.Withdrawing(D)))return Result.No("编组内有部队正在撤退整编，暂时无法调动");
         if(group.Any(a=>a.Afloat))return Result.No("乘船部队尚未抵达集结港");
         if(group.Any(a=>InAction(a.Id)))return Result.No("交战中的部队须先脱离战斗");
         var draft=new FieldPlan{Id=S.NextFieldPlan,Tag=c.Tag,Created=D,Kind=kind};
-        if(kind=="line")
+        if(kind=="guard")
+        {
+            var sites=areas??[start];
+            if(sites.Length==0 || sites.Any(i=>i<=0 || i>=Map.Length || Controller(i)!=c))
+                return Result.No("请选择本国控制的陆地作为守备区");
+            draft.Anchors=sites.DistinctBy(i=>Map[i].District).ToArray();
+            draft.Line=GuardSites(c,draft.Anchors,group.Length);
+        }
+        else if(kind=="line")
         {
             draft.Line=DefensiveLine(c,start,end).ToArray();
             if(draft.Line.Length<2)return Result.No("请指定两个不同且由陆路连通的友方地块");
@@ -153,7 +162,8 @@ public sealed partial class Simulation
             if(kind=="border")
             {
                 if(!S.Countries.TryGetValue(enemy,out var rival) || !rival.Active)return Result.No("请选择邻国");
-                start=rival.Capital;
+                if(start>0)draft.Anchors=end>0?[start,end]:[start];
+                else start=rival.Capital;
             }
             if(start<=0 || start>=Map.Length)return Result.No("请指定目标地块");
             var other=kind=="border"?C(enemy):Controller(start);
@@ -169,7 +179,12 @@ public sealed partial class Simulation
             // A user-drawn assembly line remains the point of departure. It
             // is not erased when an objective is added behind the frontier.
             var prior=FormationPlan(group[0]);
-            if(draft.Offensive && prior!=null && group.All(a=>a.FieldPlan==prior.Id) &&
+            if(kind=="border" && draft.Anchors.Length!=0)
+            {
+                draft.Line=SectorCells(c,other,fronts,start,end,false);
+                if(draft.Line.Length==0)return Result.No("所选两端不在同一段陆地边界，原部署已保留");
+            }
+            else if(draft.Offensive && prior!=null && prior.Kind!="guard" && group.All(a=>a.FieldPlan==prior.Id) &&
                 prior.Finished<0 && !prior.Running && prior.Line.All(i=>Friendly(c,i)))
                 draft.Line=[..prior.Line];
             else
@@ -201,7 +216,7 @@ public sealed partial class Simulation
         for(int n=0;n<group.Length;n++)group[n].Accept(orders[n]);
         S.NextFieldPlan++;S.FieldPlans.Add(draft);
         RetireOrders();
-        draft.Note=draft.Offensive?"先行集结，再执行进攻。目标未开战时仅部署到边境。":"抵达后就地构筑阵地。";
+        draft.Note=kind=="guard"?GuardNote(draft):draft.Offensive?"先行集结，再执行进攻。目标未开战时仅部署到边境。":"抵达后就地构筑阵地。";
         return Result.Yes($"计划 #{draft.Id} · {draft.Mode} · {group.Length} 军 · {Inspect(draft).Title}");
     }
 
@@ -248,6 +263,7 @@ public sealed partial class Simulation
             var c=C(plan.Tag);
             plan.NextReview=D+3;
             var units=c.Armies.Where(u=>u.FieldPlan==plan.Id).ToArray();
+            if(plan.Kind=="guard"){ReviewGuard(c,plan,units);continue;}
             bool war=plan.Enemy!="" && c.Hostile(plan.Enemy);
             var other=plan.Enemy==""?null:C(plan.Enemy);
             int[] open=plan.Offensive?plan.Goals.Where(i=>Controller(i)==other).ToArray():[];
@@ -270,6 +286,11 @@ public sealed partial class Simulation
             if(dynamic)
             {
                 contact=Facing(c,other!);
+                if(plan.Kind=="border" && plan.Anchors.Length>0)
+                {
+                    contact=[..SectorCells(c,other!,contact,plan.Anchors[0],plan.Anchors.ElementAtOrDefault(1),true)];
+                    if(contact.Count>0)plan.Line=[..contact];
+                }
                 if(contact.Count==0){plan.Note="未发现可通行的前线，计划待命";continue;}
             }
             int orders=0,blocked=0;
@@ -365,7 +386,8 @@ public sealed partial class Desk
         }
         if(verb=="operation")return Game.Operate(Me,Number(1,1),One(2,"run","pause","erase","toggle"));
         var ids=ListOfUnits(1);
-        if(verb=="borderplan")return Game.MarkPlan(Me,ids,"border",0,0,NationAt(2).Tag);
+        if(verb=="borderplan")return Game.MarkPlan(Me,ids,"border",Arg(3)==""?0:Loc(3),Arg(4)==""?0:Loc(4),NationAt(2).Tag);
+        if(verb=="guardarea")return Game.MarkPlan(Me,ids,"guard",0,areas:_args.Skip(2).Select((_,i)=>Loc(i+2)).ToArray());
         if(verb=="waypoint")return Game.Waypoint(Me,ids,Loc(2));
         return Game.MarkPlan(Me,ids,verb=="thrust"?"thrust":"advance",Loc(2),Arg(3)==""?0:Loc(3));
     }
