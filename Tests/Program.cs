@@ -11,6 +11,7 @@ if(args.FirstOrDefault()=="inventory"){InventoryTest.Run(Check);return;}
 if(args.FirstOrDefault()=="extraction"){ExtractionTest.Run(Check);return;}
 if(args.FirstOrDefault()=="cas"){CloseSupportTest.Run(Check);return;}
 if(args.FirstOrDefault()=="trunks"){TrunkRailwaysTest.Run(Check);return;}
+if(args.FirstOrDefault()=="northsea"){NorthSeaTest.Run(Check);return;}
 if(args.FirstOrDefault()=="baltic"){BalticTest.Run(Check);return;}
 if(args.FirstOrDefault()=="central"){CentralEuropeTest.Run(Check);return;}
 if(args.FirstOrDefault()=="france"){FrenchSettlementTest.Run(Check);return;}
@@ -72,6 +73,7 @@ FortificationsTest.Run(Check);
 BalkanTest.Run(Check);
 FrenchSettlementTest.Run(Check);
 CentralEuropeTest.Run(Check);
+NorthSeaTest.Run(Check);
 BalticTest.Run(Check);
 TrunkRailwaysTest.Run(Check);
 IntelligenceTest.Run(Check);

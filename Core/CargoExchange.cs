@@ -144,6 +144,8 @@ public sealed partial class Simulation
             all.Add(job);
             if(path.Efficiency<=0){job.Stop="通道中断";return;}
             string item=deal.Goods;
+            if(trade && from.Tag=="SWE" && to.Tag=="GER" && item=="steel" && NorthernOreShare() is <.99999 and var quotaShare)
+                job.Uses.Add((new FreightQuota(deal.Amount*quotaShare,"北方矿运受阻",1072),1));
             double available=from.Stock(item);
             var key=(from.Index,item,false);
             if(!stock.TryGetValue(key,out var depot))stock.Add(key,depot=new(available,"供货不足"));

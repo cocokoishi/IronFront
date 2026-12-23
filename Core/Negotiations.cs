@@ -223,6 +223,7 @@ public sealed partial class Simulation
             }
             else if(D>=(n.Sent>=0?n.Sent:n.Opened)+Math.Max(1,t.Reply/2))Conclude(n,Response(t).Yes);
         }
+        if(D%7==0)NorthernDeployment();
         if(!S.GlobalAI || D%7!=0)return;
         foreach(var t in Negotiations.Values)
         {

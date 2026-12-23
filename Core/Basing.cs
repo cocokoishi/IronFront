@@ -111,6 +111,8 @@ public sealed partial class Simulation
 
     private string RegionalConstraint(Country a,Country b,Interest aim)
     {
+        if(a.Tag=="GER" && aim.Kind is "strait" or "ore" && b.Tag is "DEN" or "NOR" && RulingParty(a)==2)
+            return "北方港口由海峡交涉及明示的远征许可决定";
         if(a.Tag=="SOV" && aim.Kind=="security" && b.Tag is "LAT" or "LIT" or "EST")
             return "先取得基地协定并派遣驻军，再评估进一步控制的风险";
         if(a.Tag=="SOV" && b.Tag=="FIN" && aim.Kind=="buffer" && !Declined("karelia") && BalticPressure())

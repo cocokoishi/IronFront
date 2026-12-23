@@ -43,6 +43,7 @@ public sealed partial class Simulation
         }
         if(CentralIssue(t.Key)){CentralSettlement(t,n);return;}
         if(BalticIssue(t.Key)){BalticSettlement(t,n);return;}
+        if(NordicIssue(t.Key)){NordicSettlement(t,n);return;}
         switch(t.Key)
         {
             case "armistice":PartitionFrance();break;
@@ -134,6 +135,7 @@ public sealed partial class Simulation
                 StageReserves(target,side,line.Select(e=>new Edge(e.To,e.From)).ToList(),.45);
         }
         BalticDetachments();
+        if(Declined("belts"))Prepare(ger,C("DEN"),"jutland",.1);
         if(Declined("sudeten") || Declined("prague"))Prepare(ger,C("CZE"),"green",.35);
         if(Declined("athens") && AlbanianFoothold())Prepare(ita,C("GRE"),"epirus",.34);
         if(Declined("bessarabia") && !sov.Hostile("GER"))Prepare(sov,C("ROM"),"sovpressure",.14);

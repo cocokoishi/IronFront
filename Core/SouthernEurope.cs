@@ -103,6 +103,7 @@ public sealed partial class Simulation
         if(!t.Internal && t.Key!="armistice" && a.Hostile(t.To))return When(false,"双方已经交战，原有外交条款无法执行","");
         if(CentralIssue(t.Key))return CentralTerms(t);
         if(BalticIssue(t.Key))return BalticTerms(t);
+        if(NordicIssue(t.Key))return NordicTerms(t);
         switch(t.Key)
         {
             case "armistice":case "levies":case "anton":return WesternTerms(t);

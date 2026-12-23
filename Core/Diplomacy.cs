@@ -310,6 +310,7 @@ public sealed partial class Simulation
         "JAP"=>Map[Map[i].Hub].Name is "京城" or "釜山" or "平壤" or "大连" or "台北" or "高雄" or
             "丰原" or "塞班" or "特鲁克" or "帕劳" or "夸贾林" or "硫磺岛" || Distance(i,c.OriginalCapital)>1900,
         "USA"=>Map[i].Latitude<24 || Map[i].Longitude< -130 || Map[i].Longitude>0,
+        "DEN" when c.OriginalCapital==1057 && Map[i].Tag=="DEN"=>Map[i].Hub is not (1057 or 1058 or 1061),
         "AST" or "DEN"=>Distance(i,c.OriginalCapital)>2400,
         _=>false
     };
