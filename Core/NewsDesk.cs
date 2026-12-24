@@ -143,7 +143,8 @@ public sealed partial class Simulation
         if(b.Topic=="armistice" && a.Topic=="rallyfrance" && a.Hour==b.Hour && a.Actor==b.Actor)return true;
         if(b.Topic=="easttalks" && a.Topic=="pact" && a.Actor==b.Actor && a.Other==b.Other)return true;
         if(b.Topic=="steel" && a.Topic=="alliance" && a.Actor is "GER" or "ITA" && a.Other is "GER" or "ITA")return true;
-        if(b.Topic=="defeat" && a.Topic=="maritimecollapse" && a.Actor==b.Other)return true;
+        if(b.Topic=="defeat" && a.Topic=="maritimecollapse" && a.Hour==b.Hour &&
+            a.Actor==b.Other && a.Other==b.Actor)return true;
         if(a.Topic==b.Topic && a.Actor==b.Actor && a.Other==b.Other && a.At==b.At && a.Zone==b.Zone)return true;
         if(b.Topic=="eastentry" && a is {Topic:"war",Actor:"SOV",Other:"POL"})return true;
         if(b.Topic=="prague" && a is {Topic:"occupation",Other:"CZE"})return true;
@@ -171,6 +172,11 @@ public sealed partial class Simulation
                     S.Journal.Add(story);
                     TrimLedger(S,S.Journal,600,100);
                     return;
+                }
+                if(S.HasJournal && former.Topic=="maritimecollapse" && story.Topic=="defeat")
+                {
+                    story.Text=former.Text+story.Text;
+                    story.Photo=former.Photo;
                 }
                 if(S.HasJournal && former.Topic=="capital" && story.Topic=="defeat")
                 {

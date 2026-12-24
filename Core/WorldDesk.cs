@@ -30,9 +30,8 @@ public sealed partial class Simulation
         var powers=Active.Where(c=>parties.Contains(c.Tag) && c.Def.GreatPower).ToArray();
         if(powers.Length<3 || !powers.Any(c=>powers.Any(p=>p.Hostile(c.Tag))))return;
         S.WorldWarDay=D;
-        int fronts=Fighting.Count(w=>parties.Contains(w.A));
         Report("world",actor.Tag,target.Tag,actor.Capital,
-            $"随着{actor.Name}与{target.Name}交战，卷入这场战争的政权已达 {parties.Count} 个，共有 {fronts} 对交战方。",
+            $"{actor.Name}和{target.Name}开战后，已有 {parties.Count} 个国家和地区卷入这场战争。",
             string.Join("、",powers.Select(c=>c.Name)));
     }
 

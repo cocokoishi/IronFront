@@ -135,10 +135,12 @@ public sealed partial class Simulation
         RetireOrders();ResetAir(fr);ResetAir(vic);UpdateIndustry(ger);UpdateIndustry(vic);UpdateIndustry(fr);
         _networks.Clear();_berthDay=-1;
         S.Timers["paris/armistice"]=D;
-        var continuation=Report("rallyfrance","FRA","GER",freeSeat,
-            $"海外抵抗力量继续指挥 {fr.Divisions} 个师，保有 {fr.Ships:0} 艘军舰。");
-        Report("armistice","FRA","VIC",145,
-            $"约 {interned:N0} 名军人被扣押，{disarmed:N0} 人解除武装。"+continuation.Text,
+        string forces=fr.Divisions>0?$"海外法军仍有 {fr.Divisions} 个师"+(fr.Ships>=.5?$"和约 {fr.Ships:0} 艘军舰。":"。"):
+            fr.Ships>=.5?$"约 {fr.Ships:0} 艘法国军舰仍在海外指挥部辖下。":"";
+        var continuation=Report("rallyfrance","FRA","GER",freeSeat,forces);
+        string internment=interned>0?$"约 {interned:N0} 名法国军人被扣押。":"";
+        string demobilization=disarmed>0?$"南部另有约 {disarmed:N0} 人解除武装。":"";
+        Report("armistice","FRA","VIC",145,internment+demobilization+continuation.Text,
             southern.Count(MetropolitanFrance).ToString());
     }
 

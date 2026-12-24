@@ -108,7 +108,7 @@ public sealed partial class Simulation
         if(!civil)
         {
             string topic=eastern?"east":a.Tag=="JAP" && b.Tag=="CHI"?"china":a.Tag=="JAP" && b.Tag=="USA"?"pacific":"war";
-            declaration=Report(topic,a.Tag,b.Tag,initial,reason==""?"":reason.TrimEnd('。')+"。",severity:topic!="war"?4:call?3:2);
+            declaration=Report(topic,a.Tag,b.Tag,initial,WarContext(a,reason),severity:topic!="war"?4:call?3:2);
         }
         if(!civil && a.Overlord=="")RallySubjects(a,b);
         if(!civil && call && b.Tag=="CHI" && a.Tag=="JAP")DefenseCouncil(b,a);
@@ -130,8 +130,25 @@ public sealed partial class Simulation
         {
             var entrants=S.Wars.Where(w=>w.Id>war.Id && w.Active && w.B==a.Tag && w.Type=="response")
                 .Select(w=>Name(w.A)).Distinct().ToArray();
-            if(entrants.Length!=0)declaration.Text+="同一轮交涉中，"+string.Join("、",entrants)+"也对"+a.Name+"参战。";
+            if(entrants.Length!=0)declaration.Text+=string.Join("、",entrants)+"也已对"+a.Name+"参战。";
         }
+    }
+
+    private static string WarContext(Country actor,string cause)
+    {
+        string reason=cause.Trim().TrimEnd('。');
+        if(reason is "" or "政府宣战")return "";
+        string prefix=reason switch
+        {
+            "特兰西瓦尼亚归属争议" or "地区边界争端" or "亚马孙上游未决边界" or "远东边界争议与北方资源" =>
+                "双方争执的焦点是",
+            _ when reason.StartsWith("以") || reason.StartsWith("试图")=>actor.Name,
+            _ when reason.StartsWith("争夺") || reason.StartsWith("夺取") || reason.StartsWith("扩大") ||
+                reason.StartsWith("控制") || reason.StartsWith("保护") || reason.StartsWith("绕开") ||
+                reason.StartsWith("收复") || reason.StartsWith("应对") || reason.StartsWith("解除")=>actor.Name+"试图",
+            _=>""
+        };
+        return prefix+reason+"。";
     }
 
     public Result Peace(Country a,Country b,bool force=false)
@@ -289,7 +306,10 @@ public sealed partial class Simulation
             c.Guarantees.Remove(loser.Tag);
         }
         string pockets=guards.Count==0?"":$"仍在抵抗的外国驻军继续控制 {guards.Count} 处阵地。";
-        string formations=lost>0?$"{loser.Name}原有的 {lost} 个师停止接受本国独立指挥。":"";
+        string formations=lost>0?$"{loser.Name}原辖的 {lost} 个师已脱离原指挥体系。":"";
+        if(mode=="defeat" && S.Wars.FindLast(w=>w.End==D && w.EndHour==Hour &&
+            w.Involves(victor.Tag) && w.Involves(loser.Tag)) is {} settled && D-settled.Start>0)
+            formations=$"双方自 {Format(settled.Start)} 起交战。"+formations;
         Report(mode,victor.Tag,loser.Tag,defeatedAt,formations+pockets);
         S.Tension=Limit(S.Tension+(political?7:3),0,100);
         UpdateIndustry(victor);

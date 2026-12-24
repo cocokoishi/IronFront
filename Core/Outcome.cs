@@ -72,11 +72,15 @@ public sealed partial class Simulation
                 if(blockade && c.Approaches.Where(p=>c.Hostile(p.Opponent)).MaxBy(p=>p.Blocked*p.Traffic) is {} attacker)
                 {
                     winner=attacker.Opponent;
-                    Report("maritimecollapse",c.Tag,winner,c.Capital,$"工业运行率 {c.IndustryHealth:P0}，海运可达率 {c.SeaAccess:P0}。");
                 }
                 if(winner=="GER" && c.Tag=="FRA" && AwaitFrenchTerms(c))continue;
                 if(c.Tag=="GRE" && !blockade && HoldIsland(c))continue;
-                if(winner!=c.Tag && C(winner).Active)Annex(C(winner),c,"defeat");
+                if(winner!=c.Tag && C(winner).Active)
+                {
+                    if(blockade)Report("maritimecollapse",c.Tag,winner,c.Capital,
+                        $"投降前，{c.Name}工业开工率降至 {c.IndustryHealth:P0}，海运通达率仅为 {c.SeaAccess:P0}。");
+                    Annex(C(winner),c,"defeat");
+                }
             }
         }
         if(S.WorldWarDay>=0 && S.EndDay<0)

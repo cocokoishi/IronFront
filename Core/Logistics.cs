@@ -356,7 +356,8 @@ public sealed partial class Simulation
         {
             bool major=c.Def.GreatPower || Map[c.Capital].Value>=8;
             Report(major?"isolated":"supply",c.Tag,at:c.Capital,
-                note:$"{At(c.Capital)}周边已无可用的外部运输通道，驻军的补给取决于本地储备。",severity:major?3:2);
+                note:major?"外部运输线已被切断，驻军目前依靠当地储备维持补给。":
+                    $"{At(c.Capital)}周边已无可用的外部运输通道，驻军的补给取决于本地储备。",severity:major?3:2);
         }
     }
     public bool Besieged(Country c,int id)=>c.Besieged!=0 && c.IsolationDay>=0 && Connected(id,c.Besieged);

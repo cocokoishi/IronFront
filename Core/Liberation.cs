@@ -89,7 +89,7 @@ public sealed partial class Simulation
         ReturnForces(liberator);UpdateIndustry(liberator);UpdateIndustry(local);
         _networks.Clear();_berthDay=-1;S.Revision++;
         Report("returnoffice",liberator.Tag,tag,offer.At,
-            $"地方防卫队编入 {offer.Soldiers:N0} 人，余下人员和装备交还地方仓库。",offer.Territory.Length.ToString());
+            $"当地已有 {offer.Soldiers:N0} 人编入新政府的防卫部队。");
         return Result.Yes($"{local.Name}政府返回{At(offer.At)}，接管 {offer.Territory.Length} 格");
     }
 

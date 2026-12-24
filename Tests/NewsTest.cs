@@ -96,6 +96,16 @@ internal static class NewsTest
                 headlines.All(n=>n.Captured>=50000 && n.Captured==assault.Prisoners && n.Evidence.Length>0),
                 $"Loss of {companies} isolated commands preserves actual returns and prints at most one major encirclement");
         }
+        var blockade=new Simulation(82);blockade.S.GlobalAI=false;
+        blockade.Declare(blockade.C("USA"),blockade.C("JAP"),true);
+        blockade.AdvanceHours(27);
+        var collapse=blockade.Report("maritimecollapse","JAP","USA",note:"海运通达率仅为 16%。");
+        blockade.Annex(blockade.C("USA"),blockade.C("JAP"),"defeat");
+        var folded=blockade.S.News.Single(x=>x.Topic=="defeat");
+        check(!blockade.S.News.Contains(collapse) && blockade.S.Journal.Contains(collapse) &&
+            folded.Text.Contains("16%") && folded.Text.Contains("1936-01-01") && folded.Photo==collapse.Photo &&
+            folded.Hour==3 && !blockade.S.News.Any(n=>n.Text.Contains("政府宣战")),
+            "A surrender after blockade retains the reported cause, actual dates and maritime illustration in one edition");
         var expansion=new Simulation(80);expansion.S.GlobalAI=false;
         bool Opens(string a,string b)=>expansion.Declare(expansion.C(a),expansion.C(b),true).Ok;
         check(Opens("JAP","CHI") && Opens("GER","ENG") && expansion.S.WorldWarDay<0,
