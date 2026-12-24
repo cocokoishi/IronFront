@@ -126,6 +126,7 @@ public sealed partial class Miniatures
         for(int j=t;j<=b;j++)
         for(int i=l;i<=r;i++)
         {
+            if(_shown==Capacity)return;
             int nearest=_table.Id(i*size+size/2,j*size+size/2);
             bool winter=nearest>0 && sim.Weather(nearest)=="严寒";
             var key=new Stand(i,j,_table.GridStep,winter,sparse);
@@ -136,7 +137,7 @@ public sealed partial class Miniatures
                 _standOrder.Enqueue(key);_woods.Add(key,patch);
             }
             if(patch.Mesh==null)continue;
-            Show(patch.Mesh,Vector3.Zero,1,0);Trees+=patch.Count;
+            Show(patch.Mesh);Trees+=patch.Count;
         }
     }
 }

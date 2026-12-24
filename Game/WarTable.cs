@@ -16,6 +16,8 @@ public sealed class WarTable
     public readonly Camera3D Camera;
     public readonly Node3D Board;
     private readonly ShaderMaterial _terrain;
+    private readonly Texture2D _fields;
+    private bool _coarseFields;
     private readonly Watercourses _rivers=new();
     private readonly byte[] _ids,_height;
     internal readonly ImageTexture Coast;
@@ -44,7 +46,10 @@ public sealed class WarTable
     private Vector2 _panDirection;
     // Perspective must be reprojected on every movement. No extra pixels
     // outside the frame are needed there, preserving the full near-view detail.
-    private float Apron=>Perspective || _movingRaster?1f:1.28f;
+    private const float PanApron=1.28f;
+    private float _parallelApron=PanApron;
+    private bool _fixedRaster,_restoring;
+    private float Apron=>Perspective || _movingRaster?1f:_parallelApron;
     // Parallel camera motion is an exact translation for an orthographic lens.
     // Keep extra terrain around the viewport and only re-render when it runs out.
     public Rect2 Source
@@ -86,7 +91,9 @@ public sealed class WarTable
     private Vector2I StillSize=>Quality switch {0=>new Vector2I(1184,666),1=>new Vector2I(1600,900),_=>new Vector2I(2048,1152)};
     public void MotionSampling(bool preserve)
     {
-        if(!Software || preserve)return;
+        if(!Software)return;
+        _restoring=false;
+        if(_fixedRaster!=preserve){_fixedRaster=preserve;Invalidate();}
         // A wheel gesture starts changing the terrain scale well before
         // perspective kicks in. Use the moving raster from its first frame.
         // Plain parallel pans keep their full-resolution translation cache.
@@ -96,8 +103,11 @@ public sealed class WarTable
         if(movement)_stableCalls=0;
         else if(_stableCalls<5)_stableCalls++;
         bool pan=movement && !optics && !Perspective;
-        bool useSmall=_capturedZoom>0 && !pan && (_movingRaster?_stableCalls<3:movement);
+        bool useSmall=!preserve && _capturedZoom>0 && !pan && (_movingRaster?_stableCalls<3:movement);
         if(useSmall==_movingRaster)return;
+        // A short drag commonly follows a wheel gesture. Restore the
+        // full parallel pan cache on this frame, even on the CPU.
+        _restoring=_movingRaster;
         _movingRaster=useSmall;
         // Keep the picked spot fixed when the mesh returns to full detail.
         // Terrain, settlements, camera projection and ray picking all use
@@ -107,10 +117,40 @@ public sealed class WarTable
             if(_viewPin is {} pin)FramePoint(pin.World,pin.Pixel,Zoom,Tilt,Yaw);
             else Stride=MeshSpacing;
         }
-        View.Size=useSmall?Quality switch {0=>new Vector2I(528,297),1=>new Vector2I(672,378),_=>new Vector2I(960,540)}:StillSize;
         _terrain.SetShaderParameter("in_motion",useSmall);
         Invalidate();
     }
+    private void FitRaster()
+    {
+        bool economize=Software && !_fixedRaster && Quality<2;
+        bool coarse=economize && Mode==0 && (_movingRaster || Zoom<7);
+        if(coarse!=_coarseFields)
+        {
+            // GL Compatibility applies the filter to the texture object.
+            // Only bind the active sampler, otherwise the nearest filter
+            // would affect physical relief and full-quality captures too.
+            _coarseFields=coarse;
+            _terrain.SetShaderParameter("coarse_fields",coarse);
+            _terrain.SetShaderParameter("parcel_marks",coarse?(Variant)_fields:default);
+            _terrain.SetShaderParameter("farmland",coarse?default:(Variant)_fields);
+        }
+        // When refreshing a stationary view, cut the same fraction from
+        // the overscan and the frustum. This preserves on-screen sampling
+        // density. The first pan miss gets the full look-ahead distance.
+        var full=StillSize;
+        var size=full;
+        _parallelApron=PanApron;
+        if(_movingRaster)
+            size=Quality switch {0=>new(528,297),1=>new(672,378),_=>new(960,540)};
+        else if(economize && !_restoring && !Perspective &&
+            (_panDirection==Vector2.Zero || _repaint && _stableCalls>=3))
+        {
+            size=Quality==0?new(992,558):new(1344,756);
+            _parallelApron=PanApron*size.X/full.X;
+        }
+        if(View.Size!=size)View.Size=size;
+    }
+
     public Texture2D Texture=>View.GetTexture();
     private static byte[] Bytes(string name,int length)
     {
@@ -207,7 +247,8 @@ public sealed class WarTable
         Coast=AtlasTexture(_ids,boundaries);
         _terrain.SetShaderParameter("atlas",Coast);
         _terrain.SetShaderParameter("surface_data",SurveySurface());
-        _terrain.SetShaderParameter("farmland",GD.Load<Texture2D>("res://Assets/Art/Acreage.png"));
+        _fields=GD.Load<Texture2D>("res://Assets/Art/Acreage.png");
+        _terrain.SetShaderParameter("farmland",_fields);
         // Two 16-bit neighbors per texel. No territory geometry is baked
         // into the political colors.
         using var edges=Image.CreateFromData(Width,Height,false,Image.Format.Rgba8,boundaries);
@@ -237,8 +278,10 @@ public sealed class WarTable
         return World(new(v.X*(1-(z*_cos+height*_sin)*_inverseDistance),z));
     }
 
+    // Match the step to the moving raster in both camera projections.
+    // Picking, buildings and river meshes all use this same grid.
     private int MeshSpacing=>(Zoom switch { <.29f=>64,<.58f=>32,<1.15f=>16,<2.35f=>8,<4.6f=>4,_=>2 })*
-        (Quality==0 || _movingRaster && Zoom>=2.35f?2:1);
+        (Quality==0 || _movingRaster?2:1);
     public void Orient()
     {
         _viewPin=null;
@@ -411,10 +454,10 @@ public sealed class WarTable
     public float Ground(float x,float z)
     {
         int s=Stride;
-        float a=MathF.Floor(x/s)*s, b=MathF.Floor(z/s)*s;
+        int a=(int)MathF.Floor(x/s)*s,b=(int)MathF.Floor(z/s)*s;
         float u=(x-a)/s,v=(z-b)/s;
-        if(u+v<=1)return Elevation(a,b)*(1-u-v)+Elevation(a+s,b)*u+Elevation(a,b+s)*v;
-        return Elevation(a+s,b+s)*(u+v-1)+Elevation(a+s,b)*(1-v)+Elevation(a,b+s)*(1-u);
+        if(u+v<=1)return GridHeight(a,b)*(1-u-v)+GridHeight(a+s,b)*u+GridHeight(a,b+s)*v;
+        return GridHeight(a+s,b+s)*(u+v-1)+GridHeight(a+s,b)*(1-v)+GridHeight(a,b+s)*(1-u);
     }
     public int Altitude(int id)=>(int)(Elevation(Map[id].X,Map[id].Y)*25/.135f);
 
@@ -599,29 +642,53 @@ public sealed class WarTable
         if(redraw)Invalidate();
     }
 
+    // Godot copies these packed arrays when submitting a surface. Reuse
+    // the builders and topology for all map tiles of the same dimensions.
+    private sealed class Grid(int side)
+    {
+        internal readonly Vector3[] Positions=new Vector3[(side+1)*(side+1)];
+        internal readonly Vector2[] Coordinates=new Vector2[(side+1)*(side+1)];
+        internal readonly Color[] Shade=new Color[(side+1)*(side+1)];
+        internal readonly int[] Indices=Topology(side);
+        private static int[] Topology(int n)
+        {
+            var result=new int[n*n*6];
+            int k=0;
+            for(int z=0;z<n;z++)
+            for(int x=0;x<n;x++)
+            {
+                int i=z*(n+1)+x;
+                result[k++]=i;result[k++]=i+1;result[k++]=i+n+1;
+                result[k++]=i+1;result[k++]=i+n+2;result[k++]=i+n+1;
+            }
+            return result;
+        }
+    }
+    private readonly Dictionary<int,Grid> _grids=[];
+    private float GridHeight(int x,int z)=>(uint)x<Width && (uint)z<Height?
+        _height[(z>>1)*HeightW+(x>>1)]*.135f:Elevation(x,z);
+
     private MeshInstance3D Tile(int tx,int ty,int stride)
     {
         int cell=Span(stride);
         int count=cell/stride, width=count+1;
-        int n=width*width;
-        var vertices=new Vector3[n];
-        var uv=new Vector2[n];
-        var colors=new Color[n];
-        var indices=new int[count*count*6];
-        int k=0;
+        if(!_grids.TryGetValue(count,out var grid))_grids[count]=grid=new Grid(count);
+        var vertices=grid.Positions;
+        var uv=grid.Coordinates;
+        var colors=grid.Shade;
+        var indices=grid.Indices;
         for(int z=0;z<=count;z++)
         for(int x=0;x<=count;x++)
         {
             int i=z*width+x;
             int wx=x*stride+cell*tx,wy=z*stride+cell*ty;
-            float h=Elevation(wx,wy);
-            float slope=(Elevation(wx+stride,wy+stride)-Elevation(wx-stride,wy-stride))*.54f/stride;
+            // Every grid step is an even number of atlas pixels. The
+            // corresponding height texel therefore needs no interpolation.
+            float h=GridHeight(wx,wy);
+            float slope=(GridHeight(wx+stride,wy+stride)-GridHeight(wx-stride,wy-stride))*.54f/stride;
             vertices[i]=new Vector3(wx,h,wy);
             colors[i]=new Color(Mathf.Clamp(.5f+slope,.08f,.98f),Math.Min(1,h/25),0);
             uv[i]=new Vector2(wx/(float)Width,wy/(float)Height);
-            if(x==count || z==count)continue;
-            indices[k++]=i;indices[k++]=i+1;indices[k++]=i+width;
-            indices[k++]=i+1;indices[k++]=i+width+1;indices[k++]=i+width;
         }
         using var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
@@ -638,10 +705,13 @@ public sealed class WarTable
         return piece;
     }
 
+    private (int,int,int,int,int) _bounds;
+
     public void Refresh()
     {
         if(!Dirty)return;
         if(!NeedsRender()){Dirty=false;return;}
+        FitRaster();
         _capturedCenter=Center;
         if(Software && !Perspective && !_repaint && _panDirection!=Vector2.Zero && _capturedZoom==Zoom)
         {
@@ -664,6 +734,27 @@ public sealed class WarTable
         int tx1=Math.Min(Width/cell-1,(int)Math.Floor((_capturedCenter.X+footprint.End.X)/cell));
         int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y+footprint.Position.Y)/cell));
         int ty1=Math.Min(Height/cell-1,(int)Math.Floor((_capturedCenter.Y+footprint.End.Y)/cell));
+        var bounds=(tx0,ty0,tx1,ty1,stride);
+        if(_bounds!=bounds)
+        {
+            Build(tx0,ty0,tx1,ty1,stride);
+            _bounds=bounds;
+        }
+        if(_tiles.Count>180)
+        {
+            foreach(var key in _tiles.Keys.Where(k=>!_visible.Contains(k)).Take(60).ToArray())
+            {
+                _tiles[key].QueueFree(); _tiles.Remove(key);
+            }
+        }
+        View.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
+        DrawCount++;Dirty=false;
+    }
+
+    // Changes in tint, selected area and weather can repaint this view
+    // without changing a single terrain or waterway mesh.
+    private void Build(int tx0,int ty0,int tx1,int ty1,int stride)
+    {
         foreach(var key in _visible)
         {
             var (x,y,d)=key;
@@ -678,15 +769,6 @@ public sealed class WarTable
             tile.Visible=true;
             _visible.Add(key);
         }
-        if(_tiles.Count>180)
-        {
-            foreach(var key in _tiles.Keys.Where(k=>!_visible.Contains(k)).Take(60).ToArray())
-            {
-                _tiles[key].QueueFree(); _tiles.Remove(key);
-            }
-        }
-        View.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
-        DrawCount++;Dirty=false;
     }
 }
 

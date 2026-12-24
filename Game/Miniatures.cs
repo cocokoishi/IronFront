@@ -9,17 +9,25 @@ internal sealed partial class ModelBuilder
 {
     private readonly List<Vector3> _v=[];
     private readonly List<Color> _c=[];
+    private readonly List<int> _indices=[];
     private static readonly Vector3 Light=new Vector3(-.6f,.9f,-.43f).Normalized();
     public Color Paint(string hex) => new Color(hex);
     private void Tri(Vector3 a,Vector3 b,Vector3 c,Color ink, float l=1)
     {
+        int i=_v.Count;
+        _indices.Add(i);_indices.Add(i+1);_indices.Add(i+2);
         _v.Add(a);_v.Add(b);_v.Add(c);
         Color shaded=new(ink.R*l,ink.G*l,ink.B*l,ink.A);
         _c.Add(shaded);_c.Add(shaded);_c.Add(shaded);
     }
     private void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color ink,float l)
     {
-        Tri(a,b,c,ink,l);Tri(c,d,a,ink,l);
+        // Both triangles of a face share their two corner vertices.
+        // Neighboring faces still have independent lighting and hard edges.
+        int i=_v.Count;
+        Tri(a,b,c,ink,l);
+        _v.Add(d);_c.Add(_c[i]);
+        _indices.Add(i+2);_indices.Add(i+3);_indices.Add(i);
     }
 
     public void Block(float x,float y,float z,float sx,float sy,float sz,string tone,float top=1)
@@ -57,10 +65,11 @@ internal sealed partial class ModelBuilder
     }
     private void Surface(ArrayMesh mesh,bool transparent)
     {
-        var arrays=new Godot.Collections.Array();
+        using var arrays=new Godot.Collections.Array();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex]=_v.ToArray();
         arrays[(int)Mesh.ArrayType.Color]=_c.ToArray();
+        arrays[(int)Mesh.ArrayType.Index]=_indices.ToArray();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
         mesh.SurfaceSetMaterial(mesh.GetSurfaceCount()-1,new StandardMaterial3D {
             Transparency=transparent?BaseMaterial3D.TransparencyEnum.Alpha:BaseMaterial3D.TransparencyEnum.Disabled,
@@ -96,23 +105,27 @@ public sealed partial class Miniatures
     private readonly Queue<TownKey> _townOrder=[];
     private (GameState? Owner,int Revision) _sites;
     private Place[] _outposts=[];
-    private readonly List<MeshInstance3D> _pool=[];
-    private int _shown;
+    private readonly List<(MeshInstance3D Instance,ArrayMesh Mesh)> _pool=[];
+    private const int Capacity=225;
+    private int _shown,_previous;
     public bool Enabled=true,Atlas;
     public int Count=>_shown;
     public Miniatures(WarTable table){_table=table;}
 
-    private void Show(ArrayMesh mesh,Vector3 position,float size,float angle)
+    // Settlements and groves already contain world coordinates. Keep their
+    // identity transforms and only submit actual geometry/visibility changes.
+    private void Show(ArrayMesh mesh)
     {
-        if(_shown>=225)return;
-        if(_shown==_pool.Count)
+        int slot=_shown++;
+        if(slot==_pool.Count)
         {
-            var inst=new MeshInstance3D{CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
-            _table.Board.AddChild(inst);_pool.Add(inst);
+            var inst=new MeshInstance3D{Mesh=mesh,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
+            _table.Board.AddChild(inst);_pool.Add((inst,mesh));
+            return;
         }
-        var obj=_pool[_shown++];
-        obj.Mesh=mesh;obj.Visible=true;
-        obj.Transform=new Transform3D(new Basis(Vector3.Up,angle).Scaled(Vector3.One*size),position);
+        var (obj,current)=_pool[slot];
+        if(current!=mesh){obj.Mesh=mesh;_pool[slot]=(obj,mesh);}
+        if(slot>=_previous)obj.Visible=true;
     }
     private bool InView(int id) => new Rect2(-446,-262,2492,1424).HasPoint(_table.Project(id));
     private void PlaceTown(Simulation sim,Place p)
@@ -131,22 +144,24 @@ public sealed partial class Miniatures
             _townOrder.Enqueue(key);_towns[key]=site;
         }
         if(site.Mesh==null)return;
-        Show(site.Mesh,Vector3.Zero,1,0);
+        Show(site.Mesh);
         if(site.Plume is {} stack)_table.Smokestacks.Add((p.Id,stack));
     }
     public void Sync(Simulation sim)
     {
+        _previous=_shown;
         _shown=Trees=0;
         _table.Smokestacks.Clear();
         if(Enabled && _table.Mode!=WarTable.NavalMode && _table.Zoom>.82f && !Atlas)
         {
             foreach(var p in Hubs)
             {
+                if(_shown==Capacity)break;
                 if(_table.Mode==0 && _table.Zoom<2.36f && p.Value<9)continue;
                 if(p.Id==0 || p.Value<(_table.Zoom>3?2:_table.Zoom>1.7f?4:7) || !InView(p.Id))continue;
                 PlaceTown(sim,p);
             }
-            if(_table.Zoom>=3)
+            if(_shown<Capacity && _table.Zoom>=3)
             {
                 if(_sites!=(sim.S,sim.S.Revision))
                 {
@@ -155,11 +170,14 @@ public sealed partial class Miniatures
                     _sites=(sim.S,sim.S.Revision);
                 }
                 foreach(var p in _outposts)
+                {
+                    if(_shown==Capacity)break;
                     if(InView(p.Id) && sim.SharesGround(sim.Controller(p.Id)))PlaceTown(sim,p);
+                }
             }
             ShowCanopy(sim);
         }
-        for(int i=_shown;i<_pool.Count;i++)_pool[i].Visible=false;
+        for(int i=_shown;i<_previous;i++)_pool[i].Instance.Visible=false;
     }
 }
 

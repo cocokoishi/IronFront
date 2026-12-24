@@ -9,6 +9,8 @@ uniform sampler2D surface_data : filter_linear, repeat_disable;
 uniform sampler2D belligerents : filter_nearest, repeat_disable;
 uniform sampler2D ink : filter_nearest, repeat_disable;
 uniform sampler2D farmland : filter_linear_mipmap, repeat_enable;
+uniform sampler2D parcel_marks : filter_nearest_mipmap, repeat_disable;
+uniform bool coarse_fields=false;
 uniform bool in_motion=false;
 uniform float magnification = 1.0;
 uniform float selected = -1.0;
@@ -164,39 +166,53 @@ void fragment(){
         float winter=pixel.y<2688.?season.x:season.y;
         float detail_level=map_style==1?smoothstep(.48,3.4,magnification):.21*fine+.79*closeup;
         float grain=0.;
-        vec3 land=mix(vec3(.289,.369,.274),vec3(.544,.539,.383),smoothstep(.06,.64,aridity));
-        land=mix(land,vec3(.736,.605,.43),smoothstep(.54,.918,aridity));
+        vec3 land=vec3(0.);
+        if(map_style==1){
+            land=mix(vec3(.289,.369,.274),vec3(.544,.539,.383),smoothstep(.06,.64,aridity));
+            land=mix(land,vec3(.736,.605,.43),smoothstep(.54,.918,aridity));
+        }
         float stone=smoothstep(.105,.47,COLOR.g);
         if(landscape && detail_level>.001){
             // World-aligned fields with a second, rotated woodland layer.
             // Neither sample is attached to a mesh tile or country border.
             vec2 parcel=pixel*vec2(.0074,.00625);
             vec2 cut=1.-abs(fract(parcel*.5)*2.-1.);
-            vec3 crop=texture(farmland,cut).rgb;
             vec2 alternate=mat2(vec2(.32,-.51),vec2(.51,.32))*parcel;
             vec2 fold=1.-abs(fract(alternate*.5)*2.-1.);
-            vec3 brush=texture(farmland,fold).rgb;
-            float arid=smoothstep(.55,.78,aridity);
-            float soil=(1.-arid)*(1.-stone);
+            vec3 crop,brush;
+            // At chart scales the two textures only contribute a faint
+            // luminance mark. Keep both layers and their mip transitions,
+            // without bilinear filtering every tap of each mip on the CPU.
+            if(coarse_fields){
+                crop=texture(parcel_marks,cut).rgb;
+                brush=texture(parcel_marks,fold).rgb;
+            }else{
+                crop=texture(farmland,cut).rgb;
+                brush=texture(farmland,fold).rgb;
+            }
             float scrub=dot(brush,vec3(.35,.5,.15))-.396;
             grain=((dot(crop,vec3(.36,.53,.11))-.422)*.62+scrub*.45)*detail_level;
-            land=mix(land,crop*vec3(.975,1.086,1.21),soil*.54*detail_level);
-            vec3 forest=vec3(.188,.267,.196)+brush*.27;
-            float tree_cover=(1.-smoothstep(-.08,.045,scrub))*.63;
-            tree_cover=mix(tree_cover,.85,condition.r*.52);
-            land=mix(land,forest,tree_cover*(1.-arid)*detail_level);
-            land=mix(land,vec3(.686,.576,.424)+grain*.19,condition.a*.43*detail_level);
-            land+=grain*.233;
+            if(map_style==1){
+                float arid=smoothstep(.55,.78,aridity);
+                float soil=(1.-arid)*(1.-stone);
+                land=mix(land,crop*vec3(.975,1.086,1.21),soil*.54*detail_level);
+                vec3 forest=vec3(.188,.267,.196)+brush*.27;
+                float tree_cover=(1.-smoothstep(-.08,.045,scrub))*.63;
+                tree_cover=mix(tree_cover,.85,condition.r*.52);
+                land=mix(land,forest,tree_cover*(1.-arid)*detail_level);
+                land=mix(land,vec3(.686,.576,.424)+grain*.19,condition.a*.43*detail_level);
+                land+=grain*.233;
+            }
         }
-        land=mix(land,vec3(.496,.464,.401)+grain*.37,stone);
-        land=mix(land,vec3(.851,.856,.807),smoothstep(.53,.91,COLOR.g));
         float sunlight=clamp(shade,-.391,.413);
         // Wet fields darken while exposed ridges keep the snow. Use the
         // same local weather as the battle report in either hemisphere.
         float snow=condition.b*detail_level*(.26+.17*stone+.14*smoothstep(-.08,.14,grain));
         float frost=max(snow,smoothstep(.095,.59,cold)*winter);
-        land*=1.-condition.g*detail_level*.136;
         if(map_style==1){
+            land=mix(land,vec3(.496,.464,.401)+grain*.37,stone);
+            land=mix(land,vec3(.851,.856,.807),smoothstep(.53,.91,COLOR.g));
+            land*=1.-condition.g*detail_level*.136;
             result=mix(land,country_ink(paint.rgb),.042);
             result=mix(result,vec3(.818,.846,.831)+grain*.25,frost*.82);
             result*=1.+sunlight*.87;
