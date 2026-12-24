@@ -54,6 +54,27 @@ internal static class HourlyTest
         for(int i=0;i<124;i++)reload.AdvanceHours(1);
         check(drill.Serialize()==reload.Serialize(),"Repeated hourly stepping from a battle save matches a single batch across five midnights");
         drill.Validate();reload.Validate();
+        var relief=Simulation.Practice("assault",1936);
+        var plan=relief.S.Exercise!;
+        var own=relief.Player!;var guard=relief.Controller(plan.Goal);
+        relief.RemoveUnits(guard,0,false);
+        relief.Direct(own,plan.Lead,"attack",plan.Goal);
+        relief.Direct(own,plan.Support,"support",plan.Goal);
+        own.Armies.Find(u=>u.Id==plan.Lead)!.Divisions=5;
+        own.Armies.Find(u=>u.Id==plan.Support)!.Divisions=5;
+        relief.AdvanceHours(24);
+        var clash=relief.S.Battles.Single(b=>b.To==plan.Goal);
+        var width=clash.Width;
+        int actual=clash.Assault.Width;
+        check(clash.Directions==2 && actual<=width && actual>width*.75,
+            "A two-axis fire report can commit more than one approach permits");
+        relief.Direct(own,plan.Support,"hold");
+        clash.AdvanceKm=clash.Km;clash.LastChange=1;
+        relief.AdvanceHours(1);
+        check(!clash.Active && clash.Outcome=="taken" && clash.FinishHour==1 && clash.Directions==2 &&
+            clash.Width==width && clash.Assault.Width==actual && Simulation.Deserialize(relief.Serialize()).S.BattleReports
+                .Any(b=>b.Id==clash.Id && b.Width==width),
+            "A later support withdrawal does not shrink the recorded frontage during occupation or break a save");
         var road=new Simulation(119,"GER");
         var a=road.Player!.Armies.First();road.Direct(road.Player,a.Id,"move",Find("马格德堡"));
         road.AdvanceHours(1);

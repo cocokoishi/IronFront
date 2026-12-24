@@ -140,7 +140,7 @@ public sealed partial class Simulation
         };
     }
 
-    private void Assemble(Engagement e,Country a,Country b,Army leader,int[]? preview)
+    private void Assemble(Engagement e,Country a,Country b,Army leader,int[]? preview,bool arrival=false)
     {
         var offensive=_assault;var defensive=_defenders;
         offensive.Clear();defensive.Clear();_axes.Clear();
@@ -150,6 +150,7 @@ public sealed partial class Simulation
             foreach(var u in a.Armies)
             {
                 if(u==leader || !Map[e.To].Adjacent.Contains(u.At) || !CanPush(u,D))continue;
+                if(arrival && !e.Attacking(u.Id))continue;
                 bool ordered=u.Order=="attack" && u.Executing && u.Objective==e.To;
                 bool supporting=u.Order=="support" && u.Executing && u.Objective==e.To;
                 bool automatic=leader.FieldPlan==0 && u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&
@@ -178,7 +179,7 @@ public sealed partial class Simulation
             }
         }
         if(preview==null && !e.Landing)KeepFlanks(a,e,leader);
-        double screen=0;e.Rearguard=0;
+        double screen=0;int rearguard=0;
         AddGarrison(b);
         foreach(var tag in a.Rivals)
         {
@@ -195,10 +196,16 @@ public sealed partial class Simulation
                 // Reassembled stragglers can block a road after a night on
                 // site. They cannot join the firing line until fully ready.
                 if(u.LastMoved>=D || u.Org<.17 || u.Strength<.24 || u.Supply<.21 || u.Usable<.35)continue;
-                e.Rearguard+=u.Divisions;
+                rearguard+=u.Divisions;
                 screen+=u.Divisions*u.Strength*u.Usable*u.Org*(.5+.5*u.Supply);
             }
         }
+        // The hourly occupation check may find fewer columns than the
+        // most recent fire report (a supporting army can have retired).
+        // Use the fresh roster for the move. Preserve that report's width,
+        // approaches and terrain together with the troops who fought.
+        if(arrival)return;
+        e.Rearguard=rearguard;
         e.RearDelay=defensive.Count>0?0:Math.Min(.55,screen/(screen+1+leader.Divisions*leader.Strength*.5));
         e.Directions=_axes.Count;
         int basic=BaseWidth(e.To);

@@ -122,7 +122,7 @@ public sealed partial class Simulation
         var a=C(e.Attacker);var b=C(e.Defender);
         if(checkRelief)
         {
-            Assemble(e,a,b,lead,null);
+            Assemble(e,a,b,lead,null,arrival:true);
             // Fresh defenders must have a chance to fight. Do not award a
             // vacant objective using a report written before they arrived.
             foreach(var guard in _defenders)
