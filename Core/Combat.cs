@@ -14,6 +14,7 @@ public sealed partial class Simulation
         DirectContacts();
         if(D%Pulse!=0)
         {
+            MorningReconnaissance();
             ResolveContacts();
             if(_mapChangedToday)Review();
             _mapChangedToday=false;

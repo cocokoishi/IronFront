@@ -55,6 +55,7 @@ public sealed partial class Simulation
         }
         foreach(var side in S.Countries.Values)if(side.Active)Travel(side,true);
         DirectContacts(true);
+        MorningReconnaissance();
         FieldHour();
     }
 
