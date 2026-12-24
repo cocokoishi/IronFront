@@ -14,6 +14,8 @@ import sys
 from typing import NamedTuple
 from urllib.request import urlopen
 
+from estuaries import Ocean
+
 W, H, Q = 8192, 4608, 64  # atlas pixels, fixed-point steps per pixel
 BASE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/"
 SOURCES = {
@@ -44,21 +46,24 @@ class Course(NamedTuple):
     points: list
 
 
-def features(cache):
+def dataset(cache, name, digest):
     cache.mkdir(parents=True, exist_ok=True)
+    path = cache / name
+    if path.is_file():
+        buf = path.read_bytes()
+    else:
+        with urlopen(BASE + name, timeout=90) as stream:
+            buf = stream.read()
+    if sha256(buf).hexdigest() != digest:
+        raise ValueError("Unexpected Natural Earth input " + name)
+    if not path.exists():
+        path.write_bytes(buf)
+    return json.loads(buf)["features"]
+
+
+def features(cache):
     for region, digest in SOURCES.items():
-        name = "ne_10m_rivers_" + region + ".geojson"
-        path = cache / name
-        if path.is_file():
-            buf = path.read_bytes()
-        else:
-            with urlopen(BASE + name, timeout=90) as stream:
-                buf = stream.read()
-        if sha256(buf).hexdigest() != digest:
-            raise ValueError("Unexpected Natural Earth input " + name)
-        if not path.exists():
-            path.write_bytes(buf)
-        yield from json.loads(buf)["features"]
+        yield from dataset(cache, "ne_10m_rivers_" + region + ".geojson", digest)
 
 
 def label(props):
@@ -162,7 +167,7 @@ def dry_reaches(ids, points):
     run = []
     for p,q in zip(points,points[1:]):
         for tile,enter,_ in intervals(ids, p, q):
-            if tile == 0 and not run or tile != 0 and run:
+            if bool(tile) == bool(run):
                 continue
             cut = tuple(round(a+(b-a)*enter) for a,b in zip(p,q))
             if tile:
@@ -180,9 +185,26 @@ def dry_reaches(ids, points):
 
 
 def reaches(cache, ids):
+    endpoints = {}
     for course in courses(cache):
+        for point in (course.points[0],course.points[-1]):
+            if pixel(ids,*point):
+                previous = endpoints.get(point)
+                if not previous or course.rank<previous.rank:
+                    endpoints[point] = course._replace(points=[])
         for path in dry_reaches(ids, course.points):
             yield course._replace(points=path)
+
+    coast = dataset(cache, "ne_10m_ocean.geojson",
+                    "f9696a1337c746a0f6c8c13bc60d0f230d2ef8d105198d5657726c8f8e763fc2")
+    ocean = Ocean(coast[0]["geometry"]["coordinates"], W, Q)
+    del coast
+    for point,course in sorted(endpoints.items(), key=lambda item:item[0][1]):
+        outlet = ocean.finish(point, lambda x,y: pixel(ids,x,y))
+        if len(outlet)>1:
+            for path in dry_reaches(ids, thin(outlet, 3)):
+                yield course._replace(points=path)
+    ocean.slices.cache_clear()
 
 
 def roads(atlas):

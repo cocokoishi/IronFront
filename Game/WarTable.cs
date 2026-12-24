@@ -596,7 +596,7 @@ public sealed class WarTable
         _capturedYaw=Yaw;_capturedPerspective=Perspective;_capturedStride=Stride;
         _capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
         _terrain.SetShaderParameter("magnification",Zoom);
-        _rivers.Update(Zoom,Mode);
+        _rivers.Update(Zoom,Mode,_rims.Texture);
         _terrain.SetShaderParameter("selected",(float)Selected);
         int stride=Stride;
         int cell=Span(stride);
