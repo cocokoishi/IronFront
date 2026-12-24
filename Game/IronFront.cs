@@ -625,8 +625,36 @@ public partial class IronFront : Control
         GD.Print($"Bench {name} {_samples.Count*1000/ms:0.0} fps · p95 {p95:0.0} ms · {rate:0.00} days/s · "+
             $"{_map.DrawCount-_benchPaints} refreshes · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_models.Trees} trees · {_map.View.Size}");
     }
+    private long _rateStarted;
+    private int _rateOrigin,_rateGear;
+    private string _advanceRate="";
+    private void RateSample()
+    {
+        // Engine delta can be capped on slow frames. Read wall time so a
+        // software renderer and a GPU report comparable simulation rates.
+        if(!_debugFps || _paused || _modal!="" || _screen!=Screen.Campaign)
+        {
+            _rateStarted=0;_advanceRate="";
+            return;
+        }
+        long now=Stopwatch.GetTimestamp();
+        if(_rateStarted==0 || _clockSpeed!=_rateGear || Game.TotalHours<_rateOrigin)
+        {
+            _rateStarted=now;_rateOrigin=Game.TotalHours;_rateGear=_clockSpeed;
+            _advanceRate="采样中";
+            return;
+        }
+        double seconds=Stopwatch.GetElapsedTime(_rateStarted,now).TotalSeconds;
+        if(seconds<1.5)return;
+        double hours=(Game.TotalHours-_rateOrigin)/seconds;
+        _advanceRate=hours<24?$"{hours:0.0} 小时/秒":$"{hours/24:0.0} 天/秒";
+        _rateStarted=now;_rateOrigin=Game.TotalHours;
+        if(Buffered)_annotations.QueueRedraw();else QueueRedraw();
+    }
+
     private void DiagnosticsFrame()
     {
+        RateSample();
         if(_bench && HasMap)
         {
             if(_frame>10)

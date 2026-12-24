@@ -261,7 +261,8 @@ public partial class IronFront
         if(_debugFps && HasMap && !_atlasOnly)
         {
             Bevel(1102,95,228,30,Ink,Line);
-            Cap(1112,101,$"{Engine.GetFramesPerSecond():0} FPS   3D {_map.DrawCount} / {_field.Frames}",Green,14,209);
+            LabelAt(1112,101,$"{Engine.GetFramesPerSecond():0} FPS",14,Green,83,_mono);
+            Right(1319,101,_advanceRate==""?"暂停":_advanceRate,14,Bone,_zh,124);
         }
         if(_toastShown && _now<_notifyEnd)
         {

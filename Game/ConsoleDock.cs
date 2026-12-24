@@ -28,7 +28,7 @@ public partial class IronFront
         new("rotate","视角","rotate 角度","转动相机观察方向","rotate 40",["yaw"]),
         new("speed","视角","speed 1-5","退出控制台后按指定速度推演","speed 2",[]),
         new("pause","视角","pause","切换游戏暂停状态","pause",[]),
-        new("fps","视角","fps","开关实时渲染帧率显示","fps",[]),
+        new("fps","视角","fps","同时显示帧率与实际推演速度","fps",[]),
         new("clear","视角","clear","清空控制台的输出历史","clear",["cls"]),
         new("resetview","视角","resetview","返回首都并重置镜头","resetview",[])
     ];

@@ -105,9 +105,11 @@ public sealed class WarTable
         if(movement)_stableCalls=0;
         else if(_stableCalls<5)_stableCalls++;
         bool pan=movement && !optics && !Perspective;
-        // A clock update can already require a repaint on the penultimate
-        // settling frame. Restore once instead of painting twice in a row.
-        bool settling=_stableCalls<3 && !(_stableCalls==2 && _repaint);
+        // A pending survey can restore the perspective view as soon as
+        // it stops. Allow one more frame before rebuilding the larger
+        // parallel pan cache in case another wheel event follows.
+        bool combine=_repaint && _stableCalls>=(Perspective?1:2);
+        bool settling=_stableCalls<3 && !combine;
         bool useSmall=!preserve && _capturedZoom>0 && !pan && (_movingRaster?settling:movement);
         if(useSmall==_movingRaster)return;
         // A short drag commonly follows a wheel gesture. Restore the

@@ -23,6 +23,7 @@ public partial class IronFront
     {
         _clock.Interrupt();
         _ticks=0;_previousClock=0;
+        _rateStarted=0;
     }
 
     private void PlayClock(double delta)
