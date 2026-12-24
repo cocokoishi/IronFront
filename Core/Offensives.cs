@@ -219,7 +219,7 @@ public sealed partial class Simulation
             Finish(plan,a,"战线或兵力发生变化，撤销计划");
             return;
         }
-        double supply=double.IsFinite(TransitKm(a,plan.Staging))?SupplyAt(a,plan.Staging):0;
+        double supply=CanSupply(a,plan.Staging)?SupplyAt(a,plan.Staging):0;
         int ready=FormedAt(present,plan.Staging);
         string shortage=ready<need?$"主攻地段可战 {ready}/{need} 师，等待后续部队":
             !present.ContainsKey(plan.Staging)?"集结地尚无可战突击部队":"";

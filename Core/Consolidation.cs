@@ -79,7 +79,7 @@ public sealed partial class Simulation
             if(point==null || UnitWeight(a)>UnitWeight(point))point=a;
         }
         if(point!=null)PostUnit(c,point,enemy.Tag,at,"screen",Math.Clamp(3+adjacent,4,9));
-        if(friendly<2 || here>=4 || !double.IsFinite(TransitKm(c,at)))return;
+        if(friendly<2 || here>=4 || !CanSupply(c,at))return;
         Army? best=null;double high=0;
         foreach(var u in c.Armies)
         {

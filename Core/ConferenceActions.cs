@@ -122,7 +122,7 @@ public sealed partial class Simulation
             bool relief=bill is "backa" or "ljubljana";
             if(!AI(side) || Settled(bill) || Note(bill) is {Pending:false} || !MayFight(side,target) && !relief ||
                side.VictoryLoss>.15 || side.Fatigue>=60 || !Mark("assembly/"+bill,21))return;
-            var line=ContactLine(side,target).Where(e=>double.IsFinite(TransitKm(side,e.From))).ToList();
+            var line=ContactLine(side,target).Where(e=>CanSupply(side,e.From)).ToList();
             var (inPlace,minimum)=OnApproach(side,target);
             if(relief)minimum=PartnerQuota(side);
             if(inPlace>=minimum)

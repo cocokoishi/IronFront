@@ -68,6 +68,7 @@ public sealed partial class Simulation
                 if(ratio>worst)worst=ratio;
             }
             if(worst<1.16)return;
+            if(!tree.Complete)Network(c);
             bool gauge=c.Has("gauge");
             var q=_railQueue;q.Clear();
             Array.Fill(_quote,double.PositiveInfinity);
@@ -93,7 +94,14 @@ public sealed partial class Simulation
             double horizon=0;
             foreach(var (id,amount) in tree.Demand)
             {
-                if(tree.Detours.ContainsKey(id) || AvailableFraction(c,id,tree)>.91)continue;
+                if(tree.Detours.ContainsKey(id))continue;
+                double fraction=AvailableFraction(c,id,tree);
+                if(fraction>.91)continue;
+                // Even a completely empty route must unload here. If that
+                // best case cannot beat the current shipment, a diversion
+                // cannot help this post.
+                double cap=Math.Min(1,Handling(c,id,tree.Parent[id])/amount);
+                if(cap-fraction<=.035*(1+Math.Pow(km[id]/reach,2.08)*.77))continue;
                 horizon=Math.Max(horizon,km[id]);_delayed.Add(id);_searchFor[id]=mark;
             }
             if(_delayed.Count==0)return;

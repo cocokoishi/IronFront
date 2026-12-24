@@ -58,7 +58,7 @@ public sealed partial class Simulation
         bool Formed(Army u)=>u.Theatre==enemy.Tag && u.Order=="auto" && u.FieldPlan==0 &&
             u.Host=="" && u.RestUntil<=D && !Posted(u,D) && StandingGuard(u) && !Pinned(u.At) &&
             FreshColumn(u) && u.Org>=.64 && u.Supply>=.59 && u.FireDays>=1.8 &&
-            (u.Stocks>=2 || u.Issued>=.55) && double.IsFinite(TransitKm(side,u.At));
+            (u.Stocks>=2 || u.Issued>=.55) && CanSupply(side,u.At);
         if(!Formed(lead))return false;
         double cover=0;
         foreach(var column in side.Armies)

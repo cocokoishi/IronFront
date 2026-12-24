@@ -75,7 +75,7 @@ public sealed partial class Simulation
                 continue;
             }
             if(!HostileBase(side,foe,n))continue;
-            if(!double.IsFinite(TransitKm(side,n)))
+            if(!CanSupply(side,n))
             {
                 if(host==side)
                     foreach(var u in side.Armies)

@@ -81,6 +81,10 @@ public sealed partial class Simulation
         if(c.Fuel<companies*3 || FuelReadiness(c,7)<.22)return Result.No("没有足够燃料派出运输连");
         int days=EstimateLift(c,at).Days;
         c.Trucks-=trucks;c.Fuel-=companies*3;
+        // Reuse the same dispatch order after reloading a dictionary with
+        // removed entries. A recycled slot must not move today's lorries
+        // ahead of older calls for fuel.
+        if(c.Columns.Count>0)c.Columns=new(c.Columns);
         c.Columns.Add(at,new(){Companies=companies,Due=D+days,TravelDays=days,LastBusy=D+days,Vehicles=trucks});
         return Result.Yes($"{At(at)} · {companies} 个运输连已出发，约 {days} 天后抵达");
     }

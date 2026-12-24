@@ -44,7 +44,7 @@ public sealed partial class Simulation
             if(!u.Afloat && u.Retreat==null && Map[u.At].Adjacent.Any(i=>Controller(i).Tag==enemy))onLine+=u.Divisions;
             if(FitForSortie(side,u,enemy)){fit+=u.Divisions;fields.Add(u.At);}
             if(u.Org<.38)tired+=u.Divisions;
-            if(!u.Afloat && u.Retreat==null && !double.IsFinite(TransitKm(side,u.At)))isolated+=u.Divisions;
+            if(!u.Afloat && u.Retreat==null && !CanSupply(side,u.At))isolated+=u.Divisions;
             if(u.To!=0)moving+=u.Divisions;
             if(Posted(u,D) && u.Duty is "guard" or "bunker" && u.At==u.Post && !InTransit(u))holding+=u.Divisions;
             if(Posted(u,D) && u.Duty=="recover" || u.Regrouping(D))resting+=u.Divisions;

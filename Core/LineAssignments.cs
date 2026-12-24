@@ -45,7 +45,7 @@ public sealed partial class Simulation
     {
         if(u.FieldPlan==0 || u.Order!="plan" || !u.Executing || u.Route.Count>0 || u.To!=0 ||
             !side.Hostile(u.Theatre) || u.Afloat || u.Withdrawing(D) || InAction(u.Id))return Delay.None;
-        if(!double.IsFinite(Network(side)[u.At]))return Delay.CutOff;
+        if(!CanSupply(side,u.At))return Delay.CutOff;
         // With less than a day in the train, posture determines how much
         // of the next fighting day's consumption must actually be arriving.
         double minimum=u.Stance=="rapid"?.22:u.Stance=="cautious"?.42:.31;

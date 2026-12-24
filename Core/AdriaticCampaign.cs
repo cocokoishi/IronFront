@@ -67,7 +67,7 @@ public sealed partial class Simulation
                     MainlandOccupied() || !Held("ITA",999) && !Held("ITA",993))
                     return new("需要意军仍在希腊作战并掌握萨洛尼卡或斯科普里，德方仍能介入","",999,[]);
                 var bases=Border(b,h).Where(e=>Map[e.From].Tag is "GRE" or "ALB" or "YUG" &&
-                    Friendly(a,e.From) && double.IsFinite(TransitKm(a,e.From))).Select(e=>e.From).Distinct().ToArray();
+                    Friendly(a,e.From) && CanSupply(a,e.From)).Select(e=>e.From).Distinct().ToArray();
                 if(bases.Length==0)return new("意军前沿没有可达的补给通路","",999,[]);
                 int terminal=Held("ITA",999)?999:993;
                 return new("",$"意军掌握 {bases.Length} 处可达的前沿阵地。进攻仍需德军实际集结和内阁授权。",terminal,[]);

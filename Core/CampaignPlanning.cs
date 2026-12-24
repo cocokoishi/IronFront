@@ -11,7 +11,7 @@ public sealed partial class Simulation
             !InTransit(u) && !u.Regrouping(D) && u.RestUntil<=D && !InAction(u.Id) && !Pinned(u.At)).ToArray();
         foreach(int at in border.Select(e=>e.From).Distinct())
         {
-            if(!double.IsFinite(TransitKm(a,at)))continue;
+            if(!CanSupply(a,at))continue;
             double supply=SupplyAt(a,at);
             double power=0,credit=0;
             foreach(var u in troops)

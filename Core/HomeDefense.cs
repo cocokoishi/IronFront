@@ -300,7 +300,7 @@ public sealed partial class Simulation
             open=Map[id].Adjacent.Count(i=>side.Hostile(Controller(i).Tag));
             if(open<3)return;
         }
-        if(!double.IsFinite(TransitKm(side,id)))return;
+        if(!CanSupply(side,id))return;
         int here=0,posts=0;
         bool foot=false;
         foreach(var u in side.Armies)

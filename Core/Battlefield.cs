@@ -347,8 +347,8 @@ public sealed partial class Simulation
         if(b.Posture=="hold")yWing.Coordination*=1.06;
         if(e.Id==0)
         {
-            xWing.CutOff=!e.Landing && (Besieged(a,lead.At) || !double.IsFinite(TransitKm(a,lead.At)));
-            yWing.CutOff=Besieged(b,e.To) || !double.IsFinite(TransitKm(b,e.To));
+            xWing.CutOff=!e.Landing && (Besieged(a,lead.At) || !CanSupply(a,lead.At));
+            yWing.CutOff=Besieged(b,e.To) || !CanSupply(b,e.To);
         }
         else
         {

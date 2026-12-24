@@ -11,6 +11,10 @@ public sealed partial class Simulation
     {
         // Only read parents with a finite distance in the current network.
         // Zero terminates a land source. BySea terminates a maritime source.
+        public readonly DistanceBands Queue=new();
+        public readonly bool[] Access=new bool[Nations.Count],Partial=new bool[Nations.Count];
+        public double Settled;
+        public bool Complete;
         public readonly ushort[] Parent=new ushort[Map.Length];
         public readonly Dictionary<int,double> Loads=[],Demand=[],Depots=[];
         public readonly Dictionary<int,FreightRun> Detours=[];
@@ -31,6 +35,7 @@ public sealed partial class Simulation
     {
         var tree=_routesByNation[c.Index]!;
         if(!tree.Dirty)return tree;
+        if(!tree.Complete)Network(c,-1);
         tree.Loads.Clear();tree.Demand.Clear();tree.Detours.Clear();tree.Shipped=0;
         foreach(var unit in c.Armies)
         {
@@ -59,7 +64,7 @@ public sealed partial class Simulation
         if(!_networks.TryGetValue(c.Tag,out var network))
         {
             if(!c.Armies.Exists(a=>!a.Afloat && a.Retreat==null && !Connected(c.Capital,a.At)))return 0;
-            network=Network(c);
+            network=Network(c,-1);
         }
         var tree=LoadLines(c,network);
         if(tree.Shipped<=0)return 0;

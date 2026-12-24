@@ -262,7 +262,7 @@ public sealed partial class Simulation
             if(u.Theatre!=foe.Tag || u.Order!="auto" || !CanPush(u,D) || InAction(u.Id) ||
                 u.Route.Count>0 || !Map[at].Adjacent.Contains(u.At) || !MayLead(c,u,foe,at))continue;
             if(Posted(u,D) && u.Duty=="guard" || u.Org<.28 || u.Strength<.36 || u.Usable<.41)continue;
-            double value=UnitWeight(u)*u.Supply*u.Org*(double.IsFinite(TransitKm(c,u.At))?1.7:1);
+            double value=UnitWeight(u)*u.Supply*u.Org*(CanSupply(c,u.At)?1.7:1);
             if(value>best){rescue=u;best=value;}
         }
         if(rescue==null)return;

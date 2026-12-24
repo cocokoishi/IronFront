@@ -25,7 +25,7 @@ public sealed partial class Simulation
         if(Controller(seat)!=sponsor || R(seat).Owner!=tag || Pinned(seat))
             return Stop("须实际收复并守住"+At(seat));
         if(sponsor.Capital==seat || !sponsor.Armies.Any(u=>Stationed(u,seat)) ||
-            !double.IsFinite(TransitKm(sponsor,seat)) || SupplyAt(sponsor,seat)<.25)
+            !CanSupply(sponsor,seat) || SupplyAt(sponsor,seat)<.25)
             return Stop("首都需要已有驻军及畅通的补给线");
         if(sponsor.Power<ReturnCost)return Stop("需要 24 政治点");
         if(m.Organization<22 || m.People<2800 || m.Weapons<545)

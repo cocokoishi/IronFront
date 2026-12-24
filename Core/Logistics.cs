@@ -52,9 +52,10 @@ public sealed partial class Simulation
     private sealed class DistanceBands
     {
         private const double Span=15;
-        private int[] _heads=new int[512],_nodes=new int[4096],_links=new int[4096];
+        private int[] _heads=new int[256],_nodes=new int[256],_links=new int[256];
         private int _size,_current,_last,_generation;
         private readonly uint[] _done=new uint[Map.Length];
+        public double SettledThrough=>(_current+1)*Span;
         public void Clear()
         {
             if(_current<=_last)Array.Clear(_heads,_current,_last-_current+1);
@@ -90,7 +91,6 @@ public sealed partial class Simulation
         }
     }
     private readonly DistanceBands _railQueue=new();
-    private readonly bool[] _access=new bool[Nations.Count];
     private struct Factors
     {
         public int Stamp;
@@ -181,20 +181,31 @@ public sealed partial class Simulation
         return link.Base*f.Damage*f.Track*f.Transition*f.Occupation;
     }
 
-    private readonly bool[] _localFreight=new bool[Nations.Count];
-    private double[] Network(Country c)
+    private readonly int[] _deliveryGoals=new int[Map.Length];
+    private int _goalSet;
+    // until = 0 for all destinations, -1 for the current daily manifests,
+    // or a particular additional destination. A small army usually needs
+    // only the first few bands of its allies' continent-wide rail graph.
+    private double[] Network(Country c,int until=0)
     {
-        if(_networks.TryGetValue(c.Tag,out var known))return known;
+        if(_networks.TryGetValue(c.Tag,out var known))
+        {
+            var prior=_routesByNation[c.Index]!;
+            if(!prior.Complete && (until==0 || prior.Dirty || until>0 && known[until]>=prior.Settled))
+                ExpandNetwork(c,prior,known,until,++_networkSerial);
+            return known;
+        }
         var km=_distanceTables[c.Index]??=new double[Map.Length];
         Array.Fill(km,double.PositiveInfinity);
         var routes=_routesByNation[c.Index]??=new SupplyTree();
         routes.Dirty=true;routes.Depots.Clear();routes.Cycles.Clear();
         routes.Overseas.Clear();routes.Feeders.Clear();
-        var q=_railQueue;q.Clear();
+        routes.Complete=false;routes.Settled=0;
+        var q=routes.Queue;q.Clear();
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
         bool repairsKnown=c.Has("repair");
-        CompileAccess(c,_access,_localFreight,false);
+        CompileAccess(c,routes.Access,routes.Partial,false);
         void Consider(int id,double score,double cycles=0)
         {
             if(score>=km[id])return;
@@ -233,13 +244,37 @@ public sealed partial class Simulation
         if(terminal!=0)
             foreach(int pier in PartnerHarbours(c))Harbour(pier);
         ConnectOverseasYards(c,routes,km,serial,gauge);
+        _networks[c.Tag]=km;
+        ExpandNetwork(c,routes,km,until,serial);
+        return km;
+    }
+
+    private void ExpandNetwork(Country c,SupplyTree routes,double[] km,int until,int serial)
+    {
+        var q=routes.Queue;
+        int mark=++_goalSet,needed=0;
+        if(until!=0)
+        {
+            foreach(var unit in c.Armies)
+            {
+                int at=unit.At;
+                if(unit.Afloat || unit.Retreat!=null || km[at]<routes.Settled || _deliveryGoals[at]==mark)continue;
+                _deliveryGoals[at]=mark;needed++;
+            }
+            if(until>0 && km[until]>=routes.Settled && _deliveryGoals[until]!=mark)
+            {
+                _deliveryGoals[until]=mark;needed++;
+            }
+            if(needed==0)return;
+        }
+        bool gauge=c.Has("gauge");
         bool feeders=routes.Feeders.Count>0;
         while(q.TryDequeue(km,out int id,out double price))
         {
             foreach(var link in Roads[id])
             {
                 int j=link.To;
-                if(km[j]<=price+(feeders || link.Trunk?15:link.Base*.56) || !MayPass(c,j,_access,_localFreight))continue;
+                if(km[j]<=price+(feeders || link.Trunk?15:link.Base*.56) || !MayPass(c,j,routes.Access,routes.Partial))continue;
                 // All incoming arcs share the same rail, damage and gauge
                 // adjustment. Build it once on first visit in this search.
                 double arc=SupplyCost(c,link,serial,gauge);
@@ -249,9 +284,15 @@ public sealed partial class Simulation
                 if(total>=km[j])continue;
                 km[j]=total;routes.Parent[j]=(ushort)id;q.Enqueue(j,total);
             }
+            if(until!=0 && _deliveryGoals[id]==mark && --needed==0)
+            {
+                // All costs inside this band are final. Keep the exact
+                // pending queue so an inspection farther afield can resume.
+                routes.Settled=q.SettledThrough;
+                return;
+            }
         }
-        _networks[c.Tag]=km;
-        return km;
+        routes.Complete=true;routes.Settled=double.PositiveInfinity;
     }
 
     private static bool NeedsConversion(int id,Country c)
@@ -328,7 +369,7 @@ public sealed partial class Simulation
     public double SupplyAt(Country c,int i)
     {
         if(!Friendly(c,i))return 0;
-        var network=Network(c);
+        var network=Network(c,i);
         double km=network[i];
         if(!double.IsFinite(km))return .12;
         var tree=LoadLines(c,network);
@@ -350,10 +391,15 @@ public sealed partial class Simulation
         if(unit.Design==null || ratio<=.12)return ratio;
         return Limit(ratio/(ratio+(1-ratio)*unit.Demand),.12,1);
     }
+    // Connectivity queries do not need freight quantities. A domestic
+    // path to the capital is always a valid (possibly very slow) route.
+    private bool CanSupply(Country c,int i)=>i>0 && (_holder[i]==c && Connected(c.Capital,i) ||
+        Friendly(c,i) && double.IsFinite(Network(c,i)[i]));
+
     public double TransitKm(Country c,int i)
     {
         if(!Friendly(c,i))return double.PositiveInfinity;
-        var km=Network(c);
+        var km=Network(c,i);
         if(double.IsFinite(km[i]) && LoadLines(c,km).Detours.TryGetValue(i,out var alt))return alt.Km;
         return km[i];
     }

@@ -77,7 +77,7 @@ public sealed partial class Simulation
         double best=double.PositiveInfinity;
         foreach(int field in edges.Select(e=>e.From).Distinct())
         {
-            if(!double.IsFinite(TransitKm(actor,field)))continue;
+            if(!CanSupply(actor,field))continue;
             double divisions=0;
             foreach(var u in units)
             {

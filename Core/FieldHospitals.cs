@@ -48,7 +48,7 @@ public sealed partial class Simulation
     // and missing men on retreat never pass through this path.
     private void EvacuateWounded(Country c,Army u,double lost)
     {
-        if(lost<=0 || u.Issued<=.12 || u.Afloat || !double.IsFinite(TransitKm(c,u.At)))return;
+        if(lost<=0 || u.Issued<=.12 || u.Afloat || !CanSupply(c,u.At))return;
         double covered=Limit((u.Issued-.12)/.88);
         double patients=lost*covered*.235;
         c.Home.Registered+=patients;
