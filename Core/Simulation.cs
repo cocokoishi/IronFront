@@ -34,8 +34,20 @@ public sealed partial class Simulation
     public bool AI(Country c) => S.GlobalAI && c.Auto;
     public bool Allies(Country a,Country b) => a==b || (a.Bloc!="" && a.Bloc==b.Bloc) ||
         a.Overlord==b.Tag || b.Overlord==a.Tag || (a.Overlord!="" && a.Overlord==b.Overlord);
-    public War? Conflict(string a,string b) => S.Wars.FindLast(w => w.Active && w.Involves(a) && w.Involves(b));
-    public bool Agreement(string a,string b,string kind) => S.Agreements.Any(r => r.Kind==kind && r.Matches(a,b));
+    public War? Conflict(string a,string b)
+    {
+        for(int i=S.Wars.Count-1;i>=0;i--)
+        {
+            var w=S.Wars[i];
+            if(w.Active && w.Involves(a) && w.Involves(b))return w;
+        }
+        return null;
+    }
+    public bool Agreement(string a,string b,string kind)
+    {
+        foreach(var r in S.Agreements)if(r.Kind==kind && r.Matches(a,b))return true;
+        return false;
+    }
     public Country Controller(int i) => _holder[i];
     public string At(int id) => Map[id].Name;
     public string ControlOf(string location) => R(Find(location)).Control;
@@ -228,6 +240,7 @@ public sealed partial class Simulation
     public IReadOnlyList<int> Lands(string tag) => _areas[tag];
     private void Reindex()
     {
+        _nextWithdrawalCheck=0;
         _areas.Clear();
         foreach(var tag in S.Countries.Keys) _areas[tag]=[];
         for(int i=1;i<S.Regions.Length;i++) _areas[R(i).Control].Add(i);

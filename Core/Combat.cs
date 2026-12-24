@@ -45,7 +45,7 @@ public sealed partial class Simulation
     private void Fight(War w,Engagement e)
     {
         var a=C(e.Attacker);var b=C(e.Defender);
-        var lead=a.Armies.Find(u=>u.Id==e.Lead)!;
+        var lead=FieldArmy(a,e.Lead)!;
         int to=e.To;
         EvaluateBattle(w,e,lead);
         if(e.Landing)LandingDamage(e,a,lead);
@@ -146,7 +146,7 @@ public sealed partial class Simulation
             bool assess=newOrder || e.Reassemble || e.TacticChanged(TotalHours);
             var w=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
-            var lead=C(e.Attacker).Armies.Find(u=>u.Id==e.Lead)!;
+            var lead=FieldArmy(C(e.Attacker),e.Lead)!;
             if(assess)
             {
                 AssignFlights([e]);

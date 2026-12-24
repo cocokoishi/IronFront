@@ -170,7 +170,7 @@ public sealed partial class Simulation
         {
             if(t.Committed==0 || t.Left>=0)continue;
             var owner=C(t.Tag);
-            var unit=owner.Armies.Find(a=>a.Id==t.Unit);
+            var unit=FieldArmy(owner,t.Unit);
             if(unit==null || unit.At!=t.At || unit.Retreat!=null)continue;
             if(t.Role=="defend")live.NeedB+=t.RequestedRounds*share;else live.NeedA+=t.RequestedRounds*share;
             if(t.Loaded<=0)continue;

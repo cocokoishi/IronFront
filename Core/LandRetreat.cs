@@ -143,6 +143,7 @@ public sealed partial class Simulation
     private void SetRetreatLeg(Army u,LandRetreat r)
     {
         u.Retreat=r;
+        _nextWithdrawalCheck=Math.Min(_nextWithdrawalCheck,r.ArrivesAt);
         u.From=u.At;u.To=r.To;u.Route=[r.To];
         u.Depart=u.LastRetreat=u.LastMoved=D;u.Arrive=r.Arrival;u.DepartHour=Hour;u.ArriveHour=r.ArrivalHour;
         // Regrouping remains a staff check on the morning roll.
@@ -226,6 +227,7 @@ public sealed partial class Simulation
         }
         if(point==null || column==null)return;
         column.Pursuer=point.Id;column.PursuitDay=D+1;column.PursuitHour=Hour;
+        _nextWithdrawalCheck=Math.Min(_nextWithdrawalCheck,column.PursuitAt);
         UpdateWithdrawal(column);
     }
 
@@ -264,15 +266,25 @@ public sealed partial class Simulation
         UpdateWithdrawal(r);
     }
 
+    // Only a due arrival or an intercept can change a road column
+    // between daily logistics checks. Rebuild from the active columns on
+    // the first watch after loading a campaign or publishing a new state.
+    private int _nextWithdrawalCheck;
     private void ProcessWithdrawals()
     {
+        if(TotalHours<_nextWithdrawalCheck)return;
+        _nextWithdrawalCheck=int.MaxValue;
         foreach(var side in S.Countries.Values)if(side.Active)
         for(int k=side.Armies.Count-1;k>=0;k--)
         {
             var unit=side.Armies[k];
             if(unit.Retreat is not {} r)continue;
             if(r.PursuitAt==TotalHours)ResolvePursuit(side,unit,r);
-            if(unit.ArrivesAt>TotalHours)continue;
+            if(unit.ArrivesAt>TotalHours)
+            {
+                _nextWithdrawalCheck=Math.Min(_nextWithdrawalCheck,r.PursuitDay>0?r.PursuitAt:unit.ArrivesAt);
+                continue;
+            }
             var enemy=C(r.Enemy);
             if(CanReceive(side,enemy,r.To))
             {

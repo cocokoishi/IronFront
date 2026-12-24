@@ -7,7 +7,7 @@ public sealed partial class Simulation
     private void Record(Engagement e,string result,string why)
     {
         if(!e.Active)return;
-        if(e.Landing && C(e.Attacker).Armies.Find(u=>u.Id==e.Lead) is {} landing)
+        if(e.Landing && FieldArmy(C(e.Attacker),e.Lead) is {} landing)
             ReleaseCraft(C(e.Attacker),landing);
         if(e.Pending!=null && e!=_resolving)CloseFireReport(e,false);
         e.Finish=D;e.FinishHour=Hour;e.Outcome=result;e.Reason=why;
@@ -31,11 +31,25 @@ public sealed partial class Simulation
         }
     }
 
+    // Hourly fire, movement and tactical reviews normally look up the same
+    // formations. Keep only a possible list position, never a unit reference.
+    // Transfers, disbandment, reloads and hash collisions all revalidate it.
+    private readonly int[] _fieldPositions=new int[2048];
+    private Army? FieldArmy(Country side,int unit)
+    {
+        var armies=side.Armies;
+        ref int pos=ref _fieldPositions[unit&(_fieldPositions.Length-1)];
+        if((uint)pos<(uint)armies.Count && armies[pos].Id==unit)return armies[pos];
+        for(int i=0;i<armies.Count;i++)
+            if(armies[i].Id==unit){pos=i;return armies[i];}
+        return null;
+    }
+
     private bool ClearToFight(Engagement e,War? w)
     {
         if(w==null || !w.Active || R(e.To).Control!=e.Defender || !Friendly(C(e.Attacker),e.From))return false;
         var a=C(e.Attacker);var b=C(e.Defender);
-        var unit=a.Armies.Find(u=>u.Id==e.Lead);
+        var unit=FieldArmy(a,e.Lead);
         if(unit==null || unit.At!=e.From || unit.To!=0 || unit.Theatre!=b.Tag)return false;
         if(e.Landing)return unit.Order=="auto" || unit.Order=="land" && unit.Objective==e.To;
         return MayLead(a,unit,b,e.To);
@@ -103,7 +117,7 @@ public sealed partial class Simulation
         {
             if((t.Role=="defend")==offense || t.Left>=0 || t.Committed==0)continue;
             var side=C(t.Tag);
-            var unit=side.Armies.Find(u=>u.Id==t.Unit);
+            var unit=FieldArmy(side,t.Unit);
             if(unit==null || unit.At!=t.At || unit.Retreat!=null)continue;
             // A manual reorganization, a relief or a supply action can alter
             // a corps between assessments. Keep its divisions in agreement.

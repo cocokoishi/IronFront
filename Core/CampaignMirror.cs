@@ -182,6 +182,7 @@ public sealed partial class Simulation
         // Cancelled work can have crossed a future maintenance boundary.
         // No abandoned garrison stamp may count in a replay of that week.
         Array.Clear(_guarded);_mapChangedToday=false;
+        _nextWithdrawalCheck=0;
         _berthDay=_estimateDay=-1;
         Array.Clear(_expedition);Array.Fill(_expeditionDay,-1);
         Array.Clear(_heartlands);_freight=null;
