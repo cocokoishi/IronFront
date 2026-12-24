@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="rivers"){RiverTest.Run(Check);return;}
 if(args.FirstOrDefault()=="newspaper"){NewsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="ammo"){OrdnanceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="plans"){Plans.Run(Check);return;}
@@ -63,6 +64,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+RiverTest.Run(Check);
 OrdnanceTest.Run(Check);
 ExtractionTest.Run(Check);
 InventoryTest.Run(Check);
