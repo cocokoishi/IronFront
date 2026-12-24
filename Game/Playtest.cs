@@ -365,9 +365,9 @@ public partial class IronFront
         Step("archive back",()=>{Check(S.Clippings.Contains(S.News[0].Id));Tap("已阅");});
         Step("saved articles",()=>Tap("收藏"));
         Step("press search",()=>{Check(_tab==4);Tap("检索新闻");});
-        Step("search entry",()=>{Check(_modal=="archive");_input.Text="1936 谈判";});
+        Step("search entry",()=>{Check(_modal=="archive");_input.Text="1936 埃塞俄比亚";});
         Step("search apply",()=>Tap("筛选本栏"));
-        Step("search results",()=>{Check(_archiveQuery=="1936 谈判");Tap(S.News[0].Title);});
+        Step("search results",()=>{Check(_archiveQuery=="1936 埃塞俄比亚");Tap(S.News[0].Title);});
         Step("reopen article",()=>{Check(_modal=="article");Tap("已阅");});
         Step("map",()=>Press(Key.Escape));
         Vector2 originalBerlin=default;

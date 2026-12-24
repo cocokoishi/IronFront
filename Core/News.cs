@@ -74,26 +74,14 @@ public sealed partial class Simulation
     {
         notice.Id=S.NextNotice++;
         notice.Day=D;
-        if(notice.Severity>=3) S.LastMajor=D;
-        S.News.Add(notice);
-        if(S.News.Count-S.Clippings.Count>3200)
-        {
-            int trim=400;
-            var retained=S.Clippings.ToHashSet();
-            foreach(var q in S.Choices)retained.Add(q.Id);
-            S.News.RemoveAll(p=>p.Severity<=1 && p.Day<D-90 && !retained.Contains(p.Id) && trim-->0);
-            if(S.News.Count-S.Clippings.Count>3600)
-            {
-                trim=250;
-                S.News.RemoveAll(p=>!retained.Contains(p.Id) && trim-->0);
-            }
-        }
+        notice.Hour=Hour;
+        FileReport(notice);
         return notice;
     }
 
     public Result Clip(int id,bool retain)
     {
-        if(!S.News.Any(n=>n.Id==id))return Result.No("该期电讯不存在");
+        if(Article(id)==null)return Result.No("该期电讯不存在");
         if(retain)
         {
             if(!S.Clippings.Contains(id))S.Clippings.Add(id);
@@ -112,14 +100,19 @@ public sealed partial class Simulation
             if(term.StartsWith('@'))return n.At>0 && Map[n.At].Name.Contains(term[1..]);
             bool Matches(string value)=>value.Contains(term,StringComparison.OrdinalIgnoreCase);
             return Matches(n.Title)||Matches(n.Text)||Matches(n.Category)||Matches(n.Topic)||Matches(n.Actor)||Matches(n.Other)||
-                Matches(Name(n.Actor))||n.Other!="" && Matches(Name(n.Other))||Matches(Format(n.Day))||
+                Matches(Name(n.Actor))||n.Other!="" && Matches(Name(n.Other))||Matches(n.Timestamp)||
                 n.At>0 && Matches(Map[n.At].Name);
         }
-        for(int i=S.News.Count-1;i>=0;i--)
+        IEnumerable<Notice> items=tab switch
         {
-            var n=S.News[i];
-            if(tab==1 && n.Actor!=tag && n.Other!=tag || tab==2 && n.Severity<3 ||
-                tab==3 && n.Topic!="press" || tab==4 && !S.Clippings.Contains(n.Id))continue;
+            3=>JournalEntries(),
+            4=>S.Clippings.OrderDescending().Select(Article).OfType<Notice>(),
+            _ when terms.Any(t=>t.StartsWith('#'))=>S.News.Concat(S.Journal.Where(Readable)).OrderByDescending(n=>n.Id),
+            _=>S.News.AsEnumerable().Reverse()
+        };
+        foreach(var n in items)
+        {
+            if(tab==1 && n.Actor!=tag && n.Other!=tag || tab==2 && n.Severity<4)continue;
             bool keep=true;
             foreach(string term in terms)if(!Contains(n,term)){keep=false;break;}
             if(keep)yield return n;
@@ -197,34 +190,4 @@ public sealed partial class Simulation
             }
         }
     }
-
-    private void Gazette()
-    {
-        if(D%4!=0)return;
-        var candidates=Active.Where(c=>Lands(c.Tag).Count>0).ToArray();
-        if(candidates.Length==0)return;
-        int first=Select("desk/"+S.Seed+"/"+D,D*73,candidates.Length);
-        var target=D%24==0 && Player?.Active==true ? Player :
-            D%12==0 ? candidates.Skip(first).Concat(candidates.Take(first)).FirstOrDefault(c=>c.AtWar || c.Def.GreatPower)??candidates[first] :
-            candidates[first];
-        int start=Select(target.Tag+"/"+D,S.Seed,Press.Length);
-        // A coprime step visits every row exactly once. Varying the order
-        // avoids favoring the first eligible topic below a long group of
-        // inapplicable stories, without drawing from the simulation stream.
-        int step=1+Select("edition/"+D,S.Seed,Press.Length-1);
-        while(System.Numerics.BigInteger.GreatestCommonDivisor(step,Press.Length)!=1)step++;
-        for(int k=0;k<Press.Length;k++)
-        {
-            int index=(start+k*step)%Press.Length;
-            var row=Press[index];
-            if(!Ready("press/"+index,Math.Min(650,Press.Length*2)) || !Fits(target,row[0]))continue;
-            int at=Dateline(target,row[0]);
-            if(at==0)continue;
-            Mark("press/"+index,0);
-            Record(new Notice { Topic="press",Actor=target.Tag,Category=row[1],At=at,Photo=int.Parse(row[2]),
-                Title=Expand(row[3],target,"",at,"",""), Text=Expand(row[4],target,"",at,"",""),Severity=0 });
-            break;
-        }
-    }
 }
-

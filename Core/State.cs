@@ -3,11 +3,12 @@ using System.Text.Json.Serialization;
 namespace IronFront.Core;
 
 // All mutable simulation inputs live in this object, including decision clocks
-// and the random stream. A save resumes at a day boundary, never mid-update.
+// and the random stream. A save resumes at a complete hour.
 public sealed class GameState
 {
     public bool LocalResources,FiniteAmmo,CoalLedger,PreparedBelts,AdriaticPorts,SurveyedTrunks;
     public int Schema = 2, Seed, Day, NextArmy = 1, NextNotice = 1, NextWar = 1;
+    public int Hour;
     public ulong RandomState;
     public string Player = "";
     public bool GlobalAI=true,InstantBuild,FreeDiplomacy,IndustrialRush,Fog=true;
@@ -19,7 +20,9 @@ public sealed class GameState
     public Dictionary<string,Country> Countries = [];
     public Region[] Regions = [];
     public List<War> Wars = [];
+    public bool HasJournal;
     public List<Notice> News = [];
+    public List<Notice> Journal = [];
     public List<int> Clippings = [];
     public List<Incident> Choices = [];
     public EasternNegotiations? Eastern;
@@ -239,7 +242,8 @@ public sealed class Relation
 public sealed class Order { public string Side = "", Target = "", Kind = "", Reason = ""; public int Start, Due; }
 public sealed class Notice
 {
-    public int Id, Day, Severity, Photo, At;
+    public int Id, Day, Hour, Severity, Photo, At;
+    public string Timestamp=>Catalog.Format(Day,Hour);
     public string Category = "", Topic = "", Title = "", Text = "", Actor = "", Other = "";
 }
 public sealed class Incident

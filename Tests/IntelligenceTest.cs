@@ -59,7 +59,7 @@ internal static class IntelligenceTest
         int seen=column.Divisions;
         s.RemoveUnits(pol,0,false);
         check(s.LastSighting(c,target)!.Divisions==seen && desk.Run("recon GER").Message.Contains("华沙") &&
-            s.Intelligence(c,pol).Photos==1 && s.S.News.Any(n=>n.Topic=="photo"),
+            s.Intelligence(c,pol).Photos==1 && s.S.Journal.Any(n=>n.Topic=="photo"),
             "A dated report does not follow subsequent troop movements");
         s.TaskWing(c,1,"reserve");
         var copy=Simulation.Deserialize(s.Serialize());

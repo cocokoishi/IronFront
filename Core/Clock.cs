@@ -40,7 +40,6 @@ public sealed partial class Simulation
             FrontierWatch();
             Operations();
             if(S.Exercise!=null)JudgeExercise();
-            Gazette();
             foreach(var side in S.Countries.Values)
                 if(side.Ledger.Recording){ServiceAircraft(side);side.Ledger.Close(side,D);}
             if(Date.Day==1){foreach(var c in Active)OpinionMonth(c);MonthlyRecord();}

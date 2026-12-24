@@ -95,10 +95,11 @@ public sealed partial class Simulation
         b.Support=Limit(b.Support+16,0,100);
         S.Tension=Limit(S.Tension+(call?9:2)+(b.Def.GreatPower?4:0),0,100);
         a.Aim=""; a.Pressure=0;
+        Notice? declaration=null;
         if(!civil)
         {
             string topic=eastern?"east":a.Tag=="JAP" && b.Tag=="CHI"?"china":a.Tag=="JAP" && b.Tag=="USA"?"pacific":"war";
-            Report(topic,a.Tag,b.Tag,initial,"冲突缘由为"+reason+"。",severity:topic!="war"?4:call?3:2);
+            declaration=Report(topic,a.Tag,b.Tag,initial,reason==""?"":reason.TrimEnd('。')+"。",severity:topic!="war"?4:call?3:2);
         }
         if(!civil && a.Overlord=="")RallySubjects(a,b);
         if(!civil && call && b.Tag=="CHI" && a.Tag=="JAP")DefenseCouncil(b,a);
@@ -116,11 +117,18 @@ public sealed partial class Simulation
                 OpenWar(ally,a,"履行对"+b.Name+"的防御承诺",false);
             }
         }
+        if(call && declaration!=null)
+        {
+            var entrants=S.Wars.Where(w=>w.Id>war.Id && w.Active && w.B==a.Tag && w.Type=="response")
+                .Select(w=>Name(w.A)).Distinct().ToArray();
+            if(entrants.Length!=0)declaration.Text+="同一轮交涉中，"+string.Join("、",entrants)+"也对"+a.Name+"参战。";
+        }
         if(S.WorldWarDay<0 && Active.Count(x=>x.AtWar && x.Def.GreatPower)>=4
             && Active.Any(c=>c.AtWar && c.Bloc=="同盟"))
         {
             S.WorldWarDay=D;
-            Report("world",a.Tag,b.Tag,initial,$"目前已有 {Active.Count(x=>x.AtWar)} 个政权交战。");
+            Report("world",a.Tag,b.Tag,initial,$"目前共有 {Active.Count(x=>x.AtWar)} 个政权处于战争状态。",
+                string.Join("、",Active.Where(c=>c.AtWar && c.Def.GreatPower).Select(c=>c.Name)));
         }
     }
 

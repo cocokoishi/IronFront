@@ -94,6 +94,7 @@ public static class Catalog
     public static double Distance(int a, int b) => Map[a].Distance(Map[b]);
     public static double Limit(double x, double low = 0, double high = 1) => Math.Clamp(x, low, high);
     public static string Format(int day) => Epoch.AddDays(day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    public static string Format(int day,int hour)=>Format(day)+$" {hour:00}:00";
     public static int Day(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber - Epoch.DayNumber;
 }
 

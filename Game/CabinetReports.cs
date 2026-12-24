@@ -102,7 +102,7 @@ public partial class IronFront
         }
         else CenterText(477,353,323,"下份月报抵达后显示趋势",16,Muted);
         Section(476,493,325,"国内电讯","WIRE");
-        var papers=S.News.Where(n=>n.Actor==c.Tag || n.Other==c.Tag).TakeLast(4).Reverse().ToArray();
+        var papers=S.News.Concat(Game.JournalEntries()).Where(n=>n.Actor==c.Tag || n.Other==c.Tag).OrderByDescending(n=>n.Id).Take(4).ToArray();
         for(int i=0;i<papers.Length;i++)
         {
             var item=papers[i];int y=533+i*65;

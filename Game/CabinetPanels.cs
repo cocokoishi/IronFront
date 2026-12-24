@@ -188,7 +188,7 @@ public partial class IronFront
 
     private void NewsPane()
     {
-        Tabs("全部","本国","要闻","社会","收藏");
+        Tabs("要闻","本国","号外","日志","收藏");
         var list=Game.Archive(_archiveQuery,_tab,Side.Tag).ToArray();
         int first=LimitPage(list.Length,6);
         bool filtered=_archiveQuery!="";

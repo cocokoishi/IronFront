@@ -260,20 +260,21 @@ public partial class IronFront
 
     private void PaperView()
     {
-        var news=S.News.FirstOrDefault(n=>n.Id==_article)??S.News.Last();
+        var news=Game.Article(_article)??S.News.Last();
         const float x=441,y=35,w=718,h=830;
         Color page=new("dacdad"),print=new("322d26"),red=new("853e31");
         Box(x+8,y+10,w,h,Op(Black,.68f));
         Box(x,y,w,h,page);Frame(x,y,w,h,new Color("b4a171"),2);
         _pen.DrawTextureRect(_grain,Rect(x,y,w,h),true,Op(White,.12f));
         Box(x+26,y+22,w-52,2,print);
-        LabelAt(x+38,y+32,"前  线  电  讯",36,print,360,_bold);
-        Right(x+w-38,y+35,"THE FRONT DISPATCH",19,print,_serif,321);
-        Right(x+w-38,y+64,"No. "+news.Id.ToString("D4")+"     /     "+Format(news.Day),14,print,_mono,314);
+        bool internalNote=S.Journal.Contains(news);
+        LabelAt(x+38,y+32,internalNote?"军  政  日  志":"前  线  电  讯",36,print,360,_bold);
+        Right(x+w-38,y+35,internalNote?"STAFF JOURNAL":"THE FRONT DISPATCH",19,print,_serif,321);
+        Right(x+w-38,y+64,"No. "+news.Id.ToString("D4")+"     /     "+news.Timestamp,14,print,_mono,344);
         Box(x+26,y+94,w-52,3,print);Box(x+26,y+100,w-52,1,print);
         Box(x+33,y+117,77,28,red);
         CenterText(x+33,y+119,77,news.Category,15,Paper,_bold);
-        LabelAt(x+126,y+118,news.Topic=="opening"?"日内瓦 电":news.At>0?Map[news.At].Name+" 电":"国际部",16,print,250);
+        LabelAt(x+126,y+118,news.At>0?Map[news.At].Name+" 电":"国际部",16,print,250);
         Right(x+w-35,y+119,"推演新闻    /    第 "+(news.Day+1)+" 天",15,print,_zh,274);
         int fs=Math.Min(31,(int)(636/Math.Max(1,news.Title.Length)));
         CenterText(x+26,y+153,w-52,news.Title,fs,print,_bold);

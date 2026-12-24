@@ -350,9 +350,9 @@ public sealed partial class Desk
             bool hit=sim.S.News.AsEnumerable().Reverse().TakeWhile(p=>p.Id>=stop).Any(n=>n.Severity>=severity);
             stop=sim.S.NextNotice;return hit;
         });
-        return Reply.Yes($"推进 {taken} 天 · {Game.Today} · {S.NextNotice-first} 条电讯",
+        return Reply.Yes($"推进 {taken} 天 · {Game.Today} · {S.News.Count(n=>n.Id>=first)} 条要闻",
             new { days=taken, date=Game.Today, tension=Math.Round(S.Tension,1),wars=Game.Fighting.Count(),S.Ending,S.EndDay,
-                headlines=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(24).Select(n=>new{n.Id,n.Day,n.Title,n.Topic}),
+                headlines=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(24).Select(n=>new{n.Id,n.Day,n.Hour,n.Title,n.Topic}),
                 agenda=S.Choices.Where(q=>q.Tag==S.Player),player=Game.Player==null?null:Facts(Game.Player)});
     }
 }

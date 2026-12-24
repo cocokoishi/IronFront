@@ -21,6 +21,9 @@ public sealed partial class Simulation
     };
     public GameState S { get; private set; }
     public int D => S.Day;
+    public int Hour=>S.Hour;
+    public int TotalHours=>D*24+Hour;
+    public string Timestamp=>Format(D,Hour);
     public DateOnly Date => Epoch.AddDays(D);
     public string Today => Format(D);
     public Country? Player => S.Countries.GetValueOrDefault(S.Player);
@@ -62,7 +65,7 @@ public sealed partial class Simulation
 
     public Simulation(int seed=1936,string player="")
     {
-        S=new GameState { LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,AdriaticPorts=true,SurveyedTrunks=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
+        S=new GameState { HasJournal=true,LocalResources=true,FiniteAmmo=true,CoalLedger=true,PreparedBelts=true,AdriaticPorts=true,SurveyedTrunks=true,Seed=seed,RandomState=0x9E3779B97F4A7C15UL^(uint)seed };
         S.Regions = Map.Select(p => new Region {
             Owner=p.Tag,Control=p.Tag,
             Rail=SurveyRail(p),
@@ -111,10 +114,12 @@ public sealed partial class Simulation
         DeployFleets();
         Switch(player);
         MonthlyRecord();
-        S.News.Add(new Notice { Id=S.NextNotice++,Day=0,Category="国际",Topic="opening",Severity=2,Photo=0,
-            Title="新年电讯 · 和平仍在谈判桌上",Actor="ITA",Other="ETH",At=C("ETH").Capital,
-            Text="日内瓦，1 月 1 日。国际联盟的制裁未能止住东非战火。德国加紧扩建军工厂，日本陆军继续从东北向华北施压。各地内阁都在权衡同一个问题：有限的预算，究竟该用于今天的面包，还是明天的军备？" });
+        var opening=Beginning();opening.Id=S.NextNotice++;S.News.Add(opening);
     }
+
+    private static Notice Beginning()=>new() { Day=0,Category="国际",Topic="opening",Severity=2,Photo=0,
+        Title="意大利与埃塞俄比亚仍在交战",Actor="ITA",Other="ETH",At=Capitals["ETH"],
+        Text="1936 年初，意大利与埃塞俄比亚的战争仍在继续。埃塞俄比亚政府驻地为亚的斯亚贝巴。意大利在东非的部队依靠海港和陆路维持补给，航线途经的海峡和运河可能影响战局。" };
 
     private Country Create(Nation n)
     {
@@ -311,6 +316,7 @@ public sealed partial class Simulation
         foreach(var c in s.Countries.Values.Where(c=>c.Popularity.Length==0))Politics(c);
         foreach(var e in s.Battles.Where(e=>e.Id==0))e.Id=s.NextBattle++;
         ValidateReferences();
+        RestoreNewsIndex();
         Reindex();
         RestoreBelts();
         RestoreTrunks();

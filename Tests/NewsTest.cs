@@ -1,0 +1,46 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class NewsTest
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var g=new Simulation(119,"GER");g.S.GlobalAI=false;
+        var cmd=new Desk(g);
+        var issue=g.S.News.Single();
+        var old=g.S.NextNotice;
+        var factory=g.Report("factory","GER",at:1);
+        var foreign=g.Report("research","USA",amount:"试验记录");
+        check(g.S.News.Count==1 && g.S.Journal.Contains(factory) && !cmd.Run("news").Message.Contains(factory.Title)
+            && cmd.Run("journal").Message.Contains(factory.Title) && g.Article(foreign.Id)==null &&
+            !cmd.Run("article "+foreign.Id).Ok && !cmd.Run("clip "+foreign.Id).Ok,
+            "Ordinary matters go to the staff journal and private foreign records are not addressable under fog");
+        g.Advance(40);
+        check(!g.S.News.Concat(g.S.Journal).Any(n=>n.Topic=="press") &&
+            !g.S.Timers.Keys.Any(k=>k.StartsWith("press/")),
+            "No filler dispatch runs on a calendar interval");
+        var n=g.S.News.Count;
+        check(g.Declare(g.C("GER"),g.C("POL"),true).Ok && g.S.News.Count==n+1 &&
+            g.S.News[^1] is {Topic:"war",Actor:"GER",Other:"POL"} &&
+            cmd.Run("news 1").Message.Contains(g.S.News[^1].Title),
+            "A real declaration reaches both the newspaper and CLI");
+        g.Report("war","GER","POL",g.C("POL").Capital);
+        check(g.S.News.Count==n+1 && g.S.Journal[^1].Topic=="war","Duplicate reports from the same crisis stay in the ledger");
+        g.Report("liberate","GER","POL",Map.First(p=>p.Tag=="GER" && !p.IsHub).Id);
+        check(g.S.News.Count==n+1,"Routine advances do not appear as national liberation stories");
+        var oldSheet=new Simulation(5,"GER");
+        oldSheet.S.HasJournal=false;
+        var item=oldSheet.Report("fuel","GER");
+        oldSheet.S.Journal.Clear();item.Topic="press";
+        oldSheet.S.News.Add(item);
+        oldSheet.S.Clippings.Add(item.Id);
+        var loaded=Simulation.Deserialize(oldSheet.Serialize());
+        check(loaded.S.News.All(story=>story.Topic!="press") && loaded.Archive("",4).Single().Id==item.Id &&
+            loaded.Article(item.Id)?.Text==item.Text && loaded.S.News[0].Id==issue.Id,
+            "A pre-upgrade clipping keeps its number and text without crowding current headlines");
+        var live=Simulation.Deserialize(g.Serialize());
+        check(live.Serialize()==g.Serialize() && live.S.News[0].Id==issue.Id && old==factory.Id,
+            "Both ledgers survive a full round trip without renumbering archived decisions");
+        g.ValidateNewsroom();
+    }
+}

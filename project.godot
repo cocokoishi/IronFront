@@ -3,7 +3,7 @@ config_version=5
 
 [application]
 config/name="IronFront"
-config/version="0.0.4"
+config/version="0.0.5-dev"
 run/main_scene="res://Game/IronFront.tscn"
 config/features=PackedStringArray("4.8", "C#", "GL Compatibility")
 config/icon="res://Assets/Art/Insignia.svg"

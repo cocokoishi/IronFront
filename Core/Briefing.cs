@@ -251,17 +251,17 @@ public sealed partial class Desk
                 return Reply.Yes($"{diplomat.Name}外交关系",new{diplomat.Bloc,diplomat.Trust,diplomat.Rivals,diplomat.Guarantees,
                     neighbors=Game.Neighbors(diplomat.Tag),relations=S.Agreements.Where(x=>x.A==diplomat.Tag||x.B==diplomat.Tag),
                     justifications=S.Orders.Where(x=>x.Side==diplomat.Tag || x.Target==diplomat.Tag)});
-            case "news":
+            case "news":case "journal":
                 int n=Number(1,1,1000,8);
-                var news=S.News.AsEnumerable().Reverse().Where(x=>Arg(2)=="" || x.Actor==Arg(2).ToUpperInvariant() || x.Other==Arg(2).ToUpperInvariant()).Take(n).ToList();
-                return Reply.Yes(string.Join("\n",news.Select(e=>$"#{e.Id} {Format(e.Day)}  {e.Title}")),news);
+                var news=(verb=="journal"?Game.JournalEntries():S.News.AsEnumerable().Reverse()).Where(x=>Arg(2)=="" || x.Actor==Arg(2).ToUpperInvariant() || x.Other==Arg(2).ToUpperInvariant()).Take(n).ToList();
+                return Reply.Yes(string.Join("\n",news.Select(e=>$"#{e.Id} {e.Timestamp}  {e.Title}")),news);
             case "clip":case "unclip":return Game.Clip(Number(1,1),verb=="clip");
             case "archive":case "clips":
                 var items=Game.Archive(string.Join(' ',_args.Skip(1)),verb=="clips"?4:0).Take(250).ToList();
                 return Reply.Yes(items.Count==0?"无匹配电讯":string.Join("\n",items.Select(e=>
-                    $"#{e.Id}  {Format(e.Day)}  {e.Category}  {e.Title}")),items);
+                    $"#{e.Id}  {e.Timestamp}  {e.Category}  {e.Title}")),items);
             case "article":
-                var notice=S.News.Find(p=>p.Id==Number(1,1));
+                var notice=Game.Article(Number(1,1));
                 return notice==null?Reply.No("没有这期报纸"):Reply.Yes(notice.Title+"\n"+notice.Text,notice);
             case "wars":
                 var wars=Key(1)=="all"?S.Wars:Game.Fighting.ToList();

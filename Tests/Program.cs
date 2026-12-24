@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="newspaper"){NewsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="ammo"){OrdnanceTest.Run(Check);return;}
 if(args.FirstOrDefault()=="plans"){Plans.Run(Check);return;}
 if(args.FirstOrDefault()=="procure"){ProcurementTest.Run(Check);return;}
@@ -75,6 +76,7 @@ PoliticalChoicesTest.Run(Check);
 StrategyTest.Run(Check);
 EasternPolandTest.Run(Check);
 FortificationsTest.Run(Check);
+NewsTest.Run(Check);
 BalkanTest.Run(Check);
 ResistanceTest.Run(Check);
 FrenchSettlementTest.Run(Check);

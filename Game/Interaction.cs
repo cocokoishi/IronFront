@@ -29,6 +29,7 @@ public partial class IronFront
     {
         _editions=filtered?Game.Archive(_archiveQuery,_tab,Side.Tag).Select(n=>n.Id).Reverse().ToArray():
             S.News.Select(n=>n.Id).ToArray();
+        if(!_editions.Contains(id))_editions=[id];
         _article=id;Modal("article");
     }
     private void TurnEdition(int delta)

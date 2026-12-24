@@ -151,8 +151,9 @@
 海空|navy [任务] [海区或地块]|查询舰队，安排护航、袭击、制海或待机|navy escort BAL|
 海空|seas [海区]|查看海区、航路、海峡和舰队估算|seas BAL|sea
 海空|searoute 起点 终点 [TAG]|查询受海峡和封锁影响的实际航路|searoute BAL NS ENG|
-新闻|news [条数] [TAG]|读取最近的战地及民生电讯|news 10 CHI|
-新闻|archive [关键词...]|交叉搜索标题、日期、政权或 @地点|archive 1936 谈判|
+新闻|journal [条数] [TAG]|查阅例行军政日志，战争迷雾下限本国相关动态|journal 12 GER|dispatches
+新闻|news [条数] [TAG]|读取改变国际局势、战区控制或政府存续的要闻|news 10 CHI|
+新闻|archive [关键词...]|交叉搜索标题、日期、政权或 @地点|archive 1936 埃塞俄比亚|
 新闻|article 编号|读取单篇报道正文|article 1|
 新闻|clip 编号|保留一份剪报|clip 1|bookmark
 新闻|unclip 编号|移除剪报|unclip 1|

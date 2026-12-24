@@ -213,7 +213,7 @@ public partial class IronFront
         KeyValue(504,"可见部队",report.Visible+" 师");
         KeyValue(540,"近期航报",report.Photos+" 份");
         Section(Left,596,Pane,"最近的公开电讯","WIRE");
-        var reports=S.News.AsEnumerable().Reverse().Where(n=>(n.Actor==subject.Tag || n.Other==subject.Tag) &&
+        var reports=S.News.Concat(Game.JournalEntries()).OrderByDescending(n=>n.Id).Where(n=>(n.Actor==subject.Tag || n.Other==subject.Tag) &&
             n.Severity>=2 && n.Topic!="photo").Take(2).ToArray();
         if(reports.Length==0)Small(Left+2,659,"暂未收到相关报道。");
         for(int i=0;i<reports.Length;i++)

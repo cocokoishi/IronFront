@@ -32,7 +32,7 @@ internal static class Maritime
         s.Advance(1);resume.Advance(1);
         check(s.Serialize()==resume.Serialize() && unit.Convoy is {Beach:"ENG"} && unit.At==source &&
             unit.Arrive>s.D && s.S.Battles.All(b=>!b.Landing) && Math.Abs(reserve-c.Convoys-required)<1e-5 &&
-            s.S.News.Any(n=>n.Topic=="assault_sail" && n.At==source) &&
+            s.S.Journal.Any(n=>n.Topic=="assault_sail" && n.At==source) &&
             s.TroopPassages(c).Any(v=>v.Id==unit.Id && v.Assault && v.Fuel>0 && v.Status=="驶向滩头") &&
             Math.Abs(Simulation.CommittedHulls(c)-required)<1e-5,
             "A prepared landing reserves real hulls and sails before a beach battle can begin");
