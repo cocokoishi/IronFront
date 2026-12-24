@@ -68,6 +68,7 @@ public sealed partial class Simulation
         }
         string key=c.Tag+"/"+best.Target;
         var b=C(best.Target);
+        double previous=c.Aim==b.Tag?c.Pressure:0;
         c.Aim=b.Tag;
         if(choice!.Detour is {} march)
             S.Timers["flankStage/"+c.Tag+"/"+march.Against]=D;
@@ -87,7 +88,7 @@ public sealed partial class Simulation
             total=Math.Min(ceiling,invested+daily*7);
         }
         S.Pressures[key]=total;
-        c.Pressure=Limit(total/best.Cost);
+        c.Pressure=Limit(total/best.Cost+(choice.Forecast?.FieldPreparation??0));
         if(expires>0)
         {
             c.Plan="参谋研究 · "+b.Name;
@@ -95,7 +96,7 @@ public sealed partial class Simulation
             return;
         }
         if(!MayFight(c,b))return;
-        if(invested<best.Cost*.81 && c.Pressure>=.81)
+        if(previous<.81 && c.Pressure>=.81 && Mark("alarm/"+key,140))
         {
             Report(best.Kind is "union" or "coerce" or "security" or "protector"?"claim":"crisis",c.Tag,b.Tag,b.Capital,
                 $"争端焦点为{best.Motive}。");
@@ -103,7 +104,7 @@ public sealed partial class Simulation
             c.Trust[b.Tag]=Math.Min(-30,c.Opinion(b.Tag));
             b.Trust[c.Tag]=Math.Min(-40,b.Opinion(c.Tag));
         }
-        if(total<best.Cost)return;
+        if(c.Pressure<1)return;
         bool political=best.Kind is "union" or "coerce" or "security" or "protector";
         if(!political && choice.Forecast is {SailingKm:0})
         {
@@ -122,7 +123,8 @@ public sealed partial class Simulation
                     (study.Staging==0?"":$"。{At(study.Staging)}方向已到 {study.Ready}/{needed} 师");
                 // Once the political work is complete, the army can wait
                 // for a logistical window without repeating all the work.
-                S.Pressures[key]=best.Cost;
+                // Time spent on staff work is durable. Credit for troops
+                // on the ground is checked afresh on the next review.
                 return;
             }
         }

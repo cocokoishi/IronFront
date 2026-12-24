@@ -44,6 +44,31 @@ internal static class ContinentalTest
         Require(g.Guarantee(west,east,true));
         check(g.Evaluate(west,depth).Value==0,"A new guarantee closes the contingency study");
         g.Validate();
+        var deployment=Simulation.Deserialize(original);
+        var staff=deployment.C("GER");var target=deployment.C("SOV");
+        deployment.S.Agreements.RemoveAll(r=>r.Matches("GER","SOV"));
+        deployment.S.Pressures[key]=depth.Cost*.41;
+        foreach(var corps in staff.Armies)
+        {
+            corps.Theatre="SOV";
+            corps.Supply=corps.Issued=corps.Org=1;
+        }
+        var distant=deployment.Evaluate(staff,depth);
+        int line=deployment.Lands(staff.Tag).First(i=>Map[i].Adjacent.Any(j=>deployment.Controller(j)==target));
+        foreach(var corps in staff.Armies)
+        {
+            Require(deployment.MoveNow(staff,corps,line));
+            Require(deployment.Direct(staff,corps.Id,"auto"));
+            corps.Theatre="SOV";
+        }
+        var assembled=deployment.Evaluate(staff,depth);
+        check(distant.Forecast is {FieldPreparation:0} && assembled.Forecast is {Assembled:>0,FieldPreparation:>0} &&
+            assembled.Preparation>distant.Preparation && assembled.Preparation<=distant.Preparation+.34,
+            "The staff counts supplied formations on departure fields, never a paper assignment in the rear");
+        foreach(var corps in staff.Armies)corps.Stocks=corps.Supply=corps.Issued=0;
+        check(deployment.Evaluate(staff,depth).Preparation==distant.Preparation &&
+            deployment.S.Pressures[key]==depth.Cost*.41,
+            "The assembly contribution vanishes when deliveries fail without changing political work");
         CheckCallUp(Simulation.Deserialize(original),check);
     }
 

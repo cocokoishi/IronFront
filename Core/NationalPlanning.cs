@@ -14,11 +14,14 @@ public sealed record StrategicCost(int Ready,int Uncommitted,int Required,Streng
     int FuelDays,double FreeConvoys,int Origin,int Destination,int SailingKm,int AssemblyKm,int RequiredConvoys,
     int OpeningDays,int Deployed,int Strained)
 {
-    internal string Brief=>$"可战 {Ready} 师，预计需 {Required} 师。对方约 {Defender.Display} 师，{DefencePartners} 个潜在参战方。";
+    public int Assembled { get; init; }
+    public double FieldPreparation { get; init; }
+    internal string StagingNote=>FieldPreparation>0?$"出发阵地已到 {Assembled} 师，完成集结工作 {FieldPreparation:P0}。":"";
+    internal string Brief=>$"可战 {Ready} 师，预计需 {Required} 师。对方约 {Defender.Display} 师，{DefencePartners} 个潜在参战方。"+StagingNote;
     public string Summary=>$"可战 {Ready} 师，未被牵制 {Uncommitted} 师，预计需 {Required} 师。"+
         $"对方约 {Defender.Display} 师，{DefencePartners} 个潜在参战方。"+
         $"本土接敌 {ExistingFronts} 线，战区已投入 {Deployed} 师，整补困难 {Strained} 师。"+
-        $"预计燃料可用{(FuelDays>=365?"一年以上":FuelDays+" 天")}"+
+        StagingNote+$"预计燃料可用{(FuelDays>=365?"一年以上":FuelDays+" 天")}"+
         (SailingKm>0?$"，海上集结 {AssemblyKm:N0} 公里，登陆航程 {SailingKm:N0} 公里，"+
             $"首阶段需约 {OpeningDays} 天，空闲运输船约 {FreeConvoys:0} 艘，至少需 {RequiredConvoys} 艘":"")+
         $"。同盟风险 {PartnerCost:0.#}，其他代价 {OtherCosts:0.#}";
@@ -349,6 +352,8 @@ public sealed partial class Simulation
         var forecast=new StrategicCost(ready,free,need,estimate.Divisions,fronts,partners.Length,
             commitment,cost,fuel,lift,passage.From,passage.To,passage.Distance,passage.Assembly,passage.Required,
             opening,deployed,strained);
+        if(!diplomatic && !bound && !maritime && invested>=.28)
+            forecast=AccountForAssembly(a,b,forecast);
         string why="";
         if(a.VictoryLoss>.12 || a.Stability<26 || a.Fatigue>62)why="本土防卫与休整优先";
         else if(!access && !maritime)why="没有可用的陆上通道";
@@ -405,7 +410,7 @@ public sealed partial class Simulation
         if(kind=="coerce" && access)priority+=4;
         double confidence=Limit(strength*.62+a.Readiness*.2+estimate.Confidence*.11-(cost+commitment)*.004,.05,.98);
         var status=bound?$"互不侵犯条约有效至 {Format(expires)}，仅限参谋研究。":"";
-        return new Assessment(b.Tag,why==""?Math.Max(0,priority):0,confidence,invested,
+        return new Assessment(b.Tag,why==""?Math.Max(0,priority):0,confidence,Limit(invested+forecast.FieldPreparation),
             status+(why==""?aim.Motive:why)+"。"+(flank==null?"":flank.Summary+"。")+forecast.Summary)
             {Forecast=forecast,Detour=flank};
     }
