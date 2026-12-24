@@ -133,7 +133,7 @@ public partial class IronFront
         Button(787,249,154,40,_englishMap?"英文国名":"中文国名",()=>{_englishMap=!_englishMap;SettingsChanged();},"切换中文或英文国名   "+Binding("Alt + L","L"),size:16);
         Toggle(320,"立体模型与部队标记",_showTroops,()=>_showTroops=!_showTroops,"关闭后仍能从陆军列表下达指令。");
         Toggle(398,"重大新闻自动展开",_stopMajor,()=>_stopMajor=!_stopMajor,"观察员模式始终连续推演。");
-        Toggle(476,"主动接敌时暂停",_stopAttack,()=>_stopAttack=!_stopAttack,"手动进攻或登陆在首日暂停，战役计划照常执行。");
+        Toggle(476,"主动接敌时暂停",_stopAttack,()=>_stopAttack=!_stopAttack,"手动进攻或登陆在接敌时暂停，战役计划照常执行。");
         Toggle(554,"自动保存",_autoSave,()=>_autoSave=!_autoSave,"每 90 天轮替写入 autosave 存档。");
         Toggle(632,"经典键位",_classicKeys,()=>_classicKeys=!_classicKeys,
             Binding("Q 至 I 直达各部，Z 前线，X 进攻线。关闭使用旧键位。","F2 至 F8 切换部门，WASD 平移，X 防线，P 进攻。"));
@@ -284,15 +284,26 @@ public partial class IronFront
         _pen.DrawTextureRectRegion(Sheet(news.Photo),Rect(x+34,y+216,w-68,299),frame,new Color("fff0d4"));
         LabelAt(x+33,y+525,"本报插图    /    模拟战时新闻，非历史档案",13,new Color("746550"),480);
         bool proof=news.Evidence.Length>0;
-        Para(x+40,y+552,w-80,news.Text,19,print,proof?5:6,6);
+        int size=news.Text.Length>190?16:news.Text.Length>152?17:19;
+        int pitch=size==19?25:size+4;
+        Para(x+40,y+552,w-80,news.Text,size,print,(proof?140:178)/pitch,pitch-size);
         if(proof)
         {
             Box(x+35,y+694,w-70,31,new Color("c8b995"));
-            LabelAt(x+48,y+698,news.Evidence,15,print,w-100,_bold);
+            var active=news.Conflict>0?S.Wars.Find(war=>war.Id==news.Conflict && war.Active):null;
+            LabelAt(x+48,y+698,news.Evidence,15,print,active==null?w-100:w-204,_bold);
+            if(active!=null)
+            {
+                bool hot=HitArea(Rect(x+w-145,y+692,110,35),"查看战区",()=>
+                {
+                    OpenWarBriefing(active);_returnTo="article";
+                },news.Evidence+"\n查看当前战况，按 Esc 返回本期电讯");
+                Right(x+w-45,y+698,"查看战区  ›",15,hot?print:red,_bold,98);
+            }
         }
         Box(x+30,y+735,w-60,1,print);
         int index=Array.IndexOf(_editions,news.Id);
-        if(index>=0)Right(x+w-35,y+525,$"{index+1}  /  {_editions.Length}",14,print,_mono,155);
+        if(index>=0)Right(x+w-35,y+525,(_bulletinSet?"本期要闻  ":"")+$"{index+1}  /  {_editions.Length}",14,print,_bulletinSet?_zh:_mono,155);
         Button(x+32,y+755,61,44,"",index>0?()=>TurnEdition(-1):null,"上一期    ←",glyph:"prev");
         Button(x+101,y+755,61,44,"",index+1<_editions.Length?()=>TurnEdition(1):null,"下一期    →",glyph:"next");
         if(news.Battle>0 && KnownContact(news.Battle)!=null)
@@ -305,7 +316,8 @@ public partial class IronFront
         bool pinned=S.Clippings.Contains(news.Id);
         Button(x+360,y+755,140,44,pinned?"取消收藏":"收藏",
             ()=>Send((pinned?"unclip ":"clip ")+news.Id,false),"收藏的电讯会跟随存档保留",active:pinned,size:16);
-        Button(x+513,y+755,171,44,"已阅",Close,"空格 / Esc",true,"check",18);
+        bool more=_bulletinSet && index+1<_editions.Length;
+        Button(x+513,y+755,171,44,more?"下一则要闻":"已阅",ReadBulletin,more?"空格继续阅读   Esc 返回地图":"空格 / Esc",true,more?"next":"check",18);
     }
 }
 

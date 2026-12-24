@@ -1110,6 +1110,29 @@ public partial class IronFront
                 Check(_marks!=null && _markRegions.Count>2*Nations.Count);
                 Game.Validate();
             });
+            Step("two declarations on the same watch",()=>
+            {
+                Panel("");_stopMajor=true;_seen=S.NextNotice-1;
+                Check(Game.Declare(Side,Game.C("POL"),true).Ok && Game.Declare(Side,Game.C("DEN"),true).Ok);
+                AfterTurn();
+                Check(_modal=="article" && _bulletinSet && _editions.Length==2 && _article==_editions[0]);
+            });
+            Step("open a theatre from its declaration",()=>Tap("查看战区"));
+            Step("retain selected edition across the theatre",()=>
+            {
+                Check(_modal=="war" && _mappedWar?.Id==Game.Article(_article)?.Conflict);
+                Press(Key.Escape);
+            });
+            Step("continue to the other bulletin",()=>
+            {
+                Check(_modal=="article" && _article==_editions[0]);
+                Tap("下一则要闻");
+            });
+            Step("finish the combined edition without replaying it",()=>
+            {
+                Check(_article==_editions[1]);Press(Key.Space);AfterTurn();
+                Check(_modal=="");Game.Validate();
+            });
             return;
         }
         if(part=="resistance")

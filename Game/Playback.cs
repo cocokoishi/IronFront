@@ -100,7 +100,7 @@ public partial class IronFront
     }
     private void FinishBatch(ClockResult result)
     {
-        AfterTurn();
+        AfterTurn(result.Contact!=0);
         if(result.Interrupted)_ticks=0;
         if(result.Contact==0)return;
         _paused=true;

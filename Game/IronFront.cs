@@ -465,15 +465,14 @@ public partial class IronFront : Control
         if(r.Ok){_slot=name;StartGame(S.Player,true);Notify("读档完成 · "+Game.Today);}
         else Notify(r.Message,true);
     }
-    private void AfterTurn()
+    private void AfterTurn(bool contact=false)
     {
         if(!HasMap)return;
         _team.RemoveWhere(id=>!Side.Armies.Any(a=>a.Id==id));
         if(_army!=0 && Unit==null)_army=_team.FirstOrDefault();
         if(_panel=="forecast")Panel(_team.Count==0?"":"army");
         if(Player is {Defeated:true} && _modal!=""){RequestRedraw();return;}
-        var eventLog=S.News.AsEnumerable().Reverse().TakeWhile(x=>x.Id>_seen).ToArray();
-        _seen=S.NextNotice-1;
+        bool published=S.News.Count!=0 && S.News[^1].Id>_seen;
         if(S.Exercise is {Finished:true} lesson && lesson.End!=_shownReport)
         {
             _shownReport=lesson.End;_paused=true;Modal("score");Sound("wire");
@@ -487,13 +486,15 @@ public partial class IronFront : Control
             _issue=S.Choices.First(q=>q.Tag==S.Player && q.Id>_issue).Id;
             Modal("decision");Sound("wire");
         }
-        else if(S.Exercise==null && _stopMajor && Player!=null && eventLog.FirstOrDefault(n=>n.Severity>=4 ||
-                    n.Severity>=3 && (n.Actor==S.Player || n.Other==S.Player)) is {} story)
+        else if(!contact)
         {
-            OpenArticle(story.Id);Sound("wire");
+            // First contact and cabinet replies take priority. Keep the
+            // last-read position until the watch can actually be shown.
+            if(published && S.Exercise==null && _stopMajor && Player!=null)ShowBulletins();
+            _seen=S.NextNotice-1;
         }
         AutomaticSave();
-        PresentTurn(eventLog.Length!=0);
+        PresentTurn(published);
     }
     private void Refresh()
     {

@@ -27,8 +27,30 @@ public partial class IronFront
     // Freeze the current reading list so removing a bookmark does not move
     // the reader to an unrelated item in the middle of a search.
     private int[] _editions=[];
+    private bool _bulletinSet;
+    private void ShowBulletins()
+    {
+        var notices=S.News.AsEnumerable().Reverse().TakeWhile(n=>n.Id>_seen)
+            .Where(n=>ClockPolicy.Bulletin(n,S.Player))
+            .OrderByDescending(n=>n.Severity).ThenBy(n=>n.Id).Select(n=>n.Id).ToArray();
+        if(notices.Length==0)return;
+        if(notices.Length==1)OpenArticle(notices[0]);
+        else
+        {
+            // A single modal for e.g. a declaration and its wider response.
+            // Esc returns to the map even with more dispatches in the set.
+            _editions=notices;_article=notices[0];_bulletinSet=true;Modal("article");
+        }
+        Sound("wire");
+    }
+    private void ReadBulletin()
+    {
+        if(_bulletinSet && _article!=_editions[^1])TurnEdition(1);
+        else Close();
+    }
     private void OpenArticle(int id,bool filtered=false)
     {
+        _bulletinSet=false;
         _editions=filtered?Game.Archive(_archiveQuery,_tab,Side.Tag).Select(n=>n.Id).Reverse().ToArray():
             S.News.Select(n=>n.Id).ToArray();
         if(!_editions.Contains(id))_editions=[id];
@@ -174,7 +196,7 @@ public partial class IronFront
                 }
                 if(_modal=="programs")TreeKey(key.Keycode);
                 if(_modal=="war" && key.Keycode is Key.Left or Key.Right)ChangeTheatre(key.Keycode==Key.Left?-1:1);
-                if(key.Keycode is Key.Space or Key.Enter && _modal=="article")Back();
+                if(key.Keycode is Key.Space or Key.Enter && _modal=="article")ReadBulletin();
                 if(key.Keycode is Key.Left or Key.Right && _modal=="article")TurnEdition(key.Keycode==Key.Left?-1:1);
                 return;
             }
