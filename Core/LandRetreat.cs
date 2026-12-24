@@ -7,7 +7,13 @@ namespace IronFront.Core;
 public class WithdrawalLog
 {
     public int Unit,From,To,Start,Arrival,Gather,Pursuer,Caught,Diverted,Prisoners;
-    public int StartHour,ArrivalHour,CaughtHour;
+    public int StartHour,ArrivalHour,CaughtHour,HaltedAt=-1;
+    [JsonIgnore] public int ResolvedAt=>HaltedAt<0?ArrivesAt:HaltedAt;
+    [JsonIgnore] public string Status=>Outcome switch
+    {
+        "arrived"=>"抵达","cutoff"=>"退路被截","returned"=>"遣返",
+        "interned"=>"停战扣押","disarmed"=>"解除武装","disbanded"=>"撤编",_=>"预计抵达"
+    };
     [JsonIgnore] public int StartedAt=>Start*24+StartHour;
     [JsonIgnore] public int ArrivesAt=>Arrival*24+ArrivalHour;
     [JsonIgnore] public int CaughtAt=>Caught*24+CaughtHour;
@@ -160,10 +166,11 @@ public sealed partial class Simulation
         if(i>=0)e.Retreats[i]=r;
     }
 
-    private void CloseColumn(Army u)
+    private void CloseColumn(Army u,string disposition="disbanded")
     {
         if(u.Retreat is not {} r)return;
-        r.Outcome="disbanded";
+        r.Outcome=disposition;r.HaltedAt=TotalHours;
+        if(r.Caught==0)r.Pursuer=0;
         UpdateWithdrawal(r);
     }
 

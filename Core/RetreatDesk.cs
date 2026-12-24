@@ -64,12 +64,12 @@ public sealed partial class Desk
         var recent=S.Battles.Concat(S.BattleReports)
             .SelectMany(b=>b.Retreats.Where(r=>r.Tag==side.Tag && r.Outcome!="marching")
                 .Select(r=>new RetreatResult(b.Id,r)))
-            .OrderByDescending(x=>x.Withdrawal.ArrivesAt).Take(12).ToArray();
+            .OrderByDescending(x=>x.Withdrawal.ResolvedAt).Take(12).ToArray();
         foreach(var result in recent)
         {
             var r=result.Withdrawal;
-            string status=r.Outcome switch {"cutoff"=>$"被俘 {r.Prisoners:N0} 人","returned"=>"遣返",
-                "disbanded"=>"撤编",_=>"抵达"};
+            string status=r.Outcome=="cutoff"?$"被俘 {r.Prisoners:N0} 人":r.Status;
+            if(r.HaltedAt>=0)status=Simulation.AtHour(r.HaltedAt)+" "+status;
             lines.Add($"战报 #{result.Battle}   军 #{r.Unit}   {Map[r.From].Name} → {Map[r.To].Name}   {status}"+
                 (r.Caught>0?"   遭遇追击":"")+$"   途中损失 {r.Losses:N0} 人   {r.Materiel.Text}");
         }

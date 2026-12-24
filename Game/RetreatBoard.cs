@@ -124,12 +124,12 @@ public partial class IronFront
             if(Player==null || !S.Fog || lead.Tag==S.Player || Game.Allies(Game.C(lead.Tag),Side))
             {
                 SketchExit(Game.C(lead.Tag),lead.From,lead.To,590,log:lead);
-                string post=lead.Outcome switch {"arrived"=>"抵达","marching"=>"预计抵达","returned"=>"遣返",_=>"被截"};
+                string post=lead.Status;
                 LabelAt(575,555,"撤退路线   /   "+(battle.Troops.FirstOrDefault(u=>u.Unit==lead.Unit)?.Name??"#"+lead.Unit),16,Gold,404,_bold);
                 Bevel(1004,590,287,185,Inset,Line);
                 var events=new List<(int stamp,string label,Color hue)>{(lead.StartedAt,lead.Forced?"阵地失守":"主动撤出",Paper)};
                 if(lead.Caught>0)events.Add((lead.CaughtAt,"遭遇追击",Red));
-                events.Add((lead.ArrivesAt,post,lead.Outcome=="cutoff"?Red:Bone));
+                events.Add((lead.ResolvedAt,post,lead.Outcome is "cutoff" or "interned"?Red:Bone));
                 if(lead.Outcome is "marching" or "arrived")events.Add(((lead.Arrival+lead.Gather)*24,"预计恢复调动",Green));
                 for(int i=0;i<events.Count;i++)
                 {
@@ -155,11 +155,12 @@ public partial class IronFront
         bool show=own || Player==null || !S.Fog || Game.Allies(Side,Game.C(r.Tag));
         string dest=show?AtName(r.To):"后方";
         string path=AtName(r.From)+" → "+(r.Diverted>0 && show?AtName(r.Diverted)+" → ":"")+dest;
-        string state=r.Outcome switch {"cutoff"=>"退路被截","returned"=>"已遣返","arrived"=>show && army?.Regrouping(S.Day)==true?"整编中":"已抵达",_=>"撤退中"};
+        string state=r.Outcome switch {"marching"=>"撤退中","arrived"=>show && army?.Regrouping(S.Day)==true?"整编中":"已抵达",_=>r.Status};
         string chase=r.Caught>0?"遭追击":r.Pursuer>0?"追击中":r.Forced?"被迫撤离":"主动撤离";
         Color signal=r.Outcome=="cutoff" || r.Caught>0?Red:r.Outcome=="arrived"?Green:Gold;
         string tip=$"{path}    {Format(r.Start,r.StartHour)} 出发\n{chase}    被俘 {r.Prisoners:N0} 人    {r.Materiel.Text}"+
-            (show?$"\n{Format(r.Arrival,r.ArrivalHour)} 抵达    计划整编 {r.Gather} 天    掩护 {r.Cover:P0}":"")+
+            (show?$"\n{Simulation.AtHour(r.ResolvedAt)} {r.Status}    掩护 {r.Cover:P0}":"")+
+            (show && r.Outcome is "marching" or "arrived"?$"    计划整编 {r.Gather} 天":"")+
             (own && army!=null?"\n左键查看这支部队":show?"\n点击定位退路":"");
         bool hot=HitArea(Rect(572,y,719,85),"撤退记录 "+r.Unit,own && army!=null?()=>SelectArmy(r.Unit,true):
             show?()=>{_showSupport=false;CenterOn(r.To);}:null,tip);
@@ -169,7 +170,7 @@ public partial class IronFront
         LabelAt(864,y+10,state+"  ·  "+chase,16,signal,210,_bold);
         Right(1277,y+10,r.Prisoners>0?$"被俘 {r.Prisoners:N0} 人":$"伤亡 {r.Losses:N0} 人",16,Bone,_bold,196);
         Small(587,y+45,path,Muted,363);
-        Right(1277,y+45,show?$"掩护 {r.Cover:P0}    {Format(r.Arrival,r.ArrivalHour)} {(r.Outcome=="marching"?"预计抵达":r.Outcome=="cutoff"?"被截":"抵达")}":Format(r.Start,r.StartHour)+" 出发",15,Muted,_zh,298);
+        Right(1277,y+45,show?$"掩护 {r.Cover:P0}    {Simulation.AtHour(r.ResolvedAt)} {r.Status}":Format(r.Start,r.StartHour)+" 出发",15,Muted,_zh,298);
         Meter(588,y+71,686,6,r.Outcome=="marching"?(double)(Game.TotalHours-r.StartedAt)/Math.Max(1,r.ArrivesAt-r.StartedAt):1,signal);
     }
 }

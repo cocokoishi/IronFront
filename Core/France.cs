@@ -98,17 +98,27 @@ public sealed partial class Simulation
         int interned=0,disarmed=0,guardsLeft=8;
         foreach(var u in fr.Armies.ToArray())
         {
-            if(u.Afloat || !handed.Contains(u.At))continue;
-            CloseColumn(u);u.Retreat=null;ReleaseShipping(fr,u);ResetOrder(u);
+            if(u.Afloat)continue;
+            // A withdrawing corps is still indexed at the road's origin,
+            // which may already be occupied. The armistice also covers a
+            // column whose receiving post is surrendered on this watch.
+            bool onRoad=u.Retreat!=null;
+            bool entering=onRoad && handed.Contains(u.To);
+            bool cutOff=onRoad && Map[u.At].Tag=="FRA" && Map[u.To].Tag=="FRA" &&
+                MetropolitanFrance(u.At) && MetropolitanFrance(u.To) && Controller(u.At)==ger && Controller(u.To)==ger;
+            if(!handed.Contains(u.At) && !entering && !cutOff)continue;
+            bool inSouth=south.Contains(u.At) || entering && south.Contains(u.To) && Controller(u.At)!=ger;
+            CloseColumn(u,inSouth?"disarmed":"interned");
+            u.Retreat=null;ReleaseShipping(fr,u);ResetOrder(u);
             fr.Armies.Remove(u);
             fr.Mobilized=Math.Max(0,fr.Mobilized-u.Men);
-            if(south.Contains(u.At) && (!MetropolitanFrance(u.At) || u.Divisions<=guardsLeft))
+            if(!onRoad && inSouth && (!MetropolitanFrance(u.At) || u.Divisions<=guardsLeft))
             {
                 if(MetropolitanFrance(u.At))guardsLeft-=u.Divisions;
                 u.Order="hold";u.Org=Math.Min(.46,u.Org);
                 PlaceUnderCommand(vic,u);vic.Armies.Add(u);vic.Mobilized+=u.Men;
             }
-            else if(south.Contains(u.At))disarmed+=(int)Math.Round(u.Men);
+            else if(inSouth)disarmed+=(int)Math.Round(u.Men);
             else interned+=(int)Math.Round(u.Men);
         }
         fr.OriginalCapital=fr.Capital=freeSeat;fr.CapitalLostDay=-1;
@@ -135,7 +145,7 @@ public sealed partial class Simulation
         RetireOrders();ResetAir(fr);ResetAir(vic);UpdateIndustry(ger);UpdateIndustry(vic);UpdateIndustry(fr);
         _networks.Clear();_berthDay=-1;
         S.Timers["paris/armistice"]=D;
-        string forces=fr.Divisions>0?$"海外法军仍有 {fr.Divisions} 个师"+(fr.Ships>=.5?$"和约 {fr.Ships:0} 艘军舰。":"。"):
+        string forces=fr.Divisions>0?$"继续作战的法军仍有 {fr.Divisions} 个师"+(fr.Ships>=.5?$"和约 {fr.Ships:0} 艘军舰。":"。"):
             fr.Ships>=.5?$"约 {fr.Ships:0} 艘法国军舰仍在海外指挥部辖下。":"";
         var continuation=Report("rallyfrance","FRA","GER",freeSeat,forces);
         string internment=interned>0?$"约 {interned:N0} 名法国军人被扣押。":"";

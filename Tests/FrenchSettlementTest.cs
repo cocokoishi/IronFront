@@ -32,6 +32,31 @@ internal static class FrenchSettlementTest
         var q=world.Choices.Single(x=>x.Brief=="armistice");
         check(!vic.Active && q.Tag=="GER" && test.Examine(q).Decision.First.Contains("维希"),
             "Germany still has to accept the armistice before any boundary changes");
+        var retreat=test.Fork();var axis=retreat.C("GER");var troops=retreat.C("FRA");
+        var approach=Map[121].Adjacent.First(x=>retreat.Controller(x)==troops &&
+            Map[x].Adjacent.Any(y=>retreat.Controller(y)==troops));
+        var fallback=Map[approach].Adjacent.First(y=>retreat.Controller(y)==troops);
+        var vanguard=retreat.Raise(axis,"armor",3,121);
+        var column=retreat.Raise(troops,"infantry",5,approach);
+        Require(retreat.Direct(axis,vanguard.Id,"attack",approach));
+        retreat.AdvanceHours(1);
+        Require(retreat.BreakOff(troops,approach,fallback));
+        Require(retreat.Reassign(axis,[approach],false));
+        check(column.Retreat!=null && retreat.Controller(column.At)==axis && retreat.Controller(column.To)==troops,
+            "A French column can be on a road between an already occupied origin and a future armistice post");
+        int eta=column.ArrivesAt;
+        int hour=retreat.TotalHours;
+        Require(retreat.Decide(q.Id,"a"));
+        var result=retreat.S.BattleReports.SelectMany(t=>t.Retreats).Single(t=>t.Unit==column.Id);
+        check(result.Outcome=="interned" && result.HaltedAt==hour && !troops.Armies.Contains(column) &&
+            !retreat.C("VIC").Armies.Any(a=>a.Id==column.Id) && column.Retreat==null,
+            "The armistice accounts for columns bound for surrendered posts at the signing hour");
+        var terms=Simulation.Deserialize(retreat.Serialize());
+        terms.AdvanceHours(eta-hour+1);
+        check(!terms.S.Journal.Any(n=>n.Topic=="encircle" && n.Other=="FRA" && n.At==fallback) &&
+            terms.S.News.Count(n=>n.Topic=="armistice")==1,
+            "A column interned by treaty cannot be taken prisoner again at a later arrival hour");
+        terms.Validate();
         var refuse=Simulation.Deserialize(test.Serialize());
         Require(refuse.Decide(q.Id,"b"));
         check(!refuse.C("VIC").Exists && refuse.Controller(147).Tag=="FRA" && refuse.C("GER").Hostile("FRA"),

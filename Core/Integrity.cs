@@ -42,7 +42,10 @@ public sealed partial class Simulation
             r.Start>=0 && r.StartedAt<=TotalHours && r.Arrival>r.Start && r.Arrival<=D+95 && r.Gather is >=1 and <=6 &&
             r.Pursuer>=0 && r.Pursuer<S.NextArmy && r.Caught>=0 && r.CaughtAt<=TotalHours &&
             (r.CaughtAt==0 || r.Pursuer>0 && r.Caught>r.Start && r.CaughtAt<=r.ArrivesAt) &&
-            r.Outcome is "marching" or "arrived" or "cutoff" or "returned" or "disbanded" &&
+            r.Outcome is "marching" or "arrived" or "cutoff" or "returned" or "disbanded" or "interned" or "disarmed" &&
+            (r.HaltedAt==-1 && r.Outcome is not ("interned" or "disarmed") ||
+             r.Outcome is "disbanded" or "interned" or "disarmed" && r.HaltedAt>=r.StartedAt &&
+             r.HaltedAt<=TotalHours && r.HaltedAt<=r.ArrivesAt && r.CaughtAt<=r.HaltedAt) &&
             r.Prisoners>=0 && (r.Prisoners==0 || r.Outcome=="cutoff") &&
             Useful(r.Losses) && Fraction(r.Cover) && Gear(r.Materiel);
         static bool Sorties(AirSummary? a,double casualties)=>a==null ||
