@@ -218,9 +218,6 @@ public sealed partial class Simulation
                 Withdraw(e,side,u,SafeExit(side,id,a),true);
             }
         }
-        int fall=e.Prisoners;
-        if(fall>0 && Mark("pocket/"+w.Id,35))
-            Report(fall>=12000?"pocketlost":"encircle",a.Tag,b.Tag,id,$"本次战斗约 {fall:N0} 人被俘。",battle:e);
         var traffic=Passing(id);
         Transfer(id,recipient.Tag);
         if(traffic.Oil+traffic.Steel*.5+traffic.Rubber+traffic.Coal*.34>8 && Mark("supply_cut/"+id,120))

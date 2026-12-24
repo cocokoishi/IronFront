@@ -216,6 +216,7 @@ public sealed partial class Simulation
             }
             double lost=unit.Men;
             e.Prisoners+=(int)Math.Round(lost);
+            PrisonerReturn(enemy,side,unit.At,(int)Math.Round(lost),unit.Name,e);
             if(Conflict(side.Tag,enemy.Tag) is {} war)BookLoss(war,side,lost);
             ReleaseCraft(side,unit);
             if(side.Ledger.Recording)side.Ledger.Combat+=IssuedEquipment(unit);

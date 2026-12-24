@@ -63,6 +63,31 @@ internal static class NewsTest
         var report=battle.S.Journal.Single(t=>t.Topic=="attack" || t.Topic=="siege");
         check(report.Hour==1 && battle.S.News.All(n=>n.Id!=report.Id) && fight.Active,
             "Initial contact remains a staff report even when a player controls one of the forces");
+        foreach(int companies in new[]{1,3})
+        {
+            var siege=Simulation.Practice("assault",44);
+            var commander=siege.Player!;
+            int city=siege.S.Exercise!.Goal;
+            var defence=siege.Controller(city);
+            siege.Reassign(commander,Map[city].Adjacent,false);
+            siege.RemoveUnits(defence,0,false);
+            for(int i=0;i<companies;i++)
+            {
+                var guard=siege.Raise(defence,"infantry",2,city);
+                guard.Org=.025;guard.Strength=1;
+            }
+            siege.Direct(commander,siege.S.Exercise.Lead,"attack",city);
+            siege.AdvanceHours(1);
+            var assault=siege.S.Battles.Single(b=>b.To==city);
+            assault.AdvanceKm=assault.Km;assault.LastChange=1;assault.Progress=.96;
+            siege.AdvanceHours(72,s=>s.Controller(city)==commander);
+            var rolls=siege.S.Journal.Where(m=>m.Topic=="encircle" && m.Captured>0).ToList();
+            var headlines=siege.S.News.Where(m=>m.Topic=="pocketlost").ToList();
+            check(rolls.Count==companies && rolls.Sum(m=>m.Captured)==assault.Prisoners &&
+                headlines.Count==(companies==1?0:1) &&
+                headlines.All(n=>n.Captured>=50000 && n.Captured<=assault.Prisoners && n.Evidence.Length>0),
+                $"Loss of {companies} isolated commands preserves actual returns and prints at most one major encirclement");
+        }
         g.ValidateNewsroom();
     }
 }

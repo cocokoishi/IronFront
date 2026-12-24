@@ -36,6 +36,40 @@ public sealed partial class Simulation
         };
     }
 
+    // Several columns can lose the same exit, sometimes from different
+    // allied commands. Keep the signed unit returns but issue at most one
+    // public report for a local operation. Never revise a printed number.
+    private void PrisonerReturn(Country victor,Country defeated,int site,int count,string unit,Engagement? action)
+    {
+        if(count<=0)return;
+        var item=Report("encircle",victor.Tag,defeated.Tag,site,
+            $"{unit}在{At(site)}失去退路，约 {count:N0} 人被俘。",battle:action);
+        item.Captured=count;
+        const int radius=130,threshold=50000;
+        int prisoners=0,starting=TotalHours,groups=0;
+        var commands=new HashSet<string>();
+        int first=TotalHours-48;
+        for(int i=S.Journal.Count-1;i>=0;i--)
+        {
+            var entry=S.Journal[i];
+            int stamp=entry.Day*24+entry.Hour;
+            if(stamp<first)break;
+            if(entry.Topic!="encircle" || entry.Actor!=victor.Tag || entry.Captured<=0 || Distance(entry.At,site)>radius)continue;
+            starting=stamp;prisoners+=entry.Captured;groups++;commands.Add(entry.Other);
+        }
+        if(prisoners<threshold)return;
+        for(int i=S.News.Count-1;i>=0 && S.News[i].Day>=D-30;i--)
+            if(S.News[i] is {Topic:"pocketlost"} other && other.Actor==victor.Tag && Distance(other.At,site)<=radius*2)return;
+        var center=Map[site].Hub;
+        string place=center>0 && Distance(site,center)<=radius?At(center):Map[site].DistrictName;
+        if(string.IsNullOrWhiteSpace(place))place=At(site);
+        string when=starting==TotalHours?"本小时":$"自 {Format(starting/24,starting%24)} 以来";
+        var paper=Report("pocketlost",victor.Tag,defeated.Tag,site,
+            $"{when}，{string.Join("、",commands.Select(Name))}在这一带共有约 {prisoners:N0} 人被俘。",place);
+        paper.Captured=prisoners;
+        paper.Evidence=$"汇总 {groups} 份部队记录    {Format(starting/24,starting%24)} 至 {Timestamp}";
+    }
+
     private string FieldDispatch(Engagement battle)
     {
         int span=TotalHours-battle.BeganAt;

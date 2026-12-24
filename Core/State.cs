@@ -250,7 +250,7 @@ public sealed class Order { public string Side = "", Target = "", Kind = "", Rea
 public sealed class Notice
 {
     public int Id, Day, Hour, Severity, Photo, At;
-    public int Battle,Conflict;
+    public int Battle,Conflict,Captured;
     public string Evidence="";
     public string Timestamp=>Catalog.Format(Day,Hour);
     public string Category = "", Topic = "", Title = "", Text = "", Actor = "", Other = "";
