@@ -11,6 +11,8 @@ public sealed partial class Simulation
     private readonly ushort[] _via=new ushort[Map.Length];
     private readonly int[] _searchFor=new int[Map.Length];
     private int _shipmentSearch;
+    private readonly int[] _upstream=new int[Map.Length],_gates=new int[Map.Length];
+    private readonly List<int> _behind=[];
     private readonly List<int> _oldLane=[],_newLane=[],_delayed=[];
 
     private double FlowShare(Country c,SupplyTree tree,ReadOnlySpan<int> stations,bool sea,double extra)
@@ -71,30 +73,35 @@ public sealed partial class Simulation
             if(!tree.Complete)Network(c);
             bool gauge=c.Has("gauge");
             var q=_railQueue;q.Clear();
-            Array.Fill(_quote,double.PositiveInfinity);
+            int mark=++_shipmentSearch;
+            _behind.Clear();
             Array.Clear(_delay);
             foreach(var (id,load) in tree.Loads)
             {
                 double usage=load/Handling(c,id,tree.Parent[id]);
-                _delay[id]=Math.Min(400,Math.Max(0,usage-.73)*115);
+                if(usage<=.73)continue;
+                _delay[id]=Math.Min(400,(usage-.73)*115);
+                _upstream[id]=mark;_behind.Add(id);
             }
-            foreach(var (hub,price) in tree.Depots)
+            // Only descendants of a newly delayed station can acquire a
+            // higher price. All other shortest paths are still feasible at
+            // their old cost. Keep them as exact prefixes into the search.
+            for(int k=0;k<_behind.Count;k++)
             {
-                _via[hub]=0;_miles[hub]=price;
-                q.Enqueue(hub,_quote[hub]=price+_delay[hub]);
-            }
-            foreach(int port in tree.Cycles.Keys)
-            {
-                if(tree.Parent[port]!=BySea)continue;
-                _via[port]=BySea;_miles[port]=km[port];
-                q.Enqueue(port,_quote[port]=km[port]+_delay[port]);
+                int from=_behind[k];
+                foreach(var leg in Roads[from])
+                {
+                    int next=leg.To;
+                    if(_upstream[next]==mark || tree.Parent[next]!=from || !double.IsFinite(km[next]))continue;
+                    _upstream[next]=mark;_behind.Add(next);
+                }
             }
             _delayed.Clear();
-            int mark=++_shipmentSearch;
             double horizon=0;
             foreach(var (id,amount) in tree.Demand)
             {
-                if(tree.Detours.ContainsKey(id))continue;
+                int parent=tree.Parent[id];
+                if(parent is 0 or BySea || _upstream[parent]!=mark || tree.Detours.ContainsKey(id))continue;
                 double fraction=AvailableFraction(c,id,tree);
                 if(fraction>.91)continue;
                 // Even a completely empty route must unload here. If that
@@ -107,6 +114,32 @@ public sealed partial class Simulation
             if(_delayed.Count==0)return;
             int needed=_delayed.Count;
             horizon+=Math.Min(1250,reach);
+            foreach(int id in _behind)
+            {
+                int parent=tree.Parent[id];
+                if(parent is 0 or BySea || _upstream[parent]!=mark)
+                {
+                    _via[id]=(ushort)parent;_miles[id]=km[id];
+                    q.Enqueue(id,_quote[id]=km[id]+_delay[id]);
+                    continue;
+                }
+                _quote[id]=double.PositiveInfinity;
+                if(tree.Depots.TryGetValue(id,out double price))
+                {
+                    _via[id]=0;_miles[id]=price;
+                    q.Enqueue(id,_quote[id]=price+_delay[id]);
+                }
+                // Enter from an undelayed branch. Queue the predecessor,
+                // not the destination, so directed rail charges stay intact.
+                foreach(var leg in Roads[id])
+                {
+                    int next=leg.To;
+                    if(_upstream[next]==mark || _gates[next]==mark || km[next]>horizon)continue;
+                    _gates[next]=mark;
+                    _miles[next]=km[next];
+                    q.Enqueue(next,_quote[next]=km[next]);
+                }
+            }
             while(q.TryDequeue(_quote,out int here,out double toll))
             {
                 if(toll>horizon+15)break;
@@ -121,8 +154,9 @@ public sealed partial class Simulation
                 foreach(var link in Roads[here])
                 {
                     int there=link.To;
+                    if(_upstream[there]!=mark)continue;
                     bool trunk=tree.Feeders.Count>0 && tree.Feeders.GetValueOrDefault(there)==here;
-                    if(_quote[there]<=toll+(trunk || link.Trunk?16:link.Base*.56) || !double.IsFinite(km[there]))continue;
+                    if(_quote[there]<=toll+(trunk || link.Trunk?16:link.Base*.56))continue;
                     double arc=SupplyCost(c,link,serial,gauge);
                     if(trunk)arc=RailFreight(arc,R(there).Rail);
                     else if(link.Trunk)arc=RailArc(c,here,link,arc);
@@ -142,7 +176,14 @@ public sealed partial class Simulation
                 double previous=AvailableFraction(c,at,tree);
                 if(previous>.91)continue;
                 bool before=TraceRoute(tree.Parent,at,_oldLane);
-                bool after=TraceRoute(_via,at,_newLane);
+                _newLane.Clear();
+                int station=at;
+                while(station is >0 and <BySea)
+                {
+                    _newLane.Add(station);
+                    station=_upstream[station]==mark?_via[station]:tree.Parent[station];
+                }
+                bool after=station==BySea;
                 if(before==after && _oldLane.SequenceEqual(_newLane))continue;
                 LoadCargo(tree,_oldLane,before,-load);
                 double alternate=FlowShare(c,tree,System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_newLane),after,load);
