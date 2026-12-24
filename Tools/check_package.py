@@ -43,12 +43,22 @@ def check(rid, tag, commit):
         version = run(cli, "--version").strip()
         if version != "IronFront " + tag:
             raise RuntimeError("Wrong CLI version " + version)
-        commands = ["district 河北", "neighbors 卢沟桥", "step 4", "hospitals", "save releasecheck",
-                    "step 2", "load releasecheck", "check"]
+        commands = ["district 河北", "neighbors 卢沟桥", "step 4", "hospitals", "hour 17",
+                    "tile 600", "journal 5 CHI", "news 3", "save releasecheck",
+                    "step 8h", "load releasecheck", "check"]
         replies = [json.loads(line) for line in run(cli, "--country", "CHI", "--json",
                    *(word for command in commands for word in ("-c", command))).splitlines()]
         if len(replies) != len(commands) or not all(row["ok"] for row in replies) or replies[-1]["day"] != 4:
             raise RuntimeError("CLI scenario failed")
+        if replies[-1]["timestamp"] != "1936-01-05 17:00" or replies[-3]["timestamp"] != "1936-01-06 01:00":
+            raise RuntimeError("The packaged CLI lost the hour across save/reload")
+        crossings = replies[5]["data"]["crossings"]
+        if not any(c["name"] == "长江" and {c["a"], c["b"]} == {600, 727} for c in crossings):
+            raise RuntimeError("The packaged CLI has no Nanjing to Pukou crossing")
+        if any(c["a"] == 725 or c["b"] == 725 for c in crossings):
+            raise RuntimeError("Spurious crossing on the same bank")
+        if any(n["topic"] == "press" for n in replies[7]["data"]):
+            raise RuntimeError("A filler article reached the newspaper")
         # Windows has no interactive display in Actions. Exercise the export
         # without graphics there. Linux runs the actual GL renderer under Xvfb.
         log = Path(tmp) / "engine.log"

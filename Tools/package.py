@@ -60,6 +60,8 @@ def add_docs(dst, windows):
 完整解压后，启动 {gui}。请保留同目录下的 .pck 文件和 data_IronFront 目录。
 第一次游玩可以从主菜单的「战术演练」开始。进入地图后按 F12 查看操作。
 空格暂停，滚轮缩放，中键拖动，左键点选或框选军队，右键行军或进攻。
+Shift + 句点走一小时，句点走一天。选中待发部队可约定拂晓出发。
+F9 打开电讯，N 看最新一期。要闻和军政日志分栏，Ctrl + F 检索。
 Z 标绘前线，X 标绘进攻，Shift + X 指定突破方向，Enter 执行，H 停止。
 Q 打开内阁，K 查看战斗，Ctrl + I 打开补给线。F1 恢复政区图。
 E 打开外交，点「谈判」查阅条款，「援助」选择线路。R 打开贸易，再选「合同」查看货单。
@@ -72,12 +74,15 @@ Ctrl + F5 快存，Ctrl + L 快读，Esc 返回上一级。Alt + L 切换中英�
 
 独立命令行不需要图形桌面。
 {cli} --country CHI
-{cli} --observe -c "until 1941-06-01" -c "wars"
+{cli} --observe -c "until 1941-06-01 09:00" -c "wars" -c "news 8"
+{cli} --country CHI --hours 6 -c "tile 600" -c "journal 8"
 {cli} --jsonl
 在命令行输入 help 查询更多指令。
 
 离线手册（用文本编辑器或 Markdown 阅读器打开）
 Docs/FieldCommand.md  从选军到战报
+Docs/Rivers.md  地图河流、工兵和补给
+Docs/Newsroom.md  要闻门槛和报道来源
 Docs/Balkans.md  巴尔干的交涉和占领
 Docs/Resistance.md  敌后空运与恢复政府
 Docs/ChinaCampaign.md  华北、淞沪与内迁
