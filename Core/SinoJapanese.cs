@@ -150,7 +150,7 @@ public sealed partial class Simulation
         var japan=C("JAP");var china=C("CHI");
         if(t.Key=="wanping")
         {
-            if(!accepted && china==Player && !AI(china) && D>=n.Due)
+            if(!accepted && china==Player && !AI(china) && TotalHours>=n.DueAt)
             {
                 n.State=NoteStatus.Lapsed;n.Outcome="答复期限届满";
                 HaltNorthernCampaign(n,n.Outcome);

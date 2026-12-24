@@ -167,6 +167,9 @@ public sealed partial class Army
     public double Rifles=1,ArmorFleet=1,MotorPool=1;
     public string Replacement="standard";
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay,PlanDay;
+    public int DepartHour,ArriveHour;
+    [JsonIgnore] public int DepartedAt=>Depart*24+DepartHour;
+    [JsonIgnore] public int ArrivesAt=>Arrive*24+ArriveHour;
     public int FieldPlan,Station;
     public int LastCombat=-100,LastRetreat=-100,Post,Until;
     public string Duty="",Host="";
@@ -190,6 +193,7 @@ public sealed partial class Army
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;PlanDay=order.PlanDay;
         To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;
+        DepartHour=order.DepartHour;ArriveHour=order.ArriveHour;
     }
     [JsonIgnore] public double Men => Divisions * Strength * Establishment;
     public static int Size(string type) => type switch { "armor"=>12000,"motor"=>13000, "militia"=>8000, "marines"=>10000, _=>14000 };
@@ -200,6 +204,7 @@ public sealed class Build { public string Kind = ""; public int At; public doubl
 public sealed class Recruit { public string Kind = ""; public DivisionDesign? Design; public int Count, At, Days, Raised; }
 public sealed class War
 {
+    public int StartHour,EndHour;
     public int Id, Start, End = -1, LastBattle, LastAdvance, LastNote, Peak, Trigger;
     public string A = "", B = "", Reason = "", Winner = "", Type = "";
     public double LossA, LossB, EffortA, EffortB, Siege, Surprise, Momentum, MobilizedA, MobilizedB;
@@ -217,11 +222,13 @@ public sealed class War
 public sealed partial class Engagement
 {
     public int War, From, To, Begin, Last, Lead;
+    public int BeginHour,FinishHour;
+    [JsonIgnore] public int BeganAt=>Begin*24+BeginHour;
     public string Attacker = "", Defender = "", Weather = "", Type = "";
     public double Progress, Attack, Defense, Supply, Terrain, LossA, LossB, Km;
     public bool Landing;
 }
-public sealed class Movement { public int Id, From, To, End, Start; public string Side = "", Kind = "march"; }
+public sealed class Movement { public int Id, From, To, End, Start, StartHour; public string Side = "", Kind = "march"; }
 public sealed class Strike
 {
     public string Side="",Target="",Kind="";
@@ -249,7 +256,8 @@ public sealed class Notice
 public sealed class Incident
 {
     public string Tag = "", Key = "", Other = "", Requester = "", Brief = "";
-    public int Id, Expire, At;
+    public int Id, Expire, ExpireHour, At;
+    [JsonIgnore] public int ExpiresAt=>Expire*24+ExpireHour;
 }
 public sealed class Month
 {

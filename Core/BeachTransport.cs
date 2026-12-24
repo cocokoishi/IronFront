@@ -32,7 +32,7 @@ public sealed partial class Simulation
         double cost=ShipFuel(ships,km);
         if(side.Fuel<cost)return;
         side.Convoys-=ships;side.Fuel-=cost;
-        unit.From=unit.At;unit.To=target;unit.Depart=D;
+        unit.From=unit.At;unit.To=target;unit.Depart=D;unit.DepartHour=Hour;unit.ArriveHour=0;
         unit.Arrive=D+AssaultDays(side,from,target);unit.Route=[target];unit.Dig=0;
         unit.Convoy=new(){Hulls=ships,Zone=route[0],Track=route,Started=D,Beach=opponent.Tag,PaidFuel=cost};
         CargoChanged(side);
@@ -85,7 +85,7 @@ public sealed partial class Simulation
         lift.Stranded=0;lift.Diverted=D;lift.Homebound=true;
         ResetOrder(unit);
         unit.From=unit.To=unit.At;unit.Route=[unit.At];
-        unit.Depart=D;unit.Arrive=D+Math.Max(1,(int)Math.Ceiling(returnLeg.Length/352));
+        unit.Depart=D;unit.DepartHour=Hour;unit.ArriveHour=0;unit.Arrive=D+Math.Max(1,(int)Math.Ceiling(returnLeg.Length/352));
         if(side.Tag==S.Player)Report("recall_sea",side.Tag,at:unit.At,
             note:$"{unit.Name}沿原航路返航，预计 {Format(unit.Arrive)} 抵达{At(unit.At)}。");
         return true;

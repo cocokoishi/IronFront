@@ -1,0 +1,80 @@
+using IronFront.Core;
+using static IronFront.Core.Catalog;
+
+internal static class HourlyTest
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var g=new Simulation(119,"GER");g.S.GlobalAI=false;
+        var desk=new Desk(g);
+        var before=g.Player!.Ledger.Samples;
+        check(desk.Run("hour").Ok && desk.Run("step 5h").Ok && desk.Run("hours 7").Ok &&
+            g.Timestamp=="1936-01-01 13:00" && g.D==0 && g.Player.Ledger.Samples==before &&
+            desk.Run("date").Message.Contains("13:00"),"Single hours do not run a full country's daily accounts");
+        var saved=g.Serialize();
+        check(!desk.Run("until 1936-01-01 12:00").Ok && !desk.Run("until 1936-01-02 24:00").Ok &&
+            !desk.Run("until 1936-01-02T23:30").Ok && !desk.Run("hour -1").Ok && !desk.Run("step -2h").Ok &&
+            g.Serialize()==saved,"Backward, out of range and fractional-hour commands do not mutate the world");
+        var other=Simulation.Deserialize(saved);
+        check(desk.Run("until 1936-01-02T00:00").Ok && g.TotalHours==24 && g.Player.Ledger.Samples==before+1 &&
+            desk.Run("until 1936-01-02 13:00").Ok && other.Advance(1)==1 && other.Hour==13 &&
+            g.Serialize()==other.Serialize(),"Partial-day save, CLI until and an integral day settle the same midnight once");
+        var crossed=Simulation.Deserialize(g.Serialize());
+        int visits=0;
+        check(crossed.AdvanceHours(100,s=>{visits++;return s.Hour==18;})==5 && visits==5 && crossed.Hour==18,
+            "An hourly stop callback fires at the exact requested hour");
+        var note=crossed.Report("war","GER","POL",crossed.C("POL").Capital,severity:3);
+        check(note.Hour==18 && note.Timestamp==crossed.Timestamp && crossed.S.News[^1]==note,
+            "A published declaration retains the hour at which it was received");
+        var side=crossed.Player!;
+        side.NextInitiative=9999;
+        check(crossed.Convene(side,"officers").Ok && crossed.S.Choices.Single().ExpireHour==18,"The new deadline retains its hour");
+        var order=crossed.S.Choices.Single();
+        order.Expire=crossed.D+1;
+        crossed.AdvanceHours(23);
+        check(crossed.S.Choices.Contains(order) && crossed.Hour==17,"No early timeout at midnight");
+        crossed.AdvanceHours(1);
+        check(!crossed.S.Choices.Contains(order) && side.Home.Minutes.Count==1,"Exactly one decision on the expiry hour");
+        var decision=new Simulation(1411,"GER");decision.S.GlobalAI=false;decision.Player!.NextInitiative=1;
+        check(new Desk(decision).Run("rununtil decision 4").Ok && decision is {D:1,Hour:8} &&
+            decision.S.Choices.Count==1 && decision.S.Choices[0].ExpireHour==8,"The cabinet can interrupt a fast clock at 08:00");
+        var drill=Simulation.Practice("assault",44);var task=drill.S.Exercise!;
+        drill.Direct(drill.Player!,task.Support,"support",task.Goal);
+        drill.Direct(drill.Player!,task.Lead,"attack",task.Goal);
+        var stop=new Desk(drill).Run("rununtil battle 3");
+        var contact=drill.S.Battles.Single(b=>b.To==task.Goal);
+        check(stop.Ok && contact.BeganAt==1 && drill.TotalHours==1 && contact.Width>0 && contact.Troops.Count>0,
+            "Manual contact and a playable battle panel are available one hour after dispatch");
+        double km=contact.AdvanceKm;
+        drill.AdvanceHours(2);
+        check(contact.AdvanceKm>km && contact.DailyLog.Count==0,
+            "The front advances between daily fire reports");
+        var reload=Simulation.Deserialize(drill.Serialize());
+        drill.AdvanceHours(124);
+        for(int i=0;i<124;i++)reload.AdvanceHours(1);
+        check(drill.Serialize()==reload.Serialize(),"Repeated hourly stepping from a battle save matches a single batch across five midnights");
+        drill.Validate();reload.Validate();
+        var road=new Simulation(119,"GER");
+        var a=road.Player!.Armies.First();road.Direct(road.Player,a.Id,"move",Find("马格德堡"));
+        road.AdvanceHours(1);
+        var eta=a.ArrivesAt;var destination=a.To;
+        var resume=Simulation.Deserialize(road.Serialize());
+        road.AdvanceHours(eta-road.TotalHours-1);
+        check(a.At!=destination && a.DepartedAt==1 && a.ArrivesAt==eta,"A ground column does not arrive an hour early");
+        road.AdvanceHours(1);resume.AdvanceHours(eta-resume.TotalHours);
+        check(a.At==destination && a.DepartedAt==eta && resume.Serialize()==road.Serialize(),
+            "The next leg leaves at the exact arrival hour after reloading in transit");
+        var a1=new Simulation(1936);var a2=new Simulation(1936);
+        a1.Advance(32);
+        for(int i=0;i<32;i++)
+        {
+            a2.AdvanceHours(7);a2.AdvanceHours(10);
+            if(i==8 || i==18)a2=Simulation.Deserialize(a2.Serialize());
+            a2.AdvanceHours(7);
+        }
+        check(a1.Serialize()==a2.Serialize(),"A month of autonomous play is independent of batching and mid-day saves");
+        var invalid=Simulation.Deserialize(a1.Serialize());invalid.S.Hour=24;
+        bool failed=false;try{invalid.Validate();}catch(InvalidDataException){failed=true;}
+        check(failed,"Integrity checks reject invalid clock hours");
+    }
+}

@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="hourly"){HourlyTest.Run(Check);return;}
 if(args.FirstOrDefault()=="rivers"){RiverTest.Run(Check);return;}
 if(args.FirstOrDefault()=="newspaper"){NewsTest.Run(Check);return;}
 if(args.FirstOrDefault()=="ammo"){OrdnanceTest.Run(Check);return;}
@@ -64,6 +65,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+HourlyTest.Run(Check);
 RiverTest.Run(Check);
 OrdnanceTest.Run(Check);
 ExtractionTest.Run(Check);
@@ -138,14 +140,14 @@ var road=new Simulation(1936,"GER");
 var vanguard=road.Player!.Armies[0];
 Check(road.Direct(road.Player,vanguard.Id,"move",Find("马格德堡")).Ok && vanguard.Route.Count>2,
     "Berlin column receives an order to march through intermediate fields");
-road.Advance(1);
+road.AdvanceHours(1);
 Check(vanguard.At==Find("柏林") && vanguard.From==vanguard.At && vanguard.To==vanguard.Route[0] &&
-    vanguard.Depart==road.D && vanguard.Arrive>vanguard.Depart,"Travel starts at a real departure day and does not skip a cell");
+    vanguard.DepartedAt==road.TotalHours && vanguard.ArrivesAt>vanguard.DepartedAt,"Travel starts at a real departure hour and does not skip a cell");
 var columnCopy=Simulation.Deserialize(road.Serialize());
 var traveller=columnCopy.Player!.Armies[0];
 int destination=traveller.To;
-columnCopy.Advance(traveller.Arrive-columnCopy.D);
-Check(traveller.At==destination && traveller.Depart==columnCopy.D && traveller.To!=destination,
+columnCopy.AdvanceHours(traveller.ArrivesAt-columnCopy.TotalHours);
+Check(traveller.At==destination && traveller.DepartedAt==columnCopy.TotalHours && traveller.To!=destination,
     "The first leg and the next departure remain in sync across a mid-march save");
 var crossing=new Simulation(1936,"JAP");
 var tokyo=crossing.Player!;

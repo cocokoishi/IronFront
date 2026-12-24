@@ -557,7 +557,7 @@ public sealed partial class Simulation
     private Engagement Begin(War w,Country a,Country b,int from,int to,Army lead,bool landing)
     {
         var battle=new Engagement { Id=S.NextBattle++,War=w.Id,From=from,To=to,Attacker=a.Tag,Defender=b.Tag,Lead=lead.Id,
-            Begin=D,Last=D,Km=Distance(from,to),Landing=landing,Type=landing?"两栖":"陆战",Weather=Weather(to) };
+            Begin=D,BeginHour=Hour,Last=D,Km=Distance(from,to),Landing=landing,Type=landing?"两栖":"陆战",Weather=Weather(to) };
         S.Battles.Add(battle);w.LastBattle=D;
         if(!landing)R(from).Entrenchment*=.52;
         if(landing || (Map[to].Value>=8 && Mark("critical/"+to,125)))

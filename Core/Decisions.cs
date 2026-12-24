@@ -77,9 +77,9 @@ public sealed partial class Simulation
     {
         if(c.Tag!=S.Player || !c.Active || S.Choices.Any(q=>q.Key==key && q.Tag==c.Tag && q.Other==actor))return;
         var item=new Incident{Key=key,Tag=c.Tag,At=at,Other=actor,Requester=requester,
-            Expire=D+(key is "call" or "ultimatum"?12:35)};
+            Expire=D+(key is "call" or "ultimatum"?12:35),ExpireHour=Hour};
         var choice=Examine(item).Decision;
-        var n=Report("local",c.Tag,actor,at,choice.Body+" 请在 "+Format(item.Expire)+" 前答复。",severity:2);
+        var n=Report("local",c.Tag,actor,at,choice.Body+" 请在 "+Format(item.Expire,item.ExpireHour)+" 前答复。",severity:2);
         n.Title=choice.Title;n.Photo=CabinetPhoto(key);item.Id=n.Id;
         S.Choices.Add(item);
     }
@@ -153,11 +153,15 @@ public sealed partial class Simulation
                     S.Choices.Remove(q);continue;
                 }
                 bool delegateToCabinet=AI(c);
-                if(q.Expire>D && q.Tag==S.Player && !delegateToCabinet)continue;
+                if(q.ExpiresAt>TotalHours && q.Tag==S.Player && !delegateToCabinet)continue;
                 var review=Examine(q);
                 string answer=delegateToCabinet?review.Recommended:review.Expiry;
                 if(answer=="" || !Resolve(q,answer=="a",review,delegateToCabinet).Ok)S.Choices.Remove(q);
             }
+    }
+
+    private void CabinetSession()
+    {
         if(S.Exercise!=null)return;
         foreach(var c in Active)
             if(D>=c.NextInitiative && (AI(c) || c==Player))ReviewDomesticAffairs(c);

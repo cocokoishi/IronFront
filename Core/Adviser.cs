@@ -3,7 +3,7 @@ using static IronFront.Core.Catalog;
 namespace IronFront.Core;
 
 public sealed record Candidate(string Command,string Topic,string Reason);
-public sealed record TripLeg(int From,int To,string Name,double Km,int Days,string Travel,double Supply,bool Enemy);
+public sealed record TripLeg(int From,int To,string Name,double Km,int Days,string Travel,double Supply,bool Enemy,int Hours,string Crossing);
 public sealed partial class Desk
 {
     private static readonly string[] Stores=["guns","tanks","trucks","planes","ships","convoys","fuel","steel","rubber","coal"];
@@ -21,22 +21,23 @@ public sealed partial class Desk
             bool enemy=!Game.Friendly(c,next),sea=!Map[start].Adjacent.Contains(next);
             double km=sea?Game.SailingKm(c,start,next):Distance(start,next);
             if(!double.IsFinite(km))return Reply.No("无法通过目标航道");
-            int days=enemy?0:Game.LegDays(c,unit,start,next);
+            int hours=enemy?0:Game.LegHours(c,unit,start,next);
             if(!sea && !enemy)wear+=Game.MarchAttrition(c,unit,start,next,incurred:wear);
-            total+=days;
-            result.Add(new(start,next,Map[next].Name,Math.Round(km,1),days,enemy?"接敌":sea?"海运":"行军",
-                enemy?0:Math.Round(Game.SupplyAt(c,next),3),enemy));
+            total+=hours;
+            result.Add(new(start,next,Map[next].Name,Math.Round(km,1),(hours+23)/24,enemy?"接敌":sea?"海运":"行军",
+                enemy?0:Math.Round(Game.SupplyAt(c,next),3),enemy,hours,Rivers.Crossing(start,next)?.Name??""));
             start=next;
         }
-        string date=Format(Game.D+total+(total>0?1:0));
+        int arrival=Game.TotalHours+total+(route.Count>0?1:0);
+        string date=Format(arrival/24,arrival%24);
         double risk=result.Where(r=>!r.Enemy).Select(r=>r.Supply).DefaultIfEmpty(1).Min();
         bool hostile=result.Any(r=>r.Enemy);
         double distance=result.Sum(s=>s.Km);
         return Reply.Yes($"{unit.Name} · {route.Count} 段 · {distance:N0} 公里 · 最低补给 {risk:P0}\n"+
             (hostile?"预计接敌 ":"预计抵达 ")+date+"，按当前补给与速度估算，战斗另计\n"+
             $"按当前天气和配发状况估算沿途折损  {wear.Text}\n"+
-            string.Join(" → ",result.Select(s=>s.Name+(s.Enemy?" 接敌":" "+s.Days+"天"))),
-            new{unit.Id,unit.At,goal,date,days=total,km=distance,hostile,weakestSupply=risk,wear,legs=result});
+            string.Join(" → ",result.Select(s=>s.Name+(s.Crossing==""?"":" 渡"+s.Crossing)+(s.Enemy?" 接敌":" "+Elapsed(s.Hours)))),
+            new{unit.Id,unit.At,goal,date,hours=total,days=(total+23)/24,km=distance,hostile,weakestSupply=risk,wear,legs=result});
     }
 
     private Reply Trial()
@@ -72,15 +73,16 @@ public sealed partial class Desk
             "war"=>S.Wars.Any(w=>w.Id>=wars && Involved(w)),
             "peace"=>S.Wars.Count(w=>!w.Active && Involved(w))>ended,
             "tech"=>player!.Technologies.Count>tech,
-            "event"=>S.News.Any(n=>n.Id>=first && n.Severity>=3 && (!local || n.Actor==S.Player || n.Other==S.Player || n.Severity==4)),
+            "event"=>S.News.Count>0 && S.News[^1].Id>=first && S.News.Any(n=>n.Id>=first && n.Severity>=3 && (!local || n.Actor==S.Player || n.Other==S.Player || n.Severity==4)),
             _=>S.EndDay>=0
         };
         bool Stop(Simulation game)=>Trigger(game) || player?.Defeated==true || S.EndDay>=0 ||
             local && S.Choices.Any(q=>q.Tag==S.Player);
-        int elapsed=Stop(Game)?0:Game.Advance(max,Stop);
+        int elapsedHours=Stop(Game)?0:Game.AdvanceHours(max*24,Stop);
+        int elapsed=elapsedHours/24;
         string status=Trigger(Game)?reason:player?.Defeated==true?"defeat":S.EndDay>=0?"end":elapsed>=max?"limit":"decision";
-        return Reply.Yes($"推进 {elapsed} 天 · {Game.Today} · 停止条件 {status}",
-            new{requested=reason,stopped=status,elapsed,agenda=S.Choices.Where(q=>q.Tag==S.Player).ToArray(),
+        return Reply.Yes($"推进 {Elapsed(elapsedHours)} · {Game.Timestamp} · 停止条件 {status}",
+            new{requested=reason,stopped=status,elapsed,elapsedHours,Game.Timestamp,agenda=S.Choices.Where(q=>q.Tag==S.Player).ToArray(),
                 recent=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(10).ToArray()});
     }
 
@@ -155,7 +157,7 @@ public sealed partial class Desk
     {
         switch(verb)
         {
-            case "date":return Reply.Yes($"{Game.Today}  第 {Game.D} 天 · 种子 {S.Seed}",new{date=Game.Today,S.Day,S.Seed});
+            case "date":return Reply.Yes($"{Game.Timestamp}  第 {Game.D} 天 · 种子 {S.Seed}",new{date=Game.Today,S.Day,Game.Hour,Game.Timestamp,Game.TotalHours,S.Seed});
             case "preview":return Trial();
             case "rununtil":return ToCondition();
             case "actions":
@@ -395,7 +397,7 @@ public sealed partial class Desk
                 var risks=c.Armies.Where(a=>a.Supply<.5 || a.Org<.36 || a.Strength<.7).Select(a=>new{a.Id,a.At,a.Supply,a.Org,a.Strength}).ToArray();
                 var demands=Simulation.Raw.Where(x=>Simulation.Extraction(c,x)<Simulation.Demand(c,x)).ToArray();
                 var pending=S.Choices.Where(q=>q.Tag==c.Tag).ToArray();
-                return Reply.Yes($"{c.Name} · {Game.Today} · {c.Divisions} 师 · {c.Rivals.Count} 个敌国\n"+
+                return Reply.Yes($"{c.Name} · {Game.Timestamp} · {c.Divisions} 师 · {c.Rivals.Count} 个敌国\n"+
                     $"需要整补 {risks.Length} 支 · 原料缺口 {string.Join(' ',demands)} · 待决 {pending.Length} 项\n{c.Plan}   {c.PlanReason}",
                     new{country=Facts(c),pending,risks,demands,neighbors,threats=S.Orders.Where(o=>o.Target==c.Tag),gameOver=S.Ending});
         }

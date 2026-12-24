@@ -60,9 +60,16 @@ public sealed partial class Desk
                 case "tag" or "play":
                     var tag=NationAt(1);
                     Game.Switch(tag.Tag);return Summary(tag);
-                case "advance" or "step" or "tick" or "run" or "wait":return Step(Number(1,0,36525,1));
-                case "until":return Step(Day(Arg(1))-S.Day);
-                case "next":return Step(Number(2,1,36525,365),Number(1,0,4,3));
+                case "advance" or "step" or "tick" or "run" or "wait":
+                    if(Key(1).EndsWith('h'))
+                    {
+                        if(!int.TryParse(Key(1)[..^1],NumberStyles.None,CultureInfo.InvariantCulture,out int hours))return Reply.No("请输入小时数，如 step 6h");
+                        return Step(hours);
+                    }
+                    return Step(Number(1,0,36525,1)*24);
+                case "hour":return Step(Number(1,0,876600,1));
+                case "until":return Step(HourIndex(string.Join(' ',_args.Skip(1)))-Game.TotalHours);
+                case "next":return Step(24*Number(2,1,36525,365),Number(1,0,4,3));
                 case "save":
                     var target=PathFor(Arg(1,"quick"));
                     Game.Save(target);return Reply.Yes("已保存 "+Arg(1,"quick"),new{path=target});
@@ -340,18 +347,19 @@ public sealed partial class Desk
         return Reply.Yes("已取消该项目");
     }
 
-    private Reply Step(int days,int severity=5)
+    private Reply Step(int hours,int severity=5)
     {
+        if(hours<0 || hours>876600)return Reply.No("只能向前推进，单次上限为 36525 天");
         int first=S.NextNotice;
         int stop=first;
-        var taken=Game.Advance(days,severity>4?null:sim=>
+        var taken=Game.AdvanceHours(hours,severity>4?null:sim=>
         {
             if(sim.S.NextNotice==stop)return false;
             bool hit=sim.S.News.AsEnumerable().Reverse().TakeWhile(p=>p.Id>=stop).Any(n=>n.Severity>=severity);
             stop=sim.S.NextNotice;return hit;
         });
-        return Reply.Yes($"推进 {taken} 天 · {Game.Today} · {S.News.Count(n=>n.Id>=first)} 条要闻",
-            new { days=taken, date=Game.Today, tension=Math.Round(S.Tension,1),wars=Game.Fighting.Count(),S.Ending,S.EndDay,
+        return Reply.Yes($"推进 {Elapsed(taken)} · {Game.Timestamp} · {S.News.Count(n=>n.Id>=first)} 条要闻",
+            new { days=taken/24,hours=taken,date=Game.Today,Game.Hour,Game.Timestamp, tension=Math.Round(S.Tension,1),wars=Game.Fighting.Count(),S.Ending,S.EndDay,
                 headlines=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(24).Select(n=>new{n.Id,n.Day,n.Hour,n.Title,n.Topic}),
                 agenda=S.Choices.Where(q=>q.Tag==S.Player),player=Game.Player==null?null:Facts(Game.Player)});
     }

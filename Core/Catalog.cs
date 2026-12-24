@@ -95,6 +95,22 @@ public static class Catalog
     public static double Limit(double x, double low = 0, double high = 1) => Math.Clamp(x, low, high);
     public static string Format(int day) => Epoch.AddDays(day).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     public static string Format(int day,int hour)=>Format(day)+$" {hour:00}:00";
+    public static int HourIndex(string stamp)
+    {
+        string[] parts=stamp.Trim().Split(['T','t',' '],StringSplitOptions.RemoveEmptyEntries);
+        if(parts.Length is <1 or >2)throw new FormatException("时间格式为 YYYY-MM-DD HH:00");
+        int day=Day(parts[0]),hour=0;
+        if(parts.Length==2)
+        {
+            var clock=parts[1].Split(':');
+            if(clock.Length>2 || clock.Length==2 && clock[1]!="00" ||
+                clock[0].Length>2 || !int.TryParse(clock[0],NumberStyles.None,CultureInfo.InvariantCulture,out hour) || hour>23)
+                throw new FormatException("请指定 00 至 23 的整点");
+        }
+        return day*24+hour;
+    }
+    public static string Elapsed(int hours)=>hours%24==0?$"{hours/24} 天":
+        hours<24?$"{hours} 小时":$"{hours/24} 天 {hours%24} 小时";
     public static int Day(string date) => DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber - Epoch.DayNumber;
 }
 

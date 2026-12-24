@@ -9,7 +9,7 @@ public sealed partial class Simulation
         if(!e.Active)return;
         if(e.Landing && C(e.Attacker).Armies.Find(u=>u.Id==e.Lead) is {} landing)
             ReleaseCraft(C(e.Attacker),landing);
-        e.Finish=D;e.Outcome=result;e.Reason=why;
+        e.Finish=D;e.FinishHour=Hour;e.Outcome=result;e.Reason=why;
         S.Battles.Remove(e);
         S.BattleReports.Add(e);
         if(S.BattleReports.Count>144)
@@ -40,14 +40,14 @@ public sealed partial class Simulation
         return MayLead(a,unit,b,e.To);
     }
 
-    private void DirectContacts()
+    private void DirectContacts(bool hourly=false)
     {
         foreach(var side in S.Countries.Values)
         {
             if(!side.AtWar || !side.Active)continue;
             foreach(var unit in side.Armies)
             {
-                if(unit.Order=="land" && unit.Executing){PlayerLanding(side,unit);continue;}
+                if(unit.Order=="land" && unit.Executing){if(!hourly)PlayerLanding(side,unit);continue;}
                 if(!unit.Executing || unit.Order!="attack" || !CanPush(unit,D) || InAction(unit.Id))continue;
                 int target=unit.Objective;
                 if(target==0 || !Map[unit.At].Adjacent.Contains(target))continue;

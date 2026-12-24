@@ -11,8 +11,9 @@
 入门|why [TAG]|查看政府当前目标、理由和外交压力|why JAP|explain
 入门|state|输出完整战局快照，适合程序处理|state|
 入门|check|检查档案和战局状态一致性|check|validate
-时间|step [天数]|按天推进，默认一天|step 30|advance tick run wait
-时间|until YYYY-MM-DD|推演至指定日期|until 1939-09-01|
+时间|step [天数或Nh]|按天推进，默认一天，step 6h 推进六小时|step 30|advance tick run wait
+时间|hour [小时数]|按小时推进，默认一小时|hour 6|hours tickhour
+时间|until YYYY-MM-DD [HH:00]|推演至指定整点，省略时间为零点|until 1939-09-01 06:00|
 时间|next [重要度] [上限天数]|遇到达到重要度的新电讯时暂停|next 3 90|
 时间|new [种子] [TAG]|开始全新战局，替换当前进度|new 1936 GER|
 时间|saves|列出可读的存档槽|saves|list_saves
@@ -217,7 +218,7 @@
 研判|factions|列出各阵营成员、现役兵力和工业规模|factions|blocs
 研判|peaceoffers [TAG]|列出交战方是否会同意停战及原因|peaceoffers ETH|
 研判|rank [指标]|按师数、工业、燃料、海空力量或损失排序|rank industry|ranking
-研判|date|显示战局日期、已过天数和种子|date|time
+研判|date|显示当前整点、已过小时与种子|date|time
 编辑|set_state_owner TAG 省名或地块|批量改变对应行政区的控制权与归属|set_state_owner CHI 辽宁|setstateowner
 编辑|set_state_controller TAG 省名或地块|仅改变行政区控制权|set_state_controller CHI 辽宁|setstatecontroller
 编辑|setcapital 地块 [TAG]|将首都和本土补给中心迁至本国控制地块|setcapital 武汉 CHI|capital_move

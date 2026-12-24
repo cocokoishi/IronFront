@@ -15,6 +15,7 @@ public sealed class TroopConvoy
     public double PaidFuel;
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public AbortedLanding? Recall;
     private SeaCourse? _course;
+    internal void ResetCourse()=>_course=null;
     public SeaCourse Course(Army a)=>_course??=Recall is {} reverse?
         new SeaCourse(a.At,reverse.Destination,reverse.Course).TurnBack(reverse.Turn):new(a.At,a.To,Track,Diverted>0);
     public void Replot(int[] route){Track=route;Recall=null;_course=null;}
@@ -278,7 +279,7 @@ public sealed partial class Simulation
         v.Stranded=0;v.Diverted=D;v.Homebound=best==a.At;
         ResetOrder(a);
         a.To=best;a.From=a.At;
-        a.Depart=D;a.Arrive=D+Math.Clamp((int)Math.Ceiling(distance/370)+1,2,95);
+        a.Depart=D;a.DepartHour=Hour;a.ArriveHour=0;a.Arrive=D+Math.Clamp((int)Math.Ceiling(distance/370)+1,2,95);
         a.Route=[best];
         if(c.Tag==S.Player || Mark("divert/"+c.Tag,50))
             Report("divert",c.Tag,Controller(best).Tag,best,

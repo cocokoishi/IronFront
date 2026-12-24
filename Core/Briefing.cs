@@ -77,8 +77,8 @@ public sealed partial class Desk
         c.VictoryLoss,breakPoint=Game.BreakingPoint(c),c.Decisions };
     private Reply Summary(Country? c)
     {
-        if(c==null)return Reply.Yes($"全球观察 · {Game.Today} · {Game.Active.Count()} 个政权 · {Game.Fighting.Count()} 组交战 · 紧张度 {S.Tension:0}%",
-            new {date=Game.Today,S.Seed,S.Day,S.Tension,S.Player,S.GlobalAI,S.WorldWarDay,S.Ending,S.EndDay,S.Displaced,
+        if(c==null)return Reply.Yes($"全球观察 · {Game.Timestamp} · {Game.Active.Count()} 个政权 · {Game.Fighting.Count()} 组交战 · 紧张度 {S.Tension:0}%",
+            new {date=Game.Today,Game.Timestamp,Game.Hour,S.Seed,S.Day,S.Tension,S.Player,S.GlobalAI,S.WorldWarDay,S.Ending,S.EndDay,S.Displaced,
                 active=Game.Active.Count(),wars=Game.Fighting.Select(w=>new{w.Id,w.A,w.B,w.Start,w.Reason,w.Occupied}),
                 greatPowers=S.Countries.Values.Where(c=>c.Def.GreatPower).Select(x=>new{x.Tag,x.Name,x.Active,x.Divisions,x.Mills,x.Bloc})});
         return Reply.Yes($"{c.Name}  {c.Tag} · {c.Divisions} 师，后备 {c.Reserves:N0}，军工厂 {c.Mills}，稳定 {c.Stability:0}% · {c.Plan}",Facts(c));
@@ -296,7 +296,7 @@ public sealed partial class Desk
                 var topics=S.Choices.Where(i=>i.Tag==S.Player).Select(i=>
                 {
                     var r=Game.Examine(i);
-                    return new{i.Id,i.Tag,i.At,i.Key,i.Brief,i.Other,i.Requester,deadline=Format(i.Expire),decision=r.Decision,
+                    return new{i.Id,i.Tag,i.At,i.Key,i.Brief,i.Other,i.Requester,deadline=Format(i.Expire,i.ExpireHour),i.Expire,i.ExpireHour,decision=r.Decision,
                         r.Recommended,r.Reason,r.FirstAllowed,r.SecondAllowed,r.FirstBlock,r.SecondBlock,r.FirstDetail,r.SecondDetail,r.Expiry};
                 }).ToArray();
                 return Reply.Yes(string.Join("\n",topics.Select(t=>$"#{t.Id} {t.decision.Title}   截止 {t.deadline}   建议 {t.Recommended.ToUpperInvariant()}  {t.Reason}\n"+

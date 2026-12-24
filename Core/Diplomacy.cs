@@ -79,7 +79,7 @@ public sealed partial class Simulation
         bool eastern=a.Tag=="GER" && b.Tag=="SOV";
         bool naval=!Contact(a,b) && !StagingFront(a,b);
         int initial=R(b.Capital).Control==b.Tag?b.Capital:Lands(b.Tag).FirstOrDefault();
-        var war=new War { Id=S.NextWar++,A=a.Tag,B=b.Tag,Start=D,LastAdvance=D,LastBattle=D,
+        var war=new War { Id=S.NextWar++,A=a.Tag,B=b.Tag,Start=D,StartHour=Hour,LastAdvance=D,LastBattle=D,
             Reason=reason,Type=civil?"civil":!call?"response":naval?"sea":"land",Naval=naval,Eastern=eastern,
             Trigger=initial,Surprise=call && !civil?Limit(.18+(a.Readiness-b.Readiness)*.48+(a.Has("radio")?.06:0)-
                 (b.Has("radar")?.04:0),.04,.42):0 };
@@ -160,7 +160,7 @@ public sealed partial class Simulation
 
     private void EndWar(War war,string winner)
     {
-        war.End=D; war.Winner=winner;
+        war.End=D;war.EndHour=Hour; war.Winner=winner;
         C(war.A).Rivals.Remove(war.B); C(war.B).Rivals.Remove(war.A);
         foreach(var e in S.Battles.Where(b=>b.War==war.Id).ToArray())Record(e,"cancel","交战方停战");
         S.Choices.RemoveAll(q=>q.Key is "joint" or "joinfront" && war.Involves("CHI") && q.Other==war.Other("CHI"));

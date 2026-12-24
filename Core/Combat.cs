@@ -69,28 +69,8 @@ public sealed partial class Simulation
                 if(exit>0)Withdraw(e,item.Side,u,exit,true);
             }
         }
-        double span=e.Landing?88:Limit(e.Km,22,220);
-        double pace=Pace(a,lead,to)*(.52+.48*e.Assault.Supply)*WeatherFactor(a,to);
-        if(w.Type=="civil")pace*=.51;
-        if(e.Landing)pace*=.70;
-        else pace/=BridgeCost(a,e.From,e.To);
-        double change=!defended?pace*(1-e.RearDelay)/Math.Sqrt(e.Terrain):
-            Limit((ratio-.83)*.44,-.35,1.10)*pace/Math.Sqrt(e.Terrain);
-        if(change>0)change*=e.Assault.Tempo*e.Garrison.Tempo;
-        else if(e.Garrison.Tactic=="elastic" && defended)change*=.68;
-        double previous=e.Progress;
-        e.AdvanceKm=Limit(e.AdvanceKm+change,0,span);
-        e.Progress=Limit(e.AdvanceKm/span);
-        e.LastChange=e.Progress-previous;
-        int minimum=defended || e.RearDelay>.20?3:2;
-        if(days<minimum && e.Progress>=.999)e.Progress=.96;
-        if(e.Progress>=.999 && days>=minimum && lead.Strength>.02 && lead.Org>.07)
-        {
-            Capture(w,e,a,b,lead);
-            Record(e,"taken",e.Prisoners>0?"守军退路被切断":e.Withdrawal>0?"守军撤出阵地":"占领目标地块");
-            if(!e.Landing)ReinforceGain(a,b,w.For(a.Tag),to);
-            return;
-        }
+        IssueAdvance(w,e,lead,ratio,defended);
+        if(MarchOnObjective(e) && TakeObjective(e,w,lead,false))return;
         int patience=lead.Stance=="cautious"?3:lead.Stance=="rapid"?9:6;
         if(days>=patience && e.Progress<.035 || days>(w.Type=="civil"?97:47) || lead.Org<.12 || lead.Strength<.07)
         {
@@ -102,6 +82,86 @@ public sealed partial class Simulation
         }
         if(defended)CoverRetreat(e,b);
         if(e.Troops.Any(t=>t.Role=="defend" && t.Left<0)){FieldCommand(e,true);FieldCommand(e,false);}
+    }
+
+    private static double FrontDepth(Engagement e)=>e.Landing?88:Limit(e.Km,22,220);
+
+    // Fire, ammunition consumption and replacement strength are assessed
+    // once per reporting day. The resulting ground speed governs the next
+    // hours until a new assessment, a halt or the arrival of fresh guards.
+    private void IssueAdvance(War w,Engagement e,Army lead,double ratio,bool defended)
+    {
+        var a=C(e.Attacker);
+        double pace=Pace(a,lead,e.To)*(.52+.48*e.Assault.Supply)*WeatherFactor(a,e.To);
+        if(w.Type=="civil")pace*=.51;
+        if(e.Landing)pace*=.70;
+        else pace/=BridgeCost(a,e.From,e.To);
+        double change=!defended?pace*(1-e.RearDelay)/Math.Sqrt(e.Terrain):
+            Limit((ratio-.83)*.44,-.35,1.10)*pace/Math.Sqrt(e.Terrain);
+        if(change>0)change*=e.Assault.Tempo*e.Garrison.Tempo;
+        else if(e.Garrison.Tactic=="elastic" && defended)change*=.68;
+        e.LastChange=change/FrontDepth(e);
+    }
+
+    private bool MarchOnObjective(Engagement e)
+    {
+        double span=FrontDepth(e);
+        e.AdvanceKm=Limit(e.AdvanceKm+e.LastChange*span/24,0,span);
+        e.Progress=Limit(e.AdvanceKm/span);
+        int minimum=e.Garrison.Divisions>0 || e.RearDelay>.20?48:24;
+        if(TotalHours-e.BeganAt<minimum && e.Progress>.96)e.Progress=.96;
+        return e.Progress>=.999;
+    }
+
+    private bool TakeObjective(Engagement e,War w,Army lead,bool checkRelief)
+    {
+        if(lead.Strength<=.02 || lead.Org<=.07)return false;
+        var a=C(e.Attacker);var b=C(e.Defender);
+        if(checkRelief)
+        {
+            Assemble(e,a,b,lead,null);
+            // Fresh defenders must have a chance to fight. Do not award a
+            // vacant objective using a report written before they arrived.
+            foreach(var guard in _defenders)
+                if(!e.TakingPart(guard.Army.Id))
+                {
+                    e.Progress=.90;e.AdvanceKm=.9*FrontDepth(e);e.LastChange=0;
+                    return false;
+                }
+        }
+        Capture(w,e,a,b,lead);
+        Record(e,"taken",e.Prisoners>0?"守军退路被切断":e.Withdrawal>0?"守军撤出阵地":"占领目标地块");
+        if(!e.Landing)ReinforceGain(a,b,w.For(a.Tag),e.To);
+        return true;
+    }
+
+    private void FieldHour()
+    {
+        if(S.Battles.Count==0)return;
+        for(int i=S.Battles.Count-1;i>=0;i--)
+        {
+            if(i>=S.Battles.Count)continue;
+            var e=S.Battles[i];
+            bool newOrder=e.BeganAt==TotalHours;
+            if(!newOrder && !MarchOnObjective(e))continue;
+            var w=Conflict(e.Attacker,e.Defender);
+            if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
+            var lead=C(e.Attacker).Armies.Find(u=>u.Id==e.Lead)!;
+            if(!newOrder){TakeObjective(e,w!,lead,true);continue;}
+            // Assemble immediately so that both commands can react to the
+            // contact. No second ration, salvo or sortie charge at dispatch.
+            AssignFlights([e]);
+            EvaluateBattle(w!,e,lead);
+            _flightOrders.Clear();
+            IssueAdvance(w!,e,lead,Limit(e.Attack/Math.Max(.1,e.Defense),.035,8),e.Garrison.Divisions>0);
+            MarchOnObjective(e);
+            Respond(e);
+        }
+        if(_mapChangedToday)
+        {
+            _mapChangedToday=false;
+            Review();
+        }
     }
 
     private void Repel(War w,Engagement e,Country a,Country b,string reason)
@@ -186,7 +246,7 @@ public sealed partial class Simulation
         {
             string type=liberating?"restoreally":e.Landing?"beach":back?"liberate":capital?"capital":p.Value>=5?"city":"capture";
             if(back && p.Value>=7 && w.HighWater>=9 && Mark("turn/"+w.Id,540))type="turn";
-            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,$"持续 {D-e.Begin+1} 天，战损约 {e.LossA+e.LossB+fall:N0} 人。当地铁路等级 {r.Rail}。");
+            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,$"持续 {TotalHours-e.BeganAt} 小时，战损约 {e.LossA+e.LossB+fall:N0} 人。当地铁路等级 {r.Rail}。");
         }
         if(displaced>18000 && Mark("refugees/"+sovereign.Tag,160))Report("refugees",sovereign.Tag,a.Tag,id,$"本轮登记的迁徙人口估计有 {displaced:N0} 人。");
     }

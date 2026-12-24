@@ -180,7 +180,7 @@ public sealed partial class Simulation
             foreach(string tag in national.Rivals.ToArray())
                 if(!RegionalCommands.Contains(tag) && Conflict(national.Tag,tag) is {Type:"land" or "sea",A:var attacker} &&
                     attacker==tag)DefenseCouncil(national,C(tag));
-        if(D%28!=0)return;
+        if((D+1)%28!=0)return;
         var states=Active.ToArray();
         var powers=states.Where(c=>c.Def.GreatPower).ToArray();
         var wars=Fighting.Where(w=>w.Type is "land" or "sea" or "limited").ToArray();

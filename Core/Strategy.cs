@@ -179,8 +179,6 @@ public sealed partial class Simulation
     }
     partial void ForeignAffairs()
     {
-        ReviewEasternPoland();
-        if(D%7!=0)return;
         S.Tension=Limit(S.Tension-(Fighting.Any()?.003:.035),0,100);
         var spain=C("SPR");
         if(spain.Active && !C("SPA").Exists && !spain.Decisions.Contains("civil") && !spain.AtWar)

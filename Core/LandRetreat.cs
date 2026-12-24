@@ -131,7 +131,7 @@ public sealed partial class Simulation
     {
         u.Retreat=r;
         u.From=u.At;u.To=r.To;u.Route=[r.To];
-        u.Depart=u.LastRetreat=u.LastMoved=D;u.Arrive=r.Arrival;
+        u.Depart=u.LastRetreat=u.LastMoved=D;u.Arrive=r.Arrival;u.DepartHour=Hour;u.ArriveHour=0;
         u.RestUntil=u.RegroupUntil=r.Arrival+r.Gather;
     }
 

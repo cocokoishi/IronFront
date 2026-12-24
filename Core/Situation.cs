@@ -18,7 +18,7 @@ public sealed partial class Simulation
         {
             var matter=Examine(q).Decision;
             notes.Add(new("incident/"+q.Id,matter.Title,matter.Body,
-                $"须在 {Format(q.Expire)} 前答复。\n{matter.First}\n{matter.Second}",
+                $"须在 {Format(q.Expire,q.ExpireHour)} 前答复。\n{matter.First}\n{matter.Second}",
                 "查看两个方案","","decision",115,q.At,Amount:q.Id));
         }
         var enemy=S.Orders.Where(o=>o.Target==c.Tag && !c.Hostile(o.Side)).MinBy(o=>o.Due);

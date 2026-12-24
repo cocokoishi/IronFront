@@ -48,18 +48,18 @@ internal static class PoliticalChoicesTest
         quiet.Advance(45);
         check(quiet.HomeFront(q).Available.Length==0 && quiet.S.Choices.Count==0 && q.Home.Minutes.Count==0,
             "A country with no material pressure receives no random cabinet events");
-        q.Training=.61;q.Readiness=.55;q.NextInitiative=quiet.D+1;quiet.Advance(1);
+        q.Training=.61;q.Readiness=.55;q.NextInitiative=quiet.D+1;quiet.AdvanceHours(32);
         check(quiet.S.Choices.Single(t=>t.Tag==q.Tag).Key=="officers","A real change in readiness raises an issue at the next review");
         quiet.S.Choices.Single(t=>t.Tag==q.Tag).Expire=quiet.D+1;
         quiet.Advance(1);
         check(!quiet.S.Choices.Any(t=>t.Tag==q.Tag) && q.Home.DrillDays==0 && q.Home.Minutes.Single().Answer=="b",
             "Expired training proposals preserve supplies and record the decision");
         var bot=new Simulation(1411);var b=bot.C("GER");
-        b.NextInitiative=1;b.NextPlan=100;bot.Advance(1);
+        b.NextInitiative=1;b.NextPlan=100;bot.AdvanceHours(32);
         check(b.Home.Minutes.Single() is {Key:"officers",Delegated:true,Answer:"a"} && b.Home.DrillDays==14 &&
             b.Ordnance.Stock<ammo && bot.S.Choices.Count==0,"AI cabinets sign the same funded training orders without interrupting observation");
         var stopped=Blank();var off=stopped.C("FRA");off.NextInitiative=1;off.Training=.31;
-        stopped.Advance(1);
+        stopped.AdvanceHours(32);
         check(off.Home.Minutes.Count==0,"Disabling the global AI prevents foreign cabinet orders");
 
         var science=Blank();var school=science.Player!;

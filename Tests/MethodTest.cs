@@ -62,7 +62,7 @@ internal static class MethodTest
         check(!isolated.OrderTactic(faction,isolated.S.Battles.Single(),"flank").Ok,
             "A single approach cannot claim a second attack axis");
         game.Advance(18);
-        check(b.DailyLog.Count==b.Finish-b.Begin+1 && b.DailyLog[1].AttackOrder=="barrage" &&
+        check(b.DailyLog.Count==b.Finish-b.Begin+(b.BeginHour==0?1:0) && b.DailyLog[0].Day==(b.BeganAt+23)/24 && b.DailyLog[1].AttackOrder=="barrage" &&
             Math.Abs(b.DailyLog.Sum(d=>d.LostA)-b.LossA)<.001 &&
             Math.Abs(b.DailyLog.Sum(d=>d.LostB)-b.LossB)<.001 &&
             desk.Run("combatdays 通县").Ok && !desk.Run("combatdays 通县 2").Ok,

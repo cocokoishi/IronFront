@@ -8,6 +8,8 @@ public sealed class DiplomaticNote
 {
     public string Key="",Context="",Outcome="";
     public int Opened,Sent=-1,Due,Closed=-1,At,Notice;
+    public int OpenedHour,SentHour,DueHour,ClosedHour;
+    [System.Text.Json.Serialization.JsonIgnore] public int DueAt=>Due*24+DueHour;
     public int[] Parcels=[];
     public NoteStatus State;
     [System.Text.Json.Serialization.JsonIgnore] public bool Pending=>State is NoteStatus.Draft or NoteStatus.Sent;
@@ -105,7 +107,7 @@ public sealed partial class Simulation
 
     private DiplomaticNote OpenFile(ConferenceView v)
     {
-        var n=new DiplomaticNote{Key=v.Terms.Key,Opened=D,Due=D+14,At=v.At,Parcels=v.Parcels,Context=v.Evidence};
+        var n=new DiplomaticNote{Key=v.Terms.Key,Opened=D,OpenedHour=Hour,Due=D+14,DueHour=Hour,At=v.At,Parcels=v.Parcels,Context=v.Evidence};
         S.Notes.Add(n);
         return n;
     }
@@ -115,7 +117,7 @@ public sealed partial class Simulation
         var valid=ValidNote(n);
         if(!valid.Ok)return valid;
         C(t.From).Power-=t.Cost;
-        n.Sent=D;n.State=NoteStatus.Sent;n.Due=D+t.Reply;n.Notice=0;
+        n.Sent=D;n.SentHour=Hour;n.State=NoteStatus.Sent;n.Due=D+t.Reply;n.DueHour=Hour;n.Notice=0;
         n.Context=valid.Message;
         Report("dispatch",t.From,t.To,n.At,t.Text+ParcelText(n.Parcels),t.Title,2);
         if(S.Player==t.To && !AI(C(t.To)))InviteCabinet(t,n);
@@ -128,9 +130,9 @@ public sealed partial class Simulation
         string side=receiver?t.To:t.From;
         if(side!=S.Player || n.Notice!=0 || !C(side).Active)return;
         var q=new Incident{Tag=side,Key="negotiation",Brief=t.Key,At=n.At,Other=t.Internal?"":receiver?t.From:t.To,
-            Requester=t.From,Expire=n.Due};
+            Requester=t.From,Expire=n.Due,ExpireHour=n.DueHour};
         var d=ReviewNote(q).Decision;
-        var notice=Report("cabinetnote",side,q.Other,n.At,d.Body+" 答复期限为 "+Format(q.Expire)+"。",d.Title,2);
+        var notice=Report("cabinetnote",side,q.Other,n.At,d.Body+" 答复期限为 "+Format(q.Expire,q.ExpireHour)+"。",d.Title,2);
         q.Id=n.Notice=notice.Id;
         S.Choices.Add(q);
     }
@@ -168,7 +170,7 @@ public sealed partial class Simulation
 
     private void FinishNote(DiplomaticNote n,NoteStatus state,string reason)
     {
-        n.State=state;n.Closed=D;n.Outcome=reason;
+        n.State=state;n.Closed=D;n.ClosedHour=Hour;n.Outcome=reason;
         if(n.Notice!=0)S.Choices.RemoveAll(q=>q.Id==n.Notice);
         n.Notice=0;
     }
@@ -193,6 +195,23 @@ public sealed partial class Simulation
         return Result.Yes(t.Title+" · "+choice);
     }
 
+    private static int AnswerTime(DiplomaticNote n,Negotiation terms)=>
+        (n.Sent>=0?n.Sent*24+n.SentHour:n.Opened*24+n.OpenedHour)+Math.Max(1,terms.Reply*12);
+
+    // A daily review can cancel a proposal when its premises disappear.
+    // Between reviews wake only on delivery, a scheduled reply or expiry.
+    private bool MailDue()
+    {
+        foreach(var n in S.Notes)
+        {
+            if(!n.Pending || n.Notice>0)continue;
+            var t=Negotiations[n.Key];
+            if(n.DueAt==TotalHours || AnswerTime(n,t)==TotalHours ||
+                (n.Sent>=0?n.Sent*24+n.SentHour:n.Opened*24+n.OpenedHour)+1==TotalHours)return true;
+        }
+        return false;
+    }
+
     private void ReviewNotes()
     {
         if(S.Exercise!=null)return;
@@ -209,7 +228,7 @@ public sealed partial class Simulation
                 // until its announced deadline. No vote is ever overwritten.
                 if(t.Internal && Situation(t).AwaitMuster && n.At==Situation(t).At)
                 {
-                    if(n.Notice>0 || D<n.Due)continue;
+                    if(n.Notice>0 || TotalHours<n.DueAt)continue;
                     if(AI(C(t.From)))
                     {
                         S.Notes.Remove(n);S.Timers["note/"+t.Key]=D;
@@ -223,8 +242,8 @@ public sealed partial class Simulation
             if(n.Notice>0)continue;
             if(!AI(c))
             {
-                if(c==Player && D<=n.Due)InviteCabinet(t,n);
-                else if(D>n.Due)Lapse(n,"授权期限已过");
+                if(c==Player && TotalHours<=n.DueAt)InviteCabinet(t,n);
+                else if(TotalHours>n.DueAt)Lapse(n,"授权期限已过");
                 continue;
             }
             if(n.State==NoteStatus.Draft && !t.Internal)
@@ -232,13 +251,22 @@ public sealed partial class Simulation
                 if(Initiative(t).Yes)Submit(t,n);
                 else FinishNote(n,NoteStatus.Withdrawn,"提议方终止交涉");
             }
-            else if(D>=(n.Sent>=0?n.Sent:n.Opened)+Math.Max(1,t.Reply/2))Conclude(n,Response(t).Yes);
+            else if(TotalHours>=AnswerTime(n,t))Conclude(n,Response(t).Yes);
         }
+    }
+
+    private void RegionalSession()
+    {
+        if(S.Exercise!=null)return;
         if(D%7==0){NorthernDeployment();RestoreAthens();}
         ReviewSinoJapanese();
         ReviewNile();
         ReviewIndochina();
-        if(!S.GlobalAI || D%7!=0)return;
+    }
+
+    private void DiplomaticSession()
+    {
+        if(S.Exercise!=null || !S.GlobalAI)return;
         foreach(var t in Negotiations.Values)
         {
             if(Note(t.Key)!=null || !C(t.From).Active || !C(t.To).Active)continue;

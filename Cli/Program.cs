@@ -28,6 +28,7 @@ try
             case "--load": load=Value();break;
             case "--save": save=Value();break;
             case "--saves": folder=Value();break;
+            case "--hours": list.Add("hour "+Value());break;
             case "--days": list.Add("step "+Value());break;
             case "--script": list.AddRange(File.ReadLines(Value()));break;
             case "--json" or "--jsonl" or "--verbose":break;
@@ -35,9 +36,9 @@ try
             case "--help" or "-h":
                 Console.WriteLine("""
                 IronFront · 铁锋     Godot 4 / C#  大战略推演
-                ./ironfront [--seed 1936] [--tag GER|--observe] [--start 1941-06-01]
+                ./ironfront [--seed 1936] [--tag GER|--observe] [--start 1941-06-01T09:00]
                             [--load file] [--save file] [--saves folder]
-                            [-c "status"] [-c "step 30"] [--days 365] [--script file]
+                            [-c "status"] [-c "step 30"] [--days 365] [--hours 6] [--script file]
                             [--json | --jsonl] [--verbose] [--version]
                 无 -c / --script 时读取标准输入，输入 help 查看命令，quit 退出。
                 JSONL 模式每条请求返回一行 JSON。可发送纯文本命令，或 {"id":1,"command":"status"}。
@@ -51,7 +52,7 @@ try
     if(start!=null)
     {
         campaign.Switch("");
-        campaign.Advance(Catalog.Day(start)-campaign.D);
+        campaign.AdvanceHours(Catalog.HourIndex(start)-campaign.TotalHours);
     }
     if(tag!=null)campaign.Switch(tag);
     var desk=new Desk(campaign,folder);
@@ -86,7 +87,7 @@ try
         if(!result.Ok)errors++;
         var sim=desk.Game;
         if(json)
-            Console.WriteLine(JsonSerializer.Serialize(new{id,ok=result.Ok,day=sim.D,date=sim.Today,tag=sim.S.Player,
+            Console.WriteLine(JsonSerializer.Serialize(new{id,ok=result.Ok,day=sim.D,date=sim.Today,hour=sim.Hour,timestamp=sim.Timestamp,tag=sim.S.Player,
                 message=result.Message,data=result.Data},Simulation.Json));
         else
         {
@@ -102,7 +103,7 @@ try
     }
     else while(true)
     {
-        if(interactive)Console.Write($"{desk.Game.Today} [{(desk.Game.S.Player==""?"OBS":desk.Game.S.Player)}] > ");
+        if(interactive)Console.Write($"{desk.Game.Timestamp} [{(desk.Game.S.Player==""?"OBS":desk.Game.S.Player)}] > ");
         var line=Console.ReadLine();if(line==null || !Execute(line))break;
     }
     if(save!=null)desk.Game.Save(save);

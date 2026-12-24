@@ -12,6 +12,7 @@ public sealed partial class Simulation
         {
             if(!condition)throw new InvalidDataException("存档中的"+area+"无效");
         }
+        static bool Clock(int hour)=>hour is >=0 and <24;
         static bool Tag(string tag)=>Nations.ContainsKey(tag);
         static bool Optional(string tag)=>tag=="" || Tag(tag);
         static bool Index(int pos)=>pos>=0 && pos<Map.Length;
@@ -220,7 +221,7 @@ public sealed partial class Simulation
                 Useful(a.Magazine) && Useful(a.LastIssue) && a.Magazine>=0 && a.LastIssue>=0 &&
                 Fraction(a.Rifles) && Fraction(a.ArmorFleet) && Fraction(a.MotorPool) &&
                 a.Replacement is "first" or "standard" or "hold" && a.PlanDay>=0 && a.PlanDay<=D && Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
-                (a.To==0 || a.From>0 && a.Arrive>=a.Depart) && Index(a.Front) && Index(a.Objective) &&
+                Clock(a.DepartHour) && Clock(a.ArriveHour) && (a.To==0 || a.From>0 && a.Arrive<=D+366 && a.DepartedAt<=TotalHours && a.ArrivesAt>=a.DepartedAt) && Index(a.Front) && Index(a.Objective) &&
                 Optional(a.Theatre) && Optional(a.Host) && (a.Host=="" || a.Order=="assist" && Tag(a.Theatre) && Land(a.Front)) && Index(a.Station) && (a.FieldPlan==0 || Land(a.Station) &&
                 S.FieldPlans.Any(p=>p.Id==a.FieldPlan && p.Tag==c.Tag)) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "assist" or "front" or "plan" or "land"),
                 "部队命令");
@@ -233,7 +234,7 @@ public sealed partial class Simulation
         foreach(var w in S.Wars)
         {
             Need(w.Id>0 && w.Id<S.NextWar && wars.Add(w.Id) && Tag(w.A) && Tag(w.B) &&
-                w.A!=w.B && Optional(w.Winner) && w.Start<=D && w.End<=D,"交战方");
+                w.A!=w.B && Optional(w.Winner) && w.Start<=D && w.End<=D && Clock(w.StartHour) && Clock(w.EndHour) && w.Start*24+w.StartHour<=TotalHours && w.End*24+w.EndHour<=TotalHours,"交战方");
             CheckPlan(w.PlanA);CheckPlan(w.PlanB);
             foreach(var crossing in new[]{w.CrossingA,w.CrossingB})
                 Need(Index(crossing.From) && Index(crossing.To) && crossing.Unit>=0 && crossing.Unit<S.NextArmy &&
@@ -249,6 +250,8 @@ public sealed partial class Simulation
         {
             Need(wars.Contains(b.War) && b.Id>0 && b.Id<S.NextBattle && serials.Add(b.Id) &&
                 Land(b.From) && Land(b.To) && Tag(b.Attacker) && Tag(b.Defender) &&
+                Clock(b.BeginHour) && Clock(b.FinishHour) && b.BeganAt<=TotalHours && double.IsFinite(b.LastChange) &&
+                (b.Active || b.Finish*24+b.FinishHour>=b.BeganAt && b.Finish*24+b.FinishHour<=TotalHours) &&
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
                 b.LandingDeparture>=0 && b.LandingDeparture<=b.Begin && Useful(b.LandingTonnage) &&
@@ -308,17 +311,19 @@ public sealed partial class Simulation
                     Math.Abs(t.Line.Sum(p=>p.Loss)-t.Loss)<.01,"师级战损与投入正面");
             }
         }
-        Need(S.Movements.All(m=>Land(m.From) && Land(m.To) && Tag(m.Side)) &&
+        Need(S.Movements.All(m=>Clock(m.StartHour) && Land(m.From) && Land(m.To) && Tag(m.Side)) &&
             S.Strikes.All(s=>Land(s.At) && Index(s.From) && Tag(s.Side) && Tag(s.Target) && Useful(s.Attack) &&
                 Useful(s.Defense) && Useful(s.Lost) && Useful(s.Intercepted) && Fraction(s.Damage)),"军队位置");
         Need(S.Orders.All(o=>Tag(o.Side) && Tag(o.Target)),"外交指令");
         Need(S.PriorNotes.All(n=>!n.Pending && n.Notice==0) &&
             S.Notes.Concat(S.PriorNotes).All(n=>Negotiations.TryGetValue(n.Key,out var t) && Land(n.At) && n.Parcels.All(Land) &&
             n.Parcels.Distinct().Count()==n.Parcels.Length && n.Opened>=0 && n.Opened<=D && n.Due>=n.Opened &&
+            Clock(n.OpenedHour) && Clock(n.SentHour) && Clock(n.DueHour) && Clock(n.ClosedHour) && n.Due<=1001000 &&
+            n.Opened*24+n.OpenedHour<=TotalHours && n.Sent*24+n.SentHour<=TotalHours && n.Closed*24+n.ClosedHour<=TotalHours &&
             Enum.IsDefined(n.State) && n.Sent>=-1 && n.Sent<=D && (n.Pending?n.Closed==-1:n.Closed>=n.Opened && n.Closed<=D) &&
             (n.Notice==0 || n.Pending && S.Choices.Any(q=>q.Id==n.Notice && q.Brief==n.Key && t.Includes(q.Tag)))) &&
             S.Notes.Select(n=>n.Key).Distinct().Count()==S.Notes.Count,"外交照会");
-        Need(S.Choices.All(q=>Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
+        Need(S.Choices.All(q=>Clock(q.ExpireHour) && q.Expire is >=0 and <=1001000 && Dilemmas.ContainsKey(q.Key) && Tag(q.Tag) && Optional(q.Other) &&
             (q.Key!="negotiation" || Note(q.Brief) is {Pending:true} n && n.Notice==q.Id) &&
             Optional(q.Requester) && (q.Key is "call" or "joint" or "joinfront" or "ultimatum"?Tag(q.Other):true) &&
             Land(q.At)),"内阁议题");

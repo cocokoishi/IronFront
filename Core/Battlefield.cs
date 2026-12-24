@@ -41,9 +41,14 @@ public sealed record EngagementDay(int Day,double Advance,double Attack,double D
     double AttackerStock,double DefenderStock,int CommittedA,int CommittedB,double LostA,double LostB,int Prisoners,
     string Weather,string AttackOrder,string DefenseOrder)
 {
-    public GearLoss GearA,GearB;
-    public double FireA,FireB,NeedA,NeedB;
-    public AirSummary? AirA,AirB;
+    public GearLoss GearA {get; init;}
+    public GearLoss GearB {get; init;}
+    public double FireA {get; init;}
+    public double FireB {get; init;}
+    public double NeedA {get; init;}
+    public double NeedB {get; init;}
+    public AirSummary? AirA {get; init;}
+    public AirSummary? AirB {get; init;}
     [JsonIgnore] public double Share=>Attack/(Attack+Defense+.01);
 }
 
@@ -386,7 +391,7 @@ public sealed partial class Simulation
         }
         var lead=chosen[0];
         preview=new Engagement{Attacker=c.Tag,Defender=b.Tag,From=lead.At,To=tile,Lead=lead.Id,
-            Km=Distance(lead.At,tile),War=war.Id,Begin=D,Last=D,Type="陆战"};
+            Km=Distance(lead.At,tile),War=war.Id,Begin=D,BeginHour=Hour,Last=D,Type="陆战"};
         EvaluateBattle(war,preview,lead,ids);
         return Result.Yes($"{At(tile)} · 有效火力占比 {preview.Forecast:P0} · 展开 {preview.Assault.Divisions} 师，对方 {preview.Garrison.Divisions} 师");
     }

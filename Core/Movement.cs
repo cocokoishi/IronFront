@@ -83,7 +83,7 @@ public sealed partial class Simulation
         if(a.Retreat!=null)return;
         a.FieldPlan=a.Station=0;a.Host="";
         a.Order="auto";a.Objective=a.Front=0;
-        if(!a.Afloat)a.To=a.Depart=a.Arrive=a.From=0;
+        if(!a.Afloat)a.To=a.Depart=a.Arrive=a.From=a.DepartHour=a.ArriveHour=0;
         a.Executing=false;a.Route.Clear();a.Theatre="";CancelPost(a);
         if(a.Afloat)a.Route.Add(a.To);
     }
@@ -217,7 +217,7 @@ public sealed partial class Simulation
         };
         army.Org=Limit(army.Org-fatigue,.04,1);
         if(army.Route.FirstOrDefault()==dest)army.Route.RemoveAt(0);
-        army.From=0;army.Depart=army.Arrive=0;army.To=0;
+        army.From=0;army.Depart=army.Arrive=0;army.To=0;army.DepartHour=army.ArriveHour=0;
         if(army.At==army.Objective && army.Order is "move" or "attack" or "land")
         {
             ResetOrder(army);army.Order="hold";
@@ -226,7 +226,7 @@ public sealed partial class Simulation
             army.Post==dest && army.Route.Count==0 && c.Hostile(army.Theatre))
             army.Until=D+RecoveryWindow(c);
         if(kind=="march" && !Map[from].Adjacent.Contains(dest))kind="transport";
-        S.Movements.Add(new Movement{Id=army.Id,From=from,To=dest,Side=c.Tag,Kind=kind,Start=D,End=D+5});
+        S.Movements.Add(new Movement{Id=army.Id,From=from,To=dest,Side=c.Tag,Kind=kind,Start=D,StartHour=Hour,End=D+5});
     }
 
     private void ReturnForces(Country c)
@@ -244,38 +244,45 @@ public sealed partial class Simulation
         int days=(int)Math.Ceiling(Distance(army.At,next)/65);
         Rebase(c,army,next,"return");army.RestUntil=Math.Max(army.RestUntil,D+days);
     }
-    public int LegDays(Country c,Army unit,int from,int next)
+    public int LegHours(Country c,Army unit,int from,int next)
     {
-        bool water=!Map[from].Adjacent.Contains(next);
-        int days=water?SeaDays(c,unit,from,next):(int)Math.Ceiling(RoadCost(from,next)/Pace(c,unit,next));
-        return Math.Clamp(days,1,95);
+        if(!Map[from].Adjacent.Contains(next))return 24*Math.Clamp(SeaDays(c,unit,from,next),1,95);
+        double hours=24*RoadCost(from,next)/Pace(c,unit,next);
+        return (int)Math.Ceiling(Math.Clamp(hours,1,95*24));
     }
+    public int LegDays(Country c,Army unit,int from,int next)=>(LegHours(c,unit,from,next)+23)/24;
+
     private void StartMarch(Country c,Army unit,int next)
     {
-        unit.To=next;unit.From=unit.At;unit.Depart=D;unit.Arrive=D+LegDays(c,unit,unit.At,next);
+        int eta=TotalHours+LegHours(c,unit,unit.At,next);
+        // The fleet still sails on daily convoy cycles.
+        if(unit.Afloat)eta=(eta+23)/24*24;
+        unit.To=next;unit.From=unit.At;unit.Depart=D;unit.DepartHour=Hour;
+        unit.Arrive=eta/24;unit.ArriveHour=eta%24;
     }
-    private void Travel(Country c)
+    private void Travel(Country c,bool hourly=false)
     {
         void Reconsider(Army unit,FieldPlan plan,int closed)
         {
-            unit.Front=unit.At;unit.To=unit.From=unit.Arrive=unit.Depart=0;
+            unit.Front=unit.At;unit.To=unit.From=unit.Arrive=unit.Depart=unit.DepartHour=unit.ArriveHour=0;
             unit.Route.Clear();plan.NextReview=D+1;
             plan.Note=$"前往{At(closed)}的道路已中断，明日重新选择阵地。";
         }
         foreach(var a in c.Armies)
         {
-            if(a.Afloat){Sail(c,a);continue;}
+            if(a.Afloat){if(!hourly)Sail(c,a);continue;}
+            if(hourly && (a.To!=0?a.ArrivesAt>TotalHours:a.Order is "auto" or "assist"))continue;
             if(a.Withdrawing(D) || a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;
             if(InAction(a.Id) || Pinned(a.At))continue;
             if(a.FieldPlan>0 && a.To>0 && !Friendly(c,a.To) && FormationPlan(a) is {} blocked)
             {
                 Reconsider(a,blocked,a.To);continue;
             }
-            if(a.Arrive>D)continue;
+            if(a.ArrivesAt>TotalHours)continue;
             if(a.To!=0)
             {
                 if(Friendly(c,a.To))Rebase(c,a,a.To);
-                else {a.To=a.Depart=a.Arrive=0; a.Route.Clear();}
+                else {a.To=a.Depart=a.Arrive=a.DepartHour=a.ArriveHour=0; a.Route.Clear();}
             }
             if(a.Route.Count==0 || a.To!=0)continue;
             int next=a.Route[0];
@@ -287,6 +294,7 @@ public sealed partial class Simulation
                 continue;
             }
             bool water=!Map[a.At].Adjacent.Contains(next);
+            if(water && hourly)continue;
             if(water && !Embark(c,a,next))
             {
                 // A convoy shortage can clear as other formations disembark.

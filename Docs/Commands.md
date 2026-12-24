@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-共有 280 条共享命令和 202 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+共有 281 条共享命令和 204 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -29,8 +29,9 @@
 
 | 语法 | 用途 | 示例 | 别名 |
 | --- | --- | --- | --- |
-| `step [天数]` | 按天推进，默认一天 | `step 30` | `advance`  `tick`  `run`  `wait` |
-| `until YYYY-MM-DD` | 推演至指定日期 | `until 1939-09-01` |  |
+| `step [天数或Nh]` | 按天推进，默认一天，step 6h 推进六小时 | `step 30` | `advance`  `tick`  `run`  `wait` |
+| `hour [小时数]` | 按小时推进，默认一小时 | `hour 6` | `hours`  `tickhour` |
+| `until YYYY-MM-DD [HH:00]` | 推演至指定整点，省略时间为零点 | `until 1939-09-01 06:00` |  |
 | `next [重要度] [上限天数]` | 遇到达到重要度的新电讯时暂停 | `next 3 90` |  |
 | `new [种子] [TAG]` | 开始全新战局，替换当前进度 | `new 1936 GER` |  |
 | `saves` | 列出可读的存档槽 | `saves` | `list_saves` |
@@ -311,7 +312,7 @@
 | `factions` | 列出各阵营成员、现役兵力和工业规模 | `factions` | `blocs` |
 | `peaceoffers [TAG]` | 列出交战方是否会同意停战及原因 | `peaceoffers ETH` |  |
 | `rank [指标]` | 按师数、工业、燃料、海空力量或损失排序 | `rank industry` | `ranking` |
-| `date` | 显示战局日期、已过天数和种子 | `date` | `time` |
+| `date` | 显示当前整点、已过小时与种子 | `date` | `time` |
 
 ## 编辑
 

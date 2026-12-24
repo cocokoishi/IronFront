@@ -371,7 +371,7 @@ public sealed partial class Simulation
             if(!good) throw new InvalidDataException(Today+" · "+failure);
         }
         Require(S.Player=="" || S.Countries.ContainsKey(S.Player),"玩家代号");
-        Require(S.RandomState!=0 && S.Day>=0 && S.Day<=1000000,"时间或随机状态");
+        Require(S.RandomState!=0 && S.Day>=0 && S.Day<=1000000 && S.Hour is >=0 and <24,"时间或随机状态");
         Require(S.Tension>=0 && S.Tension<=100,"紧张度");
         var ids=new HashSet<int>();
         foreach(var c in S.Countries.Values)

@@ -191,6 +191,7 @@ public sealed partial class Simulation
                 if(draft.Route.FirstOrDefault()==unit.To)
                 {
                     draft.From=unit.From;draft.To=unit.To;draft.Depart=unit.Depart;draft.Arrive=unit.Arrive;
+                    draft.DepartHour=unit.DepartHour;draft.ArriveHour=unit.ArriveHour;
                 }
                 unit.Accept(draft);
                 result=Result.Yes($"{source.Name}调转现有援军 #{unit.Id} · {unit.Divisions} 个师前往{At(destination)}");

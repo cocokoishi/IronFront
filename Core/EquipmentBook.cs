@@ -30,8 +30,8 @@ public sealed class EquipmentBook
     public double AfloatLoss;
     public EquipmentLot Opening,Closing,Made,Inward,Outward,Replacements,Recruits,Combat,Wear;
     public EquipmentLot LossRate,IssueRate;
-    internal bool Recording;
-    internal double FlightWear;
+    public bool Recording;
+    public double FlightWear;
 
     internal void Begin(Country c)
     {
@@ -53,7 +53,7 @@ public sealed class EquipmentBook
         IssueRate+=(Replacements+Recruits+Outward-IssueRate)*k;
     }
 
-    internal bool Valid(int day)=>Day>=-1 && Day<=day && Samples is >=0 and <=30 && AfloatLoss>=0 && AfloatLoss<=Combat.Convoys+1e-7 &&
+    internal bool Valid(int day)=>FlightWear is >=0 and <=1e15 && Day>=-1 && Day<=day && Samples is >=0 and <=30 && AfloatLoss>=0 && AfloatLoss<=Combat.Convoys+1e-7 &&
         Opening.Valid() && Closing.Valid() && Made.Valid() && Inward.Valid() && Outward.Valid() &&
         Replacements.Valid() && Recruits.Valid() && Combat.Valid() && Wear.Valid() && LossRate.Valid() && IssueRate.Valid();
 }

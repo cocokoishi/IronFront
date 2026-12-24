@@ -49,7 +49,7 @@ internal static class SinoJapaneseTest
             game.Switch("JAP");
             int target=forward?line:rear;
             Require(game.Direct(jp,column.Id,"move",target));
-            game.Advance(1);
+            game.AdvanceHours(1);
             check(column.At!=target && !game.Conference("northchina").Available,
                 $"An order to march cannot by itself break the ceasefire. Moving to {Map[target].Name}.");
             var other=Simulation.Deserialize(game.Serialize());

@@ -36,8 +36,8 @@ public sealed partial class Simulation
     // current front, and war preparations, with a reserve against surprises.
     private void AlertBorders()
     {
-        if(D%14==0)ReviewOverseasRelief();
-        if(D%28!=0)return;
+        if((D+1)%14==0)ReviewOverseasRelief();
+        if((D+1)%28!=0)return;
         foreach(var actor in Active)
         {
             if(!AI(actor) || actor.Aim=="" || actor.Pressure<.28 || actor.VictoryLoss>.1)continue;
