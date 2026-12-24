@@ -314,10 +314,19 @@ public sealed class WarTable
 
     public void SetLens(Camera3D lens,Vector2 center,float apron=1)
     {
-        var delta=World(Vector2.Down*(_cos*EyeDistance));
+        // At the start of a perspective dive the eye is over 10,000
+        // atlas units away. A near plane at one unit loses the depth
+        // difference between a river and its bed. Keep both lenses in
+        // the empty air above the map, reverting to the original near
+        // distances at ground level and for the orthographic survey.
+        float distance=EyeDistance;
+        float close=ReferenceEquals(lens,Camera)?1f:.75f;
+        float near=Perspective?Math.Max(close,(distance-400)*.1f):close;
+        if(lens.Near!=near)lens.Near=near;
+        var delta=World(Vector2.Down*(_cos*distance));
         lens.Projection=Perspective?Camera3D.ProjectionType.Perspective:Camera3D.ProjectionType.Orthogonal;
         lens.RotationDegrees=new Vector3(-Tilt,Yaw,0);
-        lens.Position=new Vector3(center.X+delta.X,EyeDistance*_sin,center.Y+delta.Y);
+        lens.Position=new Vector3(center.X+delta.X,distance*_sin,center.Y+delta.Y);
         lens.Size=ScreenH*apron/Zoom;
         if(Perspective)lens.Fov=2*Mathf.RadToDeg(Mathf.Atan(450*apron*_inverseDistance/Zoom));
     }
