@@ -73,6 +73,7 @@ public sealed partial class Simulation
         double pace=Pace(a,lead,to)*(.52+.48*e.Assault.Supply)*WeatherFactor(a,to);
         if(w.Type=="civil")pace*=.51;
         if(e.Landing)pace*=.70;
+        else pace/=BridgeCost(a,e.From,e.To);
         double change=!defended?pace*(1-e.RearDelay)/Math.Sqrt(e.Terrain):
             Limit((ratio-.83)*.44,-.35,1.10)*pace/Math.Sqrt(e.Terrain);
         if(change>0)change*=e.Assault.Tempo*e.Garrison.Tempo;

@@ -83,18 +83,25 @@ public sealed partial class Desk
                 greatPowers=S.Countries.Values.Where(c=>c.Def.GreatPower).Select(x=>new{x.Tag,x.Name,x.Active,x.Divisions,x.Mills,x.Bloc})});
         return Reply.Yes($"{c.Name}  {c.Tag} · {c.Divisions} 师，后备 {c.Reserves:N0}，军工厂 {c.Mills}，稳定 {c.Stability:0}% · {c.Plan}",Facts(c));
     }
+    private static string Channel(int id)
+    {
+        var rivers=Rivers.At(id);
+        var links=Rivers.Exits(id).Select(e=>(e.A==id?e.B:e.A)+"·"+e.Name).ToArray();
+        return (rivers.Count==0?"":"，沿岸 "+string.Join("、",rivers.Select(r=>r.Name)))+
+            (links.Length==0?"":"，渡河方向 "+string.Join("、",links));
+    }
     public object Area(int id)
     {
         var p=Map[id];var r=Game.R(id);var c=Game.Controller(id);
         var contact=Game.ReportedGround(id);
         if(!contact.Shared)
             return new {id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,
-                p.Terrain,p.Value,p.Port,p.River,p.Adjacent,p.Longitude,p.Latitude,contact,
+                p.Terrain,p.Value,p.Port,p.River,rivers=Rivers.At(id),crossings=Rivers.Exits(id),p.Adjacent,p.Longitude,p.Latitude,contact,
                 resources=Deposits[id],weather=Game.Weather(id),
                 corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
                 orders=c.Armies.Where(a=>contact.Visible && !a.Afloat && a.At==id).Select(a=>new{a.Divisions,a.Type}),
                 battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(b=>new{b.Attacker,b.Defender,b.To,b.Begin})};
-        return new {contact,id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,p.Adjacent,
+        return new {contact,id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,rivers=Rivers.At(id),crossings=Rivers.Exits(id),p.Adjacent,
             p.Longitude,p.Latitude,r.Rail,warehouse=r.Depot,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
@@ -116,10 +123,10 @@ public sealed partial class Desk
         {
             var report=contact.Visible?$"目视 {contact.Divisions} 师":"守军未明";
             if(contact.Sighting is {} sighting)report+=$" · {Format(sighting.Day)} 航报 {sighting.Divisions} 师，铁路 {sighting.Rail}，要塞 {sighting.Fort}";
-            return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · "+
+            return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}{Channel(i)}，{Game.Weather(i)} · "+
                 $"{report} · 资源分布 {Deposits[i].Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
         }
-        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}，{Game.Weather(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
+        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}{Channel(i)}，{Game.Weather(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
     private Reply ProgramsView()
     {

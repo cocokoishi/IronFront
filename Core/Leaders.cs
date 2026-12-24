@@ -170,7 +170,7 @@ public sealed partial class Simulation
             "infantry" when unit.Type is "infantry" or "militia"=>.07,
             "marine" when battle.Landing=>.18,
             "mountain" when p.Terrain is "山地" or "丘陵"=>.12,
-            "engineer" when p.River || R(p.Id).Fort>0=>.10,
+            "engineer" when Rivers.Crosses(unit.At,p.Id) || R(p.Id).Fort>0=>.10,
             "winter" when battle.Weather.Contains('雪') || battle.Weather.Contains('寒') || battle.Weather.Contains('雨')=>.12,
             _=>0
         };

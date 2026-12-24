@@ -94,7 +94,7 @@ public sealed partial class Simulation
     private struct Factors
     {
         public int Stamp;
-        public double Damage,Track,River,Transition,Occupation;
+        public double Damage,Track,Transition,Occupation;
     }
     private readonly Factors[] _factors=new Factors[Map.Length];
     private int _networkSerial;
@@ -175,10 +175,10 @@ public sealed partial class Simulation
             if(domestic && r.Owner==c.Tag && age<60)
                 surcharge*=1+(.23+r.Damage)*Limit(1-age/60.0);
             f.Damage=1+r.Damage*.72+r.Resistance*.003;
-            f.Track=1.24-.067*r.Rail;f.River=Map[j].River?1.07:1;
+            f.Track=1.24-.067*r.Rail;
             f.Transition=surcharge;f.Occupation=domestic?1:1.17;f.Stamp=serial;
         }
-        return link.Base*f.Damage*f.Track*f.River*f.Transition*f.Occupation;
+        return link.Base*f.Damage*f.Track*f.Transition*f.Occupation;
     }
 
     private readonly bool[] _localFreight=new bool[Nations.Count];

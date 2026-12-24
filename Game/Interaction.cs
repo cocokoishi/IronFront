@@ -402,6 +402,14 @@ public partial class IronFront
             string publicRoute=(report.MainRail?"    铁路干线":"")+(p.Port?"    港口":"");
             string road=report.Shared?$"    铁路 {r.Rail}    防御 {r.Fort}":publicRoute;
             text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}{road}    胜利点 {p.Value}";
+            if(Rivers.At(p.Id) is {Count:>0} streams)
+                text+="\n河流   "+string.Join("、",streams.Take(3).Select(v=>v.Name));
+            if(_army>0 && Unit is {} column && Map[column.At].Adjacent.Contains(p.Id))
+            {
+                if(Rivers.Crossing(column.At,p.Id) is {} bridge)
+                    text+=$"\n从{AtName(column.At)}渡{bridge.Name}   行程 +{bridge.RoadFactor-1:P0}";
+                else if(p.River)text+="\n从"+AtName(column.At)+"进入，无需渡河";
+            }
             if(!report.Shared)
             {
                 if(report.Sighting is {} photo)

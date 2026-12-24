@@ -23,7 +23,8 @@ public partial class IronFront
         Flag(country.Tag,Left+17,209,81,51);
         LabelAt(Left+119,204,p.Name,24,White,268,_bold,outline:4);
         LabelAt(Left+119,248,$"{country.Name}   /   #{i}",15,Paper,266,_zh,outline:3);
-        KeyValue(316,"地表",$"{p.Terrain} · {_map.Altitude(i)} m  /  {Game.Weather(i)}");
+        string surface=p.River?Rivers.At(i)[0].Name:_map.Altitude(i)+" m";
+        KeyValue(316,"地表",$"{p.Terrain} · {surface}  /  {Game.Weather(i)}");
         KeyValue(350,"法理归属",Name(r.Owner));
         if(report.Shared)
         {

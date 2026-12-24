@@ -15,7 +15,8 @@ public sealed partial class Contingent
     public double RequestedRounds,Loaded,Expended;
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
     public string Tag="",Name="",Type="",Role="",Officer="",Template="";
-    public double Kit=1;
+    public double Kit=1,CrossingFactor=1;
+    public string Crossing="";
     public double Strength,Org,Supply,Experience,DugIn,Prepared,Fire,Cover,Armor,Pierce,Loss,OrgLost;
     [JsonIgnore] public int Reserve=>Divisions-Committed;
 }
@@ -197,7 +198,7 @@ public sealed partial class Simulation
         e.Directions=_axes.Count;
         int basic=BaseWidth(e.To);
         e.Width=e.Landing?Math.Min(54,basic):basic+Math.Min(3,e.Directions-1)*basic/3;
-        e.Ground=Map[e.To].Terrain;e.Urban=Map[e.To].Value>=7;e.River=Map[e.To].River;e.Fort=R(e.To).Fort;e.Works=EngagedWorks(e);
+        e.Ground=Map[e.To].Terrain;e.Urban=Map[e.To].Value>=7;e.River=!e.Landing && _assault.Exists(x=>Rivers.Crosses(x.Army.At,e.To));e.Fort=R(e.To).Fort;e.Works=EngagedWorks(e);
         e.Weather=Weather(e.To);
     }
 
@@ -229,6 +230,12 @@ public sealed partial class Simulation
             var t=_deployed[j];
             var kit=Characteristics(c,a.Type,a.Design);
             t.Kit=a.Kit;
+            var crossing=attack && !e.Landing?Rivers.Crossing(a.At,e.To):null;
+            t.Crossing=crossing?.Name??"";
+            double obstacle=crossing?.Obstacle(c.Has("engineer"))??1;
+            if(crossing!=null && a.Design?.Includes(DivisionDesign.Engineers)==true)
+                obstacle=1+(obstacle-1)*.55;
+            t.CrossingFactor=1/obstacle;
             double guns=Limit(a.Rifles/Math.Max(.15,a.Strength));
             double mechanized=Limit(a.ArmorFleet/Math.Max(.18,a.Strength));
             if(a.Needs.Tanks>0 && mechanized<1)
@@ -262,12 +269,12 @@ public sealed partial class Simulation
             double leader=attack?AttackCommand(c,a,e,Map[e.To]):DefenseCommand(c,a);
             double plan=attack?1+.25*a.Prepared:1;
             double weather=attack?WeatherFactor(c,e.To):.90+.10*WeatherFactor(c,e.To);
-            double position=attack?1:1+.28*a.Dig;
+            double position=attack?t.CrossingFactor:1+.28*a.Dig;
             if(attack && e.Landing)position*=(a.Type=="marines"?1.07:.72)*(c.Has("landing")?1:.72);
             if(attack && a.Type=="armor" && e.Ground is "山地" or "丛林")position*=.75;
             if(a.Design is {} template)
             {
-                if(template.Includes(DivisionDesign.Engineers) && attack && (e.River || e.Fort>0))position*=1.14;
+                if(template.Includes(DivisionDesign.Engineers) && attack && e.Fort>0)position*=1.14;
                 if(template.Includes(DivisionDesign.Signals) && attack)plan*=1.055;
             }
             if(attack && a.Stance=="rapid")position*=1.09;

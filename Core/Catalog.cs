@@ -118,7 +118,7 @@ public sealed class Place
     public int[] Adjacent { get; set; } = [];
     public bool Port => Flags.Contains('p');
     public bool Capital => Flags.Contains('c');
-    public bool River => Flags.Contains('v');
+    public bool River => Rivers.At(Id).Count>0;
     public double Longitude => X * 360.0 / Catalog.Width - 180;
     public double Latitude => 84 - Y / 32.0;
     public double Difficulty => Terrain switch { "山地" => 1.48, "丘陵" => 1.19, "丛林" => 1.42, "森林" => 1.25, "沙漠" => 1.16, _ => 1 };

@@ -138,7 +138,7 @@ public partial class IronFront
         if(!preview && !Game.GroundBattleShared(b)){SightedBattle(b);return;}
         string place=b.Ground==""?Map[b.To].Terrain:b.Ground;
         if(b.Urban)place+=" · 城区";
-        if(b.River)place+=" · 渡河";
+        if(b.River)place+=" · 渡"+(Rivers.Crossing(b.From,b.To)?.Name??"河");
         if(b.Fort>0)
         {
             place+=$" · 工事 {b.Works:0.#}/{b.Fort}";
@@ -273,7 +273,8 @@ public partial class IronFront
                     {"lead"=>"主攻","attack"=>"协攻","support"=>"支援",_=>"防守"};
                 bool hot=HitArea(Rect(x,y,247,53),t.Name,()=>InspectLine(b,t),
                     $"{t.Name} · {t.Officer}   {AtName(t.At)}\n投入 {t.Committed} / {t.Divisions} 师 · 正面 {t.Width}  损失 {t.Loss:N0} 人\n"+
-                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}\n点击查看师级梯队"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
+                    $"组织度 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}"+
+                    (t.Crossing==""?"":$"\n渡{t.Crossing}   攻击与突破 −{1-t.CrossingFactor:P0}")+"\n点击查看师级梯队"+(t.Tag==S.Player && u!=null?"，右键选择此军":""),
                     t.Tag==S.Player && u!=null?()=>SelectArmy(t.Unit,true):null);
                 Bevel(x,y,247,53,hot?Worn:Inset,hot?Brass:Black);
                 Box(x+1,y+1,3,51,west?AttackInk:DefenseInk);

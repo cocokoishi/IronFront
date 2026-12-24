@@ -14,6 +14,11 @@ public sealed record RiverInfo(string Name,int Rank)
 public sealed record RiverCrossing(int A,int B,string Name,int Rank,float X,float Y)
 {
     public bool Major=>Rank==1;
+    // Game balance coefficients by map class. Improved railway bridges
+    // bypass the freight bottleneck, but not the time spent on the crossing.
+    public double RoadFactor=>Rank switch {1=>1.21,2=>1.12,_=>1.06};
+    public double Throughput=>Rank switch {1=>.74,2=>.84,_=>.92};
+    public double Obstacle(bool bridging)=>1+(Rank switch {1=>.36,2=>.22,_=>.12})*(bridging?.54:1);
 }
 
 /// <summary>Survey data shared by the GUI and the simulator. No mutable campaign state.</summary>
@@ -69,6 +74,14 @@ public static class Rivers
     {
         if((uint)(a-1)>=(uint)(Map.Length-1) || (uint)(b-1)>=(uint)(Map.Length-1))return 0;
         return a<b?(uint)a<<16|(uint)b:(uint)b<<16|(uint)a;
+    }
+
+    public static double Cost(int from,int to)=>Crossing(from,to)?.RoadFactor??1;
+    public static IEnumerable<RiverCrossing> Exits(int tile)
+    {
+        if(tile<=0 || tile>=Map.Length)yield break;
+        foreach(int neighbour in Map[tile].Adjacent)
+            if(Crossing(tile,neighbour) is {} river)yield return river;
     }
 
     public static bool Crosses(int from,int to)=>Routes.ContainsKey(Key(from,to));

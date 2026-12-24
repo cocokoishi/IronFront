@@ -97,7 +97,7 @@ public sealed partial class Simulation
             else
             {
                 branch/=Math.Sqrt(Math.Max(1,Map[id].Difficulty));
-                if(Map[id].River && r.Rail<4)branch*=.85;
+                if(r.Rail<4 && Rivers.Crossing(parent,id) is {} river)branch*=river.Throughput;
             }
             throughput=branch*(r.Owner==c.Tag?1:.70+.25*recovery);
         }

@@ -78,6 +78,11 @@ public sealed partial class Simulation
         return cover*(8+2.8*cover);
     }
 
+    // Include the known approach in planning. During battle the cost is
+    // applied to each formation individually, including supporting axes.
+    private static double BridgeCost(Country c,int from,int target)=>
+        Rivers.Crossing(from,target)?.Obstacle(c.Has("engineer"))??1;
+
     internal double ApproachObstacle(Country attacker,Country defender,int from,int target)=>
-        Obstacle(attacker,defender,target,FortCover(from,target));
+        Obstacle(attacker,defender,target,FortCover(from,target))*BridgeCost(attacker,from,target);
 }

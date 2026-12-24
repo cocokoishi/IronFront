@@ -12,7 +12,7 @@ public sealed partial class Desk
             id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Terrain,p.Value,p.Adjacent,
             r.Owner,r.Control,contact,rail=contact.Shared?(int?)r.Rail:null,fort=contact.Shared?(int?)r.Fort:null,
             airfield=contact.Shared?(int?)r.Airfield:null,port=contact.Shared?(int?)r.Port:null,
-            harbor=p.Port,p.River,p.Coastal,
+            harbor=p.Port,p.River,p.Coastal,rivers=Rivers.At(id),crossings=Rivers.Exits(id),
             latitude=Math.Round(p.Latitude,4),longitude=Math.Round(p.Longitude,4),
             activeBattle=S.Battles.Any(b=>b.To==id && Game.GroundBattleVisible(b))
         };

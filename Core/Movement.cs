@@ -8,7 +8,7 @@ public sealed partial class Simulation
 
     private readonly record struct Link(int To,double Base,bool Trunk);
     private static readonly Link[][] Roads=Map.Select(p=>p.Adjacent.Select(to=>
-        new Link(to,Math.Max(28,p.Distance(Map[to]))*Map[to].Difficulty,TrunkLines.Joins(p.Id,to))).ToArray()).ToArray();
+        new Link(to,Math.Max(28,p.Distance(Map[to]))*Map[to].Difficulty*Rivers.Cost(p.Id,to),TrunkLines.Joins(p.Id,to))).ToArray()).ToArray();
     private readonly PriorityQueue<int,double> _marchQueue=new();
     private readonly double[] _roadDistance=new double[Map.Length];
     private readonly int[] _trail=new int[Map.Length];
@@ -69,13 +69,13 @@ public sealed partial class Simulation
     private double RoadCost(Link road)
     {
         var r=R(road.To);
-        return road.Base*(1+r.Damage*.72+r.Resistance*.003)*(1.24-.067*r.Rail)*(Map[road.To].River?1.07:1);
+        return road.Base*(1+r.Damage*.72+r.Resistance*.003)*(1.24-.067*r.Rail);
     }
     public double RoadCost(int from,int to)
     {
         var r=R(to);var p=Map[to];
         return Math.Max(28,Distance(from,to))*p.Difficulty*(1+r.Damage*.72+r.Resistance*.003)*
-            (1.24-.067*r.Rail)*(p.River?1.07:1);
+            (1.24-.067*r.Rail)*Rivers.Cost(from,to);
     }
 
     public static void ResetOrder(Army a)

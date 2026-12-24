@@ -145,7 +145,7 @@ public sealed partial class Simulation
         // A third-country frontier has not necessarily been observed.
         // Use the last photograph or the map's initial fortification level.
         int known=LastSighting(side,to)?.Fort??InitialFortLevel(to);
-        return Obstacle(side,enemy,to,known);
+        return Obstacle(side,enemy,to,known)*BridgeCost(side,from,to);
     }
 
     private readonly record struct RoadAccess(int Origin,int Enter,double Entry,double Cost);

@@ -268,13 +268,12 @@ public sealed partial class Simulation
     private static double Obstacle(Country a,Country b,int target,double cover)
     {
         var place=Map[target];
-        double river=place.River?(a.Has("engineer")?1.035:1.15):1;
         double fort=1+cover*(a.Has("engineer")?.165:.24)*(1+Math.Max(0,cover-4)*.17);
         double urban=place.Value>=9?1.42:place.Value>=6?1.12:1;
         if(place.Capital && b.Capital==target)urban*=1.13;
         if(b.Doctrine=="纵深" && place.Tag==b.Tag && place.Value>=8)
             urban*=1+Math.Min(.74,1.12*b.VictoryLoss)+Math.Min(.34,b.Population/340000000);
-        return Math.Pow(place.Difficulty,.7)*river*fort*urban;
+        return Math.Pow(place.Difficulty,.7)*fort*urban;
     }
 
     private bool Ordered(Country c,string other) => c.Armies.Any(a=>a.Theatre==other && a.Executing && a.Order is "attack" or "plan" or "front");

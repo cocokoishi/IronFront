@@ -18,5 +18,21 @@ internal static class RiverTest
             check(Rivers.Crossing(across,to)?.Name==name && !Rivers.Crosses(bank,to) &&
                 Map[bank].Adjacent.Contains(to),$"{name} – reaching {Map[to].Name} on the same bank is not a crossing");
         }
+        var g=new Simulation(1936,"JAP");
+        var j=g.Player!;var c=g.C("CHI");
+        double Cost(int from)=>g.RoadCost(from,600)/Math.Max(28,Distance(from,600));
+        check(Math.Abs(Cost(727)/Cost(725)-Rivers.Crossing(727,600)!.RoadFactor)<1e-9 &&
+            Cost(727)>Cost(725),"Land orders charge only the surveyed approach");
+        g.Declare(j,c,true);
+        g.Reassign(j,[725,727],false);
+        var right=j.Armies[0];var left=j.Armies[1];
+        g.MoveNow(j,right,727);g.MoveNow(j,left,725);
+        right.Order=left.Order="hold";right.Org=left.Org=1;
+        check(g.Estimate(j,[right.Id,left.Id],600,out var battle).Ok && battle!.River &&
+            battle.Troops.Any(t=>t.Unit==right.Id && t.Crossing=="长江" && t.CrossingFactor<1) &&
+            battle.Troops.Any(t=>t.Unit==left.Id && t.Crossing=="" && t.CrossingFactor==1),
+            "A two-axis assault on Nanjing applies the obstacle to formations crossing the Yangtze only");
+        check(g.Estimate(j,[left.Id],600,out var dry).Ok && !dry!.River,
+            "A same-bank assault omits the crossing flag in previews");
     }
 }

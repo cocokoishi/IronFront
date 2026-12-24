@@ -21,7 +21,7 @@ public sealed partial class Simulation
             foreach(int next in Map[at].Adjacent)
             {
                 if(Controller(next)!=enemy)continue;
-                double leg=Math.Max(24,Distance(at,next))*Map[at].Difficulty*(Map[at].River?1.07:1);
+                double leg=Math.Max(24,Distance(at,next))*Map[at].Difficulty*Rivers.Cost(at,next);
                 double km=cost+leg;
                 if(km>425 || distances.TryGetValue(next,out var old) && old<=km)continue;
                 distances[next]=km;queue.Enqueue(next,km);
