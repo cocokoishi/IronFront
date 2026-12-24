@@ -93,9 +93,22 @@ python3 Tools/agent.py --tag CHI --seed 1936 --months 24 --save /tmp/china.save.
 ./play --load /tmp/china.save.json
 ```
 
+## 指挥与归队
+
+以下命令从 1936 年德国新局开始。第二条用目标线接续前线部署，新计划编号为 2。
+
+```sh
+./ironfront --country GER -c 'borderplan 1,2,3 POL 2115' -c 'offensive 1,2,3 华沙 罗兹' -c 'operation 2 dawn' -c 'order 1 hold' -c 'plans' -c 'rejoin 1' -c 'plans'
+```
+
+- `operation 2 run` 在条件具备的下一个整点接敌，`dawn` 约定目标线中央的当地黎明。下达计划不会自动宣战。
+- `order 1 hold` 停止该军。手操期间 `plans` 的 `detached` 保留军号。`rejoin 1` 回到原计划，`rejoin 4,5 2` 将另外两个军编入计划 2。
+- `waypoint` 可以在进攻中追加同一交战方的相邻敌格。当前战斗照常结算，部队攻克前一格后再整顿推进。
+- `frontorders GER` 查看参谋部的实际调令。`fronts GER` 汇总战区，`operations GER` 说明主攻方向。观察模式下可同时查看不同国家。
+
 ## 数据与模式
 
-`--load 文件` 和 `--save 文件` 操作具体文件。`save 名称`、`load 名称` 使用本地存档槽，`--saves 目录` 可在隔离目录运行自动测试。v0.0.5 继续使用 `saves/v2`。读取旧档时没有钟点的日期从 00:00 开始。要保留原档可用不同的输出文件名。两个进程不会实时同步，交接时先写档再读取。
+`--load 文件` 和 `--save 文件` 操作具体文件。`save 名称`、`load 名称` 使用本地存档槽，`--saves 目录` 可在隔离目录运行自动测试。v0.0.6 继续使用 `saves/v2`。读取旧档时没有钟点的日期从 00:00 开始。要保留原档可用不同的输出文件名。两个进程不会实时同步，交接时先写档再读取。
 
 控制权、核心主张与法理归属分别生效。`setowner` 和 `setcontroller` 操作一个地块，`set_state_owner` 和 `set_state_controller` 操作一个行政区。要替代另一政权的全部领土可明确指定 `annex TAG`。沙盒指令直接生效，建议在单独的存档中实验。`cheats` 列出当前开关。
 

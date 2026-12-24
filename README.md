@@ -8,7 +8,7 @@
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
-[下载 v0.0.5](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.5) · [更新说明与存档提示](Docs/Releases/v0.0.5.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
+[下载 v0.0.6](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.6) · [更新说明与存档提示](Docs/Releases/v0.0.6.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
 
 ![南京、浦口与长江入海口的实机画面](Docs/Screenshots/nanjing-v005.png)
 
@@ -18,7 +18,19 @@
 
 ![根据实时库存提出合练计划](Docs/Screenshots/council.png)
 
-## v0.0.5 中的一次拂晓行动
+## v0.0.6 从前线到出击
+
+1. 框选军牌，按 **Z**。左键点邻国可展开整段相连的前线，按住右键拖动可以只守一段。
+2. 按 **X** 从己方拖向目标，或沿对方境内拖出一条目标线。**Shift + X** 集中突破。看清目标和集结情况后按 **Enter** 执行，**Shift + Enter** 等到目标当地黎明出击。
+3. 想亲自指挥一翼，选中它，右键进攻。**Shift + 右键** 追加相邻目标，**Ctrl + 右键** 只支援。**H** 停止，**Ctrl + Enter** 回到原计划。
+
+![沿地块交界部署，向华沙和罗兹之间的目标线推进](Docs/Screenshots/plan-v006.png)
+
+按 **F6** 查看[参谋部战线](Docs/OperationsAI.md)。夜间拟定的协同攻势可以先集结，天亮前再核对攻方兵力和战场情况。观察模式下能同时查看双方战线。命令行用 `frontorders GER` 查阅每个方向的主攻、支援和发令时刻。
+
+![观察模式下的东线，双方按当前控制区组织进攻和防御](Docs/Screenshots/fronts-v006.png)
+
+## 拂晓行动
 
 选中军牌，右键下达行军或进攻指令。在部队出发前点「拂晓」，命令会等到目标所在地的下一次 06:00 执行。沿河选路时留意提示里的河名。南京到浦口要渡长江，去句容则在同岸。战斗中，K 打开前线指挥，Shift + 句点可以逐小时查看结果。
 
@@ -40,7 +52,7 @@
 
 **U → 守备 → 敌后联络** 可以查阅当地活动、安排空运或在收复首都后恢复政府。**E → 援助** 可以比较不同线路，**R → 合同** 可以追踪货单。
 
-## v0.0.5 上手指南
+## v0.0.6 上手指南
 
 点「战术演练」进入协同进攻、守城增援、标绘突破或敦刻尔克撤离的独立教学局。选军后左键点相邻敌格可先看攻防因素，右键进攻，Ctrl 加右键支援。按 K 查看交战部队、调集增援和检查战报。用 Z 标绘前线，X 画进攻目标，Shift + X 指定突破方向，Enter 执行或暂停计划。
 
@@ -56,15 +68,15 @@
 
 ![在海面跟踪登陆船队](Docs/Screenshots/convoy.png)
 
-## [下载 IronFront v0.0.5](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.5)
+## [下载 IronFront v0.0.6](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.6)
 
 | 平台 | 发行包 | 解压后运行 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.5/IronFront-win-x64.zip) | `IronFront.exe` |
-| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.5/IronFront-linux-x64.zip) | `./IronFront` |
-| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.5/IronFront-linux-arm64.zip) | `./IronFront` |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.6/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.6/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.6/IronFront-linux-arm64.zip) | `./IronFront` |
 
-[更新说明与存档提示](Docs/Releases/v0.0.5.md)
+[更新说明与存档提示](Docs/Releases/v0.0.6.md)
 
 请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。解压目录中的 `开始游戏.txt` 和 `Docs/` 提供离线操作说明。
 
@@ -115,6 +127,8 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 | 战前评估、进攻、支援 | 左键相邻敌格，右键进攻，Ctrl + 右键支援 |
 | 前线、进攻线、集中突破 | Z、X、Shift + X |
 | 防御线、守备区 | C、V |
+| 目标黎明进攻、返回原计划 | Shift + Enter、Ctrl + Enter |
+| 选中计划、把所选部队编入计划 | 左键点战线、Ctrl + 左键点战线 |
 | 执行或暂停计划、停止部队、删除计划 | Enter、H、Delete |
 | 内阁、科研、外交、贸易 | Q、W、E、R |
 | 建设、生产、招募、后勤 | T、Y、U、I |
@@ -166,7 +180,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## 推演范围
 
-- v0.0.5 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- v0.0.6 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
 - 陆上命令、行军、交火、撤退和限期答复能够在整点发生。经济、贸易、科研和补员等保留日结，空海任务和参谋评估各有工作周期。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
 - `news 12` 阅读要闻，`journal 12` 查看军政日志。新闻系统提供 60 幅插图，涵盖外交、占领、救援、工业和作战等主题。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
