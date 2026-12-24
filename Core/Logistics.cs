@@ -56,8 +56,17 @@ public sealed partial class Simulation
         private int _size,_current,_last,_generation;
         private readonly uint[] _done=new uint[Map.Length];
         public double SettledThrough=>(_current+1)*Span;
-        public void Clear()
+        public void Clear(double[]? costs=null)
         {
+            // Every finite distance has been enqueued. The append-only
+            // node array still includes entries popped in earlier searches
+            // and tentative destinations beyond the last settled band.
+            // Small countries never need a 22,000-cell clear every day.
+            if(costs!=null)
+            {
+                if(_generation==0 || _size>=costs.Length/4)Array.Fill(costs,double.PositiveInfinity);
+                else for(int i=1;i<=_size;i++)costs[_nodes[i]]=double.PositiveInfinity;
+            }
             if(_current<=_last)Array.Clear(_heads,_current,_last-_current+1);
             _size=_current=_last=0;
             if(++_generation==int.MaxValue){Array.Clear(_done);_generation=1;}
@@ -196,12 +205,11 @@ public sealed partial class Simulation
             return known;
         }
         var km=_distanceTables[c.Index]??=new double[Map.Length];
-        Array.Fill(km,double.PositiveInfinity);
         var routes=_routesByNation[c.Index]??=new SupplyTree();
         routes.Dirty=true;routes.Depots.Clear();routes.Cycles.Clear();
         routes.Overseas.Clear();routes.Feeders.Clear();
         routes.Complete=false;routes.Settled=0;
-        var q=routes.Queue;q.Clear();
+        var q=routes.Queue;q.Clear(km);
         int serial=++_networkSerial;
         bool gauge=c.Has("gauge");
         bool repairsKnown=c.Has("repair");

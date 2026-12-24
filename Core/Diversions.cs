@@ -10,7 +10,7 @@ public sealed partial class Simulation
     private readonly double[] _quote=new double[Map.Length],_miles=new double[Map.Length],_delay=new double[Map.Length];
     private readonly ushort[] _via=new ushort[Map.Length];
     private readonly int[] _searchFor=new int[Map.Length];
-    private int _shipmentSearch;
+    private int _shipmentSearch,_pricedStations;
     private readonly int[] _upstream=new int[Map.Length],_gates=new int[Map.Length];
     private readonly List<int> _behind=[];
     private readonly List<int> _oldLane=[],_newLane=[],_delayed=[];
@@ -74,8 +74,10 @@ public sealed partial class Simulation
             bool gauge=c.Has("gauge");
             var q=_railQueue;q.Clear();
             int mark=++_shipmentSearch;
+            // Stations with a surcharge precede their descendants in
+            // this list. Untouched districts already have a zero delay.
+            for(int i=0;i<_pricedStations;i++)_delay[_behind[i]]=0;
             _behind.Clear();
-            Array.Clear(_delay);
             foreach(var (id,load) in tree.Loads)
             {
                 double usage=load/Handling(c,id,tree.Parent[id]);
@@ -83,6 +85,7 @@ public sealed partial class Simulation
                 _delay[id]=Math.Min(400,(usage-.73)*115);
                 _upstream[id]=mark;_behind.Add(id);
             }
+            _pricedStations=_behind.Count;
             // Only descendants of a newly delayed station can acquire a
             // higher price. All other shortest paths are still feasible at
             // their old cost. Keep them as exact prefixes into the search.
