@@ -25,7 +25,7 @@ internal static class RetreatTest
         guard.Stocks=6;guard.Org=.93;
         world.R(neck).Damage=.88;world.R(neck).Rail=1;
         world.Direct(foe,armor.Id,"attack",tip);
-        world.Advance(1);
+        world.AdvanceHours(29);
         var e=world.S.Battles.Single(b=>b.To==tip);
         var start=world.Serialize();
         var route=world.InspectRetreat(c,tip);
@@ -39,7 +39,8 @@ internal static class RetreatTest
             !desk.Run("retreats POL").Ok && desk.Run("help retreats").Ok && world.Serialize()==start,
             "The desk offers an executable exit with the same estimate as the map and respects the fog of war");
         check(!world.BreakOff(c,tip,enemy).Ok && desk.Run($"breakoff {tip} {neck}").Ok &&
-            guard.At==tip && guard.To==neck && guard.Depart==departure && guard.Arrive==departure+route!.Days &&
+            guard.At==tip && guard.To==neck && guard.Depart==departure && guard.DepartHour==5 &&
+            guard.ArrivesAt==world.TotalHours+route!.Hours && route.ArrivalAt==guard.ArrivesAt &&
             guard.RegroupUntil==guard.Arrive+route.Gather && guard.Retreat is {Forced:false} &&
             !e.TakingPart(guard.Id) && !world.BreakOff(c,tip).Ok,
             "An organized withdrawal leaves the line once and takes the forecast time on the chosen road");
@@ -57,8 +58,12 @@ internal static class RetreatTest
             e.Garrison.Divisions==0 && e.Withdrawal==guard.Divisions && e.Retreats.Count==1,
             "A marching column lives off carried stock, never draws at the old tile or joins its defense twice");
         var travel=Simulation.Deserialize(world.Serialize());
-        int remaining=guard.Arrive-world.D;
-        world.Advance(remaining);travel.Advance(remaining);
+        int remaining=guard.ArrivesAt-world.TotalHours;
+        world.AdvanceHours(remaining-1);
+        check(guard.Retreat is {} active && active.StartHour==5 && guard.At==tip && guard.ArrivesAt==world.TotalHours+1 &&
+            desk.Run("retreats").Message.Contains(Simulation.AtHour(guard.ArrivesAt)),
+            "A column remains in transit an hour before its scheduled arrival, including across midnight");
+        world.AdvanceHours(1);travel.AdvanceHours(remaining);
         check(world.Serialize()==travel.Serialize() && guard.At==neck && guard.Retreat==null && guard.Regrouping(world.D) &&
             e.Retreats.Single().Outcome=="arrived" && !world.Direct(c,guard.Id,"move",rear).Ok &&
             !world.Split(c,guard.Id).Ok,"Road arrival and a distinct regrouping interval survive a mid-march save");
@@ -86,9 +91,12 @@ internal static class RetreatTest
         var pursuit=routed.Serialize();
         double before=g.Men;
         var replay=Simulation.Deserialize(pursuit);
-        routed.Advance(1);replay.Advance(1);
+        routed.AdvanceHours(23);
+        check(g.Retreat is {Caught:0} chase && chase.PursuitAt==routed.TotalHours+1 && g.Men==before,
+            "Pursuit cannot be resolved by an early midnight roll");
+        routed.AdvanceHours(1);replay.Advance(1);
         var rec=pulse.Retreats.Single();
-        check(routed.Serialize()==replay.Serialize() && rec.Caught==routed.D && rec.Losses>0 &&
+        check(routed.Serialize()==replay.Serialize() && rec.CaughtAt==routed.TotalHours && rec.Losses>0 &&
             Math.Abs(rec.Losses-(before-g.Men))<.01 && pursuer.LastPursuit==routed.D &&
             pursuer.RestUntil>routed.D && pursuer.At==tip && routed.Controller(neck)==routed.Player &&
             Math.Abs(pulse.LossB-pulse.DailyLog.Sum(d=>d.LostB))<.01,
@@ -121,7 +129,7 @@ internal static class RetreatTest
         double surrendered=column.Men;double initial=trapped.Losses;
         check(replay.Reassign(closing,[neck],false).Ok && column.At==tip && column.To==neck,
             "A severed exit cannot repatriate a moving army behind enemy lines");
-        replay.Advance(column.Arrive-replay.D);
+        replay.AdvanceHours(column.ArrivesAt-replay.TotalHours);
         var cutoff=battle.Retreats.Single();
         check(trapped.Armies.Count==0 && cutoff.Outcome=="cutoff" &&
             cutoff.Prisoners==(int)Math.Round(before-cutoff.Losses) && Math.Abs(trapped.Losses-initial-surrendered)<.01,
@@ -133,14 +141,14 @@ internal static class RetreatTest
         var diverted=friends.Armies.Single();
         spare.Reassign(friends,[flank],false);
         spare.Reassign(spare.C(foe.Tag),[neck],false);
-        spare.Advance(diverted.Arrive-spare.D);
+        spare.AdvanceHours(diverted.ArrivesAt-spare.TotalHours);
         check(diverted.Retreat is {} leg && leg.Diverted==neck && diverted.At==neck && diverted.To==flank &&
             diverted.Arrive>spare.D && !spare.Direct(friends,diverted.Id,"move",rear).Ok,
             "A surviving flank shared by both ends of the road requires a second timed leg around the blockade");
         var crossing=Simulation.Deserialize(spare.Serialize());
         var tail=crossing.Player!.Armies.Single();
         crossing.Reassign(crossing.C(foe.Tag),[flank],false);
-        crossing.Advance(tail.Arrive-crossing.D);
+        crossing.AdvanceHours(tail.ArrivesAt-crossing.TotalHours);
         check(tail.Retreat is {} redirected && redirected.Via.SequenceEqual([neck,flank]) &&
             Map[neck].Adjacent.Contains(tail.To) && Map[flank].Adjacent.Contains(tail.To) &&
             crossing.Controller(tail.To)==crossing.Player && tail.Arrive>crossing.D,
@@ -148,17 +156,17 @@ internal static class RetreatTest
         var twice=Simulation.Deserialize(crossing.Serialize());
         var survivor=twice.Player!.Armies.Single();
         int destination=survivor.To;
-        twice.Advance(survivor.Arrive-twice.D);
+        twice.AdvanceHours(survivor.ArrivesAt-twice.TotalHours);
         check(survivor.At==destination && survivor.Regrouping(twice.D),
             "An officer following consecutive diversions reaches the receiving flank after a reload");
         var turn=Simulation.Deserialize(spare.Serialize());
-        int turnDays=diverted.Arrive-spare.D;
-        spare.Advance(turnDays);turn.Advance(turnDays);
+        int turnHours=diverted.ArrivesAt-spare.TotalHours;
+        spare.AdvanceHours(turnHours);turn.AdvanceHours(turnHours);
         check(diverted.At==flank && diverted.Regrouping(spare.D) && spare.Serialize()==turn.Serialize(),
             "An interrupted diversion rejoins the same friendly flank on the same date");
         var allies=Simulation.Deserialize(start);
         allies.R(neck).Damage=0;allies.R(neck).Rail=7;
-        check(allies.InspectRetreat(allies.Player!,tip,neck) is {} repaired && repaired.Days<route!.Days,
+        check(allies.InspectRetreat(allies.Player!,tip,neck) is {} repaired && repaired.Hours<route!.Hours,
             "A repaired railway shortens the same withdrawal in the same weather");
         var host=allies.C("DEN");var home=allies.Player!;var enemySide=allies.C(foe.Tag);
         home.Bloc=host.Bloc="cooperation";
@@ -173,7 +181,7 @@ internal static class RetreatTest
         check(bare!=null && screened!=null && screened.Cover>bare.Cover && allies.BreakOff(home,tip,neck).Ok,
             "A co-belligerent posted at the receiving end screens an allied withdrawal");
         var friend=home.Armies.Single();
-        allies.Advance(friend.Arrive-allies.D);
+        allies.AdvanceHours(friend.ArrivesAt-allies.TotalHours);
         check(friend.At==neck && allies.Controller(neck)==host && friend.Regrouping(allies.D),
             "Allied arrivals leave the host's control and garrison intact");
         var broken=Simulation.Deserialize(marching);
@@ -181,6 +189,6 @@ internal static class RetreatTest
         bool rejected=false;
         try{Simulation.Deserialize(broken.Serialize());}
         catch(InvalidDataException){rejected=true;}
-        check(rejected,"An inconsistent retreat route cannot bypass the day-boundary save validator");
+        check(rejected,"An inconsistent retreat route cannot bypass the hourly save validator");
     }
 }

@@ -16,7 +16,7 @@ public sealed partial class Simulation
         if(InspectRetreat(side,from) is not {} best)return [];
         return Map[from].Adjacent.Select(i=>i==best.To?best:InspectRetreat(side,from,i))
             .OfType<LandExit>().OrderByDescending(r=>r.To==best.To)
-            .ThenBy(r=>r.Pinned).ThenBy(r=>r.Days+r.Gather).ToArray();
+            .ThenBy(r=>r.Pinned).ThenBy(r=>r.Hours+24*r.Gather).ToArray();
     }
 }
 
@@ -57,14 +57,14 @@ public sealed partial class Desk
         {
             var r=u.Retreat;
             string status=r==null?$"在{Map[u.To].Name}整编":
-                (r.Diverted>0?"改道":r.Forced?"溃退":"撤退")+$" → {Map[u.To].Name}，{Format(u.Arrival)} 抵达"+
+                (r.Diverted>0?"改道":r.Forced?"溃退":"撤退")+$" → {Map[u.To].Name}，{Format(u.Arrival,r.ArrivalHour)} 抵达"+
                 (r.Caught>0?"，遭遇追击":r.Pursuer>0?"，追兵接近":"")+$"，掩护 {r.Cover:P0}，途中损失 {r.Losses:N0} 人";
             lines.Add($"#{u.Unit} {u.Name}   {u.Divisions} 师   {status}   随军 {u.Stocks:0.0} 天   {Format(u.Ready)} 可调动");
         }
         var recent=S.Battles.Concat(S.BattleReports)
             .SelectMany(b=>b.Retreats.Where(r=>r.Tag==side.Tag && r.Outcome!="marching")
                 .Select(r=>new RetreatResult(b.Id,r)))
-            .OrderByDescending(x=>x.Withdrawal.Arrival).Take(12).ToArray();
+            .OrderByDescending(x=>x.Withdrawal.ArrivesAt).Take(12).ToArray();
         foreach(var result in recent)
         {
             var r=result.Withdrawal;

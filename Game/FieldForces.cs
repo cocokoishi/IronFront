@@ -48,14 +48,14 @@ public sealed partial class FieldStage
                     LinePost(a.At,a.At==battle.To?battle.From:battle.To):Berth(a.At);
                 var screen=_map.Project(position.X,position.Y,_map.Ground(position.X,position.Y));
                 if(!Window.Grow(-68).HasPoint(screen))continue;
-                if(moving && a.Retreat is {Pursuer:>0} r && (r.PursuitDay>game.D || r.Caught==game.D && r.Caught>0))
+                if(moving && a.Retreat is {Pursuer:>0} r && (r.PursuitAt>game.TotalHours || r.Caught==game.D && r.Caught>0))
                 {
                     // Size the detachment once at the forecast contact. Keep
                     // the muzzle trained on the moving rear of the column.
-                    float when=Math.Max(r.PursuitDay,r.Caught);
-                    float portion=Math.Clamp((when*24-a.DepartedAt)/(a.ArrivesAt-a.DepartedAt),0,1);
+                    float when=Math.Max(r.PursuitAt,r.CaughtAt);
+                    float portion=Math.Clamp((when-a.DepartedAt)/(a.ArrivesAt-a.DepartedAt),0,1);
                     var contact=Berth(a.At).Lerp(Berth(a.To),portion);
-                    _chases[r.Pursuer]=new(position,contact,r.To,r.Caught==game.D);
+                    _chases[r.Pursuer]=new(position,contact,r.To,r.Caught>0 && r.Caught==game.D);
                 }
                 float rank=(moving && a.Retreat!=null?-1:battle!=null?0:moving?2:4)+(ours?0:.24f)+
                     screen.DistanceSquaredTo(WarTable.ScreenMid)/1200000f;

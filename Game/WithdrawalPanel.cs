@@ -5,14 +5,14 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private (Engagement Battle,Country Side,int Day,int Revision) _exitStamp;
+    private (Engagement Battle,Country Side,int Stamp,int Revision) _exitStamp;
     private LandExit[] _roadsOut=[];
     private int _exitChoice;
     private PortExit? _emergencyLift;
 
     private void DepartureOrders(Engagement battle)
     {
-        var stamp=(battle,Side,S.Day,S.Revision);
+        var stamp=(battle,Side,Game.TotalHours,S.Revision);
         if(_exitStamp!=stamp)
         {
             int keep=_exitStamp.Battle==battle?_roadsOut.ElementAtOrDefault(_exitChoice)?.To??0:0;
@@ -48,7 +48,7 @@ public partial class IronFront
         Button(Left+47,717,316,38,(_exitChoice==0?"建议退路    ":"备选退路    ")+AtName(route.To),
             ()=>CenterOn(route.To),route.Summary,size:16);
         Button(Left+369,717,41,38,"",count>1?()=>Cycle(1):null,"下一条退路",glyph:"next");
-        LabelAt(Left+1,762,$"行军 {route.Days} 天    整编 {route.Gather} 天    掩护 {route.Cover:P0}",16,Paper,324);
+        LabelAt(Left+1,762,$"行军 {route.Hours} 时    整编 {route.Gather} 天    掩护 {route.Cover:P0}",16,Paper,324);
         Right(End,763,$"{_exitChoice+1} / {count}",15,Muted,_mono);
         string risk=route.Pinned?"接收地交火中，退路有被截断的危险":
             route.Stocks<route.Days?"部分部队的随军储备可能在抵达前耗尽":
@@ -73,13 +73,13 @@ public partial class IronFront
         var log=r??WithdrawalBattle(u)?.Retreats.LastOrDefault(x=>x.Unit==u.Id);
         Section(Left,361,Pane,UnitTask(u),"#"+u.Id);
         LabelAt(Left+1,397,r!=null?AtName(u.From)+"   →   "+AtName(u.To):AtName(u.At)+"   ·   就地整编",18,Paper,Pane-4,_bold);
-        int start=r!=null?u.Depart:u.LastMoved;
-        int end=r!=null?u.Arrive:u.RegroupUntil;
-        double done=Math.Clamp((double)(S.Day-start)/Math.Max(1,end-start),0,1);
-        LabelAt(Left+1,428,r!=null?$"预计 {Format(end)} 抵达":$"预计 {Format(end)} 恢复指挥",15,Muted,276);
-        Right(End,428,$"剩余 {end-S.Day} 天",15,Gold,_bold,127);
+        int start=r!=null?u.DepartedAt:log?.ArrivesAt??u.LastMoved*24;
+        int end=r!=null?u.ArrivesAt:u.RegroupUntil*24;
+        double done=Math.Clamp((double)(Game.TotalHours-start)/Math.Max(1,end-start),0,1);
+        LabelAt(Left+1,428,$"预计 {Simulation.AtHour(end)} "+(r!=null?"抵达":"恢复指挥"),15,Muted,278);
+        Right(End,428,$"剩余 {end-Game.TotalHours} 小时",15,Gold,_bold,127);
         Meter(Left+1,458,Pane-2,10,done,r!=null?Gold:Green);
-        string status=r==null?"接收地正在收拢部队":r.Caught>0?"遭到敌军追击":r.Pursuer>0?"敌军正在接近":
+        string status=r==null?"接收地正在收拢部队":r.Caught>0?"遭到敌军追击":r.Pursuer>0?$"追兵接近   {Simulation.AtHour(r.PursuitAt)[5..]}":
             !Game.Friendly(Side,r.To)?"接收地已失守":r.Diverted>0?"原撤退路线被截断":"途中依靠随军储备";
         bool danger=r!=null && (r.Pursuer>0 || !Game.Friendly(Side,r.To));
         LabelAt(Left+1,485,status,16,danger?Red:Paper,284,_bold);

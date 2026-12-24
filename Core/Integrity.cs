@@ -3,7 +3,7 @@ namespace IronFront.Core;
 
 public sealed partial class Simulation
 {
-    // Day-boundary saves must be safe to inspect in either client before
+    // Hourly saves must be safe to inspect in either client before
     // advancing time. Validate foreign keys and table indexes used by the UI,
     // not just the aggregate economic invariants in Validate().
     private void ValidateReferences()
@@ -38,9 +38,10 @@ public sealed partial class Simulation
         bool Withdrawal(WithdrawalLog r)=>r.Unit>0 && r.Unit<S.NextArmy && Tag(r.Tag) &&
             Land(r.From) && Land(r.To) && Index(r.Diverted) &&
             RetreatPath(r) &&
-            r.Start>=0 && r.Start<=D && r.Arrival>r.Start && r.Arrival<=D+95 && r.Gather is >=1 and <=6 &&
-            r.Pursuer>=0 && r.Pursuer<S.NextArmy && r.Caught>=0 && r.Caught<=D &&
-            (r.Caught==0 || r.Pursuer>0 && r.Caught>r.Start && r.Caught<=r.Arrival) &&
+            Clock(r.StartHour) && Clock(r.ArrivalHour) && Clock(r.CaughtHour) &&
+            r.Start>=0 && r.StartedAt<=TotalHours && r.Arrival>r.Start && r.Arrival<=D+95 && r.Gather is >=1 and <=6 &&
+            r.Pursuer>=0 && r.Pursuer<S.NextArmy && r.Caught>=0 && r.CaughtAt<=TotalHours &&
+            (r.CaughtAt==0 || r.Pursuer>0 && r.Caught>r.Start && r.CaughtAt<=r.ArrivesAt) &&
             r.Outcome is "marching" or "arrived" or "cutoff" or "returned" or "disbanded" &&
             r.Prisoners>=0 && (r.Prisoners==0 || r.Outcome=="cutoff") &&
             Useful(r.Losses) && Fraction(r.Cover) && Gear(r.Materiel);
@@ -165,11 +166,12 @@ public sealed partial class Simulation
                 Need(Withdrawal(r) && r.Outcome=="marching" && !u.Afloat && r.Unit==u.Id && r.Tag==c.Tag &&
                     r.Battle>0 && r.Battle<S.NextBattle && Tag(r.Enemy) && r.Enemy!=c.Tag &&
                     r.Road>0 && double.IsFinite(r.Road) && (r.Screen==-1 || Fraction(r.Screen)) &&
-                    r.Start<=u.Depart && u.Depart==u.LastRetreat &&
-                    r.Arrival==u.Arrive && u.Arrive>D && r.Arrival+r.Gather==u.RegroupUntil &&
+                    r.StartedAt<=u.DepartedAt && u.Depart==u.LastRetreat &&
+                    r.ArrivesAt==u.ArrivesAt && u.ArrivesAt>TotalHours && r.Arrival+r.Gather==u.RegroupUntil &&
                     u.RestUntil>=u.RegroupUntil && u.At==u.From && u.From==(r.Diverted>0?r.Diverted:r.From) &&
                     u.To==r.To && u.Route.Count==1 && u.Route[0]==u.To && u.Order=="hold" && u.FieldPlan==0 &&
-                    !u.Executing && (r.PursuitDay==0 || r.PursuitDay==D+1 && r.Caught==0 && r.Pursuer>0),"陆路撤退");
+                    !u.Executing && Clock(r.PursuitHour) && (r.PursuitAt==0 || r.PursuitAt>TotalHours &&
+                    r.PursuitAt<=TotalHours+24 && r.PursuitAt<=r.ArrivesAt && r.Caught==0 && r.Pursuer>0),"陆路撤退");
             }
             Need(c.Ordnance is {} depot && depot.Share is >=0 and <=AmmunitionLimit &&
                 Useful(depot.Stock) && Useful(depot.Current) && Useful(depot.Expended) && Useful(depot.Produced) && Useful(depot.Issued) &&
@@ -261,7 +263,7 @@ public sealed partial class Simulation
                 b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
             Need(b.Rearguard>=0 && b.RearDelay is >=0 and <=.55 && b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&
-                r.Tag!=b.Attacker) && b.Retreats.DistinctBy(r=>(r.Unit,r.Start)).Count()==b.Retreats.Count,"撤退战报");
+                r.Tag!=b.Attacker) && b.Retreats.DistinctBy(r=>(r.Unit,r.StartedAt)).Count()==b.Retreats.Count,"撤退战报");
             foreach(var side in new[]{b.Assault,b.Garrison})
                 Need(Useful(side.Expended) && Useful(side.RequestedRounds) && Useful(side.AvailableRounds) &&
                     side.Expended<=side.AvailableRounds+.001 && side.AvailableRounds<=side.RequestedRounds+.001,"参战弹药");

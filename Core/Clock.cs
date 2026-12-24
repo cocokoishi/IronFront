@@ -53,6 +53,7 @@ public sealed partial class Simulation
             if(Hour==9)DiplomaticSession();
             if(Hour==12)ForeignAffairs();
         }
+        ProcessWithdrawals();
         foreach(var side in S.Countries.Values)if(side.Active)Travel(side,true);
         DirectContacts(true);
         MorningReconnaissance();

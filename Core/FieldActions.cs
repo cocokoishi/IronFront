@@ -264,7 +264,7 @@ public sealed partial class Simulation
             return Result.No("找不到安全的相邻撤退地块");
         foreach(var u in defenders)Withdraw(e,c,u,exit,false);
         RetireOrders();
-        return Result.Yes($"{defenders.Sum(u=>u.Divisions)} 师从{At(tile)}撤向{At(exit)}，预计 {Format(defenders.Max(u=>u.Arrive))} 全部抵达，{Format(defenders.Max(u=>u.RegroupUntil))} 整编完毕");
+        return Result.Yes($"{defenders.Sum(u=>u.Divisions)} 师从{At(tile)}撤向{At(exit)}，预计 {AtHour(defenders.Max(u=>u.ArrivesAt))} 全部抵达，{Format(defenders.Max(u=>u.RegroupUntil))} 整编完毕");
     }
 }
 
