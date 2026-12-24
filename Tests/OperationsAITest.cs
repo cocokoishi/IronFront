@@ -140,6 +140,13 @@ internal static class OperationsAITest
         var lead=Put(game,own,foe,origin,"armor",4,true);
         var orders=Simulation.Deserialize(game.Serialize());
         game.Advance(4);
+        var signal=game.Conflict(own.Tag,foe.Tag)!.For(own.Tag);
+        if(signal.NextSignal>game.TotalHours)
+        {
+            check(signal.Fronts.SelectMany(f=>f.Orders).Any(o=>o.Lead==lead.Id && o.To==shoulder) &&
+                signal.NextSignal<=game.TotalHours+24,"The night order selects the supported shoulder before dawn");
+            game.AdvanceHours(signal.NextSignal-game.TotalHours);
+        }
         check(game.Encounter(lead.Id)?.To==shoulder,
             "The mobile corps widens the secured approach before entering a one-road salient");
         var manual=orders.C(own.Tag);

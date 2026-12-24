@@ -229,6 +229,7 @@ public sealed partial class Desk
                 var roster=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse()).Where(Game.GroundBattleShared)
                     .Where(b=>b.To==rosterPoint).Skip(occurrence-1).FirstOrDefault();
                 if(roster==null)return Reply.No("没有找到对应的交战梯队");
+                int logged=roster.Active?Game.TotalHours:roster.Finish*24+roster.FinishHour;
                 var lineup=new List<string>();
                 foreach(var t in roster.Troops)
                 {
@@ -237,8 +238,8 @@ public sealed partial class Desk
                     for(int n=0;n<t.Line.Length;n++)
                     {
                         var p=t.Line[n];
-                        string wait=p.ReadyOn>roster.Last?" 至 "+Format(p.ReadyOn):"";
-                        lineup.Add($"  第 {n+1} 师  {p.StateAt(roster.Last)}{wait}   组织 {p.Org:P0}  兵力 {p.Strength:P0}  参战 {p.Days} 天  损失 {p.Loss:0} 人");
+                        string wait=p.ReadyAt>logged?" 至 "+Simulation.AtHour(p.ReadyAt):"";
+                        lineup.Add($"  第 {n+1} 师  {p.StateAt(logged/24,logged%24)}{wait}   组织 {p.Org:P0}  兵力 {p.Strength:P0}  交火 {p.Hours} 时  损失 {p.Loss:0} 人");
                     }
                 }
                 return Reply.Yes(string.Join("\n",lineup),new{roster.Id,roster.To,roster.Last,roster.Width,roster.Troops});
@@ -387,6 +388,12 @@ public sealed partial class Desk
                 return Reply.Yes($"{c.Name}   陆军损失 {c.Losses:N0} 人  船只 {c.NavalLosses:0.0}  飞机 {c.AirLosses:N0}",
                     new{c.Losses,c.NavalLosses,c.AirLosses,c.Displaced,c.Fatigue,wars=S.Wars.Where(w=>w.Involves(c.Tag)).Select(w=>
                         new{w.Id,enemy=w.Other(c.Tag),w.Active,lost=c.Tag==w.A?w.LossA:w.LossB})});
+            case "frontorders":
+                if(!Game.SharesGround(c))return Reply.No("无法取得对方的内部调令");
+                var fronts=Game.Fighting.Where(w=>w.Involves(c.Tag)).SelectMany(w=>
+                    w.For(c.Tag).Fronts.Select(f=>new{war=w.Id,enemy=w.Other(c.Tag),phase=Simulation.FrontPhase(f),front=f})).ToArray();
+                return Reply.Yes(fronts.Length==0?"尚无参谋部绘制的战线":string.Join("\n",fronts.Select(item=>
+                    $"{c.Tag} / {item.enemy}   "+Game.DescribeFront(item.front))),fronts);
             case "fronts":
                 var lines=c.Rivals.Select(enemy=>
                 {

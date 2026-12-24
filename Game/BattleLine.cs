@@ -69,7 +69,7 @@ public partial class IronFront
             Schedule(681,"priority","本军先占用可用正面，再由其他部队填补空位");
             Schedule(824,"auto","不同部队按师轮流展开。疲惫的师会在有预备队时自动轮换");
             Schedule(967,"reserve","其他部队先展开，本军只填补空余位置。仍有可能参战");
-            bool ready=focus.Swap==0 && focus.ReliefTarget(S.Day+1)>0;
+            bool ready=focus.Swap==0 && focus.ReliefTarget(S.Day+1,hour:S.Hour)>0;
             Button(1110,780,179,36,focus.Swap==0?"换下最疲惫的师":$"待换  第 {focus.Swap} 师",
                 ready?()=>RunFor($"rotation {focus.Unit} swap"):null,ready?"下一次交火前派本军预备师接替":"需要可接替的预备师，一天可指定一次",
                 active:ready,size:16);
@@ -154,28 +154,29 @@ public partial class IronFront
     {
         int count=focus.Line.Length;
         _linePage=Math.Clamp(_linePage,0,Math.Max(0,(count-1)/6));
+        int at=battle.Active?Game.TotalHours:battle.Finish*24+battle.FinishHour;
         int pos=_linePage*6;
         Box(573,468,718,29,Ink);
         LabelAt(582,471,"师序",15,Muted,86);
         LabelAt(673,471,"状态",15,Muted,88);
         LabelAt(768,471,"组织度",15,Muted,112);
         LabelAt(893,471,"兵力",15,Muted,95);
-        Right(1072,471,"上阵",15,Muted,_zh,60);
+        Right(1072,471,"交火",15,Muted,_zh,60);
         Right(1181,471,"累计伤亡",15,Muted,_zh,97);
         CenterText(1194,471,90,"接替",15,Muted);
         for(int n=pos;n<Math.Min(count,pos+6);n++)
         {
             int number=n+1;
             var part=focus.Line[n];float y=499+38*(n-pos);
-            var color=part.Broken?Red:part.OnLine?Paper:part.ReadyOn>battle.Last?Gold:Blue;
-            int remaining=part.ReadyOn-battle.Last;
-            string status=focus.Swap==number?"待轮换":part.StateAt(battle.Last);
+            var color=part.Broken?Red:part.OnLine?Paper:part.ReadyAt>at?Gold:Blue;
+            int remaining=part.ReadyAt-at;
+            string status=focus.Swap==number?"待轮换":part.StateAt(at/24,at%24);
             bool wait=remaining>0 && !part.Broken && !part.OnLine;
-            if(wait)status+=$" {remaining} 天";
+            if(wait)status+=$" {remaining} 时";
             string tip=$"{focus.Name} · 第 {number} 师    {status}\n"+
-                $"当日损失 {part.LastLoss:N0} 人    组织度下降 {part.LastShock:P1}\n"+
+                $"本轮损失 {part.LastLoss:N0} 人    组织度下降 {part.LastShock:P1}\n"+
                 (part.OnLine?"已投入这个作战日的火力交换":part.Broken?"兵力或组织度不足，须先整补":
-                    remaining>0?$"{Format(part.ReadyOn)} 可参战，通信和补给会影响集结时间":"有可用正面时即可参战");
+                    remaining>0?$"{Simulation.AtHour(part.ReadyAt)} 可参战，通信和补给会影响集结时间":"有可用正面时即可参战");
             bool over=HitArea(Rect(573,y,718,36),$"梯队 第 {number} 师",null,tip);
             Box(573,y,718,36,over?Worn:n%2==0?Gun:BoardInk);
             Box(574,y+1,3,34,part.OnLine?Green:part.Broken?Red:Line);
@@ -185,19 +186,19 @@ public partial class IronFront
             Right(877,y+7,$"{part.Org:P0}",15,Paper,_mono,49);
             Meter(892,y+13,61,10,part.Strength,Gold);
             Right(1003,y+7,$"{part.Strength:P0}",15,Paper,_mono,49);
-            Right(1072,y+6,$"{part.Days} 天",15,Muted,_zh,65);
+            Right(1072,y+6,$"{part.Hours} 时",15,Muted,_zh,65);
             Right(1181,y+7,$"{part.Loss:N0}",15,part.Loss>0?Red:Muted,_mono,96);
             if(owns && part.OnLine)
             {
-                bool ready=focus.Swap==0 && focus.ReliefTarget(S.Day+1,number)>0;
+                bool ready=focus.Swap==0 && focus.ReliefTarget(S.Day+1,number,S.Hour)>0;
                 Button(1202,y+3,78,30,focus.Swap==number?"已安排":"轮换",
                     ready?()=>RunFor($"rotation {focus.Unit} swap {number}"):null,
-                    ready?$"指定第 {number} 师休整，由预备师接替":focus.Swap>0?"当日已下达轮换命令":"没有明天能接防的预备师",size:15);
+                    ready?$"指定第 {number} 师休整，由预备师接替":focus.Swap>0?"当日已下达轮换命令":"24 小时内没有能接防的预备师",size:15);
             }
-            else CenterText(1194,y+5,90,part.OnLine?"—":part.CanJoin(battle.Last)?"可用":"整备中",15,Muted);
+            else CenterText(1194,y+5,90,part.OnLine?"—":part.CanJoin(at/24,at%24)?"可用":"整备中",15,Muted);
         }
         if(count==0)CenterText(586,557,692,"旧战报没有分师记录。进行中的战斗将在下次交火时建档。",16,Muted);
-        LabelAt(578,740,$"可接替 {focus.Fresh(battle.Last)} 师     全军组织度 {focus.Org:P0}    损失 {focus.Loss:N0} 人",16,Paper,483);
+        LabelAt(578,740,$"可接替 {focus.Fresh(at/24,at%24)} 师     全军组织度 {focus.Org:P0}    损失 {focus.Loss:N0} 人",16,Paper,483);
         if(count>6)Pager(1075,733,210,_linePage,count,6,p=>_linePage=p);
     }
 }

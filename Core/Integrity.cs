@@ -62,12 +62,24 @@ public sealed partial class Simulation
             Math.Abs(a.Flights.Sum(f=>f.Sorties)-a.Sorties)<.01 &&
             Math.Abs(a.Flights.Sum(f=>f.Lost)-a.Airframes)<.01 &&
             Math.Abs(a.Flights.Sum(f=>f.Mission=="support"?f.Sorties:0)-a.Support)<.01;
-        static void CheckPlan(Offensive op)
+        void CheckPlan(Offensive op)
         {
             Need(Index(op.Goal) && Index(op.Staging) && Fraction(op.Preparation) &&
                 (!op.Active || op.Staging>0) && Useful(op.FuelCost) && op.Path.Length<Map.Length &&
                 op.Path.All(Land) && (op.Path.Length==0 || op.Path[^1]==op.Goal && Map[op.Staging].Adjacent.Contains(op.Path[0]) &&
                     op.Path.Zip(op.Path.Skip(1)).All(p=>Map[p.First].Adjacent.Contains(p.Second))),"战役计划");
+            Need(op.NextSignal is >=-1 && op.NextSignal<=TotalHours+24 && op.Fronts.Count<Map.Length,"前线行动时刻");
+            foreach(var f in op.Fronts)
+            {
+                Need(f.Drawn>=0 && f.Drawn<=TotalHours && f.Line.Length is >0 && f.Line.Length<Map.Length &&
+                    f.Line.All(Land) && f.Line.Contains(f.Anchor) && Land(f.Goal) && f.Units.All(i=>i>0 && i<S.NextArmy) &&
+                    f.Ready>=0 && f.Ready<=f.Strength && f.Orders.Count<=f.Units.Length,"战区部署");
+                foreach(var axis in f.Orders)
+                    Need(f.Line.Contains(axis.From) && Land(axis.To) && Map[axis.From].Adjacent.Contains(axis.To) &&
+                        f.Units.Contains(axis.Lead) && axis.Start>=f.Drawn && axis.Start<=f.Drawn+24 &&
+                        axis.Support.All(i=>i>0 && i<S.NextArmy && i!=axis.Lead) && axis.Battle>=0 && axis.Battle<S.NextBattle &&
+                        axis.State is "queued" or "active" or "taken" or "repelled" or "cancel","战区攻击方向");
+            }
         }
         Need(S.Countries.All(k=>k.Key==k.Value.Tag && Tag(k.Key)),"国家名录");
         Need(S.CoreOverrides.All(p=>Land(p.Key) && p.Value.All(Tag) && p.Value.Distinct().Count()==p.Value.Count),"核心主张");
@@ -259,7 +271,8 @@ public sealed partial class Simulation
         {
             Need(wars.Contains(b.War) && b.Id>0 && b.Id<S.NextBattle && serials.Add(b.Id) &&
                 Land(b.From) && Land(b.To) && Tag(b.Attacker) && Tag(b.Defender) &&
-                Clock(b.BeginHour) && Clock(b.FinishHour) && b.BeganAt<=TotalHours && double.IsFinite(b.LastChange) &&
+                (b.AssignedSupport==null || b.AssignedSupport.All(id=>id>0 && id<S.NextArmy && id!=b.Lead)) &&
+                b.NextAssembly>=0 && b.NextAssembly<=TotalHours+96 && Clock(b.BeginHour) && Clock(b.FinishHour) && b.BeganAt<=TotalHours && double.IsFinite(b.LastChange) &&
                 (b.Active || b.Finish*24+b.FinishHour>=b.BeganAt && b.Finish*24+b.FinishHour<=TotalHours) &&
                 b.Begin>=0 && b.Begin<=b.Last && b.Last<=D && Fraction(b.Progress) && Fraction(b.Forecast) &&
                 (b.Landing || Map[b.From].Adjacent.Contains(b.To)) && b.Assault!=null && b.Garrison!=null &&
@@ -321,7 +334,7 @@ public sealed partial class Simulation
                 Need(t.Line.Length==t.Divisions && t.PerDivision>=8 && t.PerDivision*t.Committed==t.Width &&
                     t.Line.All(p=>p!=null && Fraction(p.Strength) && Fraction(p.Org) && Useful(p.LastShock) &&
                         Useful(p.Loss) && Useful(p.LastLoss) && p.LastLoss<=p.Loss+.01 &&
-                        p.Entered<=D && p.LastOut<=D && p.Days>=0 && p.ReadyOn>=0 && p.ReadyOn<=D+4) &&
+                        p.Entered<=D && p.LastOut<=D && p.Days>=0 && p.Hours>=0 && Clock(p.ReadyHour) && p.ReadyOn>=0 && p.ReadyOn<=D+4) &&
                     t.Line.Count(p=>p.OnLine)==t.Committed &&
                     Math.Abs(t.Line.Average(p=>p.Org)-t.Org)<1e-6 &&
                     Math.Abs(t.Line.Average(p=>p.Strength)-t.Strength)<1e-6 &&

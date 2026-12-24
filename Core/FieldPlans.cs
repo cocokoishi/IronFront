@@ -441,6 +441,7 @@ public sealed partial class Desk
         if(verb=="plans")
         {
             var owner=Arg(1)==""?Me:NationAt(1);
+            if(!Game.SharesGround(owner))return Reply.No("无法取得对方的战役计划");
             var plans=S.FieldPlans.Where(p=>p.Tag==owner.Tag).Select(Game.Inspect).Where(p=>p.Units.Length+p.Detached.Length>0).ToArray();
             return Reply.Yes(plans.Length==0?"没有已部署的战役计划":string.Join("\n",plans.Select(p=>
                 $"#{p.Id} {p.Title}  {p.Mode}  {p.Phase}   就绪 {p.Ready}/{p.Divisions} 师   准备 {p.Preparation:P0}"+

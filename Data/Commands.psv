@@ -184,6 +184,7 @@
 研判|preview 命令 参数...|在隔离的同一战局副本上试算一条命令|preview move 1 马格德堡|dryrun
 研判|rununtil 条件 [天数或Nh]|推演至决策、接敌、开战、停战、科研完成、要闻或终局，按小时检查|rununtil event 72h|autoplay
 研判|forecast 军号 地块|预览通行路线、里程、抵达和补给风险|forecast 1 马格德堡|eta
+研判|frontorders [TAG]|查看参谋部划定的战线、集结兵力、发起时刻、主攻和支援军号|frontorders GER|axes
 研判|fronts [TAG]|列出活跃陆地前线、接触长度和损失|fronts ITA|
 研判|odds 军号列表 地块|按当前地形和实际兵力试算局部战斗，显示火力份额和投入宽度|odds 1 但泽|estimate
 研判|portexit 港口 [接收港]|估算守军海撤所需船数、燃料、天数和风险|portexit 纽约 波士顿|sealift

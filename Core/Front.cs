@@ -302,7 +302,7 @@ public sealed partial class Simulation
         var left=front.AB;var right=front.BA;
         double strengthA=Effective(a,b,w,left), strengthB=Effective(b,a,w,right);
         w.EffortA=strengthA;w.EffortB=strengthB;
-        if(!front.Land) {NavalFront(w,a,b);return;}
+        if(!front.Land) {ClearFronts(w);NavalFront(w,a,b);return;}
         if(a.Doctrine=="制海" || b.Doctrine=="制海")NavalFront(w,a,b,true);
         if(left.Count>0 && right.Count==0) strengthB=Effective(b,a,w,left.Select(e=>new Edge(e.To,e.From)).ToList());
         if(right.Count>0 && left.Count==0) strengthA=Effective(a,b,w,right.Select(e=>new Edge(e.To,e.From)).ToList());
@@ -313,6 +313,7 @@ public sealed partial class Simulation
         Direction(w,a,b,left,estimateA);Direction(w,b,a,right,estimateB);
         // Reserve the actual assembly force before answering local calls.
         FollowAdvance(a,b,left,w.PlanA);FollowAdvance(b,a,right,w.PlanB);
+        PlotFronts(w,a,b,left);PlotFronts(w,b,a,right);
         w.Momentum=w.Momentum*.72+Math.Clamp(Math.Log(strengthA/strengthB),-2,2)*.28;
         if(!w.Active)return;
         bool forward=left.Count>0 && Attacking(a,b.Tag);
@@ -357,6 +358,8 @@ public sealed partial class Simulation
             u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.FieldPlan==0 && u.Executing && u.Order is "plan" or "attack" or "front") &&
             !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
         if(!available.Any())return;
+        var assigned=new Dictionary<int,ArmyFront>();
+        foreach(var line in plan.Fronts)foreach(int id in line.Units)assigned[id]=line;
         var candidates=new List<(Edge edge,double score,Army lead)>();
         var posts=a.Armies.Where(StandingGuard).ToLookup(u=>u.At);
         var contacts=edges.Select(e=>e.To).ToHashSet();
@@ -405,6 +408,9 @@ public sealed partial class Simulation
                 FortCover(e.To,e.From)>=3 && a.Priority!=e.To && !plan.Advancing)continue;
             if(sortie && (!limited || !FitForSortie(a,group,b.Tag) ||
                 a.VictoryLoss>.1 && p.Tag!=a.Tag && !Map[e.To].Adjacent.Contains(a.Capital)))continue;
+            var sectorOrder=assigned.GetValueOrDefault(group.Id);
+            bool staff=!selected && AI(a);
+            if(staff && (sectorOrder==null || !sectorOrder.Line.Contains(e.From)))continue;
             int goal=selected?group.Objective:plan.Active?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
             if(selected && group.FieldPlan>0 && goal>0)
@@ -498,15 +504,32 @@ public sealed partial class Simulation
                 if(cover>=5 && !liberation && !plan.Advancing &&
                     (odds<1.2 || group.Prepared<.34 && group.Org<.78 || group.Supply<.57))continue;
             }
+            if(staff)
+            {
+                var order=sectorOrder!;
+                // The selected sector defines the immediate attack frontage.
+                // Relief and retaking home territory always take precedence.
+                double lateral=Distance(order.Anchor,e.From);
+                bool emergency=liberation || counter || prospect.Relief>0 || prospect.Sealed>0;
+                if(!emergency && hold>0)
+                {
+                    if(order.Task=="集结" && lateral<156 && e.To!=a.Priority)continue;
+                    if(order.Task=="主攻" && lateral>Math.Clamp(order.Ready*25,190,520) && flanks<3)continue;
+                }
+                double approachGain=Distance(e.From,order.Goal)-Distance(e.To,order.Goal);
+                score+=Math.Clamp(approachGain*.055,-5,5)+Math.Max(0,1-lateral/270)*6;
+                if(order.Goal==e.To)score+=8;
+            }
             candidates.Add((e,score,group));
         }
         var committed=new HashSet<int>();
-        while(engaged.Count<limit && candidates.Count>0)
+        var aims=engaged.Select(e=>e.To).ToList();
+        while(aims.Count<limit && candidates.Count>0)
         {
             double Priority((Edge edge,double score,Army lead) item)
             {
-                double penalty=engaged.Count==0?0:Math.Max(0,132-engaged.Min(k=>Distance(k.To,item.edge.To)))*.024;
-                if(item.lead.Order=="auto" && engaged.Any(k=>Map[k.To].Adjacent.Contains(item.edge.To)))
+                double penalty=aims.Count==0?0:Math.Max(0,132-aims.Min(k=>Distance(k,item.edge.To)))*.024;
+                if(item.lead.Order=="auto" && aims.Any(k=>Map[k].Adjacent.Contains(item.edge.To)))
                     return item.score+5;
                 return item.score-penalty;
             }
@@ -520,20 +543,32 @@ public sealed partial class Simulation
                 candidates.Remove(selected);
                 continue;
             }
-            var battle=Begin(w,a,b,edge.From,edge.To,selected.lead,false);
-            engaged.Add(battle);
+            if(selected.lead.Order=="auto" && AI(a))
+            {
+                assigned[selected.lead.Id].Orders.Add(new AxisOrder
+                {
+                    From=edge.From,To=edge.To,Lead=selected.lead.Id,Counter=counter
+                });
+            }
+            else Begin(w,a,b,edge.From,edge.To,selected.lead,false);
+            aims.Add(edge.To);
             candidates.RemoveAll(x=>x.edge.To==edge.To || x.lead==selected.lead ||
                 x.lead.Order=="auto" && (x.edge.From==edge.From || committed.Contains(x.lead.Id)));
         }
+        if(aims.Count>engaged.Count && plan.Fronts.Count>0)
+        {
+            AssembleWave(a,b,plan);
+            Signal(w,a,b);
+        }
     }
 
-    private bool FieldAssessment(War w,Country a,Country b,Edge edge,Army leader,bool counter,HashSet<int>? committed=null)
+    private bool FieldAssessment(War w,Country a,Country b,Edge edge,Army leader,bool counter,HashSet<int>? committed=null,int[]? support=null)
     {
         // Scouts assess adjacent combatants using the actual frontage and
         // locally available supporting fire. No dice, new order, news,
         // ammunition expenditure or casualty record during the estimate.
         var preview=new Engagement{From=edge.From,To=edge.To,Lead=leader.Id,Attacker=a.Tag,Defender=b.Tag,
-            War=w.Id,Begin=D,Last=D,Type="陆战",Km=Distance(edge.From,edge.To)};
+            War=w.Id,Begin=D,Last=D,Type="陆战",Km=Distance(edge.From,edge.To),AssignedSupport=support};
         EvaluateBattle(w,preview,leader);
         if(preview.Garrison.Divisions==0)return true;
         // Orders issued together resolve in order. A supporting formation

@@ -58,6 +58,7 @@ public sealed partial class Simulation
         ProcessWithdrawals();
         foreach(var side in S.Countries.Values)if(side.Active)Travel(side,true);
         DirectContacts(true);
+        ReceiveOrders();
         MorningReconnaissance();
         FieldHour();
     }

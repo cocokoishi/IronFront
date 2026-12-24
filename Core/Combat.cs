@@ -12,6 +12,7 @@ public sealed partial class Simulation
         GuidePlans();
         foreach(var c in Active)Travel(c);
         DirectContacts();
+        ReceiveOrders();
         if(D%Pulse!=0)
         {
             MorningReconnaissance();
@@ -143,7 +144,7 @@ public sealed partial class Simulation
             if(i>=S.Battles.Count)continue;
             var e=S.Battles[i];
             bool newOrder=e.BeganAt==TotalHours;
-            bool assess=newOrder || e.Reassemble || e.TacticChanged(TotalHours);
+            bool assess=newOrder || e.Reassemble || e.NextAssembly>0 && e.NextAssembly<=TotalHours || e.TacticChanged(TotalHours);
             var w=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
             var lead=FieldArmy(C(e.Attacker),e.Lead)!;

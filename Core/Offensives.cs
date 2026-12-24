@@ -13,6 +13,8 @@ public sealed class Offensive
     public string Reason="", LastResult="",Mode="strategic",Waiting="";
     public bool IsOrder, CapitalHeld;
     public int[] Path=[];
+    public List<ArmyFront> Fronts=[];
+    public int NextSignal=-1;
     [JsonIgnore] public bool Active=>Goal!=0;
     [JsonIgnore] public bool Advancing=>Active && Launched>=0;
     [JsonIgnore] public string Stage=>!Active?"待命":Advancing?"集中突击":Preparation<1?"积蓄物资":"等待战机";

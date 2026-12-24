@@ -239,6 +239,7 @@ public sealed partial class Desk
                 });
             case "operations":
                 var command=side??Me;
+                if(!Game.SharesGround(command))return Reply.No("无法取得对方的作战计划");
                 var plans=Game.Fighting.Where(w=>w.Involves(command.Tag)).Select(w=>w.For(command.Tag)).Where(x=>x.Active).ToArray();
                 return Reply.Yes(plans.Length==0?"暂无集中进攻计划":string.Join("\n",plans.Select(op=>
                     $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}"+

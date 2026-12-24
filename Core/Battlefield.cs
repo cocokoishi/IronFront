@@ -156,7 +156,8 @@ public sealed partial class Simulation
                 if(arrival && !e.Attacking(u.Id))continue;
                 bool ordered=u.Order=="attack" && u.Executing && u.Objective==e.To;
                 bool supporting=u.Order=="support" && u.Executing && u.Objective==e.To;
-                bool automatic=leader.FieldPlan==0 && u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&
+                bool automatic=leader.FieldPlan==0 && (e.AssignedSupport==null || e.AssignedSupport.Contains(u.Id)) &&
+                    u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&
                     (AI(a) || a.Decisions.Contains("delegate")) && u.Org>.37 && u.Stance!="cautious";
                 if(preview!=null)
                 {
@@ -328,7 +329,7 @@ public sealed partial class Simulation
     private void EvaluateBattle(War w,Engagement e,Army lead,int[]? preview=null)
     {
         var a=C(e.Attacker);var b=C(e.Defender);
-        e.Reassemble=false;
+        e.Reassemble=false;e.NextAssembly=0;
         Assemble(e,a,b,lead,preview);
         foreach(var prior in e.Troops)
         {

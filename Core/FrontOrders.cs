@@ -36,28 +36,16 @@ public sealed partial class Simulation
         }
         int start=Snap(first),end=last>0?Snap(last):0;
         if(start==0 || last>0 && end==0)return [];
-        var parent=new Dictionary<int,int>();
-        var order=new List<int>();
-        void Explore(int root)
-        {
-            parent.Clear();order.Clear();parent[root]=0;order.Add(root);
-            for(int j=0;j<order.Count;j++)
-                foreach(int next in Map[order[j]].Adjacent)
-                    if(cells.Contains(next) && parent.TryAdd(next,order[j]))order.Add(next);
-        }
-        Explore(start);
-        if(end!=0)
-        {
-            if(!parent.ContainsKey(end))return [];
-            var path=new List<int>();
-            for(int i=end;i!=0;i=parent[i])path.Add(i);
-            path.Reverse();
-            return [..path];
-        }
-        // Starting a second breadth-first sweep at the far end gives a
-        // stable station order that still includes short side branches.
-        Explore(order[^1]);
-        return [..order];
+        if(end==0)return ConnectedFront(cells,start);
+        var parent=new Dictionary<int,int>{{start,0}};
+        var order=new List<int>{start};
+        for(int j=0;j<order.Count && !parent.ContainsKey(end);j++)
+            foreach(int next in Map[order[j]].Adjacent)
+                if(cells.Contains(next) && parent.TryAdd(next,order[j]))order.Add(next);
+        if(!parent.ContainsKey(end))return [];
+        var path=new List<int>();
+        for(int i=end;i!=0;i=parent[i])path.Add(i);
+        path.Reverse();return [..path];
     }
 
     public int[] GuardSites(Country side,int[] areas,int count)

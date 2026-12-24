@@ -83,8 +83,17 @@ internal static class RotationTest
         }
         var delayed=slow.Encounter(d.Support)!.Troops.First(u=>u.Unit==d.Support);
         var rapid=fast.Encounter(d.Support)!.Troops.First(u=>u.Unit==d.Support);
-        check(delayed.Committed==0 && delayed.Loss==0 && delayed.Line.All(p=>p.ReadyOn>slow.D) &&
+        check(delayed.Committed==0 && delayed.Loss==0 && delayed.Line.All(p=>p.ReadyAt>slow.TotalHours) &&
             rapid.Committed>0 && rapid.Loss>0,"Radios and a signals company bring late reinforcements into a live contact earlier");
+        int due=delayed.Line.Min(p=>p.ReadyAt);
+        slow.AdvanceHours(due-slow.TotalHours-1);
+        check(delayed.Committed==0 && due%24!=0 && delayed.Line.All(p=>p.Hours==0),
+            "Waiting reserves take neither fire nor frontage before their exact assembly hour");
+        var arrival=Simulation.Deserialize(slow.Serialize());
+        slow.AdvanceHours(1);arrival.AdvanceHours(1);
+        check(delayed.Committed>0 && delayed.Line.Any(p=>p.Hours==1 && p.Loss>0) && slow.Serialize()==arrival.Serialize(),
+            "Reinforcements enter open frontage mid-day and spend exactly one hour of fire on arrival");
+        slow.Validate();
         both.Advance(17);both.Validate();
         check(both.S.BattleReports.Any(b=>b.Id==battle.Id) &&
             !both.DeployLine(both.Player!,flank.Unit,"priority").Ok,

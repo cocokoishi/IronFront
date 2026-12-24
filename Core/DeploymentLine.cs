@@ -9,11 +9,12 @@ public sealed class BattleDivision
 {
     public bool OnLine;
     internal bool Assigned;
-    public int ReadyOn,Days,Entered=-1,LastOut=-1;
+    public int ReadyOn,ReadyHour,Days,Hours,Entered=-1,LastOut=-1;
+    [JsonIgnore] public int ReadyAt=>ReadyOn*24+ReadyHour;
     public double Org,Strength,Loss,LastLoss,LastShock;
     [JsonIgnore] public bool Broken=>Org<=.067 || Strength<.045;
-    public bool CanJoin(int day)=>!Broken && ReadyOn<=day;
-    public string StateAt(int day)=>OnLine?"前线":Broken?"重整":ReadyOn>day?"集结":"预备";
+    public bool CanJoin(int day,int hour=0)=>!Broken && ReadyAt<=day*24+hour;
+    public string StateAt(int day,int hour=0)=>OnLine?"前线":Broken?"重整":ReadyAt>day*24+hour?"集结":"预备";
 }
 
 public sealed partial class Contingent
@@ -21,13 +22,13 @@ public sealed partial class Contingent
     public BattleDivision[] Line=[];
     public string Rotation="auto";
     public int Swap,Reliefs,LastRelief=-1,PerDivision;
-    public int Fresh(int day)
+    public int Fresh(int day,int hour=0)
     {
         int count=0;
-        foreach(var part in Line)if(!part.OnLine && part.CanJoin(day))count++;
+        foreach(var part in Line)if(!part.OnLine && part.CanJoin(day,hour))count++;
         return count;
     }
-    public int ReliefTarget(int day,int request=0)
+    public int ReliefTarget(int day,int request=0,int hour=0)
     {
         if(Line.Length<2 || Committed==0 || Reserve==0 || request<0 || request>Line.Length)return 0;
         int choice=-1;
@@ -38,7 +39,7 @@ public sealed partial class Contingent
             var part=Line[n];
             if(!part.OnLine)
             {
-                if(part.CanJoin(day))ready=true;
+                if(part.CanJoin(day,hour))ready=true;
                 continue;
             }
             if(request!=0 && request!=n+1)continue;
@@ -51,6 +52,7 @@ public sealed partial class Contingent
 
 public sealed partial class Engagement
 {
+    public int NextAssembly;
     // Wings and the daily log describe the opening of the exchange. Reports
     // and orders after the tick need the actual survivors on that line.
     public (double Org,double Strength) LineState(bool attack)
@@ -87,14 +89,14 @@ public sealed partial class Simulation
         if(code=="swap")
         {
             if(t.Swap>0)return Result.No("已有轮换命令，等待换防");
-            int source=t.ReliefTarget(D+1,which);
+            int source=t.ReliefTarget(D+1,which,Hour);
             if(source<=0)return Result.No("需要选中前线师，且本军须有能及时接防的预备师");
             t.Swap=source;
-            if(t.ReliefTarget(D,source)>0)e!.Reassemble=true;
+            if(t.ReliefTarget(D,source,Hour)>0)e!.Reassemble=true;
             return Result.Yes($"{t.Name} · 第 {source} 师将在下次交火前由预备师接替");
         }
-        t.Rotation=code;
-        return Result.Yes($"{t.Name} · {DutyName(code)}，下个作战日按可用正面展开");
+        t.Rotation=code;e!.Reassemble=true;
+        return Result.Yes($"{t.Name} · {DutyName(code)}，下个小时按可用正面展开");
     }
 
     private static int AssemblyTime(Country side,Army unit)
@@ -103,6 +105,15 @@ public sealed partial class Simulation
         bool trained=Commander(side,unit)?.Trait=="reserve";
         return Math.Clamp(2+(unit.Supply<.43?1:0)-(side.Has("radio")?1:0)-
             (signal?1:0)-(trained?1:0),0,3);
+    }
+
+    // Hours required to bring a newly arrived column into the firing
+    // line. A trained signals section can deploy on the same watch.
+    private static int AssemblyHours(int delay,Army unit)
+    {
+        if(delay==0)return 0;
+        int hours=delay switch {1=>10,2=>30,_=>48};
+        return Math.Max(2,hours+(int)Math.Round(6*(1-unit.Supply)-3*unit.Prepared));
     }
 
     // Replace a proportion of the missing establishment, or remove a
@@ -124,9 +135,13 @@ public sealed partial class Simulation
         {
             t.Divisions=unit.Divisions;
             t.Line=new BattleDivision[t.Divisions];
+            int formed=TotalHours+AssemblyHours(delay,unit);
             for(int i=0;i<t.Line.Length;i++)
-                t.Line[i]=new(){Org=unit.Org,Strength=unit.Strength,ReadyOn=opening || i==0 && screenNeeded?D:D+delay,
+            {
+                int start=opening || i==0 && screenNeeded?TotalHours:formed;
+                t.Line[i]=new(){Org=unit.Org,Strength=unit.Strength,ReadyOn=start/24,ReadyHour=start%24,
                     Loss=t.Loss/t.Divisions};
+            }
         }
         else
         {
@@ -146,7 +161,7 @@ public sealed partial class Simulation
 
         // A coordinated rotation relieves one tired division at a time.
         // Never remove it on the assumption that relief will arrive later.
-        int rotate=t.ReliefTarget(D,t.Swap);
+        int rotate=t.ReliefTarget(D,t.Swap,Hour);
         if(rotate>0)
         {
             var tired=t.Line[rotate-1];
@@ -156,7 +171,7 @@ public sealed partial class Simulation
             {
                 BattleDivision? fresh=null;
                 foreach(var part in t.Line)
-                    if(!part.OnLine && part.CanJoin(D) && (fresh==null || part.Org>fresh.Org))fresh=part;
+                    if(!part.OnLine && part.CanJoin(D,Hour) && (fresh==null || part.Org>fresh.Org))fresh=part;
                 if(fresh!=null && (directed || fresh.Org>tired.Org+.13))
                 {
                     Rest(tired,delay);
@@ -165,7 +180,8 @@ public sealed partial class Simulation
                 }
             }
         }
-        t.Swap=0;
+        if(rotate>0 || t.Swap>0 && (t.Swap>t.Line.Length || !t.Line[t.Swap-1].OnLine ||
+            t.ReliefTarget(D+1,t.Swap,Hour)==0))t.Swap=0;
         foreach(var part in t.Line)if(part.OnLine && part.Broken)Rest(part,delay);
         t.Committed=0;
     }
@@ -174,7 +190,7 @@ public sealed partial class Simulation
     {
         part.OnLine=false;
         part.LastOut=D;
-        part.ReadyOn=D+Math.Max(2,delay+1);
+        part.ReadyOn=D+Math.Max(2,delay+1);part.ReadyHour=Hour;
     }
 
     private static int SectionPriority(Contingent t)=>t.Rotation switch {"priority"=>0,"reserve"=>2,_=>1};
@@ -184,7 +200,7 @@ public sealed partial class Simulation
     // even when a wider division is waiting to join.
     private void DeployFront(Engagement e,List<FieldUnit> stack,bool attack)
     {
-        bool opening=e.Begin==D;
+        bool opening=e.Id==0 || e.BeganAt==TotalHours;
         bool empty=(attack?e.Assault:e.Garrison).Divisions==0;
         _deployed.Clear();
         int low=2,high=0;
@@ -209,7 +225,7 @@ public sealed partial class Simulation
                     BattleDivision? best=null;
                     foreach(var part in t.Line)
                     {
-                        if(part.Assigned || !part.CanJoin(D))continue;
+                        if(part.Assigned || !part.CanJoin(D,Hour))continue;
                         if(part.OnLine){best=part;break;}
                         if(best==null || part.Org>best.Org)best=part;
                     }
@@ -225,8 +241,13 @@ public sealed partial class Simulation
             var t=_deployed[j];
             foreach(var part in t.Line)
             {
-                if(!part.OnLine)continue;
-                if(!part.Assigned){Rest(part,AssemblyTime(stack[j].Side,stack[j].Army));continue;}
+                if(part.OnLine && !part.Assigned)Rest(part,AssemblyTime(stack[j].Side,stack[j].Army));
+                if(!part.OnLine)
+                {
+                    if(!part.Broken && part.ReadyAt>TotalHours && (e.NextAssembly==0 || part.ReadyAt<e.NextAssembly))
+                        e.NextAssembly=part.ReadyAt;
+                    continue;
+                }
                 if(Hour==0)part.Days++;
                 part.Assigned=false;
             }

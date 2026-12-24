@@ -180,6 +180,7 @@ public sealed partial class Simulation
     private void EndWar(War war,string winner)
     {
         war.End=D;war.EndHour=Hour; war.Winner=winner;
+        ClearFronts(war);
         C(war.A).Rivals.Remove(war.B); C(war.B).Rivals.Remove(war.A);
         foreach(var e in S.Battles.Where(b=>b.War==war.Id).ToArray())Record(e,"cancel","交战方停战");
         S.Choices.RemoveAll(q=>q.Key is "joint" or "joinfront" && war.Involves("CHI") && q.Other==war.Other("CHI"));

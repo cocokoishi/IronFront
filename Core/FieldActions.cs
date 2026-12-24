@@ -11,6 +11,10 @@ public sealed partial class Simulation
             ReleaseCraft(C(e.Attacker),landing);
         if(e.Pending!=null && e!=_resolving)CloseFireReport(e,false);
         e.Finish=D;e.FinishHour=Hour;e.Outcome=result;e.Reason=why;
+        if(e.AssignedSupport!=null && S.Wars.Find(w=>w.Id==e.War) is {} theatre)
+            foreach(var front in theatre.For(e.Attacker).Fronts)
+                foreach(var order in front.Orders)
+                    if(order.Battle==e.Id){order.State=result;order.Reason=why;}
         S.Battles.Remove(e);
         S.BattleReports.Add(e);
         if(S.BattleReports.Count>144)
@@ -153,6 +157,7 @@ public sealed partial class Simulation
             foreach(var part in t.Line)
             {
                 if(!part.OnLine)continue;
+                part.Hours++;
                 double taken=Math.Min(part.Strength*unit.Establishment,raw);
                 double drop=Math.Min(part.Org,volume*shock+airShock);
                 aircraft.GroundLoss+=taken*extra/(loss+extra);
