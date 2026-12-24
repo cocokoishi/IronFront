@@ -186,7 +186,7 @@
 | `thrust 军号列表 目标 [终点]` | 沿窄正面向纵深目标集中突破 | `thrust 1,2 华沙` | `spearhead` |
 | `operation 计划号 run/dawn/pause/erase/toggle` | 立即或在目标黎明执行、暂停、删除或切换整份战役计划 | `operation 1 run` | `battleplan` |
 | `rejoin 军号列表 [计划号]` | 让手操部队归队，指定计划号时可把新部队编入该计划 | `rejoin 1` | `joinplan` |
-| `waypoint 军号列表 地块` | 在原行军路线末尾增加一个目标 | `waypoint 1 马格德堡` | `via` |
+| `waypoint 军号列表 地块` | 追加行军路径点，或在进攻队列末尾追加同一交战方的相邻地块 | `waypoint 1 马格德堡` | `via` |
 | `line 军号列表 起点 终点` | 沿连续的陆地部署防线 | `line 1,2 柏林 马格德堡` | `frontline` |
 | `stance 军号列表 rapid/balanced/cautious` | 调整指定部队的进攻姿态 | `stance 1,2 rapid` |  |
 | `rename 军号 名称` | 重命名一支部队 | `rename 1 机动预备军` |  |

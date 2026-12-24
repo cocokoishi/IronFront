@@ -414,6 +414,17 @@ public sealed partial class Simulation
         var changes=new List<Army>();
         foreach(var u in units)
         {
+            if(u.Order=="attack" && u.Route.Count>0 && !u.Afloat && !u.Withdrawing(D))
+            {
+                // A player may extend a live assault. Preserve the current
+                // objective, contact, H-hour and approach until it falls.
+                if(!c.Hostile(u.Theatre) || Controller(point).Tag!=u.Theatre ||
+                    !Map[u.Route[^1]].Adjacent.Contains(point) || u.Route.Contains(point) ||
+                    u.Route.Count>=160 || InAction(u.Id) && Encounter(u.Id)?.Attacking(u.Id)!=true)
+                    return Result.No($"{u.Name} 的后续目标须紧邻队列末端，且属于同一交战方");
+                var next=u.Draft();next.Route.Add(point);changes.Add(next);
+                continue;
+            }
             if(u.Afloat || u.Withdrawing(D) || InAction(u.Id) || u.Route.Count>0 && u.Order!="move")
                 return Result.No($"{u.Name} 已在交战或正在执行其他任务，无法追加路线");
             int from=u.Route.LastOrDefault(u.At);
@@ -424,7 +435,7 @@ public sealed partial class Simulation
             var order=u.Draft();
             if(order.Route.Count==0)ManualOrder(order);
             order.Route.AddRange(suffix);order.Objective=point;
-            order.Order=attack?"attack":"move";order.Executing=true;
+            order.Order=attack?"attack":"move";order.Executing=order.ExecuteAt==0;
             order.Theatre=attack?Controller(point).Tag:"";
             changes.Add(order);
         }

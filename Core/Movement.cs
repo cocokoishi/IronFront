@@ -231,7 +231,11 @@ public sealed partial class Simulation
         army.From=0;army.Depart=army.Arrive=0;army.To=0;army.DepartHour=army.ArriveHour=0;
         if(army.At==army.Objective && army.Order is "move" or "attack" or "land")
         {
-            ManualOrder(army);army.Order="hold";
+            int next=army.Route.FirstOrDefault();
+            if(army.Order=="attack" && next>0 && Map[dest].Adjacent.Contains(next) &&
+                (Friendly(c,next) || c.Hostile(army.Theatre) && Controller(next).Tag==army.Theatre))
+                army.Objective=next;
+            else {ManualOrder(army);army.Order="hold";}
         }
         if(kind=="march" && army.Route.Count==0 && army.Duty=="relief")TakeOverScreen(c,army);
         if(kind=="march" && army.Duty=="recover" && army.Order=="auto" &&
@@ -303,6 +307,8 @@ public sealed partial class Simulation
             {
                 if(FormationPlan(a) is {} plan)Reconsider(a,plan,next);
                 else if(a.Host!="")a.Route.Clear();
+                else if(a.Order=="attack" && (R(next).Control!=a.Theatre || !c.Hostile(a.Theatre) || a.Objective!=next))
+                {ManualOrder(a);a.Order="hold";}
                 else if(!c.Hostile(R(next).Control) || a.Objective!=next)ResetOrder(a);
                 continue;
             }

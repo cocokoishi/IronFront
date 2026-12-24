@@ -180,7 +180,9 @@ public partial class IronFront
             _=>target>0 && Side.Hostile(Game.R(target).Control)?"发起进攻":"行军"
         };
         string details=target>0?"   "+AtName(target):"";
-        if(target>0 && kind is "move" or "attack" or "waypoint")details+="   "+MarchReceipt(group,target);
+        if(kind=="waypoint" && group.Any(a=>a.Order=="attack" && a.Objective!=target))
+            details+="   逐格进攻，受阻时停止";
+        else if(target>0 && kind is "move" or "attack" or "waypoint")details+="   "+MarchReceipt(group,target);
         else if(kind=="support")details+="   只提供火力，不跟进占领";
         else if(kind=="land" && group.Length>0)details+="   "+Format(group.Max(u=>u.ReadyDay))+" 准备完毕";
         Notify($"{group.Length} 军 {group.Sum(u=>u.Divisions)} 师   {what}"+details);

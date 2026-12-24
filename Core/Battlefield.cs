@@ -135,7 +135,7 @@ public sealed partial class Simulation
            !HostileBase(c,enemy,army.At) || Pinned(army.At))return false;
         return army.Order switch
         {
-            "attack"=>army.Executing && army.Objective==tile,
+            "attack"=>army.Executing && army.Objective==tile && (army.Route.Count==0 || army.Route[0]==tile),
             "plan" or "front"=>army.Executing && army.Route.Count==0 && (army.FieldPlan==0 ||
                 InAction(army.Id) || CanAdvance(c,army,enemy,tile)),
             "auto"=>army.Route.Count==0 && (AI(c) || c.Decisions.Contains("delegate")),

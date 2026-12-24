@@ -3,6 +3,40 @@ using static IronFront.Core.Catalog;
 
 internal static class PlanCommandTest
 {
+    private static void QueueAttack(Action<bool,string> check)
+    {
+        var g=new Simulation(75,"GER");
+        var side=g.Player!;var foe=g.C("POL");
+        g.S.GlobalAI=false;
+        g.RemoveUnits(side,0,false);g.RemoveUnits(foe,0,false);
+        g.Declare(side,foe,true);
+        const int from=2115,first=2116;
+        int second=Map[first].Adjacent.First(i=>g.Controller(i)==foe && !Map[from].Adjacent.Contains(i));
+        var lead=g.Raise(side,"armor",3,from);lead.Magazine=lead.DailyRounds*3;
+        var staff=new Desk(g);
+        check(g.Direct(side,lead.Id,"attack",first).Ok && g.Schedule(side,[lead.Id],4).Ok &&
+            staff.Run($"waypoint {lead.Id} {second}").Ok && lead.Objective==first && lead.ExecuteAt==4 &&
+            lead.Route.SequenceEqual([first,second]),"Shift orders queue adjacent enemy fields behind a scheduled attack");
+        g.AdvanceHours(4);
+        int contact=g.Encounter(lead.Id)!.Id;
+        string saved=g.Serialize();
+        check(!g.Waypoint(side,[lead.Id],first).Ok && !g.Waypoint(side,[lead.Id],Find("巴黎")).Ok &&
+            saved==g.Serialize(),"An illegal extension does not disturb combat already under way");
+        var freedom=Simulation.Deserialize(saved);
+        freedom.Reassign(freedom.C("FRA"),[second],true);
+        g.AdvanceHours(300,s=>s.Controller(first)==side);
+        check(lead.At==first && lead.Objective==second && lead.Route.SequenceEqual([second]) &&
+            g.Controller(second)==foe && g.S.BattleReports.Any(e=>e.Id==contact && e.Outcome=="taken"),
+            "Only the first objective changes hands before the next approach");
+        var replay=Simulation.Deserialize(g.Serialize());
+        g.Advance(16);replay.Advance(16);freedom.Advance(20);
+        check(lead.At==second && lead.Order=="hold" && g.S.BattleReports.Any(e=>e.To==second && e.From==first) &&
+            replay.Serialize()==g.Serialize(),"The next fight starts at the captured cell after actual rest and survives reload");
+        check(freedom.C(side.Tag).Armies.Single(u=>u.Id==lead.Id) is {At:first,Order:"hold"} &&
+            freedom.Controller(second).Tag=="FRA","A change of control never transfers a queued attack to a neutral power");
+        freedom.Validate();g.Validate();
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         var g=Simulation.Practice("assault",414);
@@ -64,5 +98,6 @@ internal static class PlanCommandTest
         check(staff.Run($"rejoin {a.Id} {id}").Ok && game.Operate(commander,id,"erase").Ok &&
             b.ReturnPlan==0 && b.Order=="hold","Erasing a plan clears its return references without moving independent units");
         other.Validate();game.Validate();
+        QueueAttack(check);
     }
 }
