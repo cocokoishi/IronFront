@@ -93,7 +93,8 @@ internal static class NewsTest
             }
             check(rolls.Count==companies && rolls.Sum(m=>m.Captured)==assault.Prisoners &&
                 headlines.Count==(companies==1?0:1) &&
-                headlines.All(n=>n.Captured>=50000 && n.Captured==assault.Prisoners && n.Evidence.Length>0),
+                headlines.All(n=>n.Captured>=50000 && n.Captured==assault.Prisoners && n.Evidence.Length>0 &&
+                    n.Battle==assault.Id && n.Title.Contains("万人被俘")),
                 $"Loss of {companies} isolated commands preserves actual returns and prints at most one major encirclement");
         }
         var blockade=new Simulation(82);blockade.S.GlobalAI=false;
@@ -173,6 +174,16 @@ internal static class NewsTest
         last.Advance(12);
         check(last.S.News.Count(t=>t.Topic=="convoyloss")==1 && last.LossesAtSea(sea.Id).Count()==3,
             "New sinkings stay in the naval ledger without reprinting an existing campaign");
+        last.Advance(84);
+        last.S.MerchantLosses.AddRange([new(132,sea.Id,"GER","ENG",8),new(132,sea.Id,"GER","ENG",11)]);
+        last.Advance(12);
+        check(last.S.News.Count(t=>t.Topic=="convoyloss")==1 && specialSea.ShipsLost==16,
+            "A similar merchant loss in the same sea and campaign still stays off the front page after ninety days");
+        last.S.MerchantLosses.AddRange([new(144,sea.Id,"GER","ENG",9),new(144,sea.Id,"GER","ENG",7)]);
+        last.Advance(12);
+        check(last.S.News.Count(t=>t.Topic=="convoyloss")==2 &&
+            last.S.News.Single(t=>t.ShipsLost==35).Title.Contains("损失加重"),
+            "Losses more than twice the published scale carry a new dated maritime return");
         var air=new Simulation(31);air.S.GlobalAI=false;
         void Flight(int day,string a,string b,int tile,double cost,double opposing)
         {
@@ -188,12 +199,22 @@ internal static class NewsTest
         Flight(2,"GER","ENG",Find("伦敦"),20.3,17.8);
         air.Advance(1);
         var high=air.S.News.Single(n=>n.Topic=="airbattle");
-        check(high.Text.Contains("96 架") && high.Text.Contains("53 架") && high.Text.Contains("43 架") && high.Evidence.Contains("3 份") && high.At==Find("伦敦"),
+        check(high.AircraftLost==96 && high.Text.Contains("96 架") && high.Text.Contains("53 架") && high.Text.Contains("43 架") && high.Evidence.Contains("3 份") && high.At==Find("伦敦"),
             "A sustained air battle combines only opposing missions over the same local area");
         Flight(3,"ITA","ENG",Find("多佛"),103,32);
         air.Advance(1);
         check(air.S.News.Count(n=>n.Topic=="airbattle")==1 && air.S.Strikes.Any(f=>f.Lost==103),
             "Further allied raids in the same air campaign stay in the operational records");
+        air.Advance(180);
+        Flight(184,"ENG","GER",Find("伦敦"),70,70);
+        air.Advance(1);
+        check(air.S.News.Count(n=>n.Topic=="airbattle")==1,
+            "Reversing the roles after the air cooldown does not reprint a routine local campaign");
+        Flight(185,"GER","ENG",Find("多佛"),55,16);
+        air.Advance(1);
+        check(air.S.News.Count(n=>n.Topic=="airbattle")==2 &&
+            air.S.News.Any(n=>n.AircraftLost==211 && n.Title.Contains("空战升级")),
+            "A verified doubling of air losses justifies a fresh edition");
         g.ValidateNewsroom();
     }
 }

@@ -19,18 +19,28 @@ public sealed partial class Simulation
             if(r.Day!=D)break;
             string key="convoyloss/"+r.Zone+"/"+r.Flag;
             if(!Ready(key,90))continue;
+            var war=Conflict(r.Raider,r.Flag);
             int reports=0,first=D;
             double lost=0;
             foreach(var hit in S.MerchantLosses)
             {
-                if(hit.Flag!=r.Flag || hit.Zone!=r.Zone || hit.Raider!=r.Raider)continue;
+                if(hit.Flag!=r.Flag || hit.Zone!=r.Zone || hit.Raider!=r.Raider ||
+                    war!=null && hit.Day<war.Start)continue;
                 first=Math.Min(first,hit.Day);
                 lost+=hit.Sunk;reports++;
             }
             if(lost<15 || reports<2)continue;
+            // A continuing campaign is not a fresh catastrophe every
+            // quarter. Reopen the story only at twice the reported scale.
+            int conflict=war?.Id??0;
+            var prior=S.News.FindLast(n=>n.Topic=="convoyloss" && n.Actor==r.Raider &&
+                n.Other==r.Flag && n.Zone==r.Zone && n.Conflict==conflict);
+            if(prior!=null && lost<2*prior.ShipsLost)continue;
             S.Timers[key]=D;
             var notice=Report("convoyloss",r.Raider,r.Flag,amount:MaritimeName(r.Zone),zone:r.Zone,
                 note:$"自 {Format(first)} 以来，{Name(r.Flag)}在这片海域的运输船损失累计约 {lost:0} 艘。");
+            notice.ShipsLost=(int)Math.Round(lost);notice.Conflict=conflict;
+            if(prior!=null)notice.Title=$"{Name(r.Flag)}在{MaritimeName(r.Zone)}的运输船损失加重";
             notice.Evidence=$"船运损失记录   {Oceans.Waters[r.Zone].Code}   {reports} 份    {Format(first)} 至 {Today}";
         }
     }
@@ -56,12 +66,13 @@ public sealed partial class Simulation
                     (note.Other==r.Target || note.Actor==r.Target) && Distance(note.At,r.At)<=150)
                 { recent=true;break; }
             if(recent)continue;
+            var war=Conflict(r.Side,r.Target);
             int first=D,flights=0;
             double cost=0,ours=0,theirs=0;
             for(int j=S.Strikes.Count-1;j>=0;j--)
             {
                 var f=S.Strikes[j];
-                if(D-f.Day>=7)break;
+                if(D-f.Day>=7 || war!=null && f.Day<war.Start)break;
                 if(f.Kind=="recon" || f.Defense<=0 || f.Attack<=0 ||
                     !(f.Side==r.Side && f.Target==r.Target || f.Side==r.Target && f.Target==r.Side) ||
                     Distance(f.At,r.At)>150)continue;
@@ -74,6 +85,11 @@ public sealed partial class Simulation
             // editorial cooldown for a later battle in the same airspace.
             bool major=cost>=125 && Math.Min(r.Attack,r.Defense)>20;
             if(!major && (cost<90 || flights<3 || Math.Min(ours,theirs)<30))continue;
+            int conflict=war?.Id??0;
+            var prior=S.News.FindLast(n=>n.Topic=="airbattle" && n.Conflict==conflict && n.At>0 &&
+                (n.Actor==r.Side && n.Other==r.Target || n.Actor==r.Target && n.Other==r.Side) &&
+                Distance(n.At,r.At)<=150);
+            if(prior!=null && cost<2*prior.AircraftLost)continue;
             S.Timers[key]=D;
             string span=first==D?"今日":$"自 {Format(first)} 以来";
             int total=(int)Math.Round(cost),left=(int)Math.Round(ours);
@@ -81,6 +97,8 @@ public sealed partial class Simulation
                 $"{a.Name}和{b.Name}的战机在地面部队上空交锋。";
             var front=Report("airbattle",r.Side,r.Target,r.At,
                 action+$"{span}，这一带的空中作战已使双方损失约 {total} 架飞机，其中{a.Name}约 {left} 架，{b.Name}约 {total-left} 架。");
+            front.AircraftLost=total;front.Conflict=conflict;
+            if(prior!=null)front.Title=$"{DispatchPlace(r.At)}空战升级，双方损失约 {total} 架飞机";
             front.Evidence=$"航空战报   {flights} 份    {Format(first)} 至 {Today}    {DispatchPlace(r.At)}周边";
         }
     }

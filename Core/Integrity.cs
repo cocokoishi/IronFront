@@ -406,7 +406,7 @@ public sealed partial class Simulation
         Need(issues.Count==S.News.Count+S.Journal.Count && S.Clippings.All(issues.Contains) &&
             S.Clippings.Distinct().Count()==S.Clippings.Count,"收藏夹");
         Need(S.News.Count>0 && S.NextNotice>0 && S.News.Concat(S.Journal).All(n=>n.Id>0 && n.Id<S.NextNotice && Index(n.At) &&
-            n.Zone>=-1 && n.Zone<Oceans.Waters.Length && (n.Zone<0 || n.At==0) && n.Battle>=0 && n.Battle<S.NextBattle && n.Conflict>=0 && n.Conflict<S.NextWar && n.Captured>=0 && n.Evidence!=null &&
+            n.Zone>=-1 && n.Zone<Oceans.Waters.Length && (n.Zone<0 || n.At==0) && n.Battle>=0 && n.Battle<S.NextBattle && n.Conflict>=0 && n.Conflict<S.NextWar && n.Captured>=0 && n.ShipsLost>=0 && n.AircraftLost>=0 && n.Evidence!=null &&
             n.Day>=0 && n.Day<=D && n.Hour is >=0 and <24 && (n.Day<D || n.Hour<=S.Hour) && Optional(n.Actor) && Optional(n.Other) && n.Photo>=0 && n.Photo<PhotoCount),"新闻索引");
     }
 }

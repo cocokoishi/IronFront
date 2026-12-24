@@ -68,7 +68,7 @@ public sealed partial class Simulation
         var victor=C(item.Actor);
         int site=item.At;
         const int radius=130,threshold=50000;
-        int prisoners=0,starting=TotalHours,groups=0;
+        int prisoners=0,starting=TotalHours,groups=0,sharedBattle=item.Battle;
         var commands=new HashSet<string>();
         int first=TotalHours-48;
         for(int i=S.Journal.Count-1;i>=0;i--)
@@ -78,6 +78,7 @@ public sealed partial class Simulation
             if(stamp<first)break;
             if(entry.Topic!="encircle" || entry.Actor!=victor.Tag || entry.Captured<=0 || Distance(entry.At,site)>radius)continue;
             if(entry.Battle>0 && entry.Battle!=item.Battle && S.News.Any(n=>n.Battle==entry.Battle && n.Captured>0))continue;
+            if(entry.Battle!=sharedBattle)sharedBattle=0;
             starting=stamp;prisoners+=entry.Captured;groups++;commands.Add(entry.Other);
         }
         if(prisoners<threshold)return;
@@ -91,6 +92,12 @@ public sealed partial class Simulation
         var paper=Report("pocketlost",victor.Tag,item.Other,site,
             $"{when}，{string.Join("、",commands.Select(Name))}在这一带共有约 {prisoners:N0} 人被俘。",place);
         paper.Captured=prisoners;
+        paper.Title=$"{place}一带约 {prisoners/10000d:0.#} 万人被俘";
+        if(sharedBattle>0 && (S.BattleReports.Find(t=>t.Id==sharedBattle) ??
+            S.Battles.Find(t=>t.Id==sharedBattle)) is {} source)
+        {
+            paper.Battle=source.Id;paper.Conflict=source.War;
+        }
         paper.Evidence=$"汇总 {groups} 份部队记录    {Format(starting/24,starting%24)} 至 {Timestamp}";
     }
 

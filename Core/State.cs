@@ -253,6 +253,7 @@ public sealed class Notice
 {
     public int Id, Day, Hour, Severity, Photo, At;
     public int Battle,Conflict,Captured,Zone=-1;
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] public int ShipsLost,AircraftLost;
     public string Evidence="";
     public string Timestamp=>Catalog.Format(Day,Hour);
     public string Category = "", Topic = "", Title = "", Text = "", Actor = "", Other = "";
