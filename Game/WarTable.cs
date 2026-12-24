@@ -386,34 +386,78 @@ public sealed class WarTable
         return Project(p.X,p.Y,_anchorHeight[id]);
     }
 
+    // A patch spans 32 atlas units. Include its outer row and column so
+    // these bounds hold for every aligned mesh up to that step. They refer
+    // to the immutable height survey, independent of tile and camera caches.
+    private const int Patch=32;
+    private readonly ushort[] _peaks=new ushort[(Width/Patch)*(Height/Patch)];
+    private int Peak(int x,int z)
+    {
+        int key=z*(Width/Patch)+x;
+        if(_peaks[key]!=0)return _peaks[key];
+        const int span=Patch/2;
+        int row=(z*HeightW+x)*span;
+        int maximum=0;
+        for(int j=0;j<=span;j++,row+=HeightW)
+        for(int i=row;i<=row+span;i++)maximum=Math.Max(maximum,_height[i]);
+        // One height tick above the summit. Zero means unvisited.
+        return _peaks[key]=(ushort)(maximum+1);
+    }
+
     public Vector2 Unproject(Vector2 screen)
     {
-        // Follow the ray down to the first triangle under the cursor. Stable
-        // fixed-point iteration is fast on plains. In steep country bracket
-        // from the eye towards sea level to avoid targeting a hidden valley.
-        var origin=Center+Relative(screen,0);
-        var slope=Relative(screen,1)-Relative(screen,0);
-        var p=origin;
-        for(int i=0;i<7;i++)
+        // Follow the ray from just above the highest possible vertex
+        // (255 * .135) towards sea level. A ridge may hide another valid
+        // intersection with the same ray, including one on a lower plain.
+        const double roof=35;
+        var floor=Relative(screen,0);
+        var top=Relative(screen,(float)roof);
+        double x=Center.X+(double)floor.X,z=Center.Y+(double)floor.Y;
+        double dx=(top.X-(double)floor.X)/roof,dz=(top.Y-(double)floor.Y)/roof;
+        Vector2 At(double h)=>new((float)(x+h*dx),(float)(z+h*dz));
+
+        // On shallow viewing angles a ray may traverse many facets in
+        // empty air. Skip everything above the highest possible corner.
+        double high=roof;
+        if(Stride<=Patch && (Math.Abs(dx)+Math.Abs(dz))*roof>2*Stride)
         {
-            var next=origin+slope*Ground(p.X,p.Y);
-            if(next.DistanceSquaredTo(p)<.000009f)return next;
-            p=p.Lerp(next,.81f);
+            static int Block(double v,int limit)=>Math.Clamp((int)v,0,limit-1)/Patch;
+            int x0=Block(x,Width),x1=Block(x+dx*roof,Width);
+            int z0=Block(z,Height),z1=Block(z+dz*roof,Height);
+            int cap=1;
+            for(int j=Math.Min(z0,z1);j<=Math.Max(z0,z1);j++)
+            for(int i=Math.Min(x0,x1);i<=Math.Max(x0,x1);i++)cap=Math.Max(cap,Peak(i,j));
+            if(cap==1)return At(0);
+            high=cap*.135;
         }
-        float high=35f;
-        for(float low=34;low>=0;low-=1)
+
+        // Each ground facet ends at an X, Z or X+Z grid line. The ray
+        // crosses each of these three families at regular height intervals.
+        static (double First,double Interval) Cuts(double origin,double rise,double high,int step)
         {
-            p=origin+slope*low;
-            if(Ground(p.X,p.Y)<low){high=low;continue;}
-            for(int n=0;n<10;n++)
-            {
-                float m=(high+low)*.5f;
-                p=origin+slope*m;
-                if(Ground(p.X,p.Y)<m)high=m;else low=m;
-            }
-            return p;
+            if(rise==0)return (-1,0);
+            double cell=(origin+high*rise)/step;
+            double edge=rise>0?Math.Ceiling(cell)-1:Math.Floor(cell)+1;
+            return ((edge*step-origin)/rise,step/Math.Abs(rise));
         }
-        return origin;
+        var (a,da)=Cuts(x,dx,high,Stride);
+        var (b,db)=Cuts(z,dz,high,Stride);
+        var (c,dc)=Cuts(x+z,dx+dz,high,Stride);
+        var start=At(high);
+        double above=high-Ground(start.X,start.Y);
+        while(high>0)
+        {
+            double low=Math.Max(0,Math.Max(a,Math.Max(b,c)));
+            var next=At(low);
+            double below=Ground(next.X,next.Y)-low;
+            // Both the ray and the triangle are linear on this interval.
+            if(below>=0)return At(low+(high-low)*below/(above+below));
+            if(a==low)a-=da;
+            if(b==low)b-=db;
+            if(c==low)c-=dc;
+            high=low;above=-below;
+        }
+        return At(0);
     }
 
     public int Pick(Vector2 screen)
