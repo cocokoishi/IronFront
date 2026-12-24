@@ -143,12 +143,16 @@ internal static class NewsTest
         Flight(1,"ITA","ENG",Find("伦敦"),14,8);
         air.Advance(1);
         check(air.S.News.All(n=>n.Topic!="airbattle"),"Air losses from unrelated opponents and theatres remain separate");
-        Flight(2,"ENG","GER",Find("多佛"),12,10);
-        Flight(2,"GER","ENG",Find("伦敦"),14,9);
+        Flight(2,"ENG","GER",Find("多佛"),17.2,18.4);
+        Flight(2,"GER","ENG",Find("伦敦"),20.3,17.8);
         air.Advance(1);
         var high=air.S.News.Single(n=>n.Topic=="airbattle");
-        check(high.Text.Contains("67 架") && high.Evidence.Contains("3 份") && high.At==Find("伦敦"),
+        check(high.Text.Contains("96 架") && high.Text.Contains("53 架") && high.Text.Contains("43 架") && high.Evidence.Contains("3 份") && high.At==Find("伦敦"),
             "A sustained air battle combines only opposing missions over the same local area");
+        Flight(3,"ITA","ENG",Find("多佛"),103,32);
+        air.Advance(1);
+        check(air.S.News.Count(n=>n.Topic=="airbattle")==1 && air.S.Strikes.Any(f=>f.Lost==103),
+            "Further allied raids in the same air campaign stay in the operational records");
         g.ValidateNewsroom();
     }
 }

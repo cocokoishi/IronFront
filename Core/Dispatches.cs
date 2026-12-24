@@ -46,7 +46,16 @@ public sealed partial class Simulation
             if(r.Kind=="recon" || r.Lost+r.Intercepted<=0 || r.Attack<=0 || r.Defense<=0)continue;
             var a=C(r.Side);var b=C(r.Target);
             string key=a.Index<b.Index?"airbattle/"+a.Tag+"/"+b.Tag:"airbattle/"+b.Tag+"/"+a.Tag;
-            if(!Ready(key,90))continue;
+            if(!Ready(key,180))continue;
+            // The same defenders may face several allies over one city.
+            // Keep all the flights in the ledger but do not file separate
+            // front pages for each nationality in one local campaign.
+            bool recent=false;
+            for(int j=S.News.Count-1;j>=0 && D-S.News[j].Day<90;j--)
+                if(S.News[j] is {Topic:"airbattle",At:>0} note &&
+                    (note.Other==r.Target || note.Actor==r.Target) && Distance(note.At,r.At)<=150)
+                { recent=true;break; }
+            if(recent)continue;
             int first=D,flights=0;
             double cost=0,ours=0,theirs=0;
             for(int j=S.Strikes.Count-1;j>=0;j--)
@@ -61,12 +70,17 @@ public sealed partial class Simulation
                 ours+=f.Side==r.Side?f.Lost:f.Intercepted;
                 theirs+=f.Side==r.Side?f.Intercepted:f.Lost;
             }
-            bool major=r.Lost+r.Intercepted>=30 && Math.Min(r.Attack,r.Defense)>20;
-            if(!major && (cost<65 || Math.Min(ours,theirs)<5))continue;
+            // Neither a small raid nor a routine interception resets the
+            // editorial cooldown for a later battle in the same airspace.
+            bool major=cost>=125 && Math.Min(r.Attack,r.Defense)>20;
+            if(!major && (cost<90 || flights<3 || Math.Min(ours,theirs)<30))continue;
             S.Timers[key]=D;
-            string span=first==D?"本日":$"自 {Format(first)} 以来";
+            string span=first==D?"今日":$"自 {Format(first)} 以来";
+            int total=(int)Math.Round(cost),left=(int)Math.Round(ours);
+            string action=r.Kind=="bomb"?$"{a.Name}的空袭遭到{b.Name}战机拦截。":
+                $"{a.Name}和{b.Name}的战机在地面部队上空交锋。";
             var front=Report("airbattle",r.Side,r.Target,r.At,
-                $"{span}，双方在这一带的空中作战共损失约 {cost:0} 架飞机，其中{a.Name}损失约 {ours:0} 架，{b.Name}损失约 {theirs:0} 架。");
+                action+$"{span}，这一带的空中作战已使双方损失约 {total} 架飞机，其中{a.Name}约 {left} 架，{b.Name}约 {total-left} 架。");
             front.Evidence=$"航空战报   {flights} 份    {Format(first)} 至 {Today}    {DispatchPlace(r.At)}周边";
         }
     }

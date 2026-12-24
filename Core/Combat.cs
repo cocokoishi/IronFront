@@ -249,9 +249,9 @@ public sealed partial class Simulation
         if(capital)b.CapitalLostDay=D;
         string sea=PassageAfter(id,passage);
         string riverName="";
-        if(!e.Landing && !liberating && !back && !capital && p.Value<7 && e.LossA+e.LossB>=1800 &&
+        if(!e.Landing && !liberating && !back && !capital && p.Value<7 && e.LossA+e.LossB>=3000 &&
             Rivers.Crossing(e.From,id) is {Major:true} river && !river.Name.Contains("未名") &&
-            Mark("river/"+w.Id+"/"+a.Tag+"/"+river.Name,365))riverName=river.Name;
+            w.Milestones.TryAdd("cross/"+a.Tag+"/"+river.Name,D))riverName=river.Name;
         if(p.Value>=6 || capital || back || liberating || riverName!="" || sea!="" || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
         {
             string type=liberating?"restoreally":e.Landing?"beach":back?"liberate":capital?"capital":p.Value>=5?"city":"capture";
