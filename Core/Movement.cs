@@ -84,7 +84,7 @@ public sealed partial class Simulation
         a.FieldPlan=a.Station=0;a.Host="";
         a.Order="auto";a.Objective=a.Front=0;
         if(!a.Afloat)a.To=a.Depart=a.Arrive=a.From=a.DepartHour=a.ArriveHour=0;
-        a.Executing=false;a.Route.Clear();a.Theatre="";CancelPost(a);
+        a.Executing=false;a.ExecuteAt=0;a.Route.Clear();a.Theatre="";CancelPost(a);
         if(a.Afloat)a.Route.Add(a.To);
     }
 
@@ -270,6 +270,7 @@ public sealed partial class Simulation
         }
         foreach(var a in c.Armies)
         {
+            if(a.ExecuteAt>0 && AwaitOrders(c,a))continue;
             if(a.Afloat){if(!hourly)Sail(c,a);continue;}
             if(hourly && (a.To!=0?a.ArrivesAt>TotalHours:a.Order is "auto" or "assist"))continue;
             if(a.Withdrawing(D) || a.RestUntil>D || a.Route.Count==0 && a.To==0)continue;

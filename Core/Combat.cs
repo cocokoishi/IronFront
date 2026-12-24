@@ -109,7 +109,10 @@ public sealed partial class Simulation
     private bool MarchOnObjective(Engagement e)
     {
         double span=FrontDepth(e);
-        e.AdvanceKm=Limit(e.AdvanceKm+e.LastChange*span/24,0,span);
+        // The two watches sum to a full day of movement on a stable front.
+        // Night orders still move at once but make slower progress.
+        double light=e.Landing?1:Daylight(e.To)?1.25:.75;
+        e.AdvanceKm=Limit(e.AdvanceKm+light*e.LastChange*span/24,0,span);
         e.Progress=Limit(e.AdvanceKm/span);
         int minimum=e.Garrison.Divisions>0 || e.RearDelay>.20?48:24;
         if(TotalHours-e.BeganAt<minimum && e.Progress>.96)e.Progress=.96;
@@ -146,19 +149,20 @@ public sealed partial class Simulation
             if(i>=S.Battles.Count)continue;
             var e=S.Battles[i];
             bool newOrder=e.BeganAt==TotalHours;
-            if(!newOrder && !MarchOnObjective(e))continue;
+            bool assess=newOrder || e.Reassemble;
+            if(!assess && !MarchOnObjective(e))continue;
             var w=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
             var lead=C(e.Attacker).Armies.Find(u=>u.Id==e.Lead)!;
-            if(!newOrder){TakeObjective(e,w!,lead,true);continue;}
+            if(!assess){TakeObjective(e,w!,lead,true);continue;}
             // Assemble immediately so that both commands can react to the
             // contact. No second ration, salvo or sortie charge at dispatch.
             AssignFlights([e]);
             EvaluateBattle(w!,e,lead);
             _flightOrders.Clear();
             IssueAdvance(w!,e,lead,Limit(e.Attack/Math.Max(.1,e.Defense),.035,8),e.Garrison.Divisions>0);
-            MarchOnObjective(e);
-            Respond(e);
+            if(!newOrder && MarchOnObjective(e))TakeObjective(e,w!,lead,true);
+            if(newOrder){MarchOnObjective(e);Respond(e);}
         }
         if(_mapChangedToday)
         {

@@ -46,6 +46,7 @@ internal static class Vocabulary
                                     !sim.MoveNow(bn,bn.Armies[0],989).Ok)throw new Exception("Missing control");
                             }
                             break;
+                        case "delay":Need("move 1 马格德堡");break;
                         case "negotiate":
                             Need("annex AUS");Need("allowdiplo on");Need("ally ITA");
                             Need("ally ROM");Need("declarewar ITA GRE");break;

@@ -5,6 +5,7 @@ internal static class HourlyTest
 {
     public static void Run(Action<bool,string> check)
     {
+        ScheduleTest.Run(check);
         var g=new Simulation(119,"GER");g.S.GlobalAI=false;
         var desk=new Desk(g);
         var before=g.Player!.Ledger.Samples;

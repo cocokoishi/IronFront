@@ -403,7 +403,7 @@ public partial class IronFront
             var report=Game.ReportedGround(p.Id);
             string publicRoute=(report.MainRail?"    铁路干线":"")+(p.Port?"    港口":"");
             string road=report.Shared?$"    铁路 {r.Rail}    防御 {r.Fort}":publicRoute;
-            text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}{road}    胜利点 {p.Value}";
+            text=$"{p.DistrictName}   /   {p.Name}   ·   {Name(r.Control)}   #{p.Id}\n{p.Terrain} · {Game.Weather(p.Id)}{road}    胜利点 {p.Value}    {Game.LocalWatch(p.Id)}";
             if(Rivers.At(p.Id) is {Count:>0} streams)
                 text+="\n河流   "+string.Join("、",streams.Take(3).Select(v=>v.Name));
             if(_army>0 && Unit is {} column && Map[column.At].Adjacent.Contains(p.Id))

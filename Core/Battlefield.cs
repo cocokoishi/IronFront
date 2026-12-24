@@ -325,6 +325,7 @@ public sealed partial class Simulation
     private void EvaluateBattle(War w,Engagement e,Army lead,int[]? preview=null)
     {
         var a=C(e.Attacker);var b=C(e.Defender);
+        e.Reassemble=false;
         Assemble(e,a,b,lead,preview);
         foreach(var prior in e.Troops)
         {

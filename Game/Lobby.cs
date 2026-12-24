@@ -31,7 +31,7 @@ public partial class IronFront
             Box(0,0,1600,900,Op(Black,.38f));
             LabelAt(119,339,"推演世界局势",36,Paper,620,_bold);
             Cap(120,305,"WORLD SIMULATION   /   1936",Brass);
-            LabelAt(120,405,DateCn(_progress),35,Gold,570,_display);
+            LabelAt(120,405,Simulation.AtHour(_progress),35,Gold,570,_display);
             Meter(120,471,527,5,(double)_progress/Math.Max(1,_goal),Brass);
             Small(120,500,"正在依据各国的决策和资源结算开局，战线可能与史实不同。",Paper,575);
             return;

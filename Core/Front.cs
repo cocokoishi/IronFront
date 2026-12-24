@@ -388,7 +388,7 @@ public sealed partial class Simulation
             if(!available.Contains(e.From) || !HostileBase(a,b,e.From) ||
                 Pinned(e.To))continue;
             var stationed=available[e.From];
-            var chosen=stationed.FirstOrDefault(u=>u.Order=="attack" && u.Objective==e.To)
+            var chosen=stationed.FirstOrDefault(u=>u.Order=="attack" && u.Executing && u.Objective==e.To)
                 ??stationed.FirstOrDefault(u=>u.Order is "plan" or "front" && MayLead(a,u,b,e.To));
             bool selected=chosen!=null;
             if(!selected && !Ready("rest/"+a.Tag+"/"+e.To,20))continue;

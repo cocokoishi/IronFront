@@ -97,7 +97,7 @@ public sealed partial class Desk
         if(!contact.Shared)
             return new {id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,
                 p.Terrain,p.Value,p.Port,p.River,rivers=Rivers.At(id),crossings=Rivers.Exits(id),p.Adjacent,p.Longitude,p.Latitude,contact,
-                resources=Deposits[id],weather=Game.Weather(id),
+                resources=Deposits[id],weather=Game.Weather(id),localHour=Game.LocalHour(id),daylight=Game.Daylight(id),dawnIn=Game.ToDawn(id),
                 corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
                 orders=c.Armies.Where(a=>contact.Visible && !a.Afloat && a.At==id).Select(a=>new{a.Divisions,a.Type}),
                 battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(b=>new{b.Attacker,b.Defender,b.To,b.Begin})};
@@ -105,7 +105,7 @@ public sealed partial class Desk
             p.Longitude,p.Latitude,r.Rail,warehouse=r.Depot,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
             corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
-            weather=Game.Weather(id),supply=Math.Round(Game.SupplyAt(c,id),3),depot=Game.Junction(c,id),
+            weather=Game.Weather(id),localHour=Game.LocalHour(id),daylight=Game.Daylight(id),dawnIn=Game.ToDawn(id),supply=Math.Round(Game.SupplyAt(c,id),3),depot=Game.Junction(c,id),
             orders=c.Armies.Where(a=>!a.Afloat && a.At==id).Select(a=>new{a.Id,a.Divisions,a.Type,a.Order}),
             battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(VisibleEngagement)};
     }
@@ -123,10 +123,10 @@ public sealed partial class Desk
         {
             var report=contact.Visible?$"目视 {contact.Divisions} 师":"守军未明";
             if(contact.Sighting is {} sighting)report+=$" · {Format(sighting.Day)} 航报 {sighting.Divisions} 师，铁路 {sighting.Rail}，要塞 {sighting.Fort}";
-            return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}{Channel(i)}，{Game.Weather(i)} · "+
+            return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}{Channel(i)}，{Game.Weather(i)} · {Game.LocalWatch(i)} · "+
                 $"{report} · 资源分布 {Deposits[i].Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
         }
-        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}{Channel(i)}，{Game.Weather(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
+        return Reply.Yes($"#{i} {p.Name}（{p.DistrictName}） · {Name(r.Control)}控制 · {p.Terrain}{Channel(i)}，{Game.Weather(i)} · {Game.LocalWatch(i)} · 铁路 {r.Rail}，仓库 {r.Depot}，要塞 {r.Fort} · 日产 {Game.Accessible(i).Summary} · 相邻 {string.Join(',',p.Adjacent)}",Area(i));
     }
     private Reply ProgramsView()
     {

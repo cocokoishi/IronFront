@@ -108,10 +108,11 @@ public sealed partial class Desk
                 .Where(t=>t.Left<0 && t.Tag==Game.S.Player).Select(t=>t.Unit.ToString()),
             ("rotation",2)=>["auto","priority","reserve","swap"],
             ("stance",2)=>["rapid","balanced","cautious"],
+            ("delay",2)=>["6","12","24","dawn","now"],
             ("occupation",1)=>["local","standard","guard"],
             ("partisans" or "airdrop" or "restoregov",1)=>Game.ResistanceFiles().Select(r=>r.Tag),
             ("move" or "attack" or "front" or "plan" or "land" or "hold" or "auto" or "execute" or
-                "split" or "stance" or "order" or "line" or "unit" or "assign" or "unassign" or "rename" or "org" or
+                "split" or "stance" or "order" or "delay" or "support" or "line" or "unit" or "assign" or "unassign" or "rename" or "org" or
                 "forecast" or "teleport" or "disband" or "setstrength" or "deleteunit",1) or ("merge",1 or 2)=>ids,
             ("leader" or "promote" or "group" or "ability" or "gain_xp" or "set_trait",1) or ("assign",2)=>officers,
             ("group" or "order",2)=>orders,

@@ -117,6 +117,7 @@ public partial class IronFront
             Button(Left,664,231,42,action,Operate,plan.Note,true,plan.Running?"pause":"play",16);
             Button(Left+237,664,173,42,"撤销计划",()=>PlanAction("erase"),$"{status.Title} · 整份计划撤销后各军就地驻守   Delete",size:16);
         }
+        else if(units.All(Game.CanSchedule))ScheduleBar(units);
         else
         {
             bool allReady=units.All(ReadyInField);
@@ -132,7 +133,9 @@ public partial class IronFront
                 ()=>SelectForces(Side.Armies.Where(a=>a.Leader==lead.Leader).Select(a=>a.Id)):
                 ()=>SelectForces(units.OrderBy(a=>a.Id).Take((units.Length+1)/2).Select(a=>a.Id)),single?"选中同一将领麾下的所有部队":"缩小当前选择，不改变现有军令",glyph:"person",size:16);
         }
-        Section(Left,724,Pane,"进攻姿态",units.Select(a=>a.Stance).Distinct().Count()>1?"多种姿态":"");
+        string start=units.Any(u=>u.ExecuteAt>0)?units.All(u=>u.ExecuteAt==lead.ExecuteAt)?
+            "行动  "+Simulation.AtHour(lead.ExecuteAt):"不同时刻行动":"";
+        Section(Left,724,Pane,"进攻姿态",start!=""?start:units.Select(a=>a.Stance).Distinct().Count()>1?"多种姿态":"");
         string[] tips=["减少伤亡，及早停止受阻的进攻，召回追兵","兼顾损失和推进速度","保持进攻压力，优先追击溃散的敌军"];
         for(int i=0;i<Stances.Length;i++)
         {
@@ -144,6 +147,21 @@ public partial class IronFront
             _order=="attack","army",16);
         Button(Left+209,819,201,43,"自动调度",()=>GroupOrder("auto"),"交还参谋部调动。主动进攻需要开启委托。",glyph:"policy",size:16);
     }
+    private void ScheduleBar(Army[] units)
+    {
+        int target=units.MinBy(u=>u.Id)!.Objective;
+        int dawn=Game.ToDawn(target);
+        int wait=Math.Max(0,units.Max(u=>u.ExecuteAt)-Game.TotalHours);
+        void Set(int hours)=>RunFor($"delay {Ids} {hours}");
+        string hint="各军使用同一个行动时刻，受阻的部队会等待道路或整编。\n";
+        Button(Left,664,79,42,"立即",wait>0?()=>Set(0):null,"取消定时，下个整点执行原令",active:wait==0,size:16);
+        Button(Left+85,664,55,42,"−1时",wait>0?()=>Set(wait-1):null,"提前一小时",size:15);
+        Button(Left+146,664,55,42,"+1时",wait<8760?()=>Set(wait+1):null,"推迟一小时",size:15);
+        Button(Left+207,664,78,42,"+6 小时",wait<=8754?()=>Set(wait+6):null,hint+"向后推迟六小时",size:15);
+        Button(Left+291,664,119,42,"拂晓 "+Simulation.AtHour(Game.TotalHours+dawn)[11..],()=>Set(dawn),
+            hint+$"按{AtName(target)}当地 06:00 同步行动，距今 {dawn} 小时。",active:wait==dawn,size:15);
+    }
+
     private string UnitTask(Army a)
     {
         if(a.Retreat is {} r)return r.Diverted>0?"改道撤退":r.Forced?"溃退":"撤离中";
@@ -155,6 +173,7 @@ public partial class IronFront
             if(e.Troops.Any(t=>t.Unit==a.Id && t.Left<0 && t.Role=="support"))return "火力支援";
             return e.Lead==a.Id?"主攻":"协同进攻";
         }
+        if(a.ExecuteAt>Game.TotalHours)return $"{Orders.GetValueOrDefault(a.Order,a.Order)} · 等待 {a.ExecuteAt-Game.TotalHours} 时";
         if(Game.FormationPlan(a) is {} plan)
         {
             if(plan.Finished>=0)return "计划结束";
@@ -219,9 +238,9 @@ public partial class IronFront
         LabelAt(Left+39,396,AtName(a.At)+(target>0 && target!=a.At?"   →   "+AtName(target):""),
             18,Bone,356,_bold);
         int guard=Game.RequiredGuard(Side,a);
-        string path=a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive,a.ArriveHour)} 到达":
+        string path=a.ExecuteAt>Game.TotalHours?$"约定行动   {Simulation.AtHour(a.ExecuteAt)}    {Simulation.LocalWatch(a.Objective,a.ExecuteAt)}":a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive,a.ArriveHour)} 到达":
             guard>0?"需要守住 "+AtName(guard)+"    点击定位退路":
-            Game.Encounter(a.Id) is {} contact?"交战第 "+(S.Day-contact.Begin+1)+" 天   ·   "+AtName(contact.To):
+            Game.Encounter(a.Id) is {} contact?"接敌 "+Elapsed(Game.TotalHours-contact.BeganAt)+"   ·   "+AtName(contact.To):
             a.RestUntil>S.Day?"整顿至 "+Format(a.RestUntil):
             a.Route.Count>0?"下一站 "+AtName(a.Route[0])+"    共 "+a.Route.Count+" 段":
             rotation is {} rest?$"到货 {a.Issued:P0}   储备 {a.Stocks:0.0} 天    {Format(rest.Review)} 例行复查":

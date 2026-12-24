@@ -94,7 +94,7 @@ public partial class IronFront : Control
             StartGame(S.Player,true);
         }
         else if(Has("setup"))Setup();
-        else if(Has("atlas") || Has("map") || Has("record") || Has("tactical") || Has("country") || Has("observe") || Has("sea") || _bench)
+        else if(Has("at") || Has("atlas") || Has("map") || Has("record") || Has("tactical") || Has("country") || Has("observe") || Has("sea") || _bench)
         {
             if(Has("at"))Prepare(Has("observe")?"":_pickedTag,Opt("at"));
             else StartGame(Has("observe")?"":_pickedTag);
@@ -143,20 +143,21 @@ public partial class IronFront : Control
     }
     private void Prepare(string tag,string date)
     {
-        int days=Day(date);
-        if(days==0){_desk=new Desk(new Simulation(_seed));StartGame(tag);return;}
+        int hours=HourIndex(date);
+        if(hours<0 || hours/24>1000000)throw new ArgumentOutOfRangeException(nameof(date));
+        if(hours==0){_desk=new Desk(new Simulation(_seed));StartGame(tag);return;}
         _previous=_screen;
-        _screen=Screen.Preparing;_modal="";_goal=days;
+        _screen=Screen.Preparing;_modal="";_goal=hours;
         _progress=0;_paused=true;
         string intended=tag;
         int seed=_seed;
         _creating=Task.Run(()=>
         {
             var sim=new Simulation(seed);
-            while(sim.D<days)
+            while(sim.TotalHours<hours)
             {
-                sim.Advance(Math.Min(14,days-sim.D));
-                System.Threading.Volatile.Write(ref _progress,sim.D);
+                sim.AdvanceHours(Math.Min(14*24,hours-sim.TotalHours));
+                System.Threading.Volatile.Write(ref _progress,sim.TotalHours);
             }
             if(intended!="" && sim.C(intended).Active)sim.Switch(intended);
             return sim;

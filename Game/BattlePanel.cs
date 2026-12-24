@@ -112,7 +112,7 @@ public partial class IronFront
         CenterText(126,189,313,Name(battle.Attacker)+"  →  "+Name(battle.Defender),18,White,_bold);
         CenterText(126,222,313,"目视接触   "+Format(S.Day),15,Gold);
         var p=Map[battle.To];
-        Section(31,285,503,"战地观察",p.Terrain+" · "+Game.Weather(p.Id));
+        Section(31,285,503,"战地观察",p.Terrain+" · "+Game.Weather(p.Id)+"    "+Game.LocalWatch(p.Id));
         Para(35,326,495,"附近部队报告这里正在交战。双方均未共享战报，无法核实兵力、战术和补给情况。",16,Paper,3,4);
         Button(31,397,246,43,"查看地块",()=>{LeaveContact();_area=p.Id;Panel("area");},glyph:"target",size:16);
         Button(286,397,248,43,"返回地图",LeaveContact,glyph:"prev",size:16);
@@ -147,7 +147,11 @@ public partial class IronFront
                 $"本次进攻有效防护 {b.Works:0.0}  /  现有工事 {b.Fort} 级\n按设施损毁程度和各进攻方向投入兵力折算。"+(name==""?"":"从防线后方进攻可避开主要射界。"));
         }
         LabelAt(32,165,place+"  /  "+b.Weather,15,Muted,292);
-        Right(534,165,preview?"按当前部署估算":Format(b.Begin,b.BeginHour)[5..]+"   第 "+((b.Active?S.Day:b.Finish)-b.Begin+1)+" 天",15,Paper,_zh,202);
+        int span=(b.Active?Game.TotalHours:b.Finish*24+b.FinishHour)-b.BeganAt;
+        Right(534,165,preview?Game.LocalWatch(b.To):b.Active?
+            $"{(Game.Daylight(b.To)?"昼":"夜")} {Game.LocalHour(b.To):00} 时  ·  {Elapsed(span)}":Elapsed(span)+"  ·  已结束",15,Paper,_zh,202);
+        HitArea(Rect(325,162,209,24),preview?"战前评估":$"接敌  {Format(b.Begin,b.BeginHour)}",null,
+            b.Landing?"登陆按海运与滩头情况结算。":"目标当地 06 至 18 时为白昼。陆上战线白昼推进速度为 125%，夜间为 75%。");
         WingHeader(b,true,31);WingHeader(b,false,287);
         float f=(float)b.Forecast;
         Bevel(31,293,503,22,Black,Line,true);

@@ -168,6 +168,7 @@ public sealed partial class Army
     public string Replacement="standard";
     public int Id, Leader, At, Divisions, To, Objective, Front, Depart, Arrive, From, LastMoved, RestUntil, ReadyDay,PlanDay;
     public int DepartHour,ArriveHour;
+    public int ExecuteAt;
     [JsonIgnore] public int DepartedAt=>Depart*24+DepartHour;
     [JsonIgnore] public int ArrivesAt=>Arrive*24+ArriveHour;
     public int FieldPlan,Station;
@@ -193,7 +194,7 @@ public sealed partial class Army
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;PlanDay=order.PlanDay;
         To=order.To;From=order.From;Depart=order.Depart;Arrive=order.Arrive;
-        DepartHour=order.DepartHour;ArriveHour=order.ArriveHour;
+        DepartHour=order.DepartHour;ArriveHour=order.ArriveHour;ExecuteAt=order.ExecuteAt;
     }
     [JsonIgnore] public double Men => Divisions * Strength * Establishment;
     public static int Size(string type) => type switch { "armor"=>12000,"motor"=>13000, "militia"=>8000, "marines"=>10000, _=>14000 };

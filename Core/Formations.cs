@@ -113,6 +113,21 @@ public sealed partial class Desk
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
             case "plans" or "operation" or "borderplan" or "guardarea" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
+            case "delay":
+            {
+                var selection=ListOfUnits(1);
+                if(selection.Length==0 || c.Armies.Find(u=>u.Id==selection[0]) is not {} first)
+                    return Reply.No("请选择本国部队");
+                if(_args.Length is <3 or >4 || _args.Length==4 && !Arg(2).Contains('-'))
+                    return Reply.No("delay 军号列表 小时数、dawn、now 或日期时间");
+                int wait=Key(2) switch
+                {
+                    "now"=>0,"dawn"=>Game.ToDawn(first.Objective>0?first.Objective:first.At),
+                    _ when Arg(2).Contains('-')=>HourIndex(string.Join(' ',_args.Skip(2)))-Game.TotalHours,
+                    _=>Number(2,0,8760)
+                };
+                return Game.Schedule(c,selection,wait);
+            }
             case "line":return Game.CommandMany(c,ListOfUnits(1),"line",Loc(2),Loc(3));
             case "order" or "group":
                 int captain=verb=="group"?Number(1,1,12):0;
@@ -142,7 +157,8 @@ public sealed partial class Desk
                 return Reply.Yes($"#{a.Id} {a.Name} · {Map[a.At].Name} · {a.Order} · {a.Divisions} 师\n"+
                     $"兵力 {a.Strength:P0} 组织度 {a.Org:P0} 补给 {a.Supply:P0} 指挥官 {Simulation.Commander(c,a)?.Name??"未任命"}\n"+
                     $"今日申请 {a.RequestedCargo:0.0}  到货 {a.Issued:P0}  随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(c,a):0} 天  "+
-                    string.Join(" → ",a.Route.Select(i=>Map[i].Name))+rotation,a);
+                    string.Join(" → ",a.Route.Select(i=>Map[i].Name))+rotation+
+                    (a.ExecuteAt>0?$"\n约定行动 {Simulation.AtHour(a.ExecuteAt)}，距今 {a.ExecuteAt-Game.TotalHours} 小时":""),a);
             case "cp" or "command_power":
                 c.CommandPower=Limit(c.CommandPower+Number(1,-100,100,100),0,100);
                 return Reply.Yes($"指挥点 {c.CommandPower:0.0}");

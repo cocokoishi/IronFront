@@ -221,6 +221,8 @@ public sealed partial class Simulation
                 Useful(a.Magazine) && Useful(a.LastIssue) && a.Magazine>=0 && a.LastIssue>=0 &&
                 Fraction(a.Rifles) && Fraction(a.ArmorFleet) && Fraction(a.MotorPool) &&
                 a.Replacement is "first" or "standard" or "hold" && a.PlanDay>=0 && a.PlanDay<=D && Index(a.To) && Index(a.From) && a.Depart>=0 && a.Depart<=D && a.Arrive>=0 &&
+                (a.ExecuteAt==0 || a.ExecuteAt>TotalHours && a.ExecuteAt<=TotalHours+8760 &&
+                    a.Order is "attack" or "support" or "move" && !a.Executing && a.To==0 && a.Objective>0 && a.FieldPlan==0) &&
                 Clock(a.DepartHour) && Clock(a.ArriveHour) && (a.To==0 || a.From>0 && a.Arrive<=D+366 && a.DepartedAt<=TotalHours && a.ArrivesAt>=a.DepartedAt) && Index(a.Front) && Index(a.Objective) &&
                 Optional(a.Theatre) && Optional(a.Host) && (a.Host=="" || a.Order=="assist" && Tag(a.Theatre) && Land(a.Front)) && Index(a.Station) && (a.FieldPlan==0 || Land(a.Station) &&
                 S.FieldPlans.Any(p=>p.Id==a.FieldPlan && p.Tag==c.Tag)) && Index(a.Post) && Fraction(a.Prepared) && a.LastCombat<=D && a.LastRetreat<=D && a.Route.All(Land) && a.Order is "auto" or "move" or "hold" or "attack" or "support" or "assist" or "front" or "plan" or "land"),

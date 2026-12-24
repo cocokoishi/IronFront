@@ -100,7 +100,7 @@ public partial class IronFront
         {
             if(Game.Encounter(u.Id)!=null || S.Battles.Any(b=>b.To==u.At))return "等待脱离接触后出发";
             if(contact && (u.Org<=.14 || u.Strength<=.08))return "部分部队须先恢复组织度或兵力";
-            int eta=u.To>0?u.ArrivesAt:Math.Max(Game.TotalHours+1,u.RestUntil*24);
+            int eta=u.To>0?u.ArrivesAt:Math.Max(Math.Max(Game.TotalHours+1,u.RestUntil*24),u.ExecuteAt);
             int here=u.To>0?u.To:u.At;
             foreach(int next in u.Route)
             {

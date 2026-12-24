@@ -130,6 +130,7 @@
 指挥|ability 军官号 能力|下令强行军、固守、突击或轮换|ability 1 march|
 指挥|group 军官号 指令 [地块]|向一位指挥官指挥的所有军下令|group 1 move 马格德堡|formation
 指挥|order 军号列表 指令 [地块]|批量下令，全部单位可执行时才生效|order 1,2 hold|
+指挥|delay 军号列表 小时数/dawn/now/日期时间|为待发的移动、进攻或支援约定同一时刻。dawn 取首军目标当地早六点，now 取消等待|delay 1 6|schedule
 指挥|plans [TAG]|查看战役计划的兵力、集结进度和目标|plans GER|battleplans
 指挥|borderplan 军号列表 TAG [起点] [终点]|沿相邻陆地国境部署，指定一处展开连通段，指定两处只部署中间一段|borderplan 1,2 POL|borderline
 指挥|guardarea 军号列表 地块 [其他地块…]|分区保护本国城市、港口及受威胁的运输节点|guardarea 1,2 柏林 汉堡|areadefense
