@@ -39,12 +39,33 @@ public sealed partial class Simulation
     // Several columns can lose the same exit, sometimes from different
     // allied commands. Keep the signed unit returns but issue at most one
     // public report for a local operation. Never revise a printed number.
+    private readonly List<Notice> _returns=[];
     private void PrisonerReturn(Country victor,Country defeated,int site,int count,string unit,Engagement? action)
     {
         if(count<=0)return;
         var item=Report("encircle",victor.Tag,defeated.Tag,site,
             $"{unit}在{At(site)}失去退路，约 {count:N0} 人被俘。",battle:action);
         item.Captured=count;
+        _returns.Add(item);
+    }
+
+    private void CloseReturns()
+    {
+        // Wait for the entire hour, including all formations withdrawing
+        // from the same city. A completed battle story already reports its
+        // prisoners and takes precedence over an isolated earlier return.
+        foreach(var item in _returns)
+        {
+            if(item.Battle>0 && S.News.Any(n=>n.Battle==item.Battle && n.Day==D && n.Hour==Hour && n.Captured>0))continue;
+            WriteReturn(item);
+        }
+        _returns.Clear();
+    }
+
+    private void WriteReturn(Notice item)
+    {
+        var victor=C(item.Actor);
+        int site=item.At;
         const int radius=130,threshold=50000;
         int prisoners=0,starting=TotalHours,groups=0;
         var commands=new HashSet<string>();
@@ -55,6 +76,7 @@ public sealed partial class Simulation
             int stamp=entry.Day*24+entry.Hour;
             if(stamp<first)break;
             if(entry.Topic!="encircle" || entry.Actor!=victor.Tag || entry.Captured<=0 || Distance(entry.At,site)>radius)continue;
+            if(entry.Battle>0 && entry.Battle!=item.Battle && S.News.Any(n=>n.Battle==entry.Battle && n.Captured>0))continue;
             starting=stamp;prisoners+=entry.Captured;groups++;commands.Add(entry.Other);
         }
         if(prisoners<threshold)return;
@@ -63,8 +85,9 @@ public sealed partial class Simulation
         var center=Map[site].Hub;
         string place=center>0 && Distance(site,center)<=radius?At(center):Map[site].DistrictName;
         if(string.IsNullOrWhiteSpace(place))place=DispatchPlace(site);
+        if(place.EndsWith("地区") && place.Length>2)place=place[..^2];
         string when=starting==TotalHours?"本小时":$"自 {Format(starting/24,starting%24)} 以来";
-        var paper=Report("pocketlost",victor.Tag,defeated.Tag,site,
+        var paper=Report("pocketlost",victor.Tag,item.Other,site,
             $"{when}，{string.Join("、",commands.Select(Name))}在这一带共有约 {prisoners:N0} 人被俘。",place);
         paper.Captured=prisoners;
         paper.Evidence=$"汇总 {groups} 份部队记录    {Format(starting/24,starting%24)} 至 {Timestamp}";
@@ -87,6 +110,8 @@ public sealed partial class Simulation
         if(battle!=null)
         {
             n.Battle=battle.Id;n.Conflict=battle.War;
+            if(n.Topic is "capital" or "city" or "turn" or "seagate" or "bridgehead" or "liberate" or "restoreally" or "beach")
+                n.Captured=battle.Prisoners;
             string where=DispatchPlace(battle.From);
             if(where.Length>11)where=where[..10]+"…";
             n.Evidence=$"战报 #{battle.Id}    {where}方向    {Format(battle.Begin,battle.BeginHour)} 接敌";
@@ -115,6 +140,7 @@ public sealed partial class Simulation
     {
         if(a.Day!=b.Day)return false;
         if(b.Topic=="defeat" && a.Topic=="capital" && a.Other==b.Other && a.Actor==b.Actor && a.Hour==b.Hour)return true;
+        if(b.Topic=="armistice" && a.Topic=="rallyfrance" && a.Hour==b.Hour && a.Actor==b.Actor)return true;
         if(b.Topic=="easttalks" && a.Topic=="pact" && a.Actor==b.Actor && a.Other==b.Other)return true;
         if(b.Topic=="steel" && a.Topic=="alliance" && a.Actor is "GER" or "ITA" && a.Other is "GER" or "ITA")return true;
         if(b.Topic=="defeat" && a.Topic=="maritimecollapse" && a.Actor==b.Other)return true;
@@ -150,6 +176,8 @@ public sealed partial class Simulation
                 {
                     story.Text=former.Title+"。"+story.Text;
                     story.Battle=former.Battle;
+                    story.Captured=former.Captured;
+                    if(story.Captured>0)story.Text+=$"攻占指挥中心的战斗中约有 {story.Captured:N0} 人被俘。";
                     if(former.Evidence!="")story.Evidence=former.Evidence;
                 }
                 S.News.RemoveAt(i);

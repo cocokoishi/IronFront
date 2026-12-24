@@ -26,9 +26,14 @@ public sealed partial class Simulation
                 S.Hour=0;
                 S.Day++;
                 Midnight();
+                if(_returns.Count!=0)CloseReturns();
                 if(S.Exercise?.End==D)break;
             }
-            else WatchHour();
+            else
+            {
+                WatchHour();
+                if(_returns.Count!=0)CloseReturns();
+            }
             if(stopAfterHour?.Invoke(this)==true)break;
         }
         return TotalHours-start;

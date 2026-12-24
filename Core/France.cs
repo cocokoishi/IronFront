@@ -88,7 +88,7 @@ public sealed partial class Simulation
         var handed=southern.Concat(north).ToHashSet();
         int freeSeat=home.Where(i=>FreeFrenchDistrict(i) && Map[i].IsHub).MaxBy(i=>i==156?100:Map[i].Value);
         guards.Remove(freeSeat);
-        DemobilizeGovernment(fr);
+        DemobilizeGovernment(fr,false);
         foreach(var battle in S.Battles.Where(e=>handed.Contains(e.To) || handed.Contains(e.From) ||
             (e.Attacker=="FRA" || e.Defender=="FRA") && MetropolitanFrance(e.To)).ToArray())
             Record(battle,"cancel","停战划界，交战中止");
@@ -135,10 +135,11 @@ public sealed partial class Simulation
         RetireOrders();ResetAir(fr);ResetAir(vic);UpdateIndustry(ger);UpdateIndustry(vic);UpdateIndustry(fr);
         _networks.Clear();_berthDay=-1;
         S.Timers["paris/armistice"]=D;
-        Report("armistice","FRA","VIC",145,$"约 {interned:N0} 名军人被扣押，{disarmed:N0} 人解除武装。",
-            southern.Count(MetropolitanFrance).ToString());
-        Report("rallyfrance","FRA","GER",freeSeat,
+        var continuation=Report("rallyfrance","FRA","GER",freeSeat,
             $"海外抵抗力量继续指挥 {fr.Divisions} 个师，保有 {fr.Ships:0} 艘军舰。");
+        Report("armistice","FRA","VIC",145,
+            $"约 {interned:N0} 名军人被扣押，{disarmed:N0} 人解除武装。"+continuation.Text,
+            southern.Count(MetropolitanFrance).ToString());
     }
 
     private static void DivideServices(Country from,Country to,double navy,double air)
@@ -154,7 +155,7 @@ public sealed partial class Simulation
         var vic=C("VIC");var ger=C("GER");
         int[] land=Lands("VIC").Where(MetropolitanFrance).ToArray();
         int seat=Lands("VIC").Where(i=>!MetropolitanFrance(i) && Map[i].IsHub).MaxBy(i=>i==151?100:Map[i].Value);
-        DemobilizeGovernment(vic);
+        DemobilizeGovernment(vic,false);
         vic.Capital=vic.OriginalCapital=seat;
         foreach(var u in vic.Armies.Where(u=>!u.Afloat && land.Contains(u.At)).ToArray())
         {
@@ -171,7 +172,7 @@ public sealed partial class Simulation
     {
         var fr=C("FRA");var vic=C("VIC");
         int[] territory=Lands("VIC").ToArray();
-        DemobilizeGovernment(vic);
+        DemobilizeGovernment(vic,false);
         foreach(var w in Fighting.Where(w=>w.Involves("VIC")).ToArray())EndWar(w,"");
         foreach(var r in S.Agreements.Where(r=>r.A=="VIC" || r.B=="VIC" || r.Kind=="base" && r.Goods=="VIC").ToArray())Cancel(r);
         foreach(var f in S.Battles.Where(e=>e.Involves("VIC")).ToArray())Record(f,"cancel","行政机构重新统一");

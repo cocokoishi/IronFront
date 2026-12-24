@@ -194,14 +194,14 @@ public sealed partial class Simulation
         else column.Next=D+LegTime(column.At,column.Route[0]);
     }
 
-    private void DemobilizeGovernment(Country c)
+    private void DemobilizeGovernment(Country c,bool returned=true)
     {
         S.Choices.RemoveAll(q=>q.Tag==c.Tag && q.Key=="relocate");
         if(c.Column!=null)StopColumn(c,"战时转移命令已解除。");
         if(c.WartimeSeat!=0)
         {
             c.WartimeSeat=0;S.Revision++;
-            Report("returnseat",c.Tag,at:c.Capital,note:"战时安置的厂房保留在当地。");
+            if(returned)Report("returnseat",c.Tag,at:c.Capital,note:"战时安置的厂房保留在当地。");
         }
     }
 
