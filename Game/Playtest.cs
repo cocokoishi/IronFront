@@ -1066,6 +1066,51 @@ public partial class IronFront
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
         if(part=="")return;
+        if(part=="chronicle")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int objective=Find("马格德堡"),sailing=Oceans.Zone("NS")!.Id;
+            int depart=0;
+            Step("issue a ground movement",()=>
+            {
+                Close();Check(Send("ai off",false).Ok);
+                SelectForces([Side.Armies[0].Id]);
+                Check(Send($"move {Ids} {objective}",false).Ok && _panel=="army");
+            });
+            Step("synchronize in six hours",()=>Tap("+6 小时"));
+            Step("increase H-hour",()=>{Check(Unit!.ExecuteAt==Game.TotalHours+6);TapHint("推迟一小时");});
+            Step("decrease H-hour",()=>{Check(Unit!.ExecuteAt==Game.TotalHours+7);Tap("−1时");});
+            Step("remove the wait",()=>{Check(Unit!.ExecuteAt==Game.TotalHours+6);Tap("立即");});
+            Step("request local dawn",()=>
+            {
+                Check(Unit!.Executing && Unit.ExecuteAt==0);
+                depart=Game.TotalHours+Game.ToDawn(objective);
+                Tap("拂晓 "+Simulation.AtHour(depart)[11..]);
+            });
+            Step("reach the final hour before dawn",()=>
+            {
+                Check(Unit!.ExecuteAt==depart);
+                Check(Send("hour "+(depart-Game.TotalHours-1),false).Ok && Unit.To==0);
+            });
+            Step("depart with the hourly key",()=>Press(Key.Period,shift:true));
+            Step("inspect the departing troops",()=>
+            {
+                Check(Unit!.To!=0 && Unit.DepartedAt==depart && Game.LocalHour(objective)==6);
+                Panel("");Check(Send("journal",false).Ok);
+                S.MerchantLosses.AddRange([new(0,sailing,"GER","ENG",8),new(12,sailing,"GER","ENG",9)]);
+                Check(Send("until 1936-01-13T00:00",false).Ok);
+                Close();OpenArticle(S.News.Single(n=>n.Topic=="convoyloss").Id);
+            });
+            Step("follow a dispatch to sea",()=>{Check(_modal=="article");Tap("查看海区");});
+            Step("verify naval contacts",()=>
+            {
+                Check(_panel=="waters" && _sea==sailing && _tab==2 && _map.Mode==WarTable.NavalMode);
+                Check(Game.LossesAtSea(sailing).Sum(m=>m.Sunk)==17);
+                Check(_marks!=null && _markRegions.Count>2*Nations.Count);
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="resistance")
         {
             _testSteps=new(_testSteps.Take(4));
