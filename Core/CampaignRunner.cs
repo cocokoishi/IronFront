@@ -63,6 +63,8 @@ public readonly record struct ClockResult(int Hours,int Contact,bool Autosave,bo
 /// </summary>
 public sealed class CampaignRunner
 {
+    public static void Prepare()=>CampaignMirror.Prepare();
+
     private Simulation? _origin,_worker;
     private Task<ClockResult>? _pending;
     private CancellationTokenSource? _cancel;

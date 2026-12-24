@@ -5,6 +5,7 @@ internal static class MirrorTest
 {
     public static void Run(Action<bool,string> check)
     {
+        CampaignRunner.Prepare();
         var ui=new Simulation(183,"GER");
         var snapshot=ui.Serialize();
         var world=ui.Fork();
@@ -23,6 +24,24 @@ internal static class MirrorTest
             ui.Lands("POL").Contains(Find("柏林")) && ui.Serialize()==world.Serialize(),
             "A publication refreshes land indexes while preserving the controlled country and formation");
         ui.Validate();
+        var prior=world.Player!.Armies[1];
+        var removed=ui.Player!.Armies[0];var surviving=ui.Player.Armies[1];
+        world.Player.Armies.RemoveAt(0);prior.Org=.322;
+        ui.PublishFrom(world);
+        check(surviving==ui.Player.Armies[0] && surviving.Org==.322 && prior!=surviving && removed.Id!=surviving.Id &&
+            ui.Serialize()==world.Serialize(),"A shifted roster retains live unit identities without aliasing a detached army");
+        var board=new Simulation(222,"GER");
+        for(int i=1;i<=144;i++)
+            board.S.BattleReports.Add(new Engagement{Id=i,Finish=1,Troops=[new(){Unit=i,Line=[new()]}],
+                Retreats=[new WithdrawalLog{Unit=i}]});
+        var later=board.Fork();var kept=board.S.BattleReports[130];var division=kept.Troops[0].Line[0];
+        later.S.BattleReports.RemoveAt(4);
+        later.S.BattleReports[129].Retreats[0].Outcome="arrived";
+        later.S.BattleReports.Add(new Engagement{Id=145,Finish=2});
+        board.PublishFrom(later);
+        check(board.S.BattleReports[129]==kept && kept.Troops[0].Line[0]==division &&
+            kept.Retreats[0].Outcome=="arrived" && kept!=later.S.BattleReports[129] &&
+            board.Serialize()==later.Serialize(),"Rolling battle reports retain nested allocations while late withdrawal updates still copy");
         var display=Simulation.Practice("assault",44);var task=display.S.Exercise!;
         display.Direct(display.Player!,task.Lead,"attack",task.Goal);
         display.Direct(display.Player!,task.Support,"support",task.Goal);

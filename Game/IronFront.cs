@@ -70,10 +70,14 @@ public partial class IronFront : Control
         OS.LowProcessorUsageModeSleepUsec=8000;
         _seed=int.Parse(Opt("seed","1936"));
         _quality=Math.Clamp(int.Parse(Opt("quality","1")),0,2);
+        // Overlap the one-time construction of typed publication plans
+        // with asset loading, before the player first unpauses a campaign.
+        var playbackPlans=_synchronous?Task.CompletedTask:Task.Run(CampaignRunner.Prepare);
         LoadArt();
         CreateCanvas();
         CompileStandards();
         _desk=new Desk(new Simulation(_seed));
+        playbackPlans.GetAwaiter().GetResult();
         LoadPrefs();
         SoundStart();
         _input=new LineEdit {Name="CommandInput",Visible=false,MaxLength=320,ClearButtonEnabled=true};

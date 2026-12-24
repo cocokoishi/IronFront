@@ -19,11 +19,31 @@ internal static class CampaignMirror
     private static T Copy<T>(T source,T previous)=>Plan<T>.Copy(source,previous);
     internal static GameState Publish(GameState source,GameState? previous=null)=>Copy(source,previous!);
 
+    // Discover only state types. This can run during loading without
+    // reading the live campaign or calling any engine APIs.
+    internal static void Prepare()
+    {
+        var types=new HashSet<Type>();
+        void Visit(Type type)
+        {
+            if(type.IsValueType || type==typeof(string) || !types.Add(type))return;
+            var plan=typeof(Plan<>).MakeGenericType(type);
+            System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(plan.TypeHandle);
+            if(type.IsArray)Visit(type.GetElementType()!);
+            else if(type.IsGenericType)Visit(type.GetGenericArguments()[^1]);
+            else foreach(var field in type.GetFields(BindingFlags.Instance|BindingFlags.Public))Visit(field.FieldType);
+        }
+        Visit(typeof(GameState));
+    }
+
     private static Func<T,T,T> Compile<T>()
     {
         Type type=typeof(T);
         if(type.IsValueType || type==typeof(string))return (value,_)=>value;
         if(type.IsArray)return Bind(nameof(Vector),[type.GetElementType()!]);
+        if(type==typeof(List<Engagement>))return Bind(nameof(Engagements));
+        if(type==typeof(List<Army>))return Bind(nameof(Armies));
+        if(type==typeof(List<Notice>))return Bind(nameof(Messages));
         if(type.IsGenericType)
         {
             var definition=type.GetGenericTypeDefinition();
@@ -99,6 +119,44 @@ internal static class CampaignMirror
         if(dst==null || dst.Length!=src.Length)dst=new T[src.Length];
         var copy=Plan<T>.Copy;
         for(int i=0;i<src.Length;i++)dst[i]=copy(src[i],dst[i]);
+        return dst;
+    }
+
+    private static List<Engagement> Engagements(List<Engagement> src,List<Engagement>? dst)=>
+        ByNumber(src,dst,static x=>x.Id);
+    private static List<Army> Armies(List<Army> src,List<Army>? dst)=>ByNumber(src,dst,static x=>x.Id);
+    private static List<Notice> Messages(List<Notice> src,List<Notice>? dst)=>ByNumber(src,dst,static x=>x.Id);
+
+    // A rolling archive drops the oldest eligible report, not necessarily
+    // the first. Reuse the remaining reports by ID. Rebuilding every nested
+    // division and fire log when a list shifts causes periodic frame stalls.
+    // Still copy every field, including withdrawals amended after the battle.
+    private static List<T> ByNumber<T>(List<T> src,List<T>? dst,Func<T,int> number) where T:class
+    {
+        dst??=new(src.Count);
+        var copy=Plan<T>.Copy;
+        int i=0;
+        while(i<dst.Count && i<src.Count && number(src[i])==number(dst[i]))
+        {
+            dst[i]=copy(src[i],dst[i]);i++;
+        }
+        if(i==src.Count)
+        {
+            if(dst.Count>i)dst.RemoveRange(i,dst.Count-i);
+            return dst;
+        }
+        Dictionary<int,T>? tail=null;
+        if(i<dst.Count)
+        {
+            tail=new(dst.Count-i);
+            for(int j=i;j<dst.Count;j++)tail[number(dst[j])]=dst[j];
+            dst.RemoveRange(i,dst.Count-i);
+        }
+        for(;i<src.Count;i++)
+        {
+            var item=src[i];
+            dst.Add(copy(item,tail?.GetValueOrDefault(number(item))!));
+        }
         return dst;
     }
 
