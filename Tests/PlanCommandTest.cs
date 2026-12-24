@@ -80,6 +80,11 @@ internal static class PlanCommandTest
             b.FieldPlan==id && game.Inspect(game.S.FieldPlans.Single()).Detached.SequenceEqual([a.Id]),
             "Manual movement detaches just the chosen column and preserves the original line");
         game.AdvanceHours(6);
+        var redraw=game.Fork();var reserve=redraw.Player!.Armies.Single(u=>u.Id==a.Id);
+        check(redraw.MarkPlan(redraw.Player,[b.Id],"thrust",Find("华沙")).Ok && redraw.S.FieldPlans.Count==1 &&
+            reserve.ReturnPlan!=id && redraw.Attach(redraw.Player,[reserve.Id]).Ok &&
+            reserve.FieldPlan==redraw.S.FieldPlans.Single().Id,
+            "Redrawing the whole parent operation updates the return point of a detached column");
         int started=a.DepartedAt,eta=a.ArrivesAt;
         check(a.To>0 && game.Direct(commander,a.Id,"move",Find("马格德堡")).Ok &&
             a.To>0 && a.DepartedAt==started && a.ArrivesAt==eta && a.ReturnPlan==id,

@@ -409,7 +409,7 @@ public sealed partial class Simulation
             if(sortie && (!limited || !FitForSortie(a,group,b.Tag) ||
                 a.VictoryLoss>.1 && p.Tag!=a.Tag && !Map[e.To].Adjacent.Contains(a.Capital)))continue;
             var sectorOrder=assigned.GetValueOrDefault(group.Id);
-            bool staff=!selected && AI(a);
+            bool staff=!selected && DirectsFronts(a);
             if(staff && (sectorOrder==null || !sectorOrder.Line.Contains(e.From)))continue;
             int goal=selected?group.Objective:plan.Active?plan.Goal:a.Priority>0 && R(a.Priority).Control==b.Tag?a.Priority:b.Capital;
             double closer=Distance(e.From,goal)-Distance(e.To,goal);
@@ -543,7 +543,7 @@ public sealed partial class Simulation
                 candidates.Remove(selected);
                 continue;
             }
-            if(selected.lead.Order=="auto" && AI(a))
+            if(selected.lead.Order=="auto" && DirectsFronts(a))
             {
                 assigned[selected.lead.Id].Orders.Add(new AxisOrder
                 {

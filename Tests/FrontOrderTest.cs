@@ -47,13 +47,16 @@ internal static class FrontOrderTest
         var chosen=orders.First(o=>o.Start==first);
         var overrideGame=Simulation.Deserialize(saved);
         overrideGame.Direct(overrideGame.C(side.Tag),chosen.Lead,"hold");
+        var delegated=Simulation.Deserialize(saved);
+        delegated.Switch(side.Tag);
+        check(new Desk(delegated).Run("delegate on").Ok,"The player can retain staff control of already scheduled axes");
         var noAmmo=Simulation.Deserialize(saved);
         noAmmo.C(side.Tag).Armies.Single(a=>a.Id==chosen.Lead).Magazine=0;
         var reload=Simulation.Deserialize(saved);
         g.AdvanceHours(first-g.TotalHours-1);
         check(!g.S.Battles.Any(b=>orders.Any(o=>o.Lead==b.Lead)),
             "A plotted attack is not a battle until its common start signal");
-        foreach(var sim in new[]{g,reload,overrideGame,noAmmo})sim.AdvanceHours(last-sim.TotalHours);
+        foreach(var sim in new[]{g,reload,overrideGame,noAmmo,delegated})sim.AdvanceHours(last-sim.TotalHours);
         check(orders.Any(o=>o.State=="active" && o.Support.Length>0) &&
             orders.Where(o=>o.State=="active").All(o=>g.S.Battles.Any(b=>b.Id==o.Battle && b.BeganAt==o.Start &&
                 b.From==o.From && b.To==o.To && b.Lead==o.Lead && b.AssignedSupport!.SequenceEqual(o.Support))) &&
@@ -66,6 +69,8 @@ internal static class FrontOrderTest
                 "A new hold or ammunition shortage cancels its own approach without stopping a neighbour");
             changed.Validate();
         }
-        g.Validate();reload.Validate();
+        check(delegated.S.Battles.Any(e=>e.Lead==chosen.Lead && e.To==chosen.To && e.BeganAt==chosen.Start),
+            "An explicitly delegated army executes the same plotted order after a change of command");
+        delegated.Validate();g.Validate();reload.Validate();
     }
 }

@@ -30,6 +30,8 @@ public sealed partial class Engagement
 
 public sealed partial class Simulation
 {
+    private bool DirectsFronts(Country c)=>AI(c) || !c.Auto && c.Decisions.Contains("delegate");
+
     // Build separate connected frontages, including actual bridgeheads.
     // The same contact graph is used by the player's border tool.
     private void PlotFronts(War war,Country side,Country foe,List<Edge> edges)
@@ -37,7 +39,7 @@ public sealed partial class Simulation
         var plan=war.For(side.Tag);
         var fronts=plan.Fronts;
         fronts.Clear();plan.NextSignal=-1;
-        if(!AI(side) || edges.Count==0)return;
+        if(!DirectsFronts(side) || edges.Count==0)return;
         var fields=edges.Select(e=>e.From).Distinct().Where(i=>HostileBase(side,foe,i)).ToArray();
         var unassigned=fields.ToHashSet();
         var sections=new Dictionary<int,ArmyFront>();
@@ -171,7 +173,7 @@ public sealed partial class Simulation
             }
             void Cancel(string why){axis.State="cancel";axis.Reason=why;}
             var lead=FieldArmy(side,axis.Lead);
-            if(!AI(side) || !side.Hostile(foe.Tag) || side.Posture=="hold" && !axis.Counter)
+            if(!DirectsFronts(side) || !side.Hostile(foe.Tag) || AI(side) && side.Posture=="hold" && !axis.Counter)
             {Cancel("指挥权或作战方针改变");continue;}
             if(lead==null || lead.Order!="auto" || lead.At!=axis.From || InTransit(lead) ||
                 lead.Theatre!=foe.Tag || lead.FieldPlan!=0 || Posted(lead,D) || lead.Withdrawing(D) ||

@@ -230,6 +230,12 @@ public sealed partial class Simulation
             pending.Theatre=draft.Enemy;pending.FieldPlan=draft.Id;pending.Route=route;
             orders.Add(pending);
         }
+        // Redrawing the entire formation also moves its recall point.
+        // A partial selection leaves the parent plan with its own reserves.
+        int previous=group[0].FieldPlan;
+        if(previous>0 && group.All(u=>u.FieldPlan==previous) &&
+            !c.Armies.Any(u=>u.FieldPlan==previous && !ids.Contains(u.Id)))
+            foreach(var detached in c.Armies)if(detached.ReturnPlan==previous)detached.ReturnPlan=draft.Id;
         for(int n=0;n<group.Length;n++)group[n].Accept(orders[n]);
         S.NextFieldPlan++;S.FieldPlans.Add(draft);
         RetireOrders();
