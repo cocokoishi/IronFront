@@ -58,6 +58,23 @@ internal static class HourlyTest
             provisional.LostA==contact.LossA && provisional.FireA>0 && contact.Pending!=null &&
             new Desk(drill).Run("combatdays 通县").Message.Contains("03:00"),
             "Actual casualties, morale, ammunition and the provisional battle return change every hour");
+        var spent=drill.Fork();
+        spent.Player!.Armies.Single(u=>u.Id==task.Lead).Org=.119;
+        spent.AdvanceHours(1);
+        check(spent.S.BattleReports.Single(e=>e.Id==contact.Id) is {Outcome:"repelled",FinishHour:4,Pending:null} &&
+            spent.Player.Armies.Single(u=>u.Id==task.Lead).Order=="hold",
+            "An exhausted attack breaks at the current hour and closes its partial report");
+        spent.Validate();
+        var shaken=Simulation.Practice("defense",61);
+        var defenders=shaken.Player!;var place=shaken.S.Exercise!;
+        shaken.AdvanceHours(3);
+        var failing=defenders.Armies.Single(t=>t.Id==place.Lead);
+        failing.Org=.066;
+        shaken.AdvanceHours(1);
+        check(failing.Retreat is {Forced:true,StartHour:4} &&
+            shaken.S.Battles.Any(b=>b.To==place.Goal && !b.TakingPart(failing.Id)),
+            "A collapsing defensive column with an open road leaves the line in mid-watch");
+        shaken.Validate();
         var pause=drill.Fork();
         double ammunition=pause.Player!.Armies.Sum(u=>u.Carried);
         var cancelled=pause.S.Battles.Single(b=>b.Id==contact.Id);

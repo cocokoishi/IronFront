@@ -161,6 +161,9 @@ public sealed partial class Simulation
                 part.LastLoss=taken;
                 part.Loss+=taken;
                 part.Strength=Limit(part.Strength-taken/unit.Establishment);
+                // Broken divisions no longer hold frontage until midnight.
+                // Re-evaluate surviving divisions before the next volley.
+                if(part.Broken)e.Reassemble=true;
                 lost+=taken;depletion+=drop;
             }
             unit.LastCombat=D;
@@ -185,6 +188,13 @@ public sealed partial class Simulation
                 var broken=DamageKit(side,unit,t.Committed/(double)unit.Divisions,loss+extra*1.84);
                 t.Materiel+=broken;
                 if(offense)e.Pending!.GearA+=broken;else e.Pending!.GearB+=broken;
+            }
+            // A trapped defender remains in place until the position falls.
+            // At midnight Fight also reviews the uncommitted reserves.
+            if(!offense && Hour!=0 && unit.Org<=.068 && unit.Strength>.00001 && !unit.Afloat && unit.At==e.To)
+            {
+                int exit=SafeExit(side,e.To,C(e.Attacker));
+                if(exit>0)Withdraw(e,side,unit,exit,true);
             }
         }
     }
@@ -233,7 +243,7 @@ public sealed partial class Simulation
     {
         var enemy=C(e.Attacker);
         var current=e.Troops.Find(t=>t.Unit==unit.Id && t.Left<0);
-        if(current!=null)current.Left=D;
+        if(current!=null){current.Left=D;e.Reassemble=true;}
         if(exit==0)
         {
             if(forced && Map[unit.At].Port && SeaExit(side,unit.At,0,[unit]) is {Available:true} lift)

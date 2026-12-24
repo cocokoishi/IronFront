@@ -155,7 +155,13 @@ public sealed partial class Simulation
                 IssueAdvance(w!,e,lead,Limit(e.Attack/Math.Max(.1,e.Defense),.035,8),e.Garrison.Divisions>0);
             }
             ExchangeFire(w!,e);
-            if(MarchOnObjective(e) && !newOrder)TakeObjective(e,w!,lead,true);
+            if(MarchOnObjective(e) && !newOrder && TakeObjective(e,w!,lead,true))continue;
+            if(lead.Org<.12 || lead.Strength<.07)
+            {
+                Repel(w!,e,C(e.Attacker),C(e.Defender),
+                    lead.Org<.12?"主攻部队组织度耗尽":"主攻部队损失过重");
+                continue;
+            }
             if(newOrder)Respond(e);
         }
         if(_mapChangedToday)
