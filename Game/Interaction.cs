@@ -213,7 +213,7 @@ public partial class IronFront
             switch(key.Keycode)
             {
                 case Key.Space:TogglePause();break;
-                case Key.Period:_paused=true;Jump(1);break;
+                case Key.Period:_paused=true;_ticks=0;if(key.ShiftPressed)SingleHour();else Jump(1);break;
                 case Key.Key1:case Key.Key2:case Key.Key3:case Key.Key4:case Key.Key5:Speed((int)key.Keycode-(int)Key.Key1);break;
                 case Key.Minus:case Key.KpSubtract:Speed(_clockSpeed-1);break;
                 case Key.Plus:case Key.Equal:case Key.KpAdd:Speed(_clockSpeed+1);break;

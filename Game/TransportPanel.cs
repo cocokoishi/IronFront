@@ -14,7 +14,7 @@ public partial class IronFront
         PassageTable();
         if(!_followVessel || _flight!=null)return;
         if(_aboard?.Convoy is not {} passage){_followVessel=false;return;}
-        var at=passage.Position(_aboard,S.Day+Math.Min(.999,_ticks));
+        var at=passage.Position(_aboard,DisplayDay);
         var pos=_map.Project((float)at.X,(float)at.Y,0);
         var anchor=new Vector2(908,445);
         if(pos.DistanceSquaredTo(anchor)<.05f)return;
@@ -63,7 +63,7 @@ public partial class IronFront
         double dx=points.Max(p=>p.X)-x,dy=points.Max(p=>p.Y)-y;
         if(follow || dx>Width*.61)
         {
-            var current=_aboard?.Convoy?.Position(_aboard,S.Day+_ticks)??_course.Position(.02);
+            var current=_aboard?.Convoy?.Position(_aboard,DisplayDay)??_course.Position(.02);
             // Fit the convoy, not an entire sea, when tracking a short
             // channel crossing. Its models are scaled to the local fairway.
             float coast=1-Mathf.SmoothStep(120,640,(float)_course.Length);

@@ -18,7 +18,7 @@ public partial class IronFront
     private void LocateSelection(Army[] group)
     {
         if(group.Length==0)return;
-        int At(Army u)=>u.Retreat!=null && 2*(S.Day-u.Depart)>=u.Arrive-u.Depart?u.To:u.At;
+        int At(Army u)=>u.Retreat!=null && 2*(Game.TotalHours-u.DepartedAt)>=u.ArrivesAt-u.DepartedAt?u.To:u.At;
         if(group.Length==1){CenterOn(At(group[0]));return;}
         // Fit the main concentration, keeping remote expeditionary units
         // from pulling the camera into an ocean between two continents.
@@ -95,22 +95,23 @@ public partial class IronFront
     {
         if(units.Length==0)return "";
         bool contact=Side.Hostile(Game.R(target).Control);
-        int slowest=S.Day;
+        int slowest=Game.TotalHours;
         foreach(var u in units)
         {
             if(Game.Encounter(u.Id)!=null || S.Battles.Any(b=>b.To==u.At))return "等待脱离接触后出发";
             if(contact && (u.Org<=.14 || u.Strength<=.08))return "部分部队须先恢复组织度或兵力";
-            int day=u.To>0?u.Arrive:Math.Max(S.Day+1,u.RestUntil);
+            int eta=u.To>0?u.ArrivesAt:Math.Max(Game.TotalHours+1,u.RestUntil*24);
             int here=u.To>0?u.To:u.At;
             foreach(int next in u.Route)
             {
                 if(next==here)continue;
                 if(!Game.Friendly(Side,next))break;
-                day+=Game.LegDays(Side,u,here,next);here=next;
+                if(!Map[here].Adjacent.Contains(next))eta=(eta+23)/24*24;
+                eta+=Game.LegHours(Side,u,here,next);here=next;
             }
-            slowest=Math.Max(slowest,day);
+            slowest=Math.Max(slowest,eta);
         }
-        return "预计 "+Format(slowest)+(contact?" 接敌":" 抵达");
+        return "预计 "+Format(slowest/24,slowest%24)+(contact?" 接敌":" 抵达");
     }
     private bool SendFieldOrder(string line,string kind,int target=0)
     {

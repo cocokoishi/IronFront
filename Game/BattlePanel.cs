@@ -147,7 +147,7 @@ public partial class IronFront
                 $"本次进攻有效防护 {b.Works:0.0}  /  现有工事 {b.Fort} 级\n按设施损毁程度和各进攻方向投入兵力折算。"+(name==""?"":"从防线后方进攻可避开主要射界。"));
         }
         LabelAt(32,165,place+"  /  "+b.Weather,15,Muted,292);
-        Right(534,165,preview?"按当前部署估算":Format(b.Begin)+"   第 "+((b.Active?S.Day:b.Finish)-b.Begin+1)+" 天",15,Paper,_zh,202);
+        Right(534,165,preview?"按当前部署估算":Format(b.Begin,b.BeginHour)[5..]+"   第 "+((b.Active?S.Day:b.Finish)-b.Begin+1)+" 天",15,Paper,_zh,202);
         WingHeader(b,true,31);WingHeader(b,false,287);
         float f=(float)b.Forecast;
         Bevel(31,293,503,22,Black,Line,true);
@@ -385,7 +385,7 @@ public partial class IronFront
             Flag(a.Attacker,40,top+7,26,16);Flag(a.Defender,40,top+25,26,16);
             LabelAt(78,top+1,AtName(a.To)+" · "+ContactResult(a),16,hot?Gold:White,280,_bold);
             LabelAt(78,top+23,Name(a.Attacker)+" → "+Name(a.Defender),14,Muted,270);
-            Right(524,top+3,a.Active?"正在交战":Format(a.Finish),14,a.Active?Gold:Muted);
+            Right(524,top+3,a.Active?"正在交战":Format(a.Finish,a.FinishHour)[5..],14,a.Active?Gold:Muted);
             Right(524,top+23,Game.GroundBattleShared(a)?"损失 "+K(a.LossA+a.LossB):"目视接触",14,Paper);
         }
         Pager(31,827,503,_page,contacts.Length,per,v=>_page=v);

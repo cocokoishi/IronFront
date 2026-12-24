@@ -121,7 +121,7 @@ public partial class IronFront
             {
                 var war=Game.Conflict(a.Tag,b.Tag)!;
                 Para(Left,538,Pane,war.Reason,16,Paper,2);
-                KeyValue(599,"开战日期",Catalog.Format(war.Start));
+                KeyValue(599,"开战日期",Catalog.Format(war.Start,war.StartHour));
                 bool first=war.A==a.Tag;
                 KeyValue(641,"我方 / 对方损失",K(first?war.LossA:war.LossB)+"  /  "+K(first?war.LossB:war.LossA));
                 Button(Left,693,Pane,45,"提议停火",()=>RunFor("peace "+b.Tag),"对方可能拒绝停火",true,"flag",17,Olive);

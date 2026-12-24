@@ -396,7 +396,7 @@ public partial class IronFront
         CombatantColumn(war,b,_sectorRight!,1097,false);
         Bevel(527,138,546,66,Gun,Black);
         CenterText(537,143,526,war.Reason,17,Bone,_bold);
-        CenterText(537,173,526,$"{Format(war.Start)}  开战     第 {S.Day-war.Start+1:N0} 天     接触地块 {_contactAreas.Length}",15,Muted);
+        CenterText(537,173,526,$"{Format(war.Start,war.StartHour)}  开战     第 {S.Day-war.Start+1:N0} 天     接触地块 {_contactAreas.Length}",15,Muted);
         DrawWarMap(war,active);
         var lines=active.Concat(recent).ToArray();
         bool known=Game.SharesGround(Game.C(_warDeskTag));

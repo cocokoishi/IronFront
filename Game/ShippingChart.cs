@@ -31,7 +31,7 @@ public partial class IronFront
             else _pen.DrawLine(p,q,past?Green:ink,3.1f,true);
         }
         bool following=_followVessel && _map.Zoom>3 && trip.AtSea;
-        var spot=_aboard?.Convoy?.Position(_aboard,S.Day+Math.Min(.999,_ticks));
+        var spot=_aboard?.Convoy?.Position(_aboard,DisplayDay);
         var focus=spot is {} vessel?_map.Project((float)vessel.X,(float)vessel.Y,0):Vector2.Zero;
         foreach(bool end in new[]{false,true})
         {
@@ -98,7 +98,7 @@ public partial class IronFront
     private void ConvoySignal(PassageReport trip,SeaCourse course,float time)
     {
         if(_aboard?.Convoy is not {} convoy)return;
-        var location=convoy.Position(_aboard,S.Day+Math.Min(.999,_ticks));
+        var location=convoy.Position(_aboard,DisplayDay);
         var pos=_map.Project((float)location.X,(float)location.Y,0);
         bool close=_map.Zoom>3;
         if(pos.X<452 || pos.X>1484 || pos.Y<107 || pos.Y>794)return;

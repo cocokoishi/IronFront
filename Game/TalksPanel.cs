@@ -71,7 +71,7 @@ public partial class IronFront
     {
         var t=v.Terms;var n=v.Note;
         const int x=476,w=325;
-        Section(x,179,w,t.Internal?"内阁授权":"外交照会",n==null?"":Format(n.Opened));
+        Section(x,179,w,t.Internal?"内阁授权":"外交照会",n==null?"":Format(n.Opened,n.OpenedHour));
         LabelAt(x,232,t.Title,19,Gold,w,_bold);
         Flag(t.From,x,270,39,25);
         Small(x+48,271,t.Internal?Name(t.From)+"内阁":Name(t.From)+" → "+Name(t.To),Paper,230);
@@ -80,8 +80,8 @@ public partial class IronFront
         Rule(x,427,w);
         string heading=n?.State switch
         {
-            NoteStatus.Sent or NoteStatus.Draft=>"截止 "+Format(n.Due),
-            null when v.PublicOnly=>"公开条款",null=>$"发起费用  {t.Cost} 政治点",_=>Format(n.Closed)
+            NoteStatus.Sent or NoteStatus.Draft=>"截止 "+Format(n.Due,n.DueHour),
+            null when v.PublicOnly=>"公开条款",null=>$"发起费用  {t.Cost} 政治点",_=>Format(n.Closed,n.ClosedHour)
         };
         LabelAt(x,441,v.State,17,v.Available?Green:Gold,98,_bold);
         Right(x+w,440,heading,16,Muted,_zh,225);

@@ -41,7 +41,7 @@ public sealed partial class FieldStage
                 if(!known && !game.InSight(game.Player!,c,a.At))continue;
                 // A sighting at the origin does not disclose a destination
                 // outside the observer's contact area.
-                bool moving=a.To>0 && a.Arrive>a.Depart && Map[a.At].Adjacent.Contains(a.To) &&
+                bool moving=a.To>0 && a.ArrivesAt>a.DepartedAt && Map[a.At].Adjacent.Contains(a.To) &&
                     (known || game.InSight(game.Player!,c,a.To));
                 var battle=a.To>0?null:_fighting.GetValueOrDefault(a.Id).Battle;
                 var position=moving?Seat(a):battle is {Landing:false}?
@@ -53,7 +53,7 @@ public sealed partial class FieldStage
                     // Size the detachment once at the forecast contact. Keep
                     // the muzzle trained on the moving rear of the column.
                     float when=Math.Max(r.PursuitDay,r.Caught);
-                    float portion=Math.Clamp((when-a.Depart)/(a.Arrive-a.Depart),0,1);
+                    float portion=Math.Clamp((when*24-a.DepartedAt)/(a.ArrivesAt-a.DepartedAt),0,1);
                     var contact=Berth(a.At).Lerp(Berth(a.To),portion);
                     _chases[r.Pursuer]=new(position,contact,r.To,r.Caught==game.D);
                 }
@@ -157,8 +157,8 @@ public sealed partial class FieldStage
     public Vector2 Seat(Army a)
     {
         if(_deployed.TryGetValue(a,out var station))return new(station.Origin.X,station.Origin.Z);
-        if(a.To<=0 || a.Arrive<=a.Depart || !Map[a.At].Adjacent.Contains(a.To))return Berth(a.At);
-        float t=Math.Clamp((_day-a.Depart)/(a.Arrive-a.Depart),0,1);
+        if(a.To<=0 || a.ArrivesAt<=a.DepartedAt || !Map[a.At].Adjacent.Contains(a.To))return Berth(a.At);
+        float t=Math.Clamp((_day*24-a.DepartedAt)/(a.ArrivesAt-a.DepartedAt),0,1);
         return Berth(a.At).Lerp(Berth(a.To),t);
     }
     private void Deploy(Formation group,float density)

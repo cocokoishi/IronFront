@@ -219,7 +219,7 @@ public partial class IronFront
         LabelAt(Left+39,396,AtName(a.At)+(target>0 && target!=a.At?"   →   "+AtName(target):""),
             18,Bone,356,_bold);
         int guard=Game.RequiredGuard(Side,a);
-        string path=a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive)} 到达":
+        string path=a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive,a.ArriveHour)} 到达":
             guard>0?"需要守住 "+AtName(guard)+"    点击定位退路":
             Game.Encounter(a.Id) is {} contact?"交战第 "+(S.Day-contact.Begin+1)+" 天   ·   "+AtName(contact.To):
             a.RestUntil>S.Day?"整顿至 "+Format(a.RestUntil):

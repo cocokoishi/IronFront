@@ -101,7 +101,7 @@ public partial class IronFront
         {
             if(relief.Transport>0 && Side.Armies.Find(u=>u.Id==relief.Transport) is {Convoy:{} ferry} escort)
             {
-                var loc=ferry.Position(escort,S.Day+Math.Min(.999,_ticks));
+                var loc=ferry.Position(escort,DisplayDay);
                 var at=_map.Project((float)loc.X,(float)loc.Y,0);
                 Dot(at.X,at.Y,16,Ink);Ring(at.X,at.Y,15,Gold,2);Icon("navy",at.X,at.Y,20,Paper);
             }

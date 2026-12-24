@@ -37,7 +37,11 @@ public partial class IronFront : Control
     private LineEdit _input=null!;
     private readonly List<string> _history=[];
     private int _past;
-    private static readonly float[] Rates=[.33f,1,3,12,48];
+    // In-game hours per real second. The fifth setting is constrained by
+    // simulation throughput. Fractional hours are solely visual interpolation.
+    private static readonly int[] Rates=[1,6,24,120,1152];
+    private double DayFraction=>(S.Hour+(_paused || _modal!=""?0:Math.Min(.999,_ticks)))/24;
+    private double DisplayDay=>S.Day+DayFraction;
     private static readonly string[] Eras=["1936-01-01","1939-08-01","1941-06-01","1943-01-01"];
     private Simulation Game=>_desk.Game;
     private GameState S=>Game.S;
@@ -409,8 +413,8 @@ public partial class IronFront : Control
             {
                 if(commandName is "production" or "dockyards" || commandName=="procure" && command.Trim().Contains(' '))ResetProduction(false);
                 if(priorRevision!=S.Revision || commandName is "tag" or "observe" or "annex" or "release" or "declare" or "peace" or "rununtil"
-                    or "step" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller" or "coordinate" or "decide")_map.Recolor(Game);
-                if(commandName is "step" or "until" or "next" or "annex" or "rununtil")AfterTurn();
+                    or "step" or "hour" or "until" or "execute" or "navy" or "fow" or "setowner" or "setcontroller" or "coordinate" or "decide")_map.Recolor(Game);
+                if(commandName is "step" or "hour" or "until" or "next" or "annex" or "rununtil")AfterTurn();
                 if(Desk.Lookup(commandName)?.Topic is "编辑" or "指挥" || commandName is "split" or "merge" or "fow" or "navy" or "air" or "wing" or "refit" or "replacements" or "requestforces" or "assist" or "recall" or "coordinate")
                 {
                     if(_map.Mode==3)_map.Recolor(Game);
@@ -484,7 +488,7 @@ public partial class IronFront : Control
         {
             OpenArticle(story.Id);Sound("wire");
         }
-        if(S.Exercise==null && _autoSave && S.Day>0 && S.Day%90==0 && !Has("no-save") && !Recording)_desk.Run("save autosave");
+        if(S.Exercise==null && _autoSave && S.Day>0 && S.Hour==0 && S.Day%90==0 && !Has("no-save") && !Recording)_desk.Run("save autosave");
         RequestRedraw();
     }
     private void Refresh()
@@ -507,11 +511,16 @@ public partial class IronFront : Control
             _map.Refresh();
         }
         int old=_field.Count;
-        if(_field.Refresh(Game,_now,(float)_ticks,_screen==Screen.Campaign && _showTroops && !_atlasOnly,
+        if(_field.Refresh(Game,_now,(float)DayFraction,_screen==Screen.Campaign && _showTroops && !_atlasOnly,
             !_paused && _modal=="",dirty,Has("capture") || Recording) && (old==0 || _field.Count==0))dirty=true;
         if(dirty)MapChanged();
     }
-    private void Jump(int days)
+    private void Jump(int days)=>JumpHours(24*days);
+    private void SingleHour()
+    {
+        _paused=true;_ticks=0;JumpHours(1);
+    }
+    private void JumpHours(int hours)
     {
         // A fast clock must not skip a short engagement that was ordered
         // manually. A whole front can fight many battles without stopping.
@@ -522,16 +531,19 @@ public partial class IronFront : Control
             if(!watch || sim.Player is not {} participant)return false;
             foreach(var e in sim.S.Battles)
             {
-                if(e.Begin!=sim.D || e.Attacker!=participant.Tag)continue;
+                if(e.BeganAt!=sim.TotalHours || e.Attacker!=participant.Tag)continue;
                 var lead=participant.Armies.Find(u=>u.Id==e.Lead);
                 if(lead?.Order is not ("attack" or "land"))continue;
                 contact=e.Id;return true;
             }
             return false;
         }
-        Game.Advance(days,g=>NewAttack(g) || g.S.EndDay==g.D || g.Player?.DefeatedDay==g.D ||
-            (g.S.Choices.Count>0 && g.S.Choices.Any(q=>q.Id>_issue)) ||
-            (_autoSave && g.D%90==0) || _stopMajor && g.Player!=null && g.S.LastMajor==g.D);
+        int first=S.NextNotice;
+        Game.AdvanceHours(hours,g=>NewAttack(g) || g.S.EndDay>_pausedDay || (g.Player?.DefeatedDay??-1)>_pausedDay ||
+            (g.S.Choices.Count>0 && g.S.Choices.Any(q=>q.Id>_issue && q.Tag==g.S.Player)) ||
+            (_autoSave && !Has("no-save") && g.Hour==0 && g.D%90==0) ||
+            _stopMajor && g.Player!=null && g.S.News.Any(n=>n.Id>=first &&
+                (n.Severity>=4 || n.Severity>=3 && (n.Actor==g.S.Player || n.Other==g.S.Player))));
         AfterTurn();
         if(contact==0)return;
         _paused=true;_ticks=0;
@@ -577,10 +589,10 @@ public partial class IronFront : Control
             if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_followVessel=false;_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
             if(!_paused && _screen==Screen.Campaign)
             {
-                _ticks+=Math.Min(delta,.28)*(Recording?_captureRate:Rates[_clockSpeed]);
+                _ticks+=Math.Min(delta,.28)*(Recording?24*_captureRate:Rates[_clockSpeed]);
                 if(_ticks>=1)
                 {
-                    int n=Math.Min(24,(int)_ticks);_ticks-=n;Jump(n);
+                    int n=Math.Min(24,(int)_ticks);_ticks-=n;JumpHours(n);
                 }
             }
         }

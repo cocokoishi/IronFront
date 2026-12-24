@@ -491,7 +491,10 @@ public partial class IronFront
         Step("route",()=>{Check(Unit?.Objective==Find("马格德堡"),"Route not assigned");Press(Key.Escape);});
         Step("accelerate",()=>Press(Key.Key3));
         Step("pause",()=>Press(Key.Space));
-        Step("single day",()=>{Check(_paused);Press(Key.Period);});
+        int atHour=0;
+        Step("single hour",()=>{Check(_paused);atHour=Game.TotalHours;Press(Key.Period,shift:true);});
+        Step("one-hour button",()=>{Check(_paused && Game.TotalHours==atHour+1);Tap("+1时");});
+        Step("single day",()=>{Check(_paused && Game.TotalHours==atHour+2);Press(Key.Period);});
         Step("map layers",()=>{Check(S.Day>=1);Tap("补给");});
         Step("3D controls",()=>{Check(_map.Mode==3);float old=_map.Tilt;Press(Key.Q,alt:true);Check(_map.Tilt<old);});
         Step("sea map",()=>Tap("海区"));

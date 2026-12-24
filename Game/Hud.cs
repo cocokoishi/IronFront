@@ -159,7 +159,7 @@ public partial class IronFront
             bool over=HitArea(Rect(x+5,y+3,w-10,46),news.Title,()=>OpenArticle(news.Id),news.Title+"\n右键定位",()=>{if(news.At>0)CenterOn(news.At);});
             if(over)Box(x+7,y+4,w-14,43,Op(White,.06f));
             LabelAt(x+12,y+4,news.Category,13,news.Severity>=3?Red:Brass,86,_bold);
-            Right(x+w-12,y+5,Format(news.Day),13,Muted,_mono);
+            Right(x+w-12,y+5,news.Timestamp[5..],13,Muted,_mono);
             LabelAt(x+12,y+22,news.Title,14,over?Gold:White,w-26);
             Rule(x+12,y+46,w-24);y+=48;
         }

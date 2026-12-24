@@ -7,7 +7,7 @@ public partial class IronFront
 {
     private void CabinetPapers(Country c)
     {
-        var pending=S.Choices.Where(q=>q.Tag==c.Tag).OrderBy(q=>q.Expire).ToArray();
+        var pending=S.Choices.Where(q=>q.Tag==c.Tag).OrderBy(q=>q.ExpiresAt).ToArray();
         var needs=Game.HomeFront(c);
         int total=pending.Length+needs.Available.Length;
         Section(Left,236,Pane,"待议与提案",$"资金 {c.Bank:N1}");
@@ -35,7 +35,7 @@ public partial class IronFront
                 opinion.Decision.Body+"\n"+(active?"点击处理这项议题":"提请审议后开始计算答复期限"));
             SwitchFace(Left,y,Pane,45,c==Player && (active || !Game.AI(c)),active,hot);
             LabelAt(Left+14,y+10,title,16,active?Paper:White,295,_bold);
-            Right(End-12,y+10,active?Format(q!.Expire)[5..]:Game.AI(c)?"评估中":"提请审议",15,
+            Right(End-12,y+10,active?Format(q!.Expire,q.ExpireHour)[5..]:Game.AI(c)?"评估中":"提请审议",15,
                 active?Gold:opinion.FirstAllowed?Green:Muted,_bold,91);
         }
         if(total>3)Pager(Left,433,Pane,_page,total,3,v=>_page=v);

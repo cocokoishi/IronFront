@@ -84,7 +84,7 @@ public partial class IronFront
                 if(unit.Afloat)continue;
                 bool selected=_team.Contains(unit.Id);
                 if(!selected && unit.Order=="auto")continue;
-                var map=FieldStage.Position(unit,S.Day+(float)Math.Min(.999,_ticks));
+                var map=FieldStage.Position(unit,(float)DisplayDay);
                 var point=_map.Project(map.X,map.Y,_map.Ground(map.X,map.Y));
                 if(Full.HasPoint(point) && selected)
                 {

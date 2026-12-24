@@ -141,7 +141,7 @@ public partial class IronFront
         bool hot=HitArea(Rect(1217,4,199,33),"日期",TogglePause,"空格暂停或继续，右键推进一天",()=>{_paused=true;Jump(1);});
         Bevel(1217,4,199,33,Inset,hot?Brass:Black,true);
         Lamp(1230,20,stopped?Red:Green,true);
-        CenterText(1241,7,166,$"{Game.Date.Year}年 {Game.Date.Month:00}月 {Game.Date.Day:00}日",17,Paper,_bold,1);
+        CenterText(1241,7,166,Game.Timestamp,16,Paper,_mono,1);
         Button(1419,3,55,34,stopped?"暂停":"运行",TogglePause,"空格暂停或继续",true,size:15,accent:stopped?Rust.Darkened(.36f):Olive);
         Button(1217,39,36,30,"",TogglePause,stopped?"继续推演   空格":"暂停   空格",stopped,stopped?"play":"pause");
         Button(1255,39,29,30,"",()=>Speed(_clockSpeed-1),"减速   −",glyph:"minus");
@@ -149,14 +149,14 @@ public partial class IronFront
         for(int i=0;i<Rates.Length;i++)
         {
             int t=i;float x=1288+i*21;
-            bool over=HitArea(Rect(x,39,21,30),"速度 "+(i+1),()=>Speed(t),$"速度 {i+1}   每秒约 {Rates[i]} 天");
+            bool over=HitArea(Rect(x,39,21,30),"速度 "+(i+1),()=>Speed(t),i==4?"速度 5    全速推演，优先响应操作":$"速度 {i+1}   每秒约 {Rates[i]} 小时");
             Color hue=over?White:i<=_clockSpeed?(stopped?Gold:Green):Line;
             if(i<=_clockSpeed)Box(x,42,20,24,Op(hue,.085f));
             Tri(new(x+4,45),new(x+17,54),new(x+4,63),hue);
             Tri(new(x+3,46),new(x+8,54),new(x+3,62),Gun);
         }
         Button(1397,39,30,30,"",()=>Speed(_clockSpeed+1),"加速   +",glyph:"plus");
-        Button(1429,39,45,30,"单日",()=>{_paused=true;Jump(1);},"暂停并推进一天   .",size:14);
+        Button(1429,39,45,30,"+1时",SingleHour,"推进一小时   Shift + .\n推进一天   . 或右键日期",size:14);
         bool global=HitArea(Rect(1477,3,50,68),"世界紧张度",()=>Modal("world"),"世界紧张度会改变军备、制裁与联盟政策\n查看各国实力、战争和战损");
         Dot(1501,28,25,Black);Ring(1501,28,24,global?Gold:Copper,2);
         Badge(2,1501,26,42,global);

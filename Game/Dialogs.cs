@@ -180,7 +180,7 @@ public partial class IronFront
                 OpenArticle(story.Id,true);
             },story.Text);
             Bevel(518,y,564,46,hover?Steel:Ink,hover?Gold:Line);
-            LabelAt(533,y+11,Format(story.Day),14,Brass,102,_mono);
+            LabelAt(533,y+11,story.Timestamp[5..],14,Brass,110,_mono);
             LabelAt(646,y+9,story.Title,16,Paper,421);
         }
         Button(518,652,192,41,"清除",()=>{_input.Text="";_input.GrabFocus();},size:16);
@@ -220,7 +220,7 @@ public partial class IronFront
         var item=CurrentQuestion();
         if(item==null){Close();return;}
         var review=Game.Examine(item);var p=review.Decision;
-        Window(407,133,786,634,"内阁待议","CABINET    /    "+Format(S.Day));
+        Window(407,133,786,634,"内阁待议","CABINET    /    "+Game.Timestamp);
         const float x=445,w=710;
         Flag(item.Tag,x,223,78,49);
         bool locate=item.At>0 && item.At<Map.Length;
@@ -231,7 +231,7 @@ public partial class IronFront
                 Close();Panel("");_area=item.At;_paused=true;CenterOn(item.At);
             },"定位 "+AtName(item.At)+"，保留议题并暂停时间",glyph:"target",size:16);
         string expiry=review.Expiry==""?"到期撤回":"到期执行 "+review.Expiry.ToUpperInvariant();
-        Small(x+97,257,"截止 "+Format(item.Expire)+(item.Other!=""?"    涉及 "+Name(item.Other):"")+"    ·    "+expiry,Gold,w-99);
+        Small(x+97,257,"截止 "+Format(item.Expire,item.ExpireHour)+(item.Other!=""?"    涉及 "+Name(item.Other):"")+"    ·    "+expiry,Gold,w-99);
         Rule(x,300,w);
         Para(x+1,318,w-1,p.Body,19,White,4,7);
         void Item(bool first,float y)

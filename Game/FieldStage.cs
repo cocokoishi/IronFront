@@ -131,8 +131,8 @@ public sealed partial class FieldStage
             var position=trip.Position(a,day);
             return new((float)position.X,(float)position.Y);
         }
-        if(a.To==0 || a.From<=0 || a.Arrive<=a.Depart || !Map[a.At].Adjacent.Contains(a.To))return At(a.At);
-        float t=Math.Clamp((day-a.Depart)/(a.Arrive-a.Depart),0,1);
+        if(a.To==0 || a.From<=0 || a.ArrivesAt<=a.DepartedAt || !Map[a.At].Adjacent.Contains(a.To))return At(a.At);
+        float t=Math.Clamp((day*24-a.DepartedAt)/(a.ArrivesAt-a.DepartedAt),0,1);
         return At(a.From).Lerp(At(a.To),t);
     }
     public bool Refresh(Simulation game,double time,float fraction,bool enabled,bool running,bool changed,bool capture)

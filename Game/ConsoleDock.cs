@@ -191,7 +191,7 @@ public partial class IronFront
         Box(x+1,y+1,w-2,31,new Color("1a2226e8"));
         string tag=S.Player==""?"OBS":S.Player;
         LabelAt(x+14,y+5,tag,15,Gold,61,_mono);
-        LabelAt(x+67,y+5,Game.Today,15,Muted,155,_mono);
+        LabelAt(x+67,y+5,Game.Timestamp,15,Muted,225,_mono);
         Button(x+w-107,y+3,68,25,"F1 目录",OpenLibrary,"查看命令和示例    F1",active:_library,size:13);
         Button(x+w-33,y+3,27,25,"",Back,"关闭控制台    ~ / Esc",glyph:"close");
         int rows=_transcript.Count;

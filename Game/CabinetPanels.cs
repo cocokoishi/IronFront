@@ -203,7 +203,7 @@ public partial class IronFront
             Picture(item.Photo,Rect(Left+9,y+10,105,56));
             if(S.Clippings.Contains(item.Id))Star(Left+218,y+18,7,Gold);
             LabelAt(Left+125,y+8,item.Category,14,item.Severity>=3?Red:Brass,118);
-            Right(End-10,y+9,Format(item.Day),13,Muted,_mono,124);
+            Right(End-10,y+9,item.Timestamp,12,Muted,_mono,124);
             Para(Left+125,y+30,Pane-132,item.Title,15,Paper,2,5,_bold);
         }
         if(list.Length==0)CenterText(Left,359,Pane,"本栏暂无电讯",17,Muted);
