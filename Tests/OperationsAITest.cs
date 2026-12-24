@@ -158,14 +158,14 @@ internal static class OperationsAITest
         var sentry=Put(reserveGame,defender,enemy,origin,"infantry",2,false);
         reserveGame.Advance(4);alone.Advance(4);
         var rear=alone.C(defender.Tag).Armies.Single(u=>u.Id==foot.Id);
-        check(foot.Duty=="relief" && foot.To==shoulder && foot.At==origin && foot.Arrive>reserveGame.D &&
+        check(foot.Duty=="relief" && foot.To==shoulder && foot.At==origin && foot.ArrivesAt>reserveGame.TotalHours &&
             foot.Route.SequenceEqual(new[]{shoulder}) && sentry.At==origin && sentry.To==0 && point.Order=="hold",
             "An infantry reserve follows a thinly held advance on a real marching leg without moving the sentry");
         check(rear.At==origin && rear.To==0 && rear.Post==origin,
             "Without another sentry the same reserve stays to protect the approach");
         var replay=Simulation.Deserialize(reserveGame.Serialize());
-        int remaining=foot.Arrive-reserveGame.D;
-        reserveGame.Advance(remaining);replay.Advance(remaining);
+        int remaining=foot.ArrivesAt-reserveGame.TotalHours;
+        reserveGame.AdvanceHours(remaining);replay.AdvanceHours(remaining);
         check(foot.At==shoulder && foot.To==0 && reserveGame.Serialize()==replay.Serialize(),
             "A dispatched reserve arrives on schedule and replay preserves all campaign decisions");
 

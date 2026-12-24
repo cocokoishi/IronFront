@@ -33,8 +33,8 @@ internal static class PocketTest
             "The staff cannot evacuate through enemy territory by issuing a withdrawal");
         check(desk.Run($"fallback {tip}").Ok && force.At==tip && force.Route.SequenceEqual(threat.Route),
             "A warning can turn directly into a real marching order without teleportation");
-        world.Advance(1);
-        check(force.At==tip && force.To==neck && force.Arrive>world.D,"The first fallback leg has a departure and a real transit time");
+        world.AdvanceHours(1);
+        check(force.At==tip && force.To==neck && force.ArrivesAt>world.TotalHours,"The first fallback leg has a departure and a real transit time");
         world.Advance(35);
         check(force.At==threat.Route[^1] && force.Order=="hold","The withdrawing force reaches the rear and stops");
         world.Validate();

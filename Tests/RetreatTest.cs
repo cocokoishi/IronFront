@@ -78,8 +78,8 @@ internal static class RetreatTest
         var pulse=routed.S.Battles.Single(b=>b.To==tip);
         var pursuer=routed.C(foe.Tag).Armies.Single();
         pulse.AdvanceKm=pulse.Km;pulse.Progress=.96;g.Org=.05;
-        routed.Advance(1);
-        check(g.Retreat is {Forced:true} r && r.Gather>route!.Gather && r.Pursuer==pursuer.Id &&
+        routed.AdvanceHours(48,s=>s.Controller(tip).Tag==foe.Tag);
+        check(pulse.Finish*24+pulse.FinishHour==routed.TotalHours && g.Retreat is {Forced:true} r && r.Gather>route!.Gather && r.Pursuer==pursuer.Id &&
             r.Materiel.Guns>e.Retreats[0].Materiel.Guns && pursuer.At==tip && g.At==tip &&
             g.To==neck && !routed.Direct(routed.Player!,g.Id,"auto").Ok,
             "A field lost under fire forces a slower, costlier rout and exposes the rear to an advancing mobile unit");
