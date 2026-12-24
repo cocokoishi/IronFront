@@ -221,9 +221,7 @@ public partial class IronFront
         else
         {
             float r=p.Value>=6?5.6f:4;
-            Dot(x+1,y+1,r+1.1f,Op(Black,.46f));
-            Dot(x,y,r,Paper);Dot(x,y+.55f,r-.78f,Black);
-            Dot(x-.8f,y-1,r*.57f,Steel);Dot(x-1.25f,y-1.65f,r*.29f,White);
+            if(!Stamp("city",p.Value>=6?6:4,x-8,y-8))CityDot(x,y,r);
             if(_map.Mode==0 && _map.Zoom<(p.Value>=7?2.08f:2.56f))return;
         }
         if(p.Port && _map.Zoom>2.7f && _map.Mode!=0)Icon("navy",x-11,y+6,12,Op(White,.85f));

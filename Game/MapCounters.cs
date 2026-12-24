@@ -289,23 +289,24 @@ public partial class IronFront
         var rc=m.Box;
         float x=rc.Position.X,y=rc.Position.Y,w=rc.Size.X,h=rc.Size.Y;
         bool over=!UseChart && rc.HasPoint(_pointer);
-        var shade=own?new Color("324c3e"):enemy?new Color("682f28"):new Color("324450");
+        var (finish,shade)=CounterFinishes[own?0:enemy?1:2];
         bool withdrawing=main.Retreat!=null;
         bool rally=shared && !withdrawing && g.All(u=>u.Regrouping(S.Day));
         var hue=withdrawing?new Color("ed934e"):rally?Blue:own?Ribbon(main.Leader):_map.Tint(c.Tag);
         if(selected)Frame(x-2,y-2,w+4,h+4,Black,3);
-        Box(x+2,y+3,w,h,Op(Black,.65f));
-        Bevel(x,y,w,h,over || selected?shade.Lightened(.14f):shade,selected?Gold:over?Paper:Black);
+        if(over || selected || !Stamp(finish,(int)w,x,y))
+            PaintCounter(x,y,w,h,over || selected?shade.Lightened(.14f):shade,selected?Gold:over?Paper:Black);
         if(selected)Frame(x-1,y-1,w+2,h+2,Gold,2);
         if(w<37)CenterText(x,y,w,total.ToString(),13,White,_mono,1);
         else
         {
             Box(x+2,y+1,w-4,2,hue);
-            Flag(c.Tag,x+4,y+4,m.Compact?19:23,m.Compact?12:15);
+            int banner=m.Compact?19:23;
+            if(!Stamp(c.Tag,banner,x+4,y+4))Flag(c.Tag,x+4,y+4,banner,m.Compact?12:15);
             if(!m.Compact)
             {
                 if(withdrawing || rally)CenterText(x+27,y+1,22,withdrawing?"撤":"整",15,hue,_bold,2);
-                else UnitMark(main.Type,x+38,y+12,16,Paper);
+                else if(!Stamp(main.Type,16,x+28,y+4))UnitMark(main.Type,x+38,y+12,16,Paper);
             }
             int digits=total>=100?34:24;
             if(m.Places>1 && w>digits+32)Icon("next",x+w-digits-8,y+11,12,Gold);

@@ -49,8 +49,7 @@ public partial class IronFront
             var pos=_map.Project(coast.X,coast.Y,0);
             float size=_map.Zoom>2.3f?16:13;
             if(!BookLabel(Rect(pos.X-9,pos.Y-9,18,18)))continue;
-            Icon("navy",pos.X+1,pos.Y+1,size+1,Op(Black,.86f));
-            Icon("navy",pos.X,pos.Y,size,Op(Paper,.79f));
+            if(!Stamp("port",(int)size,pos.X-10,pos.Y-10))PortSymbol(pos,size);
         }
     }
 

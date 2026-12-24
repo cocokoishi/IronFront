@@ -47,6 +47,7 @@ public partial class IronFront
             {
                 pixels.GenerateMipmaps();
                 _colours=ImageTexture.CreateFromImage(pixels);
+                Callable.From(CompileFieldStamps).CallDeferred();
             }
             sheet.QueueFree();
             RequestRedraw();
