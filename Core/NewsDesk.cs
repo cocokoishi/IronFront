@@ -24,7 +24,7 @@ public sealed partial class Simulation
             "aegean" or "pledgebroken" or "oilmission" or "standfirm" or "talksbreak" or
             "wanpeace" or "wanrefusal" or "chungkingoffice" or "tonkin" or "saigon" or
             "stronghold" or "stand" or "bridgehead" or "pocketlost" or "isolated" or "breakout" or
-            "navalbattle" or "airbattle" or "convoyloss" => true,
+            "navalbattle" or "airbattle" or "convoyloss" or "seagate" => true,
             "alliance" or "pact"=>story.Actor!="" && story.Other!="" &&
                 C(story.Actor).Def.GreatPower && C(story.Other).Def.GreatPower,
             "war"=>story.Severity>=3,
@@ -62,7 +62,7 @@ public sealed partial class Simulation
             if(S.News[i] is {Topic:"pocketlost"} other && other.Actor==victor.Tag && Distance(other.At,site)<=radius*2)return;
         var center=Map[site].Hub;
         string place=center>0 && Distance(site,center)<=radius?At(center):Map[site].DistrictName;
-        if(string.IsNullOrWhiteSpace(place))place=At(site);
+        if(string.IsNullOrWhiteSpace(place))place=DispatchPlace(site);
         string when=starting==TotalHours?"本小时":$"自 {Format(starting/24,starting%24)} 以来";
         var paper=Report("pocketlost",victor.Tag,defeated.Tag,site,
             $"{when}，{string.Join("、",commands.Select(Name))}在这一带共有约 {prisoners:N0} 人被俘。",place);
@@ -70,14 +70,16 @@ public sealed partial class Simulation
         paper.Evidence=$"汇总 {groups} 份部队记录    {Format(starting/24,starting%24)} 至 {Timestamp}";
     }
 
-    private string FieldDispatch(Engagement battle)
+    private string FieldDispatch(Engagement battle,bool namedRiver=false)
     {
         int span=TotalHours-battle.BeganAt;
-        string route=!battle.Landing && Rivers.Crossing(battle.From,battle.To) is {} barrier?
+        string route=!namedRiver && !battle.Landing && Rivers.Crossing(battle.From,battle.To) is {} barrier?
             $"主攻方向经过{barrier.Name}。":"";
         string prisoners=battle.Prisoners>0?$"另有约 {battle.Prisoners:N0} 人被俘。":"";
-        return $"自 {Format(battle.Begin,battle.BeginHour)} 接敌，已作战 {Elapsed(span)}。"+
-            route+$"双方战斗损失合计约 {battle.LossA+battle.LossB:N0} 人。"+prisoners;
+        double casualties=battle.LossA+battle.LossB;
+        string cost=casualties<1?"":$"双方战斗损失合计约 {casualties:N0} 人。";
+        string time=span>0?$"自接敌至发稿已有 {Elapsed(span)}。":"";
+        return time+route+cost+prisoners;
     }
 
     private void AttachEvidence(Notice n,Engagement? battle)
@@ -85,7 +87,7 @@ public sealed partial class Simulation
         if(battle!=null)
         {
             n.Battle=battle.Id;n.Conflict=battle.War;
-            string where=At(battle.From);
+            string where=DispatchPlace(battle.From);
             if(where.Length>11)where=where[..10]+"…";
             n.Evidence=$"战报 #{battle.Id}    {where}方向    {Format(battle.Begin,battle.BeginHour)} 接敌";
             return;
@@ -103,7 +105,7 @@ public sealed partial class Simulation
         if(Headline(n) && n.At>0 && n.Actor!="" && n.Topic is not ("convoyloss" or "navalbattle" or "loss" or "world"))
         {
             var p=Map[n.At];
-            n.Evidence=$"{p.DistrictName}   ·   {p.Name}   #{n.At}    当时控制方  {Name(R(n.At).Control)}";
+            n.Evidence=$"{p.DistrictName}   ·   {DispatchPlace(n.At)}   #{n.At}    当时控制方  {Name(R(n.At).Control)}";
         }
     }
 

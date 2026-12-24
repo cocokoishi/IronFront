@@ -201,6 +201,6 @@ public sealed partial class Simulation
         fr.OriginalCapital=fr.Capital=121;fr.Jurisdiction=[];fr.VictoryLoss=0;
         ReturnForces(fr);UpdateIndustry(fr);RetireOrders();_networks.Clear();
         if(S.Player=="VIC")Switch("FRA");
-        Report("levies","FRA","VIC",121,"政府重返巴黎。",territory.Length.ToString());
+        Report("levies","FRA","VIC",121,amount:territory.Length.ToString());
     }
 }

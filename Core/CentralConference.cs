@@ -84,7 +84,7 @@ public sealed partial class Simulation
             case "prague":
                 Annex(a,b,"occupation");
                 if(Player==b)Switch("");
-                Report("prague",a.Tag,b.Tag,959,"原捷克斯洛伐克的主权记录仍然保留。");
+                Report("prague",a.Tag,b.Tag,959,"捷克斯洛伐克政府已停止独立指挥。");
                 DisputePaid(a,b);break;
             case "green":OpenWar(a,C("CZE"),"苏台德危机与布拉格交涉破裂",true);break;
             case "memel":Cede(a,b,n.Parcels,6,t.Key);break;

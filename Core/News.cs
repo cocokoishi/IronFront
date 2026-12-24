@@ -20,13 +20,14 @@ public sealed partial class Simulation
         foreach(char ch in key) h=unchecked(h*16777619 ^ ch);
         return (int)(h%count);
     }
-    private string Expand(string input,Country a,string b,int at,string note,string amount)
+    private string Expand(string input,Country a,string b,int at,string note,string amount,bool print=false)
     {
         string F(double x) => Math.Round(x).ToString("N0",System.Globalization.CultureInfo.InvariantCulture);
         string P(double x) => F(x)+"%";
         string[] variants=input.Split('^');
         var s=variants[Select(a.Tag+b+at,D,variants.Length)];
-        s=s.Replace("{甲}",a.Name).Replace("{乙}",Name(b)).Replace("{地}",At(at>0?at:a.Capital))
+        int site=at>0?at:a.Capital;
+        s=s.Replace("{甲}",a.Name).Replace("{乙}",Name(b)).Replace("{地}",print?DispatchPlace(site):At(site))
             .Replace("{首}",At(a.Capital)).Replace("{数}",amount).Replace("{注}",note);
         if(!s.Contains('{'))return s;
         s=s.Replace("{补}",P(a.Supply*100)).Replace("{燃}",F(a.Fuel)).Replace("{耗油}",F(a.Consumption));
@@ -38,8 +39,10 @@ public sealed partial class Simulation
         var row=Wire[key];
         var a=C(actor);
         var message=new Notice { Topic=key,Actor=actor,Other=other,At=at>0?at:a.Capital,
-            Category=row[1],Photo=int.Parse(row[2]),Severity=severity<0?int.Parse(row[3]):severity,
-            Title=Expand(row[4],a,other,at,note,amount),Text=Expand(row[5],a,other,at,note,amount) };
+            Category=row[1],Photo=int.Parse(row[2]),Severity=severity<0?int.Parse(row[3]):severity };
+        bool print=Headline(message);
+        message.Title=Expand(row[4],a,other,at,note,amount,print);
+        message.Text=Expand(row[5],a,other,at,note,amount,print);
         AttachEvidence(message,battle);
         return Record(message);
     }

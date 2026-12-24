@@ -88,6 +88,21 @@ internal static class NewsTest
                 headlines.All(n=>n.Captured>=50000 && n.Captured<=assault.Prisoners && n.Evidence.Length>0),
                 $"Loss of {companies} isolated commands preserves actual returns and prints at most one major encirclement");
         }
+        var expansion=new Simulation(80);expansion.S.GlobalAI=false;
+        bool Opens(string a,string b)=>expansion.Declare(expansion.C(a),expansion.C(b),true).Ok;
+        check(Opens("JAP","CHI") && Opens("GER","ENG") && expansion.S.WorldWarDay<0,
+            "Unconnected European, African and Asian wars do not produce a combined world-war edition");
+        expansion.AdvanceHours(7);
+        check(Opens("FRA","GER") && Opens("GER","POL") &&
+            expansion.S.News.Single(n=>n.Topic=="world") is {Hour:7} special &&
+            special.Text.Contains("法国") && special.Text.Contains("英国") &&
+            !special.Text.Contains("日本") && !special.Text.Contains("意大利"),
+            "The world edition names only powers in the connected conflict after calls to arms");
+        int rural=Map.First(p=>p.Name.EndsWith("·东北2")).Id;
+        var news=expansion.Report("bridgehead","GER","FRA",rural,amount:"莱茵河");
+        check(!news.Text.Contains('·') && news.Text.Contains("东北") && news.At==rural &&
+            expansion.Archive(Map[rural].Name).Contains(news) && Simulation.DispatchPlace(121)==Map[121].Name,
+            "Public dispatches hide parcel serials but keep their exact map locations and search keys");
         g.ValidateNewsroom();
     }
 }

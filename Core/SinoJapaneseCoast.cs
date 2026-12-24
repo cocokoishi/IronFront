@@ -173,6 +173,7 @@ public sealed partial class Simulation
         if(battle==null)return;
         S.Timers[headline]=D;
         Report("songhubattle",battle.Attacker,battle.Defender,battle.To,
-            battle.Landing?"部队从海上接近港区，能否接续运入补给仍未确定。":"沿江铁路、桥梁和通往港口的道路成为争夺焦点。");
+            $"{battle.BeginHour:00} 时，{Name(battle.Attacker)}部队"+(battle.Landing?"从海上向港区发起进攻。":
+                $"由{DispatchPlace(battle.From)}方向发起进攻。"),battle:battle);
     }
 }

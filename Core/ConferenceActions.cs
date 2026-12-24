@@ -14,8 +14,10 @@ public sealed partial class Simulation
         recipient.Stability=Limit(recipient.Stability+2,0,100);
         S.Tension=Limit(S.Tension+unrest*.45,0,100);
         int at=land.FirstOrDefault(i=>Map[i].IsHub,land[0]);
-        Report(topic,recipient.Tag,prior.Tag,at,
-            $"当地部队奉命撤回，{prior.Name}稳定度降至 {prior.Stability:0}。",land.Length.ToString());
+        var towns=land.Where(i=>Map[i].IsHub).OrderByDescending(i=>Map[i].Value).Select(At).ToArray();
+        string handover=towns.Length==0?"":$"交接范围包括{string.Join("、",towns.Take(3))}"+
+            (towns.Length>3?$"等 {towns.Length} 座城镇。":"。");
+        Report(topic,recipient.Tag,prior.Tag,at,handover,land.Length.ToString());
         DisputePaid(recipient,prior);
     }
 

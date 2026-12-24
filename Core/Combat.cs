@@ -218,6 +218,7 @@ public sealed partial class Simulation
                 Withdraw(e,side,u,SafeExit(side,id,a),true);
             }
         }
+        var passage=PassageBefore(id);
         var traffic=Passing(id);
         Transfer(id,recipient.Tag);
         if(traffic.Oil+traffic.Steel*.5+traffic.Rubber+traffic.Coal*.34>8 && Mark("supply_cut/"+id,120))
@@ -248,16 +249,18 @@ public sealed partial class Simulation
         SecureAdvance(a,b,id);
         if(e.Landing)EndCrossing(w,a,e,true);
         if(capital)b.CapitalLostDay=D;
+        string sea=PassageAfter(id,passage);
         string riverName="";
         if(!e.Landing && !liberating && !back && !capital && p.Value<7 && e.LossA+e.LossB>=1800 &&
             Rivers.Crossing(e.From,id) is {Major:true} river && !river.Name.Contains("未名") &&
             Mark("river/"+w.Id+"/"+a.Tag+"/"+river.Name,365))riverName=river.Name;
-        if(p.Value>=6 || capital || back || liberating || riverName!="" || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
+        if(p.Value>=6 || capital || back || liberating || riverName!="" || sea!="" || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
         {
             string type=liberating?"restoreally":e.Landing?"beach":back?"liberate":capital?"capital":p.Value>=5?"city":"capture";
             if(back && p.Value>=7 && w.HighWater>=9 && Mark("turn/"+w.Id,540))type="turn";
             if(riverName!="")type="bridgehead";
-            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,FieldDispatch(e),amount:riverName,battle:e);
+            if(sea!="" && !capital && !back && !liberating && Mark("straits/"+id,90))type="seagate";
+            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,sea+FieldDispatch(e,type=="bridgehead"),amount:riverName,battle:e);
         }
         if(displaced>18000 && Mark("refugees/"+sovereign.Tag,160))Report("refugees",sovereign.Tag,a.Tag,id,$"本轮登记的迁徙人口估计有 {displaced:N0} 人。");
     }

@@ -73,9 +73,18 @@ public sealed partial class Simulation
     public IEnumerable<Country> DefensePartners(Country a,Country b)=>Active.Where(c=>c!=a && c!=b && MayFight(c,a) &&
         (c.Guarantees.Contains(b.Tag) || Allies(c,b) && (c.Def.GreatPower || c.Overlord==b.Tag || c.Divisions>=4)));
 
+    private int _callDepth;
     private void OpenWar(Country a,Country b,string reason,bool call,bool civil=false)
     {
         if(!MayFight(a,b))return;
+        _callDepth++;
+        try{MobilizeBelligerents(a,b,reason,call,civil);}
+        finally{_callDepth--;}
+        if(_callDepth==0)ReportEscalation(a,b);
+    }
+
+    private void MobilizeBelligerents(Country a,Country b,string reason,bool call,bool civil)
+    {
         bool eastern=a.Tag=="GER" && b.Tag=="SOV";
         bool naval=!Contact(a,b) && !StagingFront(a,b);
         int initial=R(b.Capital).Control==b.Tag?b.Capital:Lands(b.Tag).FirstOrDefault();
@@ -122,13 +131,6 @@ public sealed partial class Simulation
             var entrants=S.Wars.Where(w=>w.Id>war.Id && w.Active && w.B==a.Tag && w.Type=="response")
                 .Select(w=>Name(w.A)).Distinct().ToArray();
             if(entrants.Length!=0)declaration.Text+="同一轮交涉中，"+string.Join("、",entrants)+"也对"+a.Name+"参战。";
-        }
-        if(S.WorldWarDay<0 && Active.Count(x=>x.AtWar && x.Def.GreatPower)>=4
-            && Active.Any(c=>c.AtWar && c.Bloc=="同盟"))
-        {
-            S.WorldWarDay=D;
-            Report("world",a.Tag,b.Tag,initial,$"目前共有 {Active.Count(x=>x.AtWar)} 个政权处于战争状态。",
-                string.Join("、",Active.Where(c=>c.AtWar && c.Def.GreatPower).Select(c=>c.Name)));
         }
     }
 
@@ -287,7 +289,8 @@ public sealed partial class Simulation
             c.Guarantees.Remove(loser.Tag);
         }
         string pockets=guards.Count==0?"":$"仍在抵抗的外国驻军继续控制 {guards.Count} 处阵地。";
-        Report(mode,victor.Tag,loser.Tag,defeatedAt,$"本次交接涉及 {surrenderedArea.Length} 个地区，{lost} 个师结束独立指挥。"+pockets);
+        string formations=lost>0?$"{loser.Name}原有的 {lost} 个师停止接受本国独立指挥。":"";
+        Report(mode,victor.Tag,loser.Tag,defeatedAt,formations+pockets);
         S.Tension=Limit(S.Tension+(political?7:3),0,100);
         UpdateIndustry(victor);
         return Result.Yes($"{victor.Name}接管了{loser.Name}");
