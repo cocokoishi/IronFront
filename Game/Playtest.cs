@@ -598,8 +598,9 @@ public partial class IronFront
             _Input(new InputEventMouseButton{Position=mark.Rect.GetCenter(),ButtonIndex=MouseButton.Right,Pressed=true,CtrlPressed=true});
             Check(Side.Armies.Single(u=>u.Id==64).Order=="support");
             _paused=false;_stopAttack=true;
-            int issued=S.Day;Jump(16);
-            Check(_paused && _panel=="battle" && S.Day==issued+1 && CurrentContact?.To==Find("通县"),
+            int issued=Game.TotalHours;Jump(16);
+            Check(_paused && _panel=="battle" && Game.TotalHours==issued+1 && CurrentContact?.BeganAt==Game.TotalHours &&
+                CurrentContact?.To==Find("通县"),
                 "Fast-forward passed a player-ordered first contact");
             Press(Key.Escape);
             Check(_panel=="army" && _team.SetEquals([64]),"Contact inspection lost the previous selection");
@@ -651,7 +652,7 @@ public partial class IronFront
         });
         Step("damage breakdown",()=>{Check(_tab==1);Tap("空中支援");});
         Step("ground air mission log",()=>{Check(_showSupport && _supportTab==0);Tap("装备损耗");});
-        Step("field materiel audit",()=>{Check(_supportTab==1 && CurrentContact?.Assault.Materiel.Guns>0);Tap("指派联队");});
+        Step("field materiel audit",()=>{Check(_supportTab==1 && CurrentContact?.Pending is {Hours:1,GearA.Guns:>0});Tap("指派联队");});
         Step("choose local air support",()=>{Check(_supportTab==2);Tap("近距支援");});
         Step("order support wing",()=>Tap("建立联队并派出"));
         Step("inspect a deployment",()=>
@@ -678,7 +679,7 @@ public partial class IronFront
         Step("inspect a daily record",()=>Tap("逐日战况"));
         Step("plot milestones",()=>
         {
-            Check(_tab==5 && CurrentContact?.DailyLog.Count==1);
+            Check(_tab==5 && CurrentContact?.DailyLog is [{Hours:1,Hour:1,GearA.Guns:>0}]);
             Tap("逐日曲线");
         });
         Step("battle hotkey",()=>{Press(Key.Escape);Press(Key.K);Check(_panel=="battle");});

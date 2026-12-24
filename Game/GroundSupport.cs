@@ -114,7 +114,7 @@ public partial class IronFront
             LabelAt(x+72,241,Name(tag),18,White,150,_bold);
             Right(x+337,245,dead.ToString("N0")+" 人伤亡",15,Red,_bold,126);
             Small(x+16,289,"装备",Muted,93);
-            Right(x+210,289,"本次交火",15,Muted);
+            Right(x+210,289,e.Pending!=null?"今日累计":"上次交火",15,Muted);
             Right(x+336,289,"本次战斗累计",15,Gold);
             Rule(x+11,319,333);
             void Row(int y,string icon,string label,double n,double sum)
@@ -129,10 +129,10 @@ public partial class IronFront
             Row(428,"truck","卡车",last.Trucks,total.Trucks);
             bool att=tag==e.Attacker;
             var air=att?e.Assault.Aviation:e.Garrison.Aviation;
-            Row(473,"air","飞机",air.Airframes,e.DailyLog.Sum(d=>(att?d.AirA:d.AirB)?.Lost??0));
+            Row(473,"air","飞机",e.Pending==null?air.Airframes:0,e.DailyLog.Sum(d=>(att?d.AirA:d.AirB)?.Lost??0));
         }
-        Column(572,e.Attacker,e.Assault.Materiel,red,AttackInk,e.LossA);
-        Column(936,e.Defender,e.Garrison.Materiel,blue,DefenseInk,e.LossB);
+        Column(572,e.Attacker,e.Pending?.GearA??e.Assault.Materiel,red,AttackInk,e.LossA);
+        Column(936,e.Defender,e.Pending?.GearB??e.Garrison.Materiel,blue,DefenseInk,e.LossB);
         Section(572,551,719,"各军战损","战斗累计");
         var records=e.Troops.OrderByDescending(t=>t.Loss).ToArray();
         int first=Math.Clamp(_supportPage,0,Math.Max(0,(records.Length-1)/4));

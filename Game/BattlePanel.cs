@@ -175,6 +175,7 @@ public partial class IronFront
         BattleMeter(359,"补给",b.Assault.Supply,b.Garrison.Supply,Blue);
         BattleMeter(380,"弹药",b.Assault.Ammo,b.Garrison.Ammo,new Color("d89e76"));
         string expense=preview?$"本次预计用弹 {b.Assault.AvailableRounds:N1} / {b.Garrison.AvailableRounds:N1} 份":
+            b.Pending is {} live?$"今天已交火 {live.Hours} 小时   耗弹 {live.SpentA:N1} / {live.SpentB:N1} 份":
             $"上次交火耗弹 {b.Assault.Expended:N1} / {b.Garrison.Expended:N1} 份";
         HitArea(Rect(31,380,503,22),"战斗弹药",Player==null?null:OpenAmmunition,
             expense+"\n按参战师和战术需求计算的弹药满足率。不足时降低火力。\n点击查看本国弹药生产、库存和各部队领弹情况。");
