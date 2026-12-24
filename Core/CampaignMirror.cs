@@ -184,6 +184,6 @@ public sealed partial class Simulation
         Array.Clear(_guarded);_mapChangedToday=false;
         _berthDay=_estimateDay=-1;
         Array.Clear(_expedition);Array.Fill(_expeditionDay,-1);
-        _freight=null;
+        Array.Clear(_heartlands);_freight=null;
     }
 }

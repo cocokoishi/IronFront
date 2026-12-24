@@ -143,6 +143,16 @@ public sealed partial class Simulation
         var hulls=new FreightQuota?[Nations.Count];
         FreightQuota ShippingPool(Country side)=>hulls[side.Index]??=
             new FreightQuota(side.Convoys-MilitaryConvoys(side),"运力不足");
+        // All goods quoted in one clearing see the same opening network.
+        // Recompute the next time, even for another preview on this day.
+        var routes=new Dictionary<(int,int),FreightPath>();
+        FreightPath Direct(Country from,Country to)
+        {
+            var key=(from.Index,to.Index);
+            if(!routes.TryGetValue(key,out var path))
+                routes.Add(key,path=Freight.Path(from,to,extra!=null));
+            return path;
+        }
         void Add(Relation deal)
         {
             if(deal.Kind is not ("trade" or "aid"))return;
@@ -150,7 +160,7 @@ public sealed partial class Simulation
             var from=C(trade?deal.B:deal.A);var to=C(trade?deal.A:deal.B);
             var relay=deal.Relay==""?null:deal==extra && trial!=null?trial:
                 RegionalAidRoutes(from,to).FirstOrDefault(r=>r.Code==deal.Relay);
-            var path=deal.Relay==""?Freight.Path(from,to,extra!=null):
+            var path=deal.Relay==""?Direct(from,to):
                 relay==null?FreightPath.Closed with{Failure="中转许可或通行条件失效",
                     RelayName=deal.Freight is {RelayName.Length:>0} prior?prior.RelayName:deal.Relay}:
                 RelayPath(from,to,relay);

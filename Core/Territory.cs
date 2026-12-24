@@ -6,6 +6,10 @@ public sealed partial class Simulation
     // Derived indexes are reconstructed from the saved controllers. Wall-clock
     // time and traversal order never enter the decisions or the random stream.
     private readonly Country[] _holder=new Country[Map.Length];
+    // Count controller × original jurisdiction once per handover. This is
+    // independent of later transfers of sovereignty or occupation status.
+    private readonly int[,] _occupied=new int[Nations.Count,Nations.Count];
+    private readonly int[] _originIndex=new int[Map.Length];
     private readonly int[] _component=new int[Map.Length];
     private readonly int[] _flood=new int[Map.Length];
     private readonly bool[] _joined=new bool[Nations.Count];
@@ -56,11 +60,14 @@ public sealed partial class Simulation
     private void ResetTerritory()
     {
         _seams.Clear();Array.Clear(_joined);_harbors.Clear();
+        Array.Clear(_occupied);Array.Clear(_heartlands);
         int n=0;
         foreach(var c in S.Countries.Values){c.Index=n++;_harbors[c.Tag]=[];}
         for(int i=1;i<Map.Length;i++)
         {
             _holder[i]=C(R(i).Control);
+            _originIndex[i]=C(Map[i].Tag).Index;
+            _occupied[_holder[i].Index,_originIndex[i]]++;
             if(Map[i].Port)_harbors[R(i).Control].Add(i);
         }
         for(int i=1;i<Map.Length;i++)
@@ -73,6 +80,8 @@ public sealed partial class Simulation
         var old=_holder[id];
         if(old==side)return;
         foreach(int n in Map[id].Adjacent){Seam(id,n,false);Seam(n,id,false);}
+        _occupied[old.Index,_originIndex[id]]--;
+        _occupied[side.Index,_originIndex[id]]++;
         _holder[id]=side;
         foreach(int n in Map[id].Adjacent){Seam(id,n,true);Seam(n,id,true);}
         _joined[old.Index]=_joined[side.Index]=false;

@@ -6,32 +6,47 @@ public sealed partial class Simulation
     public double BreakingPoint(Country c) => Limit(.26+.32*c.Unity+.0014*c.Stability+
         .0008*c.Support-.0013*c.Fatigue+(c.Doctrine=="纵深"?.12:0),.29,.87);
 
+    // Metropolitan boundaries change with a government in exile, a restored
+    // capital or a partition. The atlas and the weights in one charter are
+    // fixed, whereas control and the Spanish civil war claims remain live.
+    private sealed record Heartland(int Capital,int[] Charter,(int Id,double Points)[] Places);
+    private readonly Heartland?[] _heartlands=new Heartland?[Nations.Count];
+    private (int Id,double Points)[] HomePoints(Country c)
+    {
+        int[] home=c.Jurisdiction.Length>0?c.Jurisdiction:Origins[c.Tag=="SPA"?"SPR":c.Tag];
+        var prior=_heartlands[c.Index];
+        if(prior!=null && prior.Charter==home && prior.Capital==c.OriginalCapital)return prior.Places;
+        double seat=Math.Max(10,Math.Sqrt(home.Count(x=>Map[x].IsHub))*3);
+        var places=home.Where(i=>!IsOverseas(c,i))
+            .Select(i=>(i,Map[i].Value+(i==c.OriginalCapital?seat:0))).ToArray();
+        _heartlands[c.Index]=new(c.OriginalCapital,home,places);
+        return places;
+    }
+
     private void Review()
     {
         foreach(var w in Fighting.ToArray())
         {
             if(!w.Active)continue;
             var a=C(w.A);var b=C(w.B);
-            w.Occupied=Origins[b.Tag].Count(i=>R(i).Control==a.Tag) - Origins[a.Tag].Count(i=>R(i).Control==b.Tag);
+            w.Occupied=_occupied[a.Index,b.Index]-_occupied[b.Index,a.Index];
             w.HighWater=Math.Max(w.Occupied,w.HighWater);
             if(w.Type=="limited")NegotiateFrontier(w,a,b);
         }
         foreach(var c in Active.Where(c=>c.AtWar).ToArray())
         {
             if(!c.AtWar)continue;
-            int[] home=c.Jurisdiction.Length>0?c.Jurisdiction:c.Tag=="SPA"?Origins["SPR"]:Origins[c.Tag];
             double total=0,lost=0;
             var enemyShares=new Dictionary<string,double>();
-            foreach(int i in home)
+            bool civil=c.Tag is "SPA" or "SPR";
+            foreach(var (i,weight) in HomePoints(c))
             {
-                if(IsOverseas(c,i))continue;
-                var r=R(i);
-                if(c.Tag is "SPA" or "SPR" && r.Owner!=c.Tag)continue;
-                double weight=Map[i].Value+(i==c.OriginalCapital?Math.Max(10,Math.Sqrt(home.Count(x=>Map[x].IsHub))*3):0);
+                if(civil && R(i).Owner!=c.Tag)continue;
                 total+=weight;
-                if(!c.Hostile(r.Control))continue;
+                var holder=_holder[i];
+                if(holder==c || !c.Hostile(holder.Tag))continue;
                 lost+=weight;
-                enemyShares[r.Control]=enemyShares.GetValueOrDefault(r.Control)+weight;
+                enemyShares[holder.Tag]=enemyShares.GetValueOrDefault(holder.Tag)+weight;
             }
             c.VictoryLoss=total>0?lost/total:0;
             if(R(c.OriginalCapital).Control==c.Tag && c.Capital!=c.OriginalCapital)
