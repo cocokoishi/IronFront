@@ -2,6 +2,7 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="mirror"){MirrorTest.Run(Check);return;}
 if(args.FirstOrDefault()=="hourly"){HourlyTest.Run(Check);return;}
 if(args.FirstOrDefault()=="rivers"){RiverTest.Run(Check);return;}
 if(args.FirstOrDefault()=="newspaper"){NewsTest.Run(Check);return;}
@@ -65,6 +66,7 @@ static void Check(bool ok, string reason)
     if(!ok) throw new Exception(reason);
     WriteLine("PASS  "+reason);
 }
+MirrorTest.Run(Check);
 HourlyTest.Run(Check);
 RiverTest.Run(Check);
 OrdnanceTest.Run(Check);

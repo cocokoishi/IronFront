@@ -41,6 +41,7 @@ public partial class IronFront
     private void SaveDesign()
     {
         var draft=DraftDivision();
+        InterruptPlayback();
         var answer=Game.Register(Side,draft);
         Notify(answer.Message,!answer.Ok);
         if(!answer.Ok)return;

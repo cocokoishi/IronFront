@@ -29,13 +29,13 @@ internal static class OperationalRecoveryTest
         Unit(slow).RestUntil=5;
 
         game.Advance(1);
-        int eta=column.Arrive;
+        int eta=column.Arrive;int etaHours=column.ArrivesAt;
         check(column.At==from && column.To==depot && eta>game.D &&
             game.InspectSector(home,enemy.Tag).InTransit==column.Divisions,
             "A recovery assignment still has to cover the road to the rear");
         var resumed=Simulation.Deserialize(game.Serialize());
-        game.Advance(eta-game.D);resumed.Advance(eta-resumed.D);
-        slow.Advance(eta+6,s=>Unit(s).At==depot);
+        game.AdvanceHours(etaHours-game.TotalHours);resumed.AdvanceHours(etaHours-resumed.TotalHours);
+        slow.AdvanceHours(etaHours+144,s=>Unit(s).At==depot);
         int allowance=column.Until-game.D;
         check(column.At==depot && column.To==0 && column.Org<.25 &&
             Unit(slow).At==depot && slow.D>game.D && Unit(slow).Until-slow.D==allowance &&

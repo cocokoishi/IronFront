@@ -32,7 +32,7 @@ internal static class OperationalReliefTest
         game.Advance(4);
         check(relief.Duty=="relief" && relief.Post==post && relief.At==rear && relief.Route.Count==2 &&
             relief.To==relief.Route[0] && relief.Route[^1]==post && guard.At==post && guard.Order=="hold" &&
-            relief.Arrive>game.D && relief.Arrive+game.LegDays(own,relief,relief.To,post)<=game.D+7,
+            relief.ArrivesAt>game.TotalHours && relief.ArrivesAt+game.LegHours(own,relief,relief.To,post)<=game.TotalHours+7*24,
             "A reserve uses two real road legs to support a recently occupied three-sided position");
         var replay=Simulation.Deserialize(game.Serialize());
         game.Advance(7);replay.Advance(7);
@@ -45,13 +45,13 @@ internal static class OperationalReliefTest
         counter.Reassign(counter.C(other.Tag),[post],true);
         var storm=Raise(counter,center,1);
         counter.Direct(attack,storm.Id,"attack",post);
-        counter.Advance(12,s=>s.Controller(post)==attack);
+        counter.AdvanceHours(12*24,s=>s.Controller(post)==attack);
         var follow=attack.Armies.Single(u=>u.Id==relief.Id);
-        check(storm.At==post && follow.Duty=="relief" && follow.At==rear && follow.Depart==counter.D &&
-            follow.Arrive>counter.D && follow.Route.Count==2 && follow.Route[^1]==post,
+        check(storm.At==post && follow.Duty=="relief" && follow.At==rear && follow.DepartedAt==counter.TotalHours &&
+            follow.ArrivesAt>counter.TotalHours && follow.Route.Count==2 && follow.Route[^1]==post,
             "An exposed victory requests a real relief march before the next staff review");
         var report=counter.S.BattleReports.Single(b=>b.To==post && b.Lead==storm.Id);
-        check(report.Finish==counter.D && report.Troops.All(t=>t.Unit!=follow.Id),
+        check(report.Finish==counter.D && report.FinishHour==counter.Hour && report.Troops.All(t=>t.Unit!=follow.Id),
             "The new column cannot fight retroactively in the assault it is supporting");
 
         var through=Simulation.Deserialize(clean);

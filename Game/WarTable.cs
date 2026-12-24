@@ -142,7 +142,13 @@ public sealed class WarTable
     }
 
     private const int PaletteWidth=1024,PaletteRows=32,PalettePlanes=4,SeaStart=32640;
-    private (GameState? Game,int Day) _surveyDate;
+    private (GameState? Game,int Period,int Month) _surveyDate;
+    private readonly string?[] _territory=new string?[Map.Length],_sovereign=new string?[Map.Length];
+    private readonly byte[] _installations=new byte[Map.Length];
+    private GameState? _painted;
+    private int _paintedMode=-1,_paintedMonth=-1;
+    private static readonly Color Unclaimed=new("294453");
+    private readonly byte[] _previousFront=new byte[256*256];
     // Pack both distance fields with the 16-bit picking index. Opposite
     // signs across a boundary allow subpixel contour reconstruction.
     private static ImageTexture AtlasTexture(byte[] ids,byte[] edges)
@@ -402,7 +408,7 @@ public sealed class WarTable
     }
     public int Altitude(int id)=>(int)(Elevation(Map[id].X,Map[id].Y)*25/.135f);
 
-    public Color Tint(string tag)=>_tints.GetValueOrDefault(tag,new Color("294453"));
+    public Color Tint(string tag)=>_tints.GetValueOrDefault(tag,Unclaimed);
     public static Color Bloc(string bloc) => bloc switch {
         "轴心"=>new Color("a6584e"),"同盟"=>new Color("5483ae"),"共产国际"=>new Color("903833"),
         "统一战线"=>new Color("cca95c"),""=>new Color("8a8d7f"),_=>new Color("77a884") };
@@ -475,8 +481,9 @@ public sealed class WarTable
 
     // The shader already knows the two controllers along an edge. A
     // symmetric lookup selects live fronts without baking a second atlas.
-    internal void MarkFronts(Simulation sim,bool show)
+    internal bool MarkFronts(Simulation sim,bool show)
     {
+        _front.CopyTo(_previousFront,0);
         Array.Clear(_front);
         if(show)foreach(var war in sim.Fighting)
         {
@@ -487,57 +494,99 @@ public sealed class WarTable
             _front[x+256*y]=(byte)(left?255:right?165:79);
             _front[y+256*x]=(byte)(right?255:left?165:79);
         }
+        if(_front.AsSpan().SequenceEqual(_previousFront))return false;
         using var front=Image.CreateFromData(256,256,false,Image.Format.R8,_front);
-        _relations.Update(front);
+        _relations.Update(front);return true;
     }
     internal bool AtlasOnly;
     internal bool FrontVisible(string from,string to)=>_front[_nationIds[from]+256*_nationIds[to]]!=0;
 
     private readonly byte[] _colors=new byte[PaletteWidth*PaletteRows*4*PalettePlanes];
-    public void Recolor(Simulation sim)
+    public void Recolor(Simulation sim,bool playback=false,bool updateWeather=true)
     {
-        // Each plane has 32,768 entries. The fourth one carries vegetation
-        // and weather independently of controller, ownership and geography.
         const int plane=PaletteWidth*PaletteRows*4;
         var pixels=_colors;
-        bool weather=Mode is 0 or 1 && _surveyDate!=(sim.S,sim.D);
+        int month=sim.Date.Month;
+        bool reset=_painted!=sim.S || _paintedMode!=Mode;
+        // Weather changes in ten-day bands and at the month boundary.
+        // A factory queue or a skirmish abroad must not redraw the entire
+        // visible 3D landscape. Offscreen changes still enter the atlas.
+        var period=(sim.S,sim.D/10,month);
+        bool sky=Mode is 0 or 1 && _surveyDate!=period && (reset || updateWeather);
+        bool changed=reset || Mode==NavalMode,control=reset;
+        bool fronts=MarkFronts(sim,!AtlasOnly);
+        bool redraw=changed || !playback || fronts;
+        var window=Coverage(Apron).Grow(120);
+        window.Position+=_capturedCenter;
+        bool close=Zoom>=3;
         for(int i=1;i<Map.Length;i++)
         {
-            var r=sim.R(i);
-            var t=TintFor(sim,i);
-            int k=i*4;
-            pixels[k]=(byte)t.R8;pixels[k+1]=(byte)t.G8;pixels[k+2]=(byte)t.B8;pixels[k+3]=_nationIds[r.Control];
-            var previous=Tint(r.Owner);
-            k+=plane;
-            pixels[k]=(byte)previous.R8;pixels[k+1]=(byte)previous.G8;pixels[k+2]=(byte)previous.B8;
-            pixels[k+3]=(byte)(r.Owner!=r.Control && Mode is 0 or 5?255:0);
-            k+=plane;
-            var p=Map[i];
-            pixels[k]=(byte)p.District;pixels[k+1]=(byte)(p.District>>8);
-            pixels[k+2]=(byte)p.Hub;pixels[k+3]=(byte)(p.Hub>>8);
-            if(!weather)continue;
-            k+=plane;
-            var sky=sim.Weather(i);
-            pixels[k]=(byte)(p.Terrain switch {"森林"=>193,"丛林"=>255,_=>0});
-            pixels[k+1]=(byte)(sky switch {"阴雨"=>107,"季风"=>255,"泥泞"=>178,_=>0});
-            pixels[k+2]=(byte)(sky=="严寒"?255:0);
-            pixels[k+3]=(byte)(p.Terrain=="沙漠"?255:0);
+            var r=sim.R(i);var p=Map[i];
+            bool claimed=_territory[i]!=r.Control;
+            bool colors=claimed || _sovereign[i]!=r.Owner || reset || Mode is not (0 or 1);
+            bool mark=false;
+            if(colors)
+            {
+                control|=claimed;
+                _territory[i]=r.Control;_sovereign[i]=r.Owner;
+                var tint=TintFor(sim,i);
+                int k=i*4;
+                byte red=(byte)tint.R8,green=(byte)tint.G8,blue=(byte)tint.B8;
+                mark=claimed || pixels[k]!=red || pixels[k+1]!=green || pixels[k+2]!=blue;
+                pixels[k]=red;pixels[k+1]=green;pixels[k+2]=blue;pixels[k+3]=_nationIds[r.Control];
+                var previous=Tint(r.Owner);
+                k+=plane;
+                byte stripes=(byte)(r.Owner!=r.Control && Mode is 0 or 5?255:0);
+                red=(byte)previous.R8;green=(byte)previous.G8;blue=(byte)previous.B8;
+                mark|=pixels[k]!=red || pixels[k+1]!=green || pixels[k+2]!=blue || pixels[k+3]!=stripes;
+                pixels[k]=red;pixels[k+1]=green;pixels[k+2]=blue;pixels[k+3]=stripes;
+                if(_painted==null)
+                {
+                    k+=plane;
+                    pixels[k]=(byte)p.District;pixels[k+1]=(byte)(p.District>>8);
+                    pixels[k+2]=(byte)p.Hub;pixels[k+3]=(byte)(p.Hub>>8);
+                    k+=plane;
+                    pixels[k]=(byte)(p.Terrain switch {"森林"=>193,"丛林"=>255,_=>0});
+                    pixels[k+3]=(byte)(p.Terrain=="沙漠"?255:0);
+                }
+            }
+            if(sky)
+            {
+                int k=i*4+3*plane;
+                var condition=sim.Weather(i);
+                byte rain=(byte)(condition switch {"阴雨"=>107,"季风"=>255,"泥泞"=>178,_=>0});
+                byte frost=(byte)(condition=="严寒"?255:0);
+                mark|=pixels[k+1]!=rain || pixels[k+2]!=frost;
+                pixels[k+1]=rain;pixels[k+2]=frost;
+            }
+            changed|=mark;
+            // Town meshes represent structures only at close range.
+            byte site=(byte)((r.Industry>0?1:0)|(r.Arsenal>0?2:0)|(r.Depot>0?4:0)|
+                (r.Port>0?8:0)|(r.Refinery>0?16:0)|(r.Airfield>0?32:0)|(r.Fort>0?64:0));
+            if(site!=_installations[i]){mark|=close;_installations[i]=site;}
+            if(mark && !redraw && window.HasPoint(new Vector2(p.X,p.Y)))redraw=true;
         }
-        if(weather)_surveyDate=(sim.S,sim.D);
-        using var image=Image.CreateFromData(PaletteWidth,PaletteRows*PalettePlanes,false,Image.Format.Rgba8,pixels);
-        if(Mode==NavalMode)ColorSea(sim,image);
-        _palette.Update(image);
-        if(Mode==0)
+        if(sky)_surveyDate=period;
+        if(changed)
+        {
+            using var image=Image.CreateFromData(PaletteWidth,PaletteRows*PalettePlanes,false,Image.Format.Rgba8,pixels);
+            if(Mode==NavalMode)ColorSea(sim,image);
+            _palette.Update(image);
+        }
+        if(Mode==0 && control)
         {
             _rims.Refresh(pixels);
-            _terrain.SetShaderParameter("frontier_distance",_rims.Texture);
+            if(reset)_terrain.SetShaderParameter("frontier_distance",_rims.Texture);
         }
-        MarkFronts(sim,!AtlasOnly);
         static float Winter(int month)=>month switch {1=>1,12 or 2=>.85f,3 or 11=>.35f,_=>0};
-        int month=sim.Date.Month;
-        _terrain.SetShaderParameter("season",new Vector2(Winter(month),Winter((month+5)%12+1)));
-        _terrain.SetShaderParameter("map_style",Mode);
-        Invalidate();
+        if(month!=_paintedMonth)
+        {
+            _terrain.SetShaderParameter("season",new Vector2(Winter(month),Winter((month+5)%12+1)));
+            _paintedMonth=month;redraw=true;
+        }
+        if(reset)_terrain.SetShaderParameter("map_style",Mode);
+        _painted=sim.S;_paintedMode=Mode;
+        if(redraw)Invalidate();
     }
 
     private MeshInstance3D Tile(int tx,int ty,int stride)

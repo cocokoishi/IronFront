@@ -19,7 +19,7 @@ public partial class IronFront : Control
     private int[] _mix=[40,20,20,20];
     private bool _paused=true,_moving,_moved,_overMap,_bench,_showNames=true,_showTroops=true;
     private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_stopAttack=true,_toastShown,_resume;
-    private double _ticks,_now,_notifyEnd,_hoverSince,_lastRefresh;
+    private double _ticks,_now,_notifyEnd,_hoverSince,_lastRefresh,_lastWeather;
     private Vector2 _dragAt;
     private string[] _args=[];
     private readonly Stopwatch _timer=new();
@@ -65,7 +65,7 @@ public partial class IronFront : Control
         Engine.MaxFps=60;
         GetTree().AutoAcceptQuit=false;
         _args=OS.GetCmdlineUserArgs();
-        _bench=Has("bench");
+        _bench=Has("bench");_synchronous=Has("synchronous");
         OS.LowProcessorUsageMode=!_bench && !Has("capture");
         OS.LowProcessorUsageModeSleepUsec=8000;
         _seed=int.Parse(Opt("seed","1936"));
@@ -165,6 +165,7 @@ public partial class IronFront : Control
     }
     private void StartGame(string tag,bool fromSave=false)
     {
+        InterruptPlayback();_lastAutomatic=-1;
         MakeTable();
         Close();_panel="";
         _screen=Screen.Campaign;
@@ -265,6 +266,7 @@ public partial class IronFront : Control
     }
     private void Modal(string name)
     {
+        InterruptPlayback();
         _modal=name;_modalPage=0;_returnTo="";
         if(_input!=null){_input.MaxLength=320;_input.Visible=false;}
         if(name is "console" or "search" or "archive" or "countries")
@@ -394,6 +396,7 @@ public partial class IronFront : Control
     }
     private Reply Send(string command,bool announce=true)
     {
+        InterruptPlayback();
         var oldWorld=S;
         var before=S.Player;
         var commandName=Desk.Canonical(command.Trim().Split(' ')[0]);
@@ -488,17 +491,23 @@ public partial class IronFront : Control
         {
             OpenArticle(story.Id);Sound("wire");
         }
-        if(S.Exercise==null && _autoSave && S.Day>0 && S.Hour==0 && S.Day%90==0 && !Has("no-save") && !Recording)_desk.Run("save autosave");
+        AutomaticSave();
         RequestRedraw();
     }
     private void Refresh()
     {
         if(!HasMap || _map==null)return;
-        if(_screen==Screen.Campaign && (_regionRevision!=S.Revision || _renderDay!=S.Day) &&
-           (_now-_lastRefresh>.33 || _paused) && (_paused || _regionRevision!=S.Revision || Math.Abs(S.Day-_renderDay)>=12))
+        bool stopped=_paused || _modal!="";
+        bool fast=_clockSpeed==4 && !stopped && !Recording;
+        double refresh=_map.Software?(fast?.68:.38):.15;
+        bool survey=stopped || _now-_lastWeather>=(_map.Software && fast?1.75:.3);
+        bool pending=_regionRevision!=S.Revision || _map.Mode is 3 or 7 or WarTable.NavalMode && _renderDay!=S.Day ||
+            survey && _renderDay/10!=S.Day/10 || _renderDay<0;
+        if(_screen==Screen.Campaign && pending && (stopped || _now-_lastRefresh>=refresh))
         {
-            _regionRevision=S.Revision;_renderDay=S.Day;_lastRefresh=_now;
-            _map.Recolor(Game);
+            _regionRevision=S.Revision;_lastRefresh=_now;
+            if(survey){_renderDay=S.Day;_lastWeather=_now;}
+            _map.Recolor(Game,true,survey);
         }
         TrackConvoy();
         _field.CombatantsOnly=UnitFilter==0;
@@ -514,43 +523,6 @@ public partial class IronFront : Control
         if(_field.Refresh(Game,_now,(float)DayFraction,_screen==Screen.Campaign && _showTroops && !_atlasOnly,
             !_paused && _modal=="",dirty,Has("capture") || Recording) && (old==0 || _field.Count==0))dirty=true;
         if(dirty)MapChanged();
-    }
-    private void Jump(int days)=>JumpHours(24*days);
-    private void SingleHour()
-    {
-        _paused=true;_ticks=0;JumpHours(1);
-    }
-    private void JumpHours(int hours)
-    {
-        // A fast clock must not skip a short engagement that was ordered
-        // manually. A whole front can fight many battles without stopping.
-        bool watch=_stopAttack && !_paused && !Recording && !Has("continuous") && Player!=null && S.Exercise==null;
-        int contact=0;
-        bool NewAttack(Simulation sim)
-        {
-            if(!watch || sim.Player is not {} participant)return false;
-            foreach(var e in sim.S.Battles)
-            {
-                if(e.BeganAt!=sim.TotalHours || e.Attacker!=participant.Tag)continue;
-                var lead=participant.Armies.Find(u=>u.Id==e.Lead);
-                if(lead?.Order is not ("attack" or "land"))continue;
-                contact=e.Id;return true;
-            }
-            return false;
-        }
-        int first=S.NextNotice;
-        Game.AdvanceHours(hours,g=>NewAttack(g) || g.S.EndDay>_pausedDay || (g.Player?.DefeatedDay??-1)>_pausedDay ||
-            (g.S.Choices.Count>0 && g.S.Choices.Any(q=>q.Id>_issue && q.Tag==g.S.Player)) ||
-            (_autoSave && !Has("no-save") && g.Hour==0 && g.D%90==0) ||
-            _stopMajor && g.Player!=null && g.S.News.Any(n=>n.Id>=first &&
-                (n.Severity>=4 || n.Severity>=3 && (n.Actor==g.S.Player || n.Other==g.S.Player))));
-        AfterTurn();
-        if(contact==0)return;
-        _paused=true;_ticks=0;
-        if(_modal!="")return;
-        _returnAfterContact=_panel=="army"?_team.ToArray():[];
-        BattleView(contact);_tab=4;
-        Notify("已接敌，选择战术或按空格继续。");
     }
     public override void _Process(double delta)
     {
@@ -587,17 +559,17 @@ public partial class IronFront : Control
             Vector2 axis=new((!CabinetKeys && Input.IsKeyPressed(Key.A)||Input.IsKeyPressed(Key.Left)?1:0)-(!CabinetKeys && Input.IsKeyPressed(Key.D)||Input.IsKeyPressed(Key.Right)?1:0),
                 (!CabinetKeys && Input.IsKeyPressed(Key.W)||Input.IsKeyPressed(Key.Up)?1:0)-(!CabinetKeys && Input.IsKeyPressed(Key.S)||Input.IsKeyPressed(Key.Down)?1:0));
             if(axis!=Vector2.Zero && !Input.IsKeyPressed(Key.Ctrl)){_followVessel=false;_flight=null;_map.Pan(axis.Normalized()*650*(float)Math.Min(.07,delta));}
-            if(!_paused && _screen==Screen.Campaign)
-            {
-                _ticks+=Math.Min(delta,.28)*(Recording?24*_captureRate:Rates[_clockSpeed]);
-                if(_ticks>=1)
-                {
-                    int n=Math.Min(24,(int)_ticks);_ticks-=n;JumpHours(n);
-                }
-            }
+            if(!_paused && _screen==Screen.Campaign)PlayClock(delta);
         }
+        if(_clock.Busy && (_paused || _modal!="" || _screen!=Screen.Campaign))
+        {
+            InterruptPlayback();
+            if(_clock.Ready)_clock.Receive(Game,out _);
+        }
+        CheckSave();
         if(_toastShown && _now>=_notifyEnd){_toastShown=false;MapChanged();}
         if(_hoverSince>0 && _now>_hoverSince+.37){_hoverSince=-1;MapChanged();}
+        if(_bench && HasMap && _frame>=10 && _frame<90)_map.Pan(new Vector2(float.Parse(Opt("pan","4")),0));
         Refresh();
         AnimateUi();
         DiagnosticsFrame();
@@ -624,6 +596,7 @@ public partial class IronFront : Control
     {
         if(_closing)return;
         _closing=true;
+        InterruptPlayback();CheckSave(true);
         // Give the audio mixer time to retire active Vorbis playback before
         // the scene tree and its audio resources are destroyed.
         foreach(var player in _sounds.Values){player.Stop();player.Stream=null;}
@@ -632,26 +605,34 @@ public partial class IronFront : Control
         GetTree().CreateTimer(.23,true,false,true).Timeout+=()=>GetTree().Quit(code);
     }
 
+    private int _benchHours,_benchPaints;
+    private readonly List<double> _samples=[];
+    private double _mark;
+    private void MeasureWindow(string name)
+    {
+        double ms=_timer.Elapsed.TotalMilliseconds;
+        _samples.Sort();
+        double p95=_samples[(int)((_samples.Count-1)*.95)];
+        double rate=(Game.TotalHours-_benchHours)*1000/(24*ms);
+        GD.Print($"Bench {name} {_samples.Count*1000/ms:0.0} fps · p95 {p95:0.0} ms · {rate:0.00} days/s · "+
+            $"{_map.DrawCount-_benchPaints} refreshes · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_models.Trees} trees · {_map.View.Size}");
+    }
     private void DiagnosticsFrame()
     {
         if(_bench && HasMap)
         {
-            if(_frame==10)_timer.Restart();
-            if(_frame>=10 && _frame<90)
+            if(_frame>10)
             {
-                float dx=float.Parse(Opt("pan","4"));
-                _map.Pan(new Vector2(dx,0));Refresh();
+                double elapsed=_timer.Elapsed.TotalMilliseconds;
+                _samples.Add(elapsed-_mark);_mark=elapsed;
             }
-            if(_frame==90)
+            if(_frame==90)MeasureWindow("motion");
+            if(_frame is 10 or 90)
             {
-                GD.Print($"Bench motion {80000/_timer.Elapsed.TotalMilliseconds:0.0} fps · {_map.DrawCount} refreshes · {_map.VisibleTiles} tiles · {_models.Count} miniatures · {_models.Trees} trees · {_map.View.Size}");
-                _timer.Restart();
+                _benchHours=Game.TotalHours;_benchPaints=_map.DrawCount;
+                _samples.Clear();_mark=0;_timer.Restart();
             }
-            if(_frame==130)
-            {
-                GD.Print($"Bench stationary {40000/_timer.Elapsed.TotalMilliseconds:0.0} fps · {_map.View.Size}");
-                Shutdown();
-            }
+            if(_frame==130){MeasureWindow("stationary");Shutdown();}
         }
         if(_frame==10 && Has("capture"))
         {

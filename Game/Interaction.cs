@@ -14,11 +14,13 @@ public partial class IronFront
     }
     private void TogglePause()
     {
+        if(!_paused)InterruptPlayback();
         _paused=!_paused;
         Sound("tick");RequestRedraw();
     }
     private void Speed(int slot)
     {
+        if(slot!=_clockSpeed)InterruptPlayback();
         _clockSpeed=Math.Clamp(slot,0,4);
         _paused=false;RequestRedraw();
     }
