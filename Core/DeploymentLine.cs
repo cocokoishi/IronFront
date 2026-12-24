@@ -86,10 +86,11 @@ public sealed partial class Simulation
             return Result.No("请选择正在交战的本国部队");
         if(code=="swap")
         {
-            if(t.Swap>0)return Result.No("已有轮换命令，下个作战日生效");
+            if(t.Swap>0)return Result.No("已有轮换命令，等待换防");
             int source=t.ReliefTarget(D+1,which);
             if(source<=0)return Result.No("需要选中前线师，且本军须有能及时接防的预备师");
             t.Swap=source;
+            if(t.ReliefTarget(D,source)>0)e!.Reassemble=true;
             return Result.Yes($"{t.Name} · 第 {source} 师将在下次交火前由预备师接替");
         }
         t.Rotation=code;
@@ -135,7 +136,7 @@ public sealed partial class Simulation
                 part.LastLoss=part.LastShock=0;
                 part.Strength=Adjust(part.Strength,t.Strength,unit.Strength);
                 part.Org=Adjust(part.Org,t.Org,unit.Org);
-                if(!part.OnLine && part.Days>0 && part.Strength>=.045 && unit.Supply>.43)
+                if(Hour==0 && !part.OnLine && part.Days>0 && part.Strength>=.045 && unit.Supply>.43)
                     part.Org=Limit(part.Org+(.008+.009*field.Side.Training)*unit.Supply);
                 total+=part.Org;
             }
@@ -226,7 +227,8 @@ public sealed partial class Simulation
             {
                 if(!part.OnLine)continue;
                 if(!part.Assigned){Rest(part,AssemblyTime(stack[j].Side,stack[j].Army));continue;}
-                part.Days++;part.Assigned=false;
+                if(Hour==0)part.Days++;
+                part.Assigned=false;
             }
         }
     }

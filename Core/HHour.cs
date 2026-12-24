@@ -61,7 +61,6 @@ public sealed partial class Simulation
 
 public sealed partial class Engagement
 {
-    // Coalesce all changes to the order of battle in one hour. Cleared
-    // on assessment, before any save or player-visible hourly boundary.
-    internal bool Reassemble;
+    // A player can save between issuing a relief order and the next volley.
+    public bool Reassemble;
 }

@@ -14,6 +14,7 @@ public sealed partial class Contingent
     public GearLoss Materiel;
     public double RequestedRounds,Loaded,Expended;
     public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
+    public bool Fought;
     public string Tag="",Name="",Type="",Role="",Officer="",Template="";
     public double Kit=1,CrossingFactor=1;
     public string Crossing="";
@@ -35,12 +36,14 @@ public sealed class BattleWing
     public double TacticalFire=1,Tempo=1,Risk=1;
 }
 
-// A day is a record of actual resolution, not a forecast. Fire, strength
-// and organization are those committed at the start of the exchange.
+// Closed at midnight or at the hour a battle ends. Strength, frontage
+// and organization come from the latest assessment in the period.
 public sealed record EngagementDay(int Day,double Advance,double Attack,double Defense,double AttackerOrg,double DefenderOrg,
     double AttackerStock,double DefenderStock,int CommittedA,int CommittedB,double LostA,double LostB,int Prisoners,
     string Weather,string AttackOrder,string DefenseOrder)
 {
+    public int Hour {get; init;}
+    public int Hours {get; init;}
     public GearLoss GearA {get; init;}
     public GearLoss GearB {get; init;}
     public double FireA {get; init;}

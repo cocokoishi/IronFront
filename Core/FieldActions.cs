@@ -9,6 +9,7 @@ public sealed partial class Simulation
         if(!e.Active)return;
         if(e.Landing && C(e.Attacker).Armies.Find(u=>u.Id==e.Lead) is {} landing)
             ReleaseCraft(C(e.Attacker),landing);
+        if(e.Pending!=null && e!=_resolving)CloseFireReport(e,false);
         e.Finish=D;e.FinishHour=Hour;e.Outcome=result;e.Reason=why;
         S.Battles.Remove(e);
         S.BattleReports.Add(e);
@@ -59,6 +60,7 @@ public sealed partial class Simulation
         }
     }
 
+    private Engagement? _resolving;
     private void ResolveContacts()
     {
         if(S.Battles.Count==0)return;
@@ -71,16 +73,14 @@ public sealed partial class Simulation
             if(!ClearToFight(e,conflict))Record(e,"cancel","出发地、目标或部队命令改变");
             else
             {
-                double lossA=e.LossA,lossB=e.LossB;int taken=e.Prisoners;
-                Fight(conflict!,e);
-                ReturnFlights(e);
-                var a=e.Assault;var b=e.Garrison;
-                e.DailyLog.Add(new(D,e.Progress,e.Attack,e.Defense,a.Org,b.Org,a.Supply,b.Supply,
-                    a.Divisions,b.Divisions,e.LossA-lossA,e.LossB-lossB,e.Prisoners-taken,e.Weather,a.Tactic,b.Tactic)
-                    {
-                        GearA=a.Materiel,GearB=b.Materiel,AirA=AirSummary.Of(a.Aviation),AirB=AirSummary.Of(b.Aviation),
-                        FireA=a.Expended,FireB=b.Expended,NeedA=b.Divisions>0?a.RequestedRounds:0,NeedB=b.RequestedRounds
-                    });
+                _resolving=e;
+                try
+                {
+                    Fight(conflict!,e);
+                    ReturnFlights(e);
+                    CloseFireReport(e,true);
+                }
+                finally{_resolving=null;}
             }
         }
         _flightOrders.Clear();
@@ -91,35 +91,45 @@ public sealed partial class Simulation
             if(side.AtWar && side.Armies.RemoveAll(u=>u.Strength<=.00001)>0)CargoChanged(side);
     }
 
-    private void ApplyLosses(War w,Engagement e,bool offense,double received)
+    private void ApplyLosses(War w,Engagement e,bool offense,double received,double portion,double friction)
     {
         var wing=offense?e.Assault:e.Garrison;
         if(wing.Divisions==0 || received<=0)return;
         var aircraft=(offense?e.Garrison:e.Assault).Aviation;
         double hazard=Limit(received/wing.Divisions/15,.03,4);
         double pace=offense && C(e.Attacker).Posture=="rapid"?1.1:1;
-        double volume=Range(.91,1.09)*(w.Type=="civil"?.74:1)*pace*wing.Risk;
+        double volume=friction*(w.Type=="civil"?.74:1)*pace*wing.Risk;
         foreach(var t in e.Troops)
         {
             if((t.Role=="defend")==offense || t.Left>=0 || t.Committed==0)continue;
             var side=C(t.Tag);
             var unit=side.Armies.Find(u=>u.Id==t.Unit);
-            if(unit==null || unit.At!=t.At)continue;
+            if(unit==null || unit.At!=t.At || unit.Retreat!=null)continue;
+            // A manual reorganization, a relief or a supply action can alter
+            // a corps between assessments. Keep its divisions in agreement.
+            if(t.Org!=unit.Org || t.Strength!=unit.Strength)
+                foreach(var p in t.Line)
+                {
+                    p.Strength=Adjust(p.Strength,t.Strength,unit.Strength);
+                    p.Org=Adjust(p.Org,t.Org,unit.Org);
+                }
             var commander=Commander(side,unit);
             bool push=offense && commander?.Using("assault",D)==true;
             double discipline=side.Training*.23+unit.Experience*.18;
             double shock=(.012+hazard*.078)*(1.11-discipline)*(1.4-.4*t.Supply);
             if(push)shock*=1.19;
+            shock*=portion;
             double loss=(.0008+.0081*hazard)*volume*(offense && e.Landing?1.38:1);
             if(unit.Stance=="cautious")loss*=.85;
             if(commander?.Trait=="scout")loss*=.95;
             if(push)loss*=1.24;
+            loss*=portion;
             double medical=(side.Has("medic")?.86:1)*(side.Has("antibiotics")?.88:1);
             // A low-level strike can disorganize a column even behind
             // effective ground cover. Armour, earthworks and dispersion
             // reduce exposure. The reserve is away from the target area.
-            double exposure=aircraft.Intensity*(1-.39*unit.Dig)*(unit.Type=="armor"?.7:1)*
-                (side.Has("dispersion")?.81:1);
+            double exposure=Hour==0?aircraft.Intensity*(1-.39*unit.Dig)*(unit.Type=="armor"?.7:1)*
+                (side.Has("dispersion")?.81:1):0;
             double extra=.00072*exposure;
             double airShock=.018*exposure;
             double raw=unit.Establishment*(loss+extra)*medical*(unit.Design?.MedicalFactor??1);
@@ -145,20 +155,22 @@ public sealed partial class Simulation
             unit.Strength=Limit(unit.Strength-lost/(unit.Divisions*unit.Establishment));
             unit.Experience=Limit(unit.Experience+lost/(unit.Divisions*47000));
             t.Loss+=lost;t.Strength=unit.Strength;t.Org=unit.Org;
-            unit.Dig=Limit(unit.Dig-(offense?.17:.021));
-            unit.Prepared=Limit(unit.Prepared-(offense?.05:.015));
+            unit.Dig=Limit(unit.Dig-(offense?.17:.021)*portion);
+            unit.Prepared=Limit(unit.Prepared-(offense?.05:.015)*portion);
             if(commander!=null)
             {
-                if(t.Joined==D)commander.Engagements++;
-                commander.Merit+=.22+.12*Math.Min(3,hazard);
+                if(!t.Fought)commander.Engagements++;
+                commander.Merit+=(.22+.12*Math.Min(3,hazard))*portion;
             }
+            t.Fought=true;
             var action=side.Tag==w.A || side.Tag==w.B?w:Conflict(side.Tag,e.Attacker);
             if(action!=null){BookLoss(action,side,lost);EvacuateWounded(side,unit,lost);}
             if(offense)e.LossA+=lost;else e.LossB+=lost;
             if(lost>0)
             {
                 var broken=DamageKit(side,unit,t.Committed/(double)unit.Divisions,loss+extra*1.84);
-                t.Materiel+=broken;wing.Materiel+=broken;
+                t.Materiel+=broken;
+                if(offense)e.Pending!.GearA+=broken;else e.Pending!.GearB+=broken;
             }
         }
     }

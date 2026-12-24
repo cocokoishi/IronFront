@@ -10,7 +10,7 @@ public sealed class AmmunitionDepot
 {
     public bool Automatic=true;
     public int Share=4;
-    public double Stock,Produced,Issued,Requested,Expended,Tempo;
+    public double Stock,Produced,Issued,Requested,Expended,Tempo,Current;
 }
 
 public sealed partial class Army
@@ -114,7 +114,8 @@ public sealed partial class Simulation
             Report("shell_gap",c.Tag,note:$"各部队昨日申请 {o.Requested:N1} 份，实际发出 {o.Issued:N1} 份。");
         if(o.Automatic && (D%35==0 || c.WarDays==1 || c.AtWar && D%7==0))
             o.Share=SuggestAmmo(c);
-        o.Requested=o.Produced=o.Issued=o.Expended=0;
+        o.Requested=o.Produced=o.Issued=0;
+        o.Expended=o.Current;o.Current=0;
     }
 
     private static double IssueLimit(Army a)
@@ -163,20 +164,22 @@ public sealed partial class Simulation
 
     // Only a defended exchange actually fires the quoted rounds. A preview,
     // march into an empty field, or passage in reserve never spends them.
-    private void OpenFire(Engagement e)
+    private void OpenFire(Engagement e,double share,FireReturn live)
     {
         foreach(var t in e.Troops)
         {
-            if(t.Committed==0 || t.Left>=0 || t.Loaded<=0)continue;
+            if(t.Committed==0 || t.Left>=0)continue;
             var owner=C(t.Tag);
             var unit=owner.Armies.Find(a=>a.Id==t.Unit);
-            if(unit==null)continue;
-            double amount=Math.Min(unit.Carried,t.Loaded);
+            if(unit==null || unit.At!=t.At || unit.Retreat!=null)continue;
+            if(t.Role=="defend")live.NeedB+=t.RequestedRounds*share;else live.NeedA+=t.RequestedRounds*share;
+            if(t.Loaded<=0)continue;
+            double amount=Math.Min(unit.Carried,t.Loaded*share);
             unit.Magazine=Math.Max(0,unit.Magazine-amount/unit.Divisions);
             t.Expended+=amount;
-            owner.Ordnance.Expended+=amount;
-            var wing=t.Role=="defend"?e.Garrison:e.Assault;
-            wing.Expended+=amount;
+            if(Hour==0)owner.Ordnance.Expended+=amount;
+            else owner.Ordnance.Current+=amount;
+            if(t.Role=="defend")live.SpentB+=amount;else live.SpentA+=amount;
         }
     }
 }

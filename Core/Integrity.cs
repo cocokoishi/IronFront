@@ -172,12 +172,12 @@ public sealed partial class Simulation
                     !u.Executing && (r.PursuitDay==0 || r.PursuitDay==D+1 && r.Caught==0 && r.Pursuer>0),"陆路撤退");
             }
             Need(c.Ordnance is {} depot && depot.Share is >=0 and <=AmmunitionLimit &&
-                Useful(depot.Stock) && Useful(depot.Expended) && Useful(depot.Produced) && Useful(depot.Issued) &&
+                Useful(depot.Stock) && Useful(depot.Current) && Useful(depot.Expended) && Useful(depot.Produced) && Useful(depot.Issued) &&
                 Useful(depot.Requested) && Useful(depot.Tempo) && depot.Issued<=depot.Requested+.01,"弹药库收支");
             Need(double.IsFinite(c.DraftBalance) && Useful(c.Reporting) && Useful(c.DraftBatch) &&
                 c.DraftBalance<=c.DraftBatch+.001,"征召批次");
             var health=c.Home;
-            Need(Useful(health.Waiting) && Useful(health.Registered) && Useful(health.Unfit) && Useful(c.Recovered) &&
+            Need(Useful(health.Waiting) && Useful(health.Incoming) && health.Incoming<=health.Waiting+.01 && Useful(health.Registered) && Useful(health.Unfit) && Useful(c.Recovered) &&
                 Useful(health.Admitted) && Useful(health.Returned) && health.Registered<=c.Losses+.01 &&
                 Fraction(health.TrainShare) && health.TrainShare<=.12001 && health.TrainDays is >=0 and <=21 &&
                 health.Wards.Count<=42 && health.Wards.All(h=>h.Due>D && h.Due<=D+42 && Useful(h.People)) &&
@@ -267,10 +267,18 @@ public sealed partial class Simulation
                     side.Expended<=side.AvailableRounds+.001 && side.AvailableRounds<=side.RequestedRounds+.001,"参战弹药");
             Need(Aviation(b.Assault.Aviation) && Aviation(b.Garrison.Aviation) &&
                 Gear(b.Assault.Materiel) && Gear(b.Garrison.Materiel),"航空支援与装备损失");
-            int previous=b.Begin-1;
+            if(b.Pending is {} open)
+                Need(b.Active && open.Hours is >0 and <=23 && open.Hours<=S.Hour &&
+                    open.FrictionA is >=.90 and <=1.10 && open.FrictionB is >=.90 and <=1.10 &&
+                    Useful(open.PreviousA) && Useful(open.PreviousB) && open.PreviousA<=b.LossA &&
+                    open.PreviousB<=b.LossB && open.PreviousPrisoners>=0 && open.PreviousPrisoners<=b.Prisoners &&
+                    Useful(open.SpentA) && Useful(open.SpentB) && open.SpentA<=open.NeedA+.001 &&
+                    open.SpentB<=open.NeedB+.001 && Gear(open.GearA) && Gear(open.GearB),"未结算的交火记录");
+            int previous=b.BeganAt-1;
             foreach(var sample in b.DailyLog)
             {
-                Need(sample.Day>previous && sample.Day<=b.Last && Fraction(sample.Advance) &&
+                int stamp=sample.Day*24+sample.Hour;
+                Need(Clock(sample.Hour) && sample.Hours is >=0 and <=24 && stamp>previous && stamp<=TotalHours && sample.Day<=b.Last && Fraction(sample.Advance) &&
                     Fraction(sample.AttackerOrg) && Fraction(sample.DefenderOrg) && Fraction(sample.AttackerStock) &&
                     Fraction(sample.DefenderStock) && Useful(sample.Attack) && Useful(sample.Defense) &&
                     Useful(sample.LostA) && Useful(sample.LostB) && sample.Prisoners>=0 &&
@@ -281,7 +289,7 @@ public sealed partial class Simulation
                     (sample.AttackOrder=="" || FieldMethods.TryGetValue(sample.AttackOrder,out var atk) && atk.Attack) &&
                     (sample.DefenseOrder=="" || FieldMethods.TryGetValue(sample.DefenseOrder,out var def) && !def.Attack),
                     "逐日战况");
-                previous=sample.Day;
+                previous=stamp;
             }
             Need(b.Instructions.Count<=200 && b.Instructions.All(v=>
                 (v.Tag==b.Attacker || v.Tag==b.Defender) && FieldMethods.TryGetValue(v.Code,out var method) &&

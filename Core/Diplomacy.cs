@@ -275,7 +275,7 @@ public sealed partial class Simulation
         // to a reserve pool it no longer controls.
         var wards=loser.Home;
         wards.Unfit+=wards.Waiting+wards.Wards.Sum(w=>w.People);
-        wards.Wards.Clear();wards.Waiting=wards.TrainShare=wards.Admitted=wards.Returned=0;wards.TrainDays=0;
+        wards.Wards.Clear();wards.Incoming=wards.Waiting=wards.TrainShare=wards.Admitted=wards.Returned=0;wards.TrainDays=0;
         loser.Reporting=loser.DraftBalance=loser.DraftBatch=0;
         loser.Guns=loser.Tanks=loser.Trucks=loser.Fuel=loser.Reserves=0;
         victor.Captures++;

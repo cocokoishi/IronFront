@@ -47,9 +47,25 @@ internal static class HourlyTest
         check(stop.Ok && contact.BeganAt==1 && drill.TotalHours==1 && contact.Width>0 && contact.Troops.Count>0,
             "Manual contact and a playable battle panel are available one hour after dispatch");
         double km=contact.AdvanceKm;
+        var leader=drill.Player!.Armies.Find(u=>u.Id==task.Lead)!;
+        double carried=leader.Carried,loss=contact.LossA,org=leader.Org;
+        int stamp=drill.TotalHours;
         drill.AdvanceHours(2);
         check(contact.AdvanceKm>km && contact.DailyLog.Count==0,
             "The front advances between daily fire reports");
+        var provisional=drill.FireReports(contact).Single();
+        check(contact.LossA>loss && leader.Org<org && leader.Carried<carried && provisional.Hours==stamp+2 &&
+            provisional.LostA==contact.LossA && provisional.FireA>0 && contact.Pending!=null &&
+            new Desk(drill).Run("combatdays 通县").Message.Contains("03:00"),
+            "Actual casualties, morale, ammunition and the provisional battle return change every hour");
+        var pause=drill.Fork();
+        double ammunition=pause.Player!.Armies.Sum(u=>u.Carried);
+        var cancelled=pause.S.Battles.Single(b=>b.Id==contact.Id);
+        check(pause.BreakOff(pause.Player!,task.Goal).Ok && cancelled.Pending==null &&
+            cancelled.DailyLog.Single() is {Hour:3,Hours:3} brief && brief.FireA==provisional.FireA &&
+            brief.LostB==provisional.LostB && pause.Player.Armies.Sum(u=>u.Carried)==ammunition,
+            "A break-off closes the partial day at the actual hour without firing another round");
+        pause.Validate();
         var reload=Simulation.Deserialize(drill.Serialize());
         drill.AdvanceHours(124);
         for(int i=0;i<124;i++)reload.AdvanceHours(1);

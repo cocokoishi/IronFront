@@ -55,13 +55,7 @@ public sealed partial class Simulation
         e.Last=D;
         if(defended)
         {
-            OpenFire(e);
-            ApplyLosses(w,e,true,e.Defense);
-            ApplyLosses(w,e,false,e.Attack);
-            a.Planning=Limit(a.Planning-.0007);
-            b.Planning=Limit(b.Planning-.0003);
-            var r=R(to);
-            r.Damage=Limit(r.Damage+.002*Limit((e.Attack+e.Defense)/90,.3,2));
+            ExchangeFire(w,e);
             foreach(var item in _defenders)
             {
                 var u=item.Army;
@@ -90,9 +84,8 @@ public sealed partial class Simulation
 
     private static double FrontDepth(Engagement e)=>e.Landing?88:Limit(e.Km,22,220);
 
-    // Fire, ammunition consumption and replacement strength are assessed
-    // once per reporting day. The resulting ground speed governs the next
-    // hours until a new assessment, a halt or the arrival of fresh guards.
+    // Keep an assessed pace until orders, relief or daily service change
+    // the balance. Fire and movement both accrue at the working hour.
     private void IssueAdvance(War w,Engagement e,Army lead,double ratio,bool defended)
     {
         var a=C(e.Attacker);
@@ -151,19 +144,19 @@ public sealed partial class Simulation
             var e=S.Battles[i];
             bool newOrder=e.BeganAt==TotalHours;
             bool assess=newOrder || e.Reassemble;
-            if(!assess && !MarchOnObjective(e))continue;
             var w=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
             var lead=C(e.Attacker).Armies.Find(u=>u.Id==e.Lead)!;
-            if(!assess){TakeObjective(e,w!,lead,true);continue;}
-            // Assemble immediately so that both commands can react to the
-            // contact. No second ration, salvo or sortie charge at dispatch.
-            AssignFlights([e]);
-            EvaluateBattle(w!,e,lead);
-            _flightOrders.Clear();
-            IssueAdvance(w!,e,lead,Limit(e.Attack/Math.Max(.1,e.Defense),.035,8),e.Garrison.Divisions>0);
-            if(!newOrder && MarchOnObjective(e))TakeObjective(e,w!,lead,true);
-            if(newOrder){MarchOnObjective(e);Respond(e);}
+            if(assess)
+            {
+                AssignFlights([e]);
+                EvaluateBattle(w!,e,lead);
+                _flightOrders.Clear();
+                IssueAdvance(w!,e,lead,Limit(e.Attack/Math.Max(.1,e.Defense),.035,8),e.Garrison.Divisions>0);
+            }
+            ExchangeFire(w!,e);
+            if(MarchOnObjective(e) && !newOrder)TakeObjective(e,w!,lead,true);
+            if(newOrder)Respond(e);
         }
         if(_mapChangedToday)
         {

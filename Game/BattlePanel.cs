@@ -167,7 +167,7 @@ public partial class IronFront
         Right(524,293,$"{b.Defense:0.0}",15,White,_mono);
         CenterText(125,292,316,"有效火力",15,White,_bold,2);
         HitArea(Rect(30,292,505,25),"有效火力",null,
-            $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n数值每个作战日更新，阵地推进另计。");
+            $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n火力随部署更新，交火损失与阵地推进按小时累计。");
         var first=b.LineState(true);var second=b.LineState(false);
         BattleMeter(317,"组织度",first.Org,second.Org,Green);
         BattleMeter(338,"兵力",first.Strength,second.Strength,Gold);

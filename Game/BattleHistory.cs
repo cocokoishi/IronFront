@@ -8,10 +8,10 @@ public partial class IronFront
 {
     private void BattleHistory(Engagement battle)
     {
-        var log=battle.DailyLog;
+        var log=Game.FireReports(battle);
         if(log.Count==0)
         {
-            Small(37,590,"暂无日结记录，下一次交火后会开始记载。",Muted,494);
+            Small(37,590,"暂无战况，交火后将逐时更新。",Muted,494);
             return;
         }
         int last=log.Count-1;
@@ -34,7 +34,7 @@ public partial class IronFront
         }
         var attacker=new Color("f08263");var defender=new Color("74cee0");
         KeyAt(38,"攻方组织度",attacker);KeyAt(172,"守方组织度",defender);
-        KeyAt(305,"推进",Gold);Right(529,568,$"第 {index+1} / {log.Count} 天",14,White);
+        KeyAt(305,"推进",Gold);Right(529,568,(index==last && battle.Pending!=null?"本日  ":"")+$"{index+1} / {log.Count}",14,White);
         void DrawLine(Func<EngagementDay,double> read,Color ink)
         {
             for(int i=1;i<log.Count;i++)
@@ -52,7 +52,7 @@ public partial class IronFront
         DrawLine(d=>d.AttackerOrg,attacker);DrawLine(d=>d.DefenderOrg,defender);DrawLine(d=>d.Advance,Gold);
         Button(31,699,35,30,"",index==0?null:()=>_page++,"前一天",glyph:"prev");
         Button(499,699,35,30,"",index==last?null:()=>_page--,"后一天",glyph:"next");
-        CenterText(68,700,428,$"{Format(day.Day)}   {day.Weather}   推进 {day.Advance:P0}   火力 {day.Share:P0}",16,Gold,_bold);
+        CenterText(68,700,428,$"{Format(day.Day,day.Hour)}  {day.Weather}  推进 {day.Advance:P0}  火力 {day.Share:P0}",16,Gold,_bold);
         void ReadWing(float x,bool leftWing)
         {
             int committed=leftWing?day.CommittedA:day.CommittedB;

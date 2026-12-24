@@ -179,7 +179,7 @@ public sealed partial class Desk
                 int count=Number(2,1,144,12);
                 var reports=S.BattleReports.AsEnumerable().Reverse().Where(e=>Game.GroundBattleShared(e) && (side=="" || e.Involves(side))).Take(count).ToArray();
                 return Reply.Yes(reports.Length==0?"暂无战报":string.Join("\n",reports.Select(e=>
-                    $"#{e.Id} {Format(e.Finish)}  {e.Attacker} → {Map[e.To].Name}  {e.Defender}  {e.Reason}  双方损失 {e.LossA:0}/{e.LossB:0}  被俘 {e.Prisoners}")),reports);
+                    $"#{e.Id} {Format(e.Finish,e.FinishHour)}  {e.Attacker} → {Map[e.To].Name}  {e.Defender}  {e.Reason}  双方损失 {e.LossA:0}/{e.LossB:0}  被俘 {e.Prisoners}")),reports);
             case "combatstats":
                 var armyOwner=Arg(2)==""?Me:NationAt(2);
                 var design=armyOwner.Designs.Find(d=>d.Id==Key(1));
@@ -259,12 +259,13 @@ public sealed partial class Desk
                 var item=S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse()).Where(Game.GroundBattleShared)
                     .Where(b=>b.To==point).Skip(index-1).FirstOrDefault();
                 if(item==null)return Reply.No("没有找到对应场次的战斗记录");
-                var logs=item.DailyLog.Select(d=>
-                    $"{Format(d.Day)}  {d.Weather}  进度 {d.Advance:P0}  火力 {d.Attack:0.0}/{d.Defense:0.0}  "+
+                var exchanges=Game.FireReports(item);
+                var logs=exchanges.Select(d=>
+                    $"{Format(d.Day,d.Hour)}  {d.Weather}  交火 {d.Hours} 小时  进度 {d.Advance:P0}  火力 {d.Attack:0.0}/{d.Defense:0.0}  "+
                     $"投入 {d.CommittedA}/{d.CommittedB} 师  当日损失 {d.LostA:0}/{d.LostB:0} 人  架次 {d.AirA?.Sorties??0:0}/{d.AirB?.Sorties??0:0}\n"+
                     $"  攻方损失 {d.GearA.Text}    守方损失 {d.GearB.Text}    耗弹 {d.FireA:0.0}/{d.FireB:0.0} 份");
-                return Reply.Yes(item.DailyLog.Count==0?"这场战斗没有逐日战况":string.Join("\n",logs),
-                    new{item.Id,item.Attacker,item.Defender,item.To,item.Outcome,item.DailyLog});
+                return Reply.Yes(exchanges.Count==0?"这场战斗尚无交火记录":string.Join("\n",logs),
+                    new{item.Id,item.Attacker,item.Defender,item.To,item.Outcome,dailyLog=exchanges,pending=item.Pending!=null});
             case "tactics":
                 if(Arg(1)=="")
                     return Reply.Yes(string.Join("\n",Simulation.FieldMethods.Values.Select(m=>

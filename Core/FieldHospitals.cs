@@ -6,7 +6,7 @@ namespace IronFront.Core;
 // wounded actually evacuated from a ground engagement enter this register.
 public sealed class HomeService
 {
-    public double Waiting,Registered,Unfit,Admitted,Returned,TrainShare,Settled;
+    public double Waiting,Registered,Unfit,Admitted,Returned,TrainShare,Settled,Incoming;
     public int TrainDays,HousingDays,RestDays,DrillDays,LabDays;
     public List<CabinetMinute> Minutes=[];
     public List<HospitalIntake> Wards=[];
@@ -53,6 +53,7 @@ public sealed partial class Simulation
         double patients=lost*covered*.235;
         c.Home.Registered+=patients;
         c.Home.Waiting+=patients;
+        if(Hour!=0)c.Home.Incoming+=patients;
     }
 
     private void HospitalDay(Country c)
@@ -72,6 +73,9 @@ public sealed partial class Simulation
             if(c.Tag==S.Player && h.Returned>=100 && Mark("wards/"+c.Tag,60))
                 Report("discharge",c.Tag,at:c.GovernmentAt,note:$"今日康复 {h.Returned:N0} 人，累计康复 {c.Recovered:N0} 人次。");
         }
+        // Returns received between midnights are still on their first
+        // evacuation leg. Admit only the patients already waiting at dawn.
+        h.Waiting=Math.Max(0,h.Waiting-h.Incoming);
         if(h.Waiting>0)
         {
             double beds=HospitalCapacity(c);
@@ -93,6 +97,7 @@ public sealed partial class Simulation
             else if(h.Wards[pos].Due==due)h.Wards[pos]=new(due,h.Wards[pos].People+h.Admitted);
             else h.Wards.Insert(pos,new(due,h.Admitted));
         }
+        h.Waiting+=h.Incoming;h.Incoming=0;
         if(h.TrainDays>0)h.TrainDays--;
     }
 }
