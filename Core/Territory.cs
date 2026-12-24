@@ -15,7 +15,7 @@ public sealed partial class Simulation
         a.From==b.From?a.To.CompareTo(b.To):a.From.CompareTo(b.From));
     private static readonly Edge[] EmptyLine=[];
     private int _controlChanges;
-    internal int ControlChanges=>_controlChanges;
+    public int ControlChanges=>_controlChanges;
 
     private IEnumerable<Edge> Border(Country from,Country to)
     {

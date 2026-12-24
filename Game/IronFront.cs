@@ -492,7 +492,7 @@ public partial class IronFront : Control
             OpenArticle(story.Id);Sound("wire");
         }
         AutomaticSave();
-        RequestRedraw();
+        PresentTurn(eventLog.Length!=0);
     }
     private void Refresh()
     {
@@ -510,6 +510,7 @@ public partial class IronFront : Control
             _map.Recolor(Game,true,survey);
         }
         TrackConvoy();
+        _field.FastPlayback=fast;
         _field.CombatantsOnly=UnitFilter==0;
         _field.HighlightConvoy=PassageOpen?_tripUnit:0;
         _map.MotionSampling(Recording || Has("capture") || Has("fixed-raster"));

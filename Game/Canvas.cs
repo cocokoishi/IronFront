@@ -52,6 +52,16 @@ public partial class IronFront
         _surveyDisplay.TextureFilter=_map.Perspective || _map.FastMotion?TextureFilterEnum.Linear:TextureFilterEnum.Nearest;
     }
 
+    private Node2D _civilTime=null!;
+    private bool SeparateClock=>_screen==Screen.Campaign && !_atlasOnly && _modal=="";
+    private void DrawClockStamp()
+    {
+        if(!SeparateClock)return;
+        var previous=_pen;_pen=_civilTime;
+        ClockStamp();
+        _pen=previous;
+    }
+
     private void CreateCanvas()
     {
         _pen=this;
@@ -94,6 +104,8 @@ public partial class IronFront
         _signals=new Node2D{Name="FieldOrders"};
         AddChild(_signals);_signals.Draw+=DrawSignals;
         AddChild(_composite);
+        _civilTime=new Node2D{Name="CampaignTime",Visible=false};
+        AddChild(_civilTime);_civilTime.Draw+=DrawClockStamp;
         _annotations=new Node2D {Name="MapLocator",Visible=false};
         AddChild(_annotations);
         _annotations.Draw+=DrawAnnotations;
@@ -116,6 +128,8 @@ public partial class IronFront
     {
         QueueRedraw();
         if(_hudBuffer==null)return;
+        _civilTime.Visible=SeparateClock;
+        if(SeparateClock)_civilTime.QueueRedraw();
         bool use=Buffered;
         _composite.Visible=use;_annotations.Visible=use;
         _signals.Visible=use;if(use)_signals.QueueRedraw();

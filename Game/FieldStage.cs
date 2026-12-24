@@ -75,7 +75,8 @@ public sealed partial class FieldStage
     private float _time,_day,_size;
     private bool _march;
     private int _quality=-1;
-    private bool _travel;
+    private bool _travel,_reduced;
+    public bool FastPlayback { get; set; }
     private readonly HashSet<int> _stacks=[];
     private static readonly Rect2 Window=new(-165,-136,1930,1172);
     public FieldStage(Node parent,WarTable map)
@@ -148,11 +149,12 @@ public sealed partial class FieldStage
         // regain their full scale as the player descends to the field.
         _size=Math.Clamp(5.05f/Mathf.Sqrt(_map.Zoom),1.84f,5.88f)*
             (.44f+.56f*Mathf.SmoothStep(1.42f,5.88f,_map.Zoom));
-        if(_quality!=_map.Quality || _travel!=_map.FastMotion)
+        bool reduced=FastPlayback && _map.Software && _map.Quality!=2 && !capture;
+        if(_quality!=_map.Quality || _travel!=_map.FastMotion || reduced!=_reduced)
         {
             _quality=_map.Quality;
-            _travel=_map.FastMotion;
-            _view.Size=_travel?_map.View.Size:_quality switch {0=>new(960,540),1=>new(1280,720),_=>new(1600,900)};
+            _travel=_map.FastMotion;_reduced=reduced;
+            _view.Size=_travel?_map.View.Size:reduced?(_quality==0?new(576,324):new(816,459)):_quality switch {0=>new(960,540),1=>new(1280,720),_=>new(1600,900)};
             _view.Msaa3D=_quality==2 && !_travel?Viewport.Msaa.Msaa2X:Viewport.Msaa.Disabled;
         }
         _map.SetLens(Lens,_map.Center);

@@ -10,6 +10,9 @@ public partial class IronFront
     private ImageTexture? _mini;
     private int _miniChange=-1;
     private GameState? _miniOwner;
+    private readonly int[] _miniCells=new int[MiniWidth*MiniHeight];
+    private readonly string?[] _miniControllers=new string?[MiniWidth*MiniHeight];
+    private readonly byte[] _miniAtlas=new byte[MiniWidth*MiniHeight*3];
     private bool _reports,_collapsedTheatres;
     private int _armyPage;
     private const int MiniX=1372,MiniY=731,MiniWidth=174,MiniHeight=98;
@@ -229,25 +232,29 @@ public partial class IronFront
         }
         if(_map.Mode>0 && !_toastShown && _order=="")MapLegend();
     }
+    private static readonly Color MiniOcean=new("102956");
     private void WorldInset()
     {
-        if(_miniOwner!=S || _mini==null || _miniChange!=S.Revision)
+        if(_miniOwner!=S || _mini==null || _miniChange!=Game.ControlChanges)
         {
-            _miniOwner=S;_miniChange=S.Revision;
-            var data=new byte[MiniWidth*MiniHeight*3];
-            var colors=new Color[Map.Length];
-            colors[0]=new Color("102956");
-            for(int i=1;i<colors.Length;i++)colors[i]=_map.Tint(Game.R(i).Control);
-            for(int y=0;y<MiniHeight;y++)
-            for(int x=0;x<MiniWidth;x++)
+            _miniOwner=S;_miniChange=Game.ControlChanges;
+            bool changed=false;
+            for(int step=0;step<_miniCells.Length;step++)
             {
-                int i=_map.Id(x*Width/MiniWidth,y*Height/MiniHeight);
-                var tint=colors[i];
-                int at=(y*MiniWidth+x)*3;
-                data[at]=(byte)tint.R8;data[at+1]=(byte)tint.G8;data[at+2]=(byte)tint.B8;
+                if(_mini==null)_miniCells[step]=_map.Id(step%MiniWidth*Width/MiniWidth,step/MiniWidth*Height/MiniHeight);
+                int cell=_miniCells[step];
+                string tag=cell==0?"":Game.R(cell).Control;
+                if(_miniControllers[step]==tag)continue;
+                _miniControllers[step]=tag;changed=true;
+                var tint=cell==0?MiniOcean:_map.Tint(tag);
+                int at=step*3;
+                _miniAtlas[at]=(byte)tint.R8;_miniAtlas[at+1]=(byte)tint.G8;_miniAtlas[at+2]=(byte)tint.B8;
             }
-            using var img=Image.CreateFromData(MiniWidth,MiniHeight,false,Image.Format.Rgb8,data);
-            if(_mini==null)_mini=ImageTexture.CreateFromImage(img);else _mini.Update(img);
+            if(changed || _mini==null)
+            {
+                using var img=Image.CreateFromData(MiniWidth,MiniHeight,false,Image.Format.Rgb8,_miniAtlas);
+                if(_mini==null)_mini=ImageTexture.CreateFromImage(img);else _mini.Update(img);
+            }
         }
         _pen.DrawTextureRect(_mini,Rect(MiniX,MiniY,MiniWidth,MiniHeight),false);
         Frame(MiniX,MiniY,MiniWidth,MiniHeight,Op(Brass,.84f));

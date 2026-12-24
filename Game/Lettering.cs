@@ -141,9 +141,9 @@ public partial class IronFront
     }
     private void RefreshInscriptions()
     {
-        if(_labelRevision==S.Revision && _labelOwner==S)return;
+        if(_labelRevision==Game.ControlChanges && _labelOwner==S)return;
         _inscriptions.Clear();
-        _labelRevision=S.Revision;_labelOwner=S;
+        _labelRevision=Game.ControlChanges;_labelOwner=S;
         foreach(var spec in AtlasHeadings)
         {
             if(!Game.C(spec.Tag).Active)continue;

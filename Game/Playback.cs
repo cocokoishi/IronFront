@@ -8,6 +8,9 @@ public partial class IronFront
     private Task? _autosaving;
     private bool _synchronous;
     private int _lastAutomatic=-1;
+    private int _lastDisplayHour=-1,_lastDisplayRevision=-1;
+    private double _lastDisplay;
+    private long _previousClock;
     private ClockPolicy Rules()=>new(
         Battles:_stopAttack && !_paused && !Recording && !Has("continuous") && Player!=null && S.Exercise==null,
         Headlines:_stopMajor && Player!=null && S.Exercise==null,
@@ -19,11 +22,15 @@ public partial class IronFront
     private void InterruptPlayback()
     {
         _clock.Interrupt();
-        _ticks=0;
+        _ticks=0;_previousClock=0;
     }
 
     private void PlayClock(double delta)
     {
+        long current=System.Diagnostics.Stopwatch.GetTimestamp();
+        if(_previousClock!=0 && !Recording)
+            delta=Math.Min(.4,System.Diagnostics.Stopwatch.GetElapsedTime(_previousClock,current).TotalSeconds);
+        _previousClock=current;
         if(_clock.Ready)
         {
             try
@@ -55,8 +62,29 @@ public partial class IronFront
         }
         // Avoid losing a frame to large four-day operation and monthly
         // account pulses. Publish sooner on faster machines.
-        int budget=(int)Math.Clamp(delta*900,32,185);
+        int budget=(int)Math.Clamp(delta*880,32,_map.Software?320:120);
         _clock.Start(Game,Rules(),Math.Min(240,(int)_ticks),budget);
+    }
+
+    // The hour label has its own canvas item. Do not lay out hundreds of
+    // hit targets and all city labels for a tick that changes only time.
+    private void PresentTurn(bool urgent)
+    {
+        double since=_now-_lastDisplay;
+        bool reset=_paused || _modal!="" || Recording || Has("capture") || Has("smoke");
+        bool full=reset || urgent || _lastDisplayHour<0 || Game.TotalHours<_lastDisplayHour ||
+            (since>=(_map.Software?.32:.085) && (S.Day!=_lastDisplayHour/24 ||
+            _lastDisplayRevision!=S.Revision || _panel!="" || _team.Count>0 || S.Battles.Count>0));
+        if(full)
+        {
+            _lastDisplayHour=Game.TotalHours;_lastDisplayRevision=S.Revision;_lastDisplay=_now;
+            RequestRedraw();
+        }
+        else
+        {
+            if(SeparateClock)_civilTime.QueueRedraw();
+            if(since>=(_map.Software?.16:.065))MapChanged();
+        }
     }
 
     private void Jump(int days)=>JumpHours(24*days);

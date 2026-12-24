@@ -133,6 +133,7 @@ public partial class IronFront
         }
     }
 
+    private void ClockStamp()=>CenterText(1241,7,166,Game.Timestamp,16,Paper,_mono,1);
     private void ClockPanel()
     {
         Dashboard(1210,-3,393,78,new Color("34382f"));
@@ -141,7 +142,7 @@ public partial class IronFront
         bool hot=HitArea(Rect(1217,4,199,33),"日期",TogglePause,"空格暂停或继续，右键推进一天",()=>{_paused=true;Jump(1);});
         Bevel(1217,4,199,33,Inset,hot?Brass:Black,true);
         Lamp(1230,20,stopped?Red:Green,true);
-        CenterText(1241,7,166,Game.Timestamp,16,Paper,_mono,1);
+        if(!SeparateClock)ClockStamp();
         Button(1419,3,55,34,stopped?"暂停":"运行",TogglePause,"空格暂停或继续",true,size:15,accent:stopped?Rust.Darkened(.36f):Olive);
         Button(1217,39,36,30,"",TogglePause,stopped?"继续推演   空格":"暂停   空格",stopped,stopped?"play":"pause");
         Button(1255,39,29,30,"",()=>Speed(_clockSpeed-1),"减速   −",glyph:"minus");

@@ -319,9 +319,19 @@ public sealed class WarTable
         return ScreenMid+new Vector2(eye.X,eye.Y*_sin-height*_cos)*(Zoom/denom);
     }
 
+    // Atlas anchors are fixed. Only a terrain LOD change can move their
+    // ground contact; panning and turning the camera merely reproject it.
+    private readonly float[] _anchorHeight=new float[Map.Length];
+    private readonly int[] _anchorStride=new int[Map.Length];
     public Vector2 Project(int id)
     {
-        var p=Map[id];return Project(p.X,p.Y,Ground(p.X,p.Y));
+        var p=Map[id];
+        if(_anchorStride[id]!=Stride)
+        {
+            _anchorHeight[id]=Ground(p.X,p.Y);
+            _anchorStride[id]=Stride;
+        }
+        return Project(p.X,p.Y,_anchorHeight[id]);
     }
 
     public Vector2 Unproject(Vector2 screen)
