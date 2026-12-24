@@ -114,7 +114,14 @@ public partial class IronFront
                 else if(plan.Kind=="guard"){Order("guard");_addingDistrict=true;}
                 else Order("plan");
             }
-            Button(Left,664,231,42,action,Operate,plan.Note,true,plan.Running?"pause":"play",16);
+            bool dawn=plan.Offensive && plan.Finished<0 && !plan.Running;
+            Button(Left,664,dawn?122:231,42,action,Operate,plan.Note,true,plan.Running?"pause":"play",16);
+            if(dawn)
+            {
+                int hour=Game.TotalHours+Game.ToDawn(plan.Goals[plan.Goals.Length/2]);
+                Button(Left+128,664,103,42,"黎明出击",()=>PlanAction("dawn"),
+                    $"目标当地 06:00 同步进攻   Shift + Enter\n战役时间 {Simulation.AtHour(hour)}，未交战时只集结",size:15);
+            }
             Button(Left+237,664,173,42,"撤销计划",()=>PlanAction("erase"),$"{status.Title} · 整份计划撤销后各军就地驻守   Delete",size:16);
         }
         else if(units.All(Game.CanSchedule))ScheduleBar(units);
@@ -145,7 +152,9 @@ public partial class IronFront
         }
         Button(Left,819,201,43,"指定进攻",()=>Order("attack"),"点选敌方地块进攻。右键敌格也能直接下令。",
             _order=="attack","army",16);
-        Button(Left+209,819,201,43,"自动调度",()=>GroupOrder("auto"),"交还参谋部调动。主动进攻需要开启委托。",glyph:"policy",size:16);
+        if(units.All(a=>a.ReturnPlan>0))
+            Button(Left+209,819,201,43,"返回战线",()=>Rejoin(),"恢复原计划的调度，Ctrl + Enter 归队",true,"flag",16);
+        else Button(Left+209,819,201,43,"自动调度",()=>GroupOrder("auto"),"交还参谋部调动。主动进攻需要开启委托。",glyph:"policy",size:16);
     }
     private void ScheduleBar(Army[] units)
     {
@@ -289,11 +298,12 @@ public partial class IronFront
 
     private void PlanSheet(FieldPlan? p,Army[] units)
     {
-        var plans=S.FieldPlans.Where(plan=>plan.Tag==Side.Tag).Select(Game.Inspect).Where(s=>s.Units.Length>0).ToArray();
+        var plans=S.FieldPlans.Where(plan=>plan.Tag==Side.Tag).Select(Game.Inspect).Where(s=>s.Units.Length+s.Detached.Length>0).ToArray();
         if(p==null)
         {
-            Section(Left,364,Pane,units.Any(u=>u.FieldPlan>0)?"多份计划":"选中部队尚无计划",plans.Length+" PLANS");
-            Small(Left,402,"沿界布防后，可以点选一座城市或拖出进攻线。",Muted,Pane);
+            bool manual=units.Any(u=>u.ReturnPlan>0);
+            Section(Left,364,Pane,manual?"独立手操":units.Any(u=>u.FieldPlan>0)?"多份计划":"选中部队尚无计划",plans.Length+" PLANS");
+            Small(Left,402,manual?"Ctrl + Enter 归队，也可 Ctrl 单击战线改编。":"沿界布防后，可以点选一座城市或拖出进攻线。",Muted,Pane);
             Small(Left,430,"按 Enter 执行或暂停，开战前部队只集结。",Muted,Pane);
             int first=LimitPage(plans.Length,3);
             for(int i=0;i<3 && first+i<plans.Length;i++)
@@ -313,7 +323,9 @@ public partial class IronFront
         LabelAt(Left+2,460,"战役准备",15,Muted,100);
         Meter(Left+84,467,224,10,datum.Preparation,Green);
         Right(End-1,460,datum.Preparation.ToString("P0"),15,Paper,_mono);
-        Para(Left+2,493,Pane-4,datum.Note,15,datum.Running?Green:Gold,2,4);
+        string summary=datum.ExecuteAt>Game.TotalHours?$"{Simulation.AtHour(datum.ExecuteAt)} 发起，距今 {datum.ExecuteAt-Game.TotalHours} 时":
+            datum.Detached.Length>0?$"另有 {datum.Detached.Length} 军手操中。"+datum.Note:datum.Note;
+        Para(Left+2,493,Pane-4,summary,15,datum.Running?Green:Gold,2,4);
         Button(Left,550,130,38,"定位防线",()=>CenterOn(p.Line[p.Line.Length/2]),glyph:"target",size:15);
         Button(Left+139,550,130,38,"定位目标",p.Goals.Length>0?()=>CenterOn(p.Goals[p.Goals.Length/2]):null,glyph:"flag",size:15);
         Button(Left+278,550,132,38,"选择全军",()=>ChoosePlan(datum),"选中执行同一计划的所有部队",size:15);
@@ -332,7 +344,7 @@ public partial class IronFront
     }
     private void ChoosePlan(PlanStatus status)
     {
-        SelectForces(status.Units);_tab=1;
+        SelectForces(status.Units.Length>0?status.Units:status.Detached);_tab=1;
         CenterOn(status.Line[status.Line.Length/2]);
     }
 

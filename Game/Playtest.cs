@@ -125,11 +125,11 @@ public partial class IronFront
             }
             throw new Exception("Field is covered by controls "+id);
         }
-        void Drag(Vector2 from,Vector2 to,bool shift=false)
+        void Drag(Vector2 from,Vector2 to,bool shift=false,MouseButton button=MouseButton.Left)
         {
-            _Input(new InputEventMouseButton{Position=from,ButtonIndex=MouseButton.Left,Pressed=true,ShiftPressed=shift});
+            _Input(new InputEventMouseButton{Position=from,ButtonIndex=button,Pressed=true,ShiftPressed=shift});
             _Input(new InputEventMouseMotion{Position=to,Relative=to-from,ShiftPressed=shift});
-            _Input(new InputEventMouseButton{Position=to,ButtonIndex=MouseButton.Left,Pressed=false,ShiftPressed=shift});
+            _Input(new InputEventMouseButton{Position=to,ButtonIndex=button,Pressed=false,ShiftPressed=shift});
         }
         Step("box selection",()=>
         {
@@ -199,6 +199,36 @@ public partial class IronFront
             _Input(new InputEventMouseButton{Position=to,ButtonIndex=MouseButton.Right,Pressed=false});
             Check(ActivePlan() is {Kind:"border",Line.Length:2} span &&
                 span.Line[0]==frontier && span.Line[^1]==limit);
+        });
+        Step("right drag across the frontier",()=>
+        {
+            var prior=ActivePlan()!.Line.ToArray();
+            Press(Key.X,shift:true);
+            Drag(FieldPoint(frontier,true),FieldPoint(rivalCell,true),button:MouseButton.Right);
+            Check(ActivePlan() is {Kind:"thrust",Running:false} strike && strike.Line.SequenceEqual(prior) &&
+                strike.Goals.SequenceEqual([rivalCell]) && _order=="" && !Side.AtWar);
+        });
+        Step("right drag an objective line",()=>
+        {
+            int other=Map[rivalCell].Adjacent.First(t=>Game.Controller(t).Tag=="POL");
+            Press(Key.X);
+            Drag(FieldPoint(rivalCell,true),FieldPoint(other,true),button:MouseButton.Right);
+            Check(ActivePlan() is {Kind:"advance",Running:false} advance &&
+                advance.Goals.Contains(rivalCell) && advance.Goals.Contains(other) && advance.Line.Length==2);
+            Press(Key.Enter,shift:true);
+            Check(ActivePlan() is {Running:true,ExecuteAt:>0} && !Side.AtWar);
+            Press(Key.Enter);
+            Check(ActivePlan() is {Running:false,ExecuteAt:0});
+        });
+        Step("abort an incomplete stroke",()=>
+        {
+            int old=ActivePlan()!.Id;
+            Press(Key.Z);
+            var from=FieldPoint(frontier,true);
+            _Input(new InputEventMouseButton{Position=from,ButtonIndex=MouseButton.Right,Pressed=true});
+            Press(Key.Escape);
+            _Input(new InputEventMouseButton{Position=from,ButtonIndex=MouseButton.Right,Pressed=false});
+            Check(!_drawingLine && _borderStart==0 && _order=="" && ActivePlan()?.Id==old);
             _map.Focus(Find("柏林"),3.5f,new(853,410));
         });
         Step("area defense sites",()=>
@@ -219,6 +249,10 @@ public partial class IronFront
             Click(FieldPoint(goal),MouseButton.Right);
             Check(ActivePlan()==null && Chosen.All(u=>u.At==goal || u.Route.Last()==goal));
             Tap("停止");
+            Check(Chosen.All(u=>u.ReturnPlan>0 && u.Order=="hold"));
+            Press(Key.Enter,ctrl:true);
+            Check(ActivePlan() is {Kind:"guard",Anchors.Length:2});
+            Press(Key.Delete);
             _map.Focus(Find("柏林"),2.1f,new(794,407));
         });
         Step("defensive line tool",()=>{Tap("布置防线");Check(_order=="line");});

@@ -266,7 +266,13 @@ public partial class IronFront
                 case Key.X:if(Unit!=null)Order("line");break;
                 case Key.P:if(Unit!=null)Order("plan");break;
                 case Key.I:if(Unit!=null)Order("thrust");break;
-                case Key.Enter:if(Unit!=null && _panel=="army")PlanAction("toggle");break;
+                case Key.Enter:case Key.KpEnter:
+                    if(Unit!=null && _panel=="army")
+                    {
+                        if(key.CtrlPressed)Rejoin();
+                        else PlanAction(key.ShiftPressed?"dawn":"toggle");
+                    }
+                    break;
                 case Key.Delete:if(Unit!=null && _panel=="army")PlanAction("erase");break;
                 case Key.B:TogglePanel("build");break;
                 case Key.N:if(S.News.Count>0)OpenArticle(S.News.Last().Id);break;
@@ -309,14 +315,6 @@ public partial class IronFront
         _extend=m.ShiftPressed;_singleClick=m.CtrlPressed;
         if(!m.Pressed && ReleaseFront(m))return;
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}
-        if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _drawingLine)
-        {
-            _drawingLine=false;int link=HitAt(m.Position);
-            if(link>=0 && _hits[link].Tile==0){MapChanged();return;}
-            int id=link>=0?_hits[link].Tile:_map.Pick(m.Position);
-            if(_lineStart!=0 && (id!=_lineStart || AttackLine))LinePoint(id);
-            MapChanged();return;
-        }
         if(!m.Pressed)
         {
             if(m.ButtonIndex is MouseButton.Middle or MouseButton.Left && _moving)
@@ -385,12 +383,6 @@ public partial class IronFront
             if(ArmyTools && ArmyMapTool(m,marker?.Tile??_map.Pick(m.Position)))return;
             if(m.ButtonIndex==MouseButton.Left && Player!=null && !_atlasOnly)
             {
-                if(DrawsFront && Unit!=null)
-                {
-                    bool first=_lineStart==0;
-                    LinePoint(marker?.Tile??_map.Pick(m.Position));
-                    _drawingLine=first && _lineStart!=0;return;
-                }
                 if(_order=="")
                 {
                     _selecting=true;_box=m.Position;_pressedMapHit=marker;_hoverSince=_now;_flight=null;

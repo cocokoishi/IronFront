@@ -5,7 +5,7 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
-    private readonly record struct FieldQuery(GameState World,int Day,int Revision,int Army,int Target,
+    private readonly record struct FieldQuery(GameState World,int Stamp,int Revision,int Army,int Target,
         int Start,string Tool,bool Extend,bool Support);
     private readonly record struct FieldAnswer(string Text,bool Allowed=true,int[]? Path=null);
     private FieldQuery? _lastQuery;
@@ -17,7 +17,7 @@ public partial class IronFront
         if(!Full.HasPoint(_pointer) || _pointer.Y<99 || _pointer.X<462 && _pointer.Y<884 ||
             _pointer.Y>=705 && _pointer.X>=OrdersLeft && _pointer.X<OrdersLeft+OrdersWidth)return 0;
         int index=HitAt(_pointer);
-        if(index>=0 && (_hits[index].Tile<=0 || _borderStart==0))return _hits[index].Tile;
+        if(index>=0 && (_hits[index].Tile<=0 || !_drawingLine && _lineStart==0))return _hits[index].Tile;
         if(index<0 && !_overMap && !_drawingLine && _borderStart==0)return 0;
         return _map.Pick(_pointer);
     }
@@ -26,15 +26,15 @@ public partial class IronFront
         if(!ArmyTools || Unit is not {} lead || troops.Length==0)return;
         int target=HoveredOrderTile();
         bool extend=Input.IsKeyPressed(Key.Shift);
-        var query=new FieldQuery(S,S.Day,S.Revision,lead.Id,target,_borderStart>0?_borderStart:_lineStart,
+        var query=new FieldQuery(S,Game.TotalHours,S.Revision,lead.Id,target,_borderStart>0?_borderStart:_lineStart,
             _order,extend,Input.IsKeyPressed(Key.Ctrl));
         string text=_order switch
         {
             "border"=>"左键点邻国展开整段前线    右键拖动划定一段",
-            "line"=>_lineStart==0?"在友军陆地按住左键拖出防御线":"松开左键或点击终点，完成防御线",
+            "line"=>_lineStart==0?"在友军陆地拖出防御线":"松开鼠标或点击终点，完成防御线",
             "guard"=>"左键点本国地区守备要地    Shift 加点可追加地区",
-            "plan"=>"点击或拖出目标线，再点执行推进",
-            "thrust"=>"点选纵深目标，准备集中突破",
+            "plan"=>"右键拖出目标线或点选城市    Enter 执行    Shift + Enter 黎明出击",
+            "thrust"=>"从前线右键拖向纵深目标，集中突破",
             "move"=>"左键指定目的地，向敌方移动将发起进攻",
             "attack"=>"点击交战国控制的地块进攻",
             "support"=>"点击相邻战场提供火力支援，胜利后留在原地",
@@ -95,7 +95,7 @@ public partial class IronFront
             if(opponent==null)return new("请从共同陆地边界开始，或点选相邻国家",false);
             var cells=Game.FrontSector(Side,opponent,q.Start>0?q.Start:target,q.Start>0?target:0);
             if(cells.Length==0)return new("两端需要位于同一段可通行的国境线上",false);
-            return new($"{opponent.Name}方向   {cells.Length} 格   "+(q.Start==0?"左键部署整段，右键拖动可缩小范围":"松开右键部署所选段"),true,cells);
+            return new($"{opponent.Name}方向   {cells.Length} 格   "+(q.Start==0?"左键部署整段，右键拖动可缩小范围":"松开鼠标部署所选段"),true,cells);
         }
         if(q.Tool=="guard")
         {
@@ -104,11 +104,15 @@ public partial class IronFront
             int[] sites=Game.GuardSites(Side,[..previous,target],group.Length);
             return new($"{Map[target].DistrictName}   预计设 {sites.Length} 个哨位   Shift 可追加地区",true,sites);
         }
-        if(q.Tool=="line")return friendly?new($"防御线   {name}   按住左键拖到另一友军地块"):
+        if(q.Tool=="line")return friendly?new($"防御线   {name}   拖到另一友军地块"):
             new("防御线需要画在可通行的友军陆地上",false);
-        if(q.Tool is "plan" or "thrust")return Game.Allies(Side,host) ||
-            q.Start>0 && Game.Controller(q.Start)!=host?new("目标线须位于同一个非盟国境内",false):
-            new($"{host.Name}   {name}   "+(war?"标绘后由你决定何时执行":"尚未交战，执行后只集结"));
+        if(q.Tool is "plan" or "thrust")
+        {
+            if(Game.Allies(Side,host))return new("从己方阵地拖向目标，或在对方境内画线");
+            if(q.Start>0 && !Game.Allies(Side,Game.Controller(q.Start)) && Game.Controller(q.Start)!=host)
+                return new("目标线须位于同一个非盟国境内",false);
+            return new($"{host.Name}   {name}   "+(war?"松手后 Enter 执行，Shift + Enter 黎明出击":"未交战，标绘后只集结"));
+        }
         if(q.Tool=="land")
         {
             bool open=war && Game.R(target).Port>0 && group.All(a=>Game.R(a.At).Port>0);
@@ -135,17 +139,32 @@ public partial class IronFront
             return new($"{name}   预计火力占比 {battle.Forecast:P0}   左键评估   右键进攻",true,[target]);
         var path=Game.Route(Side,start,target,war);
         if(path.Count==0)return new($"{name}   主选部队没有连续可用的路线",false);
-        int days=Math.Max(1,lead.RestUntil-S.Day);
+        int stamp=Math.Max(Game.TotalHours+1,lead.RestUntil*24);
+        if(append)
+        {
+            stamp=Math.Max(stamp,lead.ExecuteAt);
+            int at=lead.At;
+            foreach(int step in lead.Route)
+            {
+                if(!Game.Friendly(Side,step))break;
+                stamp=step==lead.To && at==lead.At?Math.Max(stamp,lead.ArrivesAt):
+                    stamp+Game.LegHours(Side,lead,at,step);
+                at=step;
+            }
+        }
         bool sea=false;GearLoss wear=default;
         foreach(int next in path)
         {
             if(!Game.Friendly(Side,next))break;
             sea|=!Map[start].Adjacent.Contains(next);
             wear+=Game.MarchAttrition(Side,lead,start,next,incurred:wear);
-            days+=Game.LegDays(Side,lead,start,next);start=next;
+            if(!Map[start].Adjacent.Contains(next))stamp=(stamp+23)/24*24;
+            stamp=next==lead.To && start==lead.At?Math.Max(stamp,lead.ArrivesAt):
+                stamp+Game.LegHours(Side,lead,start,next);
+            start=next;
         }
         string kind=append?"追加":war?"进攻":sea?"海运":"行军";
-        var label=append?$"新路段 {path.Count} 格":$"主选约 {days} 天"+(war?"接敌":"抵达");
+        var label=$"主选约 {stamp-Game.TotalHours} 时"+(war?"接敌":"抵达");
         string risk=sea?"   需可用运力":wear.Tanks+wear.Trucks>=1?$"   车辆折损约 {wear.Tanks+wear.Trucks:0}":"";
         return new($"{kind} → {name}   {label}"+risk,true,[..path]);
     }

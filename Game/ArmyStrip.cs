@@ -80,12 +80,11 @@ public partial class IronFront
         if(slot.HasValue)title+="    快捷组 "+slot.Value;
         var names=troops.Select(a=>AtName(a.Retreat!=null?a.To:a.At)).Distinct().Take(3);
         string hint=$"{title}\n{troops.Length} 军   {divisions} 师   交战 {fighting} 军   在途或整编 {locked} 军"+
-            $"\n组织 {org:P0}    补给 {supply:P0}    {string.Join("、",names)}\n左键选军   Shift 增减   右键管理";
+            $"\n组织 {org:P0}    补给 {supply:P0}    {string.Join("、",names)}\n左键选军，再点定位   Shift 增减   右键管理";
         void Choose()
         {
             if(full && _extend)SelectForces(_team.Except(troops.Select(a=>a.Id)));
-            else if(id==0)SelectForces(troops.Select(a=>a.Id),!_extend,_extend);
-            else SelectCommand(id);
+            else SelectForces(troops.Select(a=>a.Id),!_extend && full,_extend);
         }
         bool hot=HitArea(Rect(x,top,85,896-top),"选中 "+name,Choose,hint,()=>OpenStaff(id));
         var color=id==0?Line:Ribbon(id);
@@ -197,13 +196,13 @@ public partial class IronFront
         Tool("移动","move","点击友军地块移动，敌方地块进攻。右键也可直接下令。");
         Tool("支援","support","只提供火力支援，攻克后留在原地   Ctrl + 右键");
         Tool("前线","border",planning?"左键点邻国边界，或按住右键拖出要防守的一段":engaged,_classicKeys?"Z":"",planning);
-        Tool("进攻线","plan",planning?"点击或拖出陆上进攻目标，确认后再点执行":engaged,_classicKeys?"X":"P",planning);
-        Tool("突破","thrust",planning?"在窄正面集中兵力进攻":engaged,_classicKeys?"⇧X":"I",planning);
+        Tool("进攻线","plan",planning?"点击目标或按住右键拖出目标线，Enter 执行，Shift + Enter 黎明发起":engaged,_classicKeys?"X":"P",planning);
+        Tool("突破","thrust",planning?"右键向纵深拖动，沿窄正面集中突破":engaged,_classicKeys?"⇧X":"I",planning);
         Tool("防御线","line",planning?"在友军陆地拖出一条防线，部队抵达后守备":engaged,_classicKeys?"C":"X",planning,"布置防线");
         Tool("区域防卫","guard",planning?"点本国地区保护交通要地，按住 Shift 可继续添加地区":engaged,_classicKeys?"V":"",planning);
         bool port=selected.All(a=>Map[a.At].Port && Game.R(a.At).Port>0);
         Tool("登陆","land",port?"点击敌方港口，开始准备登陆行动":"所选部队需在可用港口集结","",port);
-        Tool("停止","hold","停止机动，撤销所选部队的当前命令","H");
-        Tool(running?"暂停":"执行","execute",!live?"先绘制进攻线或突破目标":running?"停止推进，保留原计划":"执行攻势。尚未开战时只集结","",live);
+        Tool("停止","hold","停止机动和进攻，保留归队入口   Ctrl + Enter 归队","H");
+        Tool(running?"暂停":"执行","execute",!live?"先绘制进攻线或突破目标":running?"停止推进，保留原计划":"执行攻势。尚未开战时只集结，Shift + Enter 黎明发起","↵",live);
     }
 }

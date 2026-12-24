@@ -121,13 +121,13 @@ public partial class IronFront
         var plan=ActivePlan();
         if(plan==null){Notify("请选择同一计划内的部队",true);return;}
         var result=Send($"operation {plan.Id} {action}");
-        if(result.Ok){_order="";_lineStart=0;_tab=action=="erase"?0:1;}
+        if(result.Ok){ClearArmyTool();_tab=action=="erase"?0:1;}
     }
     private void Mark(string command)
     {
         var result=Send(command);
         if(!result.Ok)return;
-        _lineStart=0;_order="";_tab=1;_page=0;
+        ClearArmyTool();_tab=1;_page=0;
     }
     private void LinePoint(int i)
     {

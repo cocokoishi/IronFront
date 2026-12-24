@@ -84,7 +84,7 @@ public partial class IronFront
                 if(unit.Afloat)continue;
                 bool selected=_team.Contains(unit.Id);
                 if(!selected && unit.Order=="auto")continue;
-                var map=FieldStage.Position(unit,(float)DisplayDay);
+                var map=_field.Seat(unit);
                 var point=_map.Project(map.X,map.Y,_map.Ground(map.X,map.Y));
                 if(Full.HasPoint(point) && selected)
                 {
@@ -160,15 +160,24 @@ public partial class IronFront
     }
     private void LinePreview()
     {
-        int entry=HitAt(_pointer);
-        int end=entry>=0?_hits[entry].Tile:_map.Pick(_pointer);
+        int end=HoveredOrderTile();
         var start=_map.Project(_lineStart);
-        if(AttackLine && Unit!=null)CampaignArrow(_map.Project(Unit.Front>0?Unit.Front:Unit.At),start,PlanGold,true,true);
-        if(end<=0 || end==_lineStart || (AttackLine?Game.Controller(end)!=Game.Controller(_lineStart):!Game.Friendly(Player!,end)))
+        if(AttackLine && Unit!=null)
         {
-            _pen.DrawDashedLine(start,_pointer,end==_lineStart?Gold:Red,2,7,true,true);return;
+            bool across=Game.Allies(Side,Game.Controller(_lineStart));
+            if(end>0 && !Game.Allies(Side,Game.Controller(end)) && (across || Game.Controller(end)==Game.Controller(_lineStart)))
+            {
+                var origin=across?start:_map.Project(Unit.Front>0?Unit.Front:Unit.At);
+                var point=_map.Project(end);
+                CampaignArrow(origin,across?point:start.Lerp(point,.5f),PlanGold,_order=="thrust",true);
+                Ring(point.X,point.Y,15,PlanGold,3);
+                if(!across && end!=_lineStart)RenderLine(_lineStart,end,true);
+                return;
+            }
         }
-        RenderLine(_lineStart,end,true);
+        else if(end>0 && end!=_lineStart && Game.Friendly(Player!,end) && Game.Friendly(Player!,_lineStart))
+        {RenderLine(_lineStart,end,true);return;}
+        _pen.DrawDashedLine(start,_pointer,end==_lineStart?Gold:Red,2,7,true,true);
     }
     private void RenderLine(int start,int end,bool drafting)
     {

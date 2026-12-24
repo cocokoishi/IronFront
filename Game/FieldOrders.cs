@@ -8,11 +8,16 @@ public partial class IronFront
     private int _borderStart;
     private string _borderTarget="";
     private bool _addingDistrict;
+    private MouseButton _strokeButton;
+    private Vector2 _strokeOrigin;
+    private int _strokeLabel;
+    private bool _placingSecond;
 
     private void ClearArmyTool()
     {
         _borderStart=_lineStart=0;_lastQuery=null;
-        _addingDistrict=_drawingLine=false;
+        _addingDistrict=_drawingLine=_placingSecond=false;
+        _strokeLabel=0;
         _borderTarget=_order="";
     }
     private void LocateSelection(Army[] group)
@@ -49,46 +54,90 @@ public partial class IronFront
         _tab=1;_page=0;_lineStart=0;
     }
 
+    // A click may name a city through its caption. Once the pointer is
+    // dragging, both endpoints are picked against the 3D ground itself.
     private bool ArmyMapTool(InputEventMouseButton mouse,int tile)
     {
         if(!ArmyTools || mouse.ButtonIndex is not (MouseButton.Left or MouseButton.Right))return false;
-        if(mouse.ButtonIndex==MouseButton.Right)
+        if(_drawingLine)return true;
+        if(_order is "border" or "line" or "plan" or "thrust")
         {
+            int ground=_map.Pick(mouse.Position);
+            if(ground<=0 && tile<=0){Notify("从陆地开始画线，Esc 取消",true);return true;}
+            int start=ground>0?ground:tile;
+            _strokeOrigin=mouse.Position;_strokeLabel=tile;_strokeButton=mouse.ButtonIndex;
+            _placingSecond=_order=="line" && _lineStart>0;
+            _flight=null;
             if(_order=="border")
             {
-                // Dragging follows the terrain under the pointer. Wide
-                // neighboring town captions can span several small cells.
-                int ground=_map.Pick(mouse.Position);
-                if(ground>0)tile=ground;
-                _borderStart=0;_borderTarget=Game.FrontOpponent(Side,tile)?.Tag??"";
-                if(_borderTarget=="")Notify("请从与邻国接壤的地块开始拖动",true);
-                else {_borderStart=tile;_flight=null;RequestRedraw();}
-                return true;
+                _borderStart=start;
+                _borderTarget=Game.FrontOpponent(Side,start)?.Tag??"";
             }
-            if(_order is "line" or "plan" or "thrust" or "guard")
-            {
-                ClearArmyTool();RequestRedraw();return true;
-            }
-            // Right clicking an existing counter, flag or city is the
-            // same field command as a right click on its underlying cell.
+            else if(!_placingSecond)_lineStart=start;
+            _drawingLine=true;_lastQuery=null;
+            MapChanged();return true;
+        }
+        if(mouse.ButtonIndex==MouseButton.Right)
+        {
+            if(_order=="guard"){ClearArmyTool();RequestRedraw();return true;}
             MapPulse(mouse.Position);Alternate(tile);return true;
         }
-        if(_order is "border" or "guard" or "move" or "attack" or "support" or "land")
+        if(_order is "guard" or "move" or "attack" or "support" or "land")
         {
             Select(tile);return true;
         }
         return false;
     }
+
     private bool ReleaseFront(InputEventMouseButton mouse)
     {
-        if(_borderStart==0 || mouse.ButtonIndex!=MouseButton.Right)return false;
-        int start=_borderStart;_borderStart=0;
-        if(!ArmyTools || _order!="border")return true;
-        int at=HitAt(mouse.Position);
-        int tile=at>=0 && _hits[at].Tile==0?0:_map.Pick(mouse.Position);
-        if(tile>0)AssignFront(start,tile,_borderTarget);
-        else Notify("请在同一条陆地边界上松开右键",true);
-        RequestRedraw();return true;
+        if(!_drawingLine || mouse.ButtonIndex!=_strokeButton)return false;
+        bool click=mouse.Position.DistanceTo(_strokeOrigin)<5;
+        bool caption=click && _strokeButton==MouseButton.Left && _strokeLabel>0;
+        int hit=HitAt(mouse.Position);
+        int end=hit>=0 && _hits[hit].Tile==0?0:caption?_strokeLabel:_map.Pick(mouse.Position);
+        int from=_order=="border"?_borderStart:_lineStart;
+        bool second=_placingSecond;
+        _borderStart=_lineStart=0;_drawingLine=_placingSecond=false;_lastQuery=null;
+        if(!ArmyTools || !DrawsFront)return true;
+        if(end<=0)
+        {
+            Notify("请在陆地上松开鼠标，原命令已保留",true);
+            MapChanged();return true;
+        }
+        if(_order=="border")
+        {
+            if(click && _strokeButton==MouseButton.Left)AssignFront(end);
+            else if(_borderTarget=="")Notify("请从共同陆地边界开始拖动",true);
+            else AssignFront(from,end,_borderTarget);
+        }
+        else if(AttackLine)
+        {
+            // Drag across the front to aim at a point, or drag inside
+            // opposing territory to distribute troops along a goal line.
+            if(!click && !Game.Allies(Side,Game.Controller(from)) && Game.Controller(from)!=Game.Controller(end))
+                Notify("进攻线不能跨越第三国，原命令已保留",true);
+            else
+            {
+                _lineStart=click || Game.Allies(Side,Game.Controller(from))?end:from;
+                LinePoint(end);
+                _lineStart=0;
+            }
+        }
+        else if(_order=="line")
+        {
+            if(click && !second)LinePoint(end);
+            else if(Game.Friendly(Side,from) && end!=from){_lineStart=from;LinePoint(end);}
+            else Notify("请在友方陆地选择两个不同的端点",true);
+        }
+        MapPulse(mouse.Position);MapChanged();return true;
+    }
+
+    private void Rejoin(int plan=0)
+    {
+        if(!ArmyTools)return;
+        var reply=Send($"rejoin {Ids}"+(plan>0?" "+plan:""));
+        if(reply.Ok){ClearArmyTool();_page=0;_tab=1;RequestRedraw();}
     }
 
     private string MarchReceipt(Army[] units,int target)

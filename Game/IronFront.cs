@@ -331,7 +331,7 @@ public partial class IronFront : Control
             if(previous!="")Modal(previous);
         }
         else if(_atlasOnly)ToggleAtlas();
-        else if(_order!=""){_lineStart=0;_selecting=_drawingLine=false;_order="";Notify("已取消地图指令");}
+        else if(_order!=""){_selecting=false;ClearArmyTool();Notify("已取消地图指令");}
         else if(_showSupport){_showSupport=false;RequestInterface();}
         else if(_showLine){_showLine=false;RequestInterface();}
         else if(_panel=="battle")LeaveContact();
@@ -372,7 +372,7 @@ public partial class IronFront : Control
         _panel=name;
         if(name!="forecast")_projection=null;
         if(name is not ("army" or "command" or "forecast")){_army=0;_team.Clear();}
-        _lineStart=0;_selecting=false;
+        ClearArmyTool();_selecting=false;
         if(_map!=null)
         {
             _map.Selected=name=="area" || name is "industry" or "build"?_area:-1;
