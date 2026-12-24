@@ -15,8 +15,8 @@ class Session:
         if args.save:
             command.extend(["--save", str(args.save)])
         self.child = Popen(command, stdin=PIPE, stdout=PIPE, text=True, encoding="utf-8")
-        self.counter = self.day = 0
-        self.date = ""
+        self.counter = self.total_hours = 0
+        self.timestamp = ""
         self.verbose = args.verbose
 
     def act(self, command):
@@ -30,8 +30,9 @@ class Session:
         if packet["id"] != self.counter:
             raise RuntimeError("Reply addressed to a different command")
         if self.verbose:
-            print(packet["date"], command, packet["message"].split("\n", 1)[0])
-        self.day, self.date = packet["day"], packet["date"]
+            print(packet["timestamp"], command, packet["message"].split("\n", 1)[0])
+        self.total_hours = packet["day"] * 24 + packet["hour"]
+        self.timestamp = packet["timestamp"]
         if not packet["ok"]:
             raise RuntimeError(f"{command} — {packet['message']}")
         return packet["data"]
@@ -146,21 +147,23 @@ def main():
             nation = sim.act("status")
             if not nation["active"]:
                 break
-            end = sim.day + 30
+            end = sim.total_hours + 30 * 24
             decide(sim)
             cabinet(sim)
             stopped = False
-            while sim.day < end:
-                turn = sim.act(f"rununtil decision {end - sim.day}")
+            while sim.total_hours < end:
+                # A decision may interrupt the month at 08:00, for example.
+                # Keep the original deadline, including on a resumed save.
+                turn = sim.act(f"rununtil decision {end - sim.total_hours}h")
                 if turn["stopped"] in ("defeat", "end"):
                     stopped = True
                     break
                 if turn["agenda"]:
                     decide(sim)
-                elif not turn["elapsed"]:
+                elif not turn["elapsedHours"]:
                     raise RuntimeError("Unresolved turn boundary")
             nation = sim.act("status")
-            print(sim.date, args.tag, "divisions", nation["divisions"], "fronts", len(nation["rivals"]),
+            print(sim.timestamp, args.tag, "divisions", nation["divisions"], "fronts", len(nation["rivals"]),
                   "fuel", nation["stock"]["fuel"], "tech", len(nation["technologies"]))
             if stopped:
                 break
