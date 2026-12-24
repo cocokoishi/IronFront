@@ -227,4 +227,3 @@ public sealed partial class Simulation
                 (o.Reason!=""?$"  {o.Reason}":"")));
     }
 }
-
