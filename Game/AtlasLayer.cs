@@ -95,6 +95,7 @@ public partial class IronFront
     partial void DrawCartography()
     {
         _labels.Clear();
+        _stacks.Clear();_flares.Clear();
         MapMargins();
         _countryNames.Clear();
         if(_panel=="nation" && _tab==4 && Side.Column is {} relief)
@@ -136,14 +137,19 @@ public partial class IronFront
         if(_screen==Screen.Campaign && !_atlasOnly)
         {
             DrawOrders();
-            if(_map.Mode!=6){PlanMarkers();FieldInk();}
+            if(_map.Mode!=6)
+            {
+                ReserveTownMarks();
+                if(_panel!="supply")PlanMarkers();
+                FieldInk();
+            }
         }
         if(_panel=="supply" && !_atlasOnly)SupplyMap();
         if(_panel=="pockets" && !_atlasOnly)DrawRetreat();
         if(_panel=="build" && !_atlasOnly)WorksMap();
         if(_map.Zoom>.36f && _showNames)
         {
-            if(_map.Zoom>=1.78f)
+            if(_map.Zoom>=1.78f && (_screen!=Screen.Campaign || _atlasOnly || _map.Mode==6))
             {
                 // Reserve the actual dots before placing labels. At strategic
                 // scale, adjacent capitals and rail junctions can be closer
@@ -171,7 +177,7 @@ public partial class IronFront
             if(_map.Mode==0 && _map.Zoom>=1.10f)DrawPorts();
             if(_map.Zoom>1.26f)
             {
-                int threshold=_map.Zoom switch { <2.1f=>7,<2.8f=>5,<3.3f=>4,<4.3f=>3,_=>1 };
+                int threshold=TownThreshold;
                 foreach(var p in Hubs)
                     if(p.Id>0 && p.Value>=threshold && !_seatMarks.Contains(p.Id) &&
                        (_map.Mode!=7 || p.Value<3 || Junctions[p.Id].Length+Departures[p.Id].Length==0))City(p,false);
@@ -185,22 +191,53 @@ public partial class IronFront
         }
     }
 
+    private int TownThreshold=>_map.Zoom switch { <2.1f=>7,<2.8f=>5,<3.3f=>4,<4.3f=>3,_=>1 };
+
+    // The station and town can occupy the same ground. Find the displayed
+    // town symbol before placing the cards, then draw it at that exact point.
+    private Vector2 TownSpot(Place p,Vector2 loc,bool terminal)
+    {
+        if(terminal || _map.Zoom<=3.15f || _screen!=Screen.Campaign || _atlasOnly || !_showTroops ||
+           _map.Mode==WarTable.NavalMode)return loc;
+        var side=Game.Controller(p.Id);
+        if(!CanLocate(side,p.Id) || !side.Armies.Any(a=>!a.Afloat && a.At==p.Id &&
+           _field.Placement(a,out _) && !VisibleMarch(side,a)))return loc;
+        var berth=_field.Berth(p.Id);
+        var station=_map.Project(berth.X,berth.Y,_map.Ground(berth.X,berth.Y));
+        return loc+new Vector2(station.X<loc.X?1:-1,-.2f).Normalized()*Math.Clamp(_map.Zoom*2.36f,10,29);
+    }
+
+    private void ReserveTownMarks()
+    {
+        if(!_showNames || _map.Zoom<=.36f)return;
+        void ReserveMark(Place p,int r)
+        {
+            var loc=_map.Project(p.Id);
+            if(!VisibleMap.HasPoint(loc))return;
+            bool terminal=_map.Mode==7 && (Departures[p.Id].Length>0 || Junctions[p.Id].Length>0);
+            var at=TownSpot(p,loc,terminal);
+            _labels.Add(Rect(at.X-r,at.Y-r,2*r,2*r));
+        }
+        foreach(var c in Game.Active)
+            if(c.GovernmentAt>0 && (_map.Zoom>=1.06f || c.Def.GreatPower || c==Side))ReserveMark(Map[c.GovernmentAt],13);
+        if(_map.Zoom<=1.26f)return;
+        int minimum=TownThreshold;
+        foreach(var p in Hubs)
+            if(p.Id>0 && p.Value>=minimum)ReserveMark(p,p.Value>=6?6:4);
+    }
+
     private void City(Place p,bool capital)
     {
         var loc=_map.Project(p.Id);float x=loc.X,y=loc.Y;
         if(!VisibleMap.HasPoint(loc) || !OnPaper(Rect(x-5,y-5,10,10).Grow(capital?8:1),true))return;
         bool terminal=_map.Mode==7 && (Departures[p.Id].Length>0 || Junctions[p.Id].Length>0);
         if(_map.Mode==6 && _screen==Screen.Campaign && !_atlasOnly && Game.RunwayCapacity(Side,p.Id)>0)return;
-        if(!terminal && _map.Zoom>3.15f && _screen==Screen.Campaign && !_atlasOnly && _showTroops &&
-           _map.Mode!=WarTable.NavalMode && CanLocate(Game.Controller(p.Id),p.Id) &&
-           Game.Controller(p.Id).Armies.Any(a=>!a.Afloat && a.At==p.Id && _field.Placement(a,out _)))
+        var spotAt=TownSpot(p,loc,terminal);
+        if(spotAt!=loc)
         {
-            var berth=_field.Berth(p.Id);
-            var station=_map.Project(berth.X,berth.Y,_map.Ground(berth.X,berth.Y));
-            var delta=new Vector2(station.X<x?1:-1,-.2f).Normalized()*Math.Clamp(_map.Zoom*2.36f,10,29);
-            _pen.DrawLine(loc,loc+delta,Op(Black,.81f),2.9f,true);
-            _pen.DrawLine(loc,loc+delta,Op(Paper,.76f),1.1f,true);
-            loc+=delta;x=loc.X;y=loc.Y;
+            _pen.DrawLine(loc,spotAt,Op(Black,.81f),2.9f,true);
+            _pen.DrawLine(loc,spotAt,Op(Paper,.76f),1.1f,true);
+            loc=spotAt;x=loc.X;y=loc.Y;
         }
         if(_panel=="supply" && _supplyPoints.Contains(p.Id) || terminal && !capital)
         {

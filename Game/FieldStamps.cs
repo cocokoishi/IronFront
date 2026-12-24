@@ -11,10 +11,10 @@ public partial class IronFront
     private ImageTexture? _marks;
     private readonly Dictionary<(string Art,int Width),Rect2> _markRegions=[];
     private static readonly (int W,int H)[] CounterShapes=[
-        (50,25),(61,25),(60,25),(71,25),(74,31),(85,31),
-        (84,31),(95,31),(46,22),(57,22),(31,19),(24,19)];
+        (45,23),(57,23),(54,27),(66,27),(64,27),(76,27),(68,27),(80,27),
+        (82,35),(94,35),(96,35),(108,35)];
     private static readonly (string Name,Color Shade)[] CounterFinishes=[
-        ("home",new("324c3e")),("foe",new("682f28")),("neutral",new("324450"))];
+        ("home",new("334f41")),("foe",new("702f28")),("neutral",new("304452"))];
 
     private bool Stamp(string art,int width,float x,float y)
     {
@@ -49,11 +49,12 @@ public partial class IronFront
                     Add(name,w,w,h,(x,y)=>PaintCounter(x,y,w,h,color,Black));
             foreach(var tag in Nations.Keys)
             {
-                Add(tag,19,19,12,(x,y)=>Flag(tag,x,y,19,12));
-                Add(tag,23,23,15,(x,y)=>Flag(tag,x,y,23,15));
+                Add(tag,16,16,10,(x,y)=>Flag(tag,x,y,16,10));
+                Add(tag,21,21,14,(x,y)=>Flag(tag,x,y,21,14));
+                Add(tag,25,25,16,(x,y)=>Flag(tag,x,y,25,16));
             }
             foreach(var type in Simulation.UnitKinds)
-                Add(type,16,20,16,(x,y)=>UnitMark(type,x+10,y+8,16,Paper));
+                Add(type,18,22,18,(x,y)=>UnitMark(type,x+11,y+9,18,Paper));
             foreach(int size in new[]{13,16})
                 Add("port",size,20,20,(x,y)=>PortSymbol(new(x+10,y+10),size));
             foreach(int size in new[]{4,6})
@@ -92,6 +93,73 @@ public partial class IronFront
         Box(x+2,y+3,w,h,Op(Black,.65f));
         Bevel(x,y,w,h,paint,rim);
     }
+    private void CounterFace(StackMarker m,Army main,int total,float org,float hp,float supply,bool shared,bool selected,bool rally)
+    {
+        var rc=m.Box;
+        float x=rc.Position.X,y=rc.Position.Y,w=rc.Size.X,h=rc.Size.Y;
+        bool small=m.Compact,tight=h<26,moving=m.Destination>0;
+        bool home=m.Country==Player,hostile=Side.Hostile(m.Country.Tag),retreat=main.Retreat!=null;
+        var (finish,shade)=CounterFinishes[home?0:hostile?1:2];
+        var stripe=retreat?new Color("f5a164"):rally?Blue:home?Ribbon(main.Leader):_map.Tint(m.Country.Tag);
+
+        if(m.Places>1 || m.Troops.Length>1)
+        {
+            Box(x+4,y-4,w-5,5,Black);
+            Box(x+5,y-3,w-7,2,m.Places>1?Brass:stripe);
+        }
+        if(selected || !Stamp(finish,(int)w,x,y))
+            PaintCounter(x,y,w,h,selected?shade.Lightened(.17f):shade,Black);
+        if(selected)
+        {
+            _pen.DrawRect(rc.Grow(1),Black,false,4);
+            _pen.DrawRect(rc.Grow(1),Gold,false,2);
+        }
+        Box(x+2,y+1,w-4,2,stripe);
+        int banner=tight?16:small?21:25;
+        float flagX=x+(tight?3:4),flagY=y+(small?5:6);
+        if(!Stamp(m.Country.Tag,banner,flagX,flagY))Flag(m.Country.Tag,flagX,flagY,banner,tight?10:small?14:16);
+        if(!small)
+        {
+            if(retreat || rally)CenterText(x+32,y+2,22,retreat?"撤":"整",16,stripe,_bold,2);
+            else if(!Stamp(main.Type,18,x+32,y+5))UnitMark(main.Type,x+43,y+14,18,Paper);
+        }
+
+        if(!tight && moving)
+        {
+            var arrow=new Vector2(x+(small?33:61),y+(small?12:14));
+            var head=_map.Project(main.At).DirectionTo(_map.Project(m.Destination));
+            var wing=head.Orthogonal();
+            var tone=retreat?stripe:Blue;
+            _pen.DrawLine(arrow-head*5,arrow+head*4,tone,2,true);
+            Tri(arrow+head*6,arrow+wing*4-head,arrow-wing*4-head,tone);
+        }
+        else if(!tight && m.Places>1)
+        {
+            // A chevron identifies a group that will expand on click.
+            Icon("next",x+32,y+12,13,Gold);
+        }
+        int fs=tight?14:small?16:18;
+        int digits=(tight?22:25)+(total>=100?12:0);
+        string text=total.ToString();
+        while(fs>10 && text.Length>3 && Measure(_mono,fs,text)>digits)fs--;
+        float cy=y+(tight?10:small?12:14);
+        CenterText(x+w-digits-2,cy-_mono.GetHeight(fs)*.5f,digits,text,fs,White,_mono,2);
+        if(shared)
+        {
+            Box(x+2,y+h-(small?6:10),w-4,small?5:9,Black);
+            Box(x+3,y+h-5,(w-6)*Math.Clamp(org,0,1),3,supply<.4?Red:Green);
+            if(!small)Box(x+3,y+h-9,(w-6)*Math.Clamp(hp,0,1),3,Gold);
+            if(supply<.4f){Dot(x+2,y+3,5,Rust);CenterText(x-4,y-6,12,"!",13,White,_bold);}
+        }
+        else
+        {
+            // Hatching means no readiness report, not zero strength.
+            float band=small?5:9;
+            Box(x+2,y+h-1-band,w-4,band,Ink);
+            for(float i=3;i<w-2-band;i+=7)Stroke(x+i,y+h-2,x+i+band-2,y+h-band,Muted,1);
+        }
+    }
+
     private void PortSymbol(Vector2 at,float size)
     {
         Icon("navy",at.X+1,at.Y+1,size+1,Op(Black,.86f));

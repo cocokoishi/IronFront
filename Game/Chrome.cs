@@ -193,7 +193,19 @@ public partial class IronFront
         _targets.Add(new Hit(rect,label,action,secondary,hint,tile,units,battle));
         return rect.HasPoint(_pointer);
     }
-    private int HitAt(Vector2 point)=>_hits.FindLastIndex(h=>h.Rect.HasPoint(point));
+    private int HitAt(Vector2 point)
+    {
+        // Keep the painted order (HUD last). The corners of a circular
+        // contact seal remain usable ground, not an invisible square.
+        for(int i=_hits.Count-1;i>=0;i--)
+        {
+            var hit=_hits[i];
+            if(!hit.Rect.HasPoint(point))continue;
+            if(hit.Battle>0 && point.DistanceSquaredTo(hit.Rect.GetCenter())>hit.Rect.Size.X*hit.Rect.Size.X*.25f)continue;
+            return i;
+        }
+        return -1;
+    }
     private bool Button(float x,float y,float w,float h,string text,Action? action,
         string tip="",bool active=false,string glyph="",int size=17,Color? accent=null,Action? secondary=null)
     {

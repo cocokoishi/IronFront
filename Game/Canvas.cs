@@ -254,8 +254,11 @@ public partial class IronFront
         if(_screen==Screen.Campaign && (_modal=="" || _modal=="console") && !_atlasOnly)MiniLocator();
         if(_screen==Screen.Campaign && _modal=="" && !_atlasOnly)
         {
-            if(UseChart && _hoverIndex>=0 && _hoverIndex<_mapHits.Count)
-                _pen.DrawRect(_mapHits[_hoverIndex].Rect,Gold,false,1.5f);
+            if(_hoverIndex>=0 && _hoverIndex<_hits.Count && (!Buffered || _hoverIndex<_mapHits.Count))
+            {
+                var hovered=_hits[_hoverIndex];
+                if(!HighlightCounter(hovered) && UseChart)_pen.DrawRect(hovered.Rect,Gold,false,1.5f);
+            }
             if(UseChart && Unit!=null && _order!="" && !DrawsFront)Arrow(_map.Project(Unit.At),_pointer,Paper,true);
         }
         if(_debugFps && HasMap && !_atlasOnly)

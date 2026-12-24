@@ -529,6 +529,11 @@ public partial class IronFront : Control
         int old=_field.Count;
         if(_field.Refresh(Game,_now,(float)DayFraction,_screen==Screen.Campaign && _showTroops && !_atlasOnly,
             !_paused && _modal=="",dirty,Has("capture") || Recording) && (old==0 || _field.Count==0))dirty=true;
+        if(!dirty && CountersMoved())
+        {
+            _chartRevision=-1;
+            dirty=true;
+        }
         if(dirty)MapChanged();
     }
     public override void _Process(double delta)

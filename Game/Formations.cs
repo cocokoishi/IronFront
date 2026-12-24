@@ -27,7 +27,8 @@ public partial class IronFront
 
     private HashSet<int> BoxUnits(Rect2 r)
     {
-        var result=Side.Armies.Where(a=>r.HasPoint(_map.Project(a.At))).Select(a=>a.Id).ToHashSet();
+        var result=Side.Armies.Where(a=>!a.Afloat && r.HasPoint(VisibleMarch(Side,a)?MarchPoint(a):_map.Project(a.At)))
+            .Select(a=>a.Id).ToHashSet();
         foreach(var hit in _hits)
             if(hit.Units is {Length:>0} && r.Intersects(hit.Rect))result.UnionWith(hit.Units);
         return result;
