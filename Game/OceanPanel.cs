@@ -126,7 +126,8 @@ public partial class IronFront
         if(_tab==2)
         {
             var reports=S.SeaBattles.Where(b=>b.At==_sea).Reverse().ToArray();
-            Section(Left,292,Pane,"近九十天交锋","CONTACT");
+            var cargo=Game.LossesAtSea(_sea).ToArray();
+            Section(Left,292,Pane,"近九十天交锋",cargo.Length>0?$"已知运输船损失约 {cargo.Sum(r=>r.Sunk):0.#} 艘":"CONTACT");
             int offset=LimitPage(reports.Length,5);
             for(int i=0;i<5 && offset+i<reports.Length;i++)
             {
@@ -136,7 +137,16 @@ public partial class IronFront
                 Right(End-10,y+11,Format(b.Day),14,Gold,_mono,117);
                 Small(Left+12,y+43,$"投入 {b.ForceA:0} / {b.ForceB:0}    损失 {b.LossA:0.0} / {b.LossB:0.0}  舰艇当量",Muted,386);
             }
-            if(reports.Length==0)Small(Left,370,"近期没有收到这一海区的交战报告。");
+            if(reports.Length==0)
+            {
+                var routes=cargo.GroupBy(r=>r.Flag).OrderByDescending(g=>g.Sum(h=>h.Sunk)).Take(6).ToArray();
+                if(routes.Length==0)Small(Left,370,"近期没有收到这一海区的交战报告。");
+                for(int i=0;i<routes.Length;i++)
+                {
+                    var convoy=routes[i];
+                    KeyValue(348+i*50,Name(convoy.Key)+"运输船",$"{convoy.Count()} 份报告    约损失 {convoy.Sum(r=>r.Sunk):0.#} 艘",Gold);
+                }
+            }
             PageControls(reports.Length,5);return;
         }
         var fleets=Game.AtSea(_sea).ToList();

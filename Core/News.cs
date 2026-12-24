@@ -34,11 +34,11 @@ public sealed partial class Simulation
         return s;
     }
 
-    public Notice Report(string key,string actor,string other="",int at=0,string note="",string amount="",int severity=-1,Engagement? battle=null)
+    public Notice Report(string key,string actor,string other="",int at=0,string note="",string amount="",int severity=-1,Engagement? battle=null,int zone=-1)
     {
         var row=Wire[key];
         var a=C(actor);
-        var message=new Notice { Topic=key,Actor=actor,Other=other,At=at>0?at:a.Capital,
+        var message=new Notice { Topic=key,Actor=actor,Other=other,Zone=zone,At=zone>=0?0:at>0?at:a.Capital,
             Category=row[1],Photo=int.Parse(row[2]),Severity=severity<0?int.Parse(row[3]):severity };
         bool print=Headline(message);
         message.Title=Expand(row[4],a,other,at,note,amount,print);
@@ -74,7 +74,9 @@ public sealed partial class Simulation
         bool Contains(Notice n,string term)
         {
             if(term.StartsWith('#'))return term[1..]==n.Id.ToString();
-            if(term.StartsWith('@'))return n.At>0 && Map[n.At].Name.Contains(term[1..]);
+            if(term.StartsWith('@'))return n.Zone>=0?
+                MaritimeName(n.Zone).Contains(term[1..]) || Oceans.Waters[n.Zone].Code.Equals(term[1..],StringComparison.OrdinalIgnoreCase):
+                n.At>0 && Map[n.At].Name.Contains(term[1..]);
             bool Matches(string value)=>value.Contains(term,StringComparison.OrdinalIgnoreCase);
             return Matches(n.Title)||Matches(n.Text)||Matches(n.Evidence)||Matches(n.Category)||Matches(n.Topic)||Matches(n.Actor)||Matches(n.Other)||
                 Matches(Name(n.Actor))||n.Other!="" && Matches(Name(n.Other))||Matches(n.Timestamp)||

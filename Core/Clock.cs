@@ -91,6 +91,8 @@ public sealed partial class Simulation
         ReviewEasternPoland();
         FrontierWatch();
         Operations();
+        if(D%12==0)ReviewShipping();
+        if(S.Strikes.Count>0)ReviewAirBattle();
         if(S.Exercise!=null)JudgeExercise();
         foreach(var side in S.Countries.Values)
             if(side.Ledger.Recording){ServiceAircraft(side);side.Ledger.Close(side,D);}

@@ -144,7 +144,7 @@ public sealed partial class Simulation
         if(b.Topic=="easttalks" && a.Topic=="pact" && a.Actor==b.Actor && a.Other==b.Other)return true;
         if(b.Topic=="steel" && a.Topic=="alliance" && a.Actor is "GER" or "ITA" && a.Other is "GER" or "ITA")return true;
         if(b.Topic=="defeat" && a.Topic=="maritimecollapse" && a.Actor==b.Other)return true;
-        if(a.Topic==b.Topic && a.Actor==b.Actor && a.Other==b.Other && a.At==b.At)return true;
+        if(a.Topic==b.Topic && a.Actor==b.Actor && a.Other==b.Other && a.At==b.At && a.Zone==b.Zone)return true;
         if(b.Topic=="eastentry" && a is {Topic:"war",Actor:"SOV",Other:"POL"})return true;
         if(b.Topic=="prague" && a is {Topic:"occupation",Other:"CZE"})return true;
         return b.Topic=="denmark" && a is {Topic:"occupation",Other:"DEN"};

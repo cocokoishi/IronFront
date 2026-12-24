@@ -114,7 +114,7 @@ public sealed partial class Simulation
             S.Strikes.Add(new Strike{At=e.To,From=a.MainBase,Day=D,Side=e.Attacker,Target=e.Defender,
                 Kind="ground",Battle=e.Id,Attack=a.Sorties,Defense=b.Sorties,Lost=a.Airframes,Intercepted=b.Airframes});
         if(a.Airframes+b.Airframes>8 && Mark("air/"+e.War,105))
-            Report(a.Airframes+b.Airframes>=30 && Math.Min(a.Sorties,b.Sorties)>20?"airbattle":"air",
+            Report("air",
                 e.Attacker,e.Defender,e.To,$"双方出动 {a.Sorties+b.Sorties:0} 架次，损失约 {a.Airframes+b.Airframes:0} 架飞机。",battle:e);
 
         void Land(Country side,AirAction result,bool home)

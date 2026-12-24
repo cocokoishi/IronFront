@@ -216,8 +216,13 @@ public sealed partial class Simulation
         a.NavalLosses+=aa;b.NavalLosses+=bb;
         S.SeaBattles.Add(new NavalContact{At=zone,A=a.Tag,B=b.Tag,Day=D,
             ForceA=aReady,ForceB=bReady,LossA=aa,LossB=bb});
-        if(aa+bb>1.65 && Mark("battlefleet/"+w.Id,100))
-            Report(aa+bb>=7?"navalbattle":"naval",a.Tag,b.Tag,amount:MaritimeName(zone),
-                note:$"{a.Name}损失 {aa:0.0} 舰艇当量，{b.Name}损失 {bb:0.0}。");
+        bool major=aa+bb>=7;
+        if(aa+bb>1.65 && Mark((major?"fleetaction/":"battlefleet/")+w.Id,100))
+        {
+            var story=Report(major?"navalbattle":"naval",a.Tag,b.Tag,amount:MaritimeName(zone),zone:zone,
+                note:$"{a.Name}损失约 {aa:0.0} 舰艇当量，{b.Name}损失约 {bb:0.0} 舰艇当量。");
+            story.Conflict=w.Id;
+            story.Evidence=$"海战记录    {Oceans.Waters[zone].Code}    双方投入约 {aReady:0} / {bReady:0} 舰艇当量";
+        }
     }
 }

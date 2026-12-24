@@ -214,7 +214,7 @@ public sealed partial class Desk
                     neighbors=Oceans.Lanes.Where(p=>p.From==area.Id || p.To==area.Id).Select(p=>new {
                         next=Oceans.Waters[p.From==area.Id?p.To:p.From].Code,gate=p.Lock==0?"":Map[p.Lock].Name,
                         controller=p.Lock==0?"":Game.R(p.Lock).Control,km=p.Km}),
-                    battles=S.SeaBattles.Where(b=>b.At==area.Id)
+                    merchantLosses=Game.LossesAtSea(area.Id),battles=S.SeaBattles.Where(b=>b.At==area.Id)
                 });
             case "searoute":
                 var captain=Arg(3)==""?Me:NationAt(3);

@@ -386,12 +386,14 @@ public sealed partial class Simulation
             (m.Hideout==0 || Map[m.Hideout].Tag==m.Home) &&
             (m.Actions==0?m.LastAt==0 && m.LastAction<0:m.LastAction>=m.Formed && m.LastAt>0 && Map[m.LastAt].Tag==m.Home)),
             "占领区抵抗记录");
+        Need(S.MerchantLosses!=null && S.MerchantLosses.All(r=>r.Zone>=0 && r.Zone<Oceans.Waters.Length &&
+            Tag(r.Raider) && Tag(r.Flag) && r.Flag!=r.Raider && r.Day>=0 && r.Day<=D && Useful(r.Sunk)),"运输船损失记录");
         Need(S.Hour is >=0 and <24 && S.Journal!=null,"时钟或日志");
         var issues=S.News.Concat(S.Journal).Select(a=>a.Id).ToHashSet();
         Need(issues.Count==S.News.Count+S.Journal.Count && S.Clippings.All(issues.Contains) &&
             S.Clippings.Distinct().Count()==S.Clippings.Count,"收藏夹");
         Need(S.News.Count>0 && S.NextNotice>0 && S.News.Concat(S.Journal).All(n=>n.Id>0 && n.Id<S.NextNotice && Index(n.At) &&
-            n.Battle>=0 && n.Battle<S.NextBattle && n.Conflict>=0 && n.Conflict<S.NextWar && n.Captured>=0 && n.Evidence!=null &&
+            n.Zone>=-1 && n.Zone<Oceans.Waters.Length && (n.Zone<0 || n.At==0) && n.Battle>=0 && n.Battle<S.NextBattle && n.Conflict>=0 && n.Conflict<S.NextWar && n.Captured>=0 && n.Evidence!=null &&
             n.Day>=0 && n.Day<=D && n.Hour is >=0 and <24 && (n.Day<D || n.Hour<=S.Hour) && Optional(n.Actor) && Optional(n.Other) && n.Photo>=0 && n.Photo<PhotoCount),"新闻索引");
     }
 }

@@ -111,6 +111,44 @@ internal static class NewsTest
         check(!news.Text.Contains('·') && news.Text.Contains("东北") && news.At==rural &&
             expansion.Archive(Map[rural].Name).Contains(news) && Simulation.DispatchPlace(121)==Map[121].Name,
             "Public dispatches hide parcel serials but keep their exact map locations and search keys");
+        var north=new Simulation(12,"GER");
+        north.S.GlobalAI=false;
+        var sea=Oceans.Zone("NS")!;
+        var coast=Oceans.Zone("CH")!;
+        north.S.MerchantLosses.AddRange([new(0,sea.Id,"GER","ENG",8.5),new(0,coast.Id,"GER","ENG",9),
+            new(0,sea.Id,"ITA","ENG",6)]);
+        north.Advance(12);
+        check(north.S.News.All(t=>t.Topic!="convoyloss") && north.LossesAtSea(sea.Id).Count()==1,
+            "Distinct sea zones and raiders cannot pool small losses or leak a neutral's waybills");
+        north.S.MerchantLosses.Add(new(24,sea.Id,"GER","ENG",7.5));
+        north.Advance(12);
+        var specialSea=north.S.News.Single(t=>t.Topic=="convoyloss");
+        check(specialSea.At==0 && specialSea.Zone==sea.Id && specialSea.Text.Contains("16 艘") &&
+            specialSea.Evidence.Contains("2 份") && north.Archive("@NS").Single()==specialSea &&
+            north.Archive("@北海").Single()==specialSea && !north.Archive("@柏林").Contains(specialSea),
+            "Convoy dispatches follow real shipping returns and navigate to the correct water rather than the capital");
+        var last=Simulation.Deserialize(north.Serialize());
+        last.S.MerchantLosses.Add(new(36,sea.Id,"GER","ENG",7));
+        last.Advance(12);
+        check(last.S.News.Count(t=>t.Topic=="convoyloss")==1 && last.LossesAtSea(sea.Id).Count()==3,
+            "New sinkings stay in the naval ledger without reprinting an existing campaign");
+        var air=new Simulation(31);air.S.GlobalAI=false;
+        void Flight(int day,string a,string b,int tile,double cost,double opposing)
+        {
+            air.S.Strikes.Add(new Strike{Day=day,Side=a,Target=b,Kind="bomb",At=tile,
+                Attack=270,Defense=180,Lost=cost,Intercepted=opposing});
+        }
+        Flight(1,"GER","ENG",Find("伦敦"),14,8);
+        Flight(1,"GER","ENG",Find("开罗"),15,6);
+        Flight(1,"ITA","ENG",Find("伦敦"),14,8);
+        air.Advance(1);
+        check(air.S.News.All(n=>n.Topic!="airbattle"),"Air losses from unrelated opponents and theatres remain separate");
+        Flight(2,"ENG","GER",Find("多佛"),12,10);
+        Flight(2,"GER","ENG",Find("伦敦"),14,9);
+        air.Advance(1);
+        var high=air.S.News.Single(n=>n.Topic=="airbattle");
+        check(high.Text.Contains("67 架") && high.Evidence.Contains("3 份") && high.At==Find("伦敦"),
+            "A sustained air battle combines only opposing missions over the same local area");
         g.ValidateNewsroom();
     }
 }

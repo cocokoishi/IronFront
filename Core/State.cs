@@ -41,6 +41,7 @@ public sealed class GameState
     public List<Movement> Movements = [];
     public List<Strike> Strikes = [];
     public List<NavalContact> SeaBattles = [];
+    public List<MerchantLoss> MerchantLosses=[];
     public int LastCouncil = -1;
     public long Displaced;
     public int Revision;
@@ -251,7 +252,7 @@ public sealed class Order { public string Side = "", Target = "", Kind = "", Rea
 public sealed class Notice
 {
     public int Id, Day, Hour, Severity, Photo, At;
-    public int Battle,Conflict,Captured;
+    public int Battle,Conflict,Captured,Zone=-1;
     public string Evidence="";
     public string Timestamp=>Catalog.Format(Day,Hour);
     public string Category = "", Topic = "", Title = "", Text = "", Actor = "", Other = "";

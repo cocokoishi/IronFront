@@ -274,7 +274,8 @@ public partial class IronFront
         Box(x+26,y+94,w-52,3,print);Box(x+26,y+100,w-52,1,print);
         Box(x+33,y+117,77,28,red);
         CenterText(x+33,y+119,77,news.Category,15,Paper,_bold);
-        LabelAt(x+126,y+118,news.At>0?(internalNote?Map[news.At].Name:Simulation.DispatchPlace(news.At))+" 电":"国际部",16,print,250);
+        LabelAt(x+126,y+118,news.Zone>=0?Game.MaritimeName(news.Zone)+" 电":
+            news.At>0?(internalNote?Map[news.At].Name:Simulation.DispatchPlace(news.At))+" 电":"国际部",16,print,250);
         Right(x+w-35,y+119,"推演新闻    /    第 "+(news.Day+1)+" 天",15,print,_zh,274);
         int fs=Math.Min(31,(int)(636/Math.Max(1,news.Title.Length)));
         CenterText(x+26,y+153,w-52,news.Title,fs,print,_bold);
@@ -296,6 +297,10 @@ public partial class IronFront
         Button(x+101,y+755,61,44,"",index+1<_editions.Length?()=>TurnEdition(1):null,"下一期    →",glyph:"next");
         if(news.Battle>0 && KnownContact(news.Battle)!=null)
             Button(x+178,y+755,170,44,"查阅战报",()=>{Close();BattleView(news.Battle);},glyph:"target");
+        else if(news.Zone>=0)
+            Button(x+178,y+755,170,44,"查看海区",()=>{
+                Close();_order="";SetMode(WarTable.NavalMode);InspectSea(Oceans.Waters[news.Zone],true);_tab=2;
+            },glyph:"navy");
         else Button(x+178,y+755,170,44,"定位事发地",news.At>0?()=>{Close();Panel("");CenterOn(news.At);Select(news.At);}:null,glyph:"target");
         bool pinned=S.Clippings.Contains(news.Id);
         Button(x+360,y+755,140,44,pinned?"取消收藏":"收藏",
