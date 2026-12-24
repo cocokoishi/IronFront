@@ -334,7 +334,8 @@ public sealed partial class Simulation
         r.Materiel+=DamageKit(side,u,1,2);
         side.Armies.Remove(u);CargoChanged(side);
         if(side.Tag==S.Player || captor.Tag==S.Player || Mark("pocket/"+conflict.Id,35))
-            Report("encircle",captor.Tag,side.Tag,blocked,$"{u.Name}的撤退通道在{At(blocked)}被截断，约 {r.Prisoners:N0} 人被俘。");
+            Report(r.Prisoners>=12000?"pocketlost":"encircle",captor.Tag,side.Tag,blocked,
+                r.Prisoners>=12000?$"本次约 {r.Prisoners:N0} 人被俘。":$"{u.Name}的撤退通道在{At(blocked)}被截断，约 {r.Prisoners:N0} 人被俘。");
     }
 
     private void CoverRetreat(Engagement e,Country side)

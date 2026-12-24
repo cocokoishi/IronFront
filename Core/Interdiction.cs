@@ -72,7 +72,8 @@ public sealed partial class Simulation
                 target.Convoys-=sunk;
                 target.Ledger.Combat+=new EquipmentLot(Convoys:sunk);
                 if(sunk>1.05 && Mark("raid/"+target.Tag,120))
-                    Report("raid",strongest.Tag,target.Tag,note:$"{MaritimeName(i)}损失运输船约 {sunk:0} 艘，剩余运力 {target.Convoys:0}。");
+                    Report(sunk>=15?"convoyloss":"raid",strongest.Tag,target.Tag,amount:MaritimeName(i),
+                        note:$"本次损失运输船约 {sunk:0} 艘。");
             }
             target.Approaches.Add(new SeaApproach(i,D,strongest?.Tag??"",traffic,risk,escort,denial,sunk));
             stopped+=traffic*denial;

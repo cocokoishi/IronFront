@@ -80,6 +80,9 @@ public sealed partial class Simulation
             Repel(w,e,a,b,reason);
             return;
         }
+        if(defended && (to==b.Capital || Map[to].Value>=8) &&
+            TotalHours-e.BeganAt>=72 && e.LossA+e.LossB>=2500 && Mark("stronghold/"+to,150))
+            Report("stronghold",a.Tag,b.Tag,to,FieldDispatch(e),battle:e);
         if(defended)CoverRetreat(e,b);
         if(e.Troops.Any(t=>t.Role=="defend" && t.Left<0)){FieldCommand(e,true);FieldCommand(e,false);}
     }
@@ -185,7 +188,12 @@ public sealed partial class Simulation
         }
         if(Map[to].Value>=8 || e.Landing)w.Milestones.TryAdd("repulse/"+At(to),D);
         if((Map[to].Value>=8 || e.Landing || S.Player==a.Tag || S.Player==b.Tag) && Mark("repulse/"+to,90))
-            Report("repulse",a.Tag,b.Tag,to,$"{reason}。主攻方投入 {e.Assault.Divisions} 师，补给 {e.Supply:P0}，双方损失 {e.LossA+e.LossB:N0} 人。",severity:Map[to].Value>=9?3:2);
+        {
+            bool stand=(to==b.Capital || Map[to].Value>=8) && (e.LossA+e.LossB>=3000 || TotalHours-e.BeganAt>=7*24);
+            Report(stand?"stand":"repulse",a.Tag,b.Tag,to,stand?FieldDispatch(e):
+                $"{reason}。主攻方投入 {e.Assault.Divisions} 师，补给 {e.Supply:P0}，双方损失 {e.LossA+e.LossB:N0} 人。",
+                severity:stand?3:2,battle:e);
+        }
         if(e.Weather is "严寒" or "泥泞" && Mark("weather/"+a.Tag,105))
             Report(e.Weather=="严寒"?"winter":"mud",a.Tag,b.Tag,to);
         Record(e,"repelled",reason);
@@ -211,7 +219,8 @@ public sealed partial class Simulation
             }
         }
         int fall=e.Prisoners;
-        if(fall>0 && Mark("pocket/"+w.Id,35))Report("encircle",a.Tag,b.Tag,id,$"约 {fall:N0} 人失去有组织撤退的条件。");
+        if(fall>0 && Mark("pocket/"+w.Id,35))
+            Report(fall>=12000?"pocketlost":"encircle",a.Tag,b.Tag,id,$"本次战斗约 {fall:N0} 人被俘。",battle:e);
         var traffic=Passing(id);
         Transfer(id,recipient.Tag);
         if(traffic.Oil+traffic.Steel*.5+traffic.Rubber+traffic.Coal*.34>8 && Mark("supply_cut/"+id,120))
@@ -242,11 +251,16 @@ public sealed partial class Simulation
         SecureAdvance(a,b,id);
         if(e.Landing)EndCrossing(w,a,e,true);
         if(capital)b.CapitalLostDay=D;
-        if(p.Value>=6 || capital || back || liberating || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
+        string riverName="";
+        if(!e.Landing && !liberating && !back && !capital && p.Value<7 && e.LossA+e.LossB>=1800 &&
+            Rivers.Crossing(e.From,id) is {Major:true} river && !river.Name.Contains("未名") &&
+            Mark("river/"+w.Id+"/"+a.Tag+"/"+river.Name,365))riverName=river.Name;
+        if(p.Value>=6 || capital || back || liberating || riverName!="" || a.Tag==S.Player || b.Tag==S.Player || Mark("field/"+w.Id,30))
         {
             string type=liberating?"restoreally":e.Landing?"beach":back?"liberate":capital?"capital":p.Value>=5?"city":"capture";
             if(back && p.Value>=7 && w.HighWater>=9 && Mark("turn/"+w.Id,540))type="turn";
-            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,$"持续 {TotalHours-e.BeganAt} 小时，战损约 {e.LossA+e.LossB+fall:N0} 人。当地铁路等级 {r.Rail}。");
+            if(riverName!="")type="bridgehead";
+            Report(type,a.Tag,liberating?recipient.Tag:b.Tag,id,FieldDispatch(e),amount:riverName,battle:e);
         }
         if(displaced>18000 && Mark("refugees/"+sovereign.Tag,160))Report("refugees",sovereign.Tag,a.Tag,id,$"本轮登记的迁徙人口估计有 {displaced:N0} 人。");
     }
@@ -257,7 +271,7 @@ public sealed partial class Simulation
         {
             foreach(int n in new[]{50000,250000,500000,1000000,2000000,5000000,10000000})
                 if(c.Losses>=n && c.Losses-n<200000 && Mark("loss/"+c.Tag+"/"+n,1000000))
-                    Report("loss",c.Tag,amount:n.ToString("N0"));
+                    Report("loss",c.Tag,amount:n.ToString("N0"),severity:n>=500000?3:2);
         }
     }
 }

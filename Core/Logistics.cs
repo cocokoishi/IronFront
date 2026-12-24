@@ -301,11 +301,22 @@ public sealed partial class Simulation
     private void SiegeDay(Country c)
     {
         if(!c.AtWar && c.Besieged==0)return;
-        if(!BlockadedCapital(c)){c.Besieged=0;c.IsolationDay=-1;return;}
+        if(!BlockadedCapital(c))
+        {
+            if(c.Besieged==c.Capital && c.IsolationDay>=0 && D-c.IsolationDay>=7 && c.Active &&
+                c.AtWar && Controller(c.Capital)==c && (c.Def.GreatPower || Map[c.Capital].Value>=8) &&
+                SupplyAt(c,c.Capital)>.22 && Mark("relieved/"+c.Tag+"/"+c.Capital,120))
+                Report("breakout",c.Tag,at:c.Capital,note:$"指挥中心曾连续 {D-c.IsolationDay} 天与外界隔绝。");
+            c.Besieged=0;c.IsolationDay=-1;return;
+        }
         if(c.Besieged==c.Capital)return;
         c.Besieged=c.Capital;c.IsolationDay=D;
-        if(Mark("ring/"+c.Tag,120))Report("supply",c.Tag,at:c.Capital,
-            note:$"{At(c.Capital)}及周边地块无法获得外部补给。仓库仍有存粮，进出城市的交通线亟待打通。",severity:2);
+        if(Mark("ring/"+c.Tag,120))
+        {
+            bool major=c.Def.GreatPower || Map[c.Capital].Value>=8;
+            Report(major?"isolated":"supply",c.Tag,at:c.Capital,
+                note:$"{At(c.Capital)}周边已无可用的外部运输通道，驻军的补给取决于本地储备。",severity:major?3:2);
+        }
     }
     public bool Besieged(Country c,int id)=>c.Besieged!=0 && c.IsolationDay>=0 && Connected(id,c.Besieged);
     public double LocalStores(Country c,int id)

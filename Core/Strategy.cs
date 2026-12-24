@@ -228,8 +228,8 @@ public sealed partial class Simulation
         }
         foreach(var a in c.Armies)if(!a.Withdrawing(D) && R(a.At).Control!=c.Tag)a.At=c.Capital;
         UpdateIndustry(c);UpdateIndustry(rebel);
-        Report("civil","SPA","SPR",rebel.Capital);
         OpenWar(rebel,c,"西班牙内战",false,true);
+        Report("civil","SPA","SPR",rebel.Capital);
     }
 }
 

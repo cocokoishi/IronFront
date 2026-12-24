@@ -237,7 +237,9 @@ Check(baseline.Roll()==restored.Roll(), "Random stream restored");
     Check(unlocked.Count==library.Count,"Acyclic research dependencies");
 }
 baseline.ValidateNewsroom();
-Check(Simulation.Wire.Count+Simulation.Press.Length>=322,"Validate template syntax, editorial criteria and photo references");
+Check(Simulation.Wire.Count>=160 && Simulation.Wire.Values.All(t=>t[0]!="press" && t.Length==6) &&
+    new[]{"stronghold","bridgehead","convoyloss","airbattle","maritimecollapse","stand","sudeten","eastentry","capital"}.All(Simulation.Wire.ContainsKey),
+    "Every active news template has a concrete event key, headline, body and illustration");
 var german=baseline.C("GER");
 Check(!baseline.Research(german,"jets").Ok && baseline.Research(german,"fighter").Ok,"Prerequisites and research slot");
 var story=baseline.Report("fuel","GER");

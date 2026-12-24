@@ -282,13 +282,21 @@ public partial class IronFront
         var frame=Rect((news.Photo%3)*512+3,(news.Photo%12/3)*256+3,506,250);
         _pen.DrawTextureRectRegion(Sheet(news.Photo),Rect(x+34,y+216,w-68,299),frame,new Color("fff0d4"));
         LabelAt(x+33,y+525,"本报插图    /    模拟战时新闻，非历史档案",13,new Color("746550"),480);
-        Para(x+40,y+559,w-80,news.Text,19,print,6,8);
+        bool proof=news.Evidence.Length>0;
+        Para(x+40,y+552,w-80,news.Text,19,print,proof?5:6,6);
+        if(proof)
+        {
+            Box(x+35,y+694,w-70,31,new Color("c8b995"));
+            LabelAt(x+48,y+698,news.Evidence,15,print,w-100,_bold);
+        }
         Box(x+30,y+735,w-60,1,print);
         int index=Array.IndexOf(_editions,news.Id);
         if(index>=0)Right(x+w-35,y+525,$"{index+1}  /  {_editions.Length}",14,print,_mono,155);
         Button(x+32,y+755,61,44,"",index>0?()=>TurnEdition(-1):null,"上一期    ←",glyph:"prev");
         Button(x+101,y+755,61,44,"",index+1<_editions.Length?()=>TurnEdition(1):null,"下一期    →",glyph:"next");
-        Button(x+178,y+755,170,44,"定位事发地",news.At>0?()=>{Close();Panel("");CenterOn(news.At);Select(news.At);}:null,glyph:"target");
+        if(news.Battle>0 && KnownContact(news.Battle)!=null)
+            Button(x+178,y+755,170,44,"查阅战报",()=>{Close();BattleView(news.Battle);},glyph:"target");
+        else Button(x+178,y+755,170,44,"定位事发地",news.At>0?()=>{Close();Panel("");CenterOn(news.At);Select(news.At);}:null,glyph:"target");
         bool pinned=S.Clippings.Contains(news.Id);
         Button(x+360,y+755,140,44,pinned?"取消收藏":"收藏",
             ()=>Send((pinned?"unclip ":"clip ")+news.Id,false),"收藏的电讯会跟随存档保留",active:pinned,size:16);

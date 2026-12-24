@@ -217,6 +217,7 @@ public sealed partial class Simulation
         S.SeaBattles.Add(new NavalContact{At=zone,A=a.Tag,B=b.Tag,Day=D,
             ForceA=aReady,ForceB=bReady,LossA=aa,LossB=bb});
         if(aa+bb>1.65 && Mark("battlefleet/"+w.Id,100))
-            Report("naval",a.Tag,b.Tag,note:$"交战区域为{MaritimeName(zone)}。{a.Name}损失 {aa:0.0} 舰艇当量，{b.Name}损失 {bb:0.0}。");
+            Report(aa+bb>=7?"navalbattle":"naval",a.Tag,b.Tag,amount:MaritimeName(zone),
+                note:$"{a.Name}损失 {aa:0.0} 舰艇当量，{b.Name}损失 {bb:0.0}。");
     }
 }

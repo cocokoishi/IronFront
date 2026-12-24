@@ -19,7 +19,14 @@ public sealed partial class Simulation
             "athens" or "hellas" or "cretecommand" or "athensreturn" or "denmark" or "norway" or
             "songhubattle" or "sueztreaty" or "canalwatch" or "northarrival" or "southarrival" or
             "modusclear" or "modusfailed" or "embargo" or "peace" or "council" or "seat" or
-            "capital" or "turn" => true,
+            "capital" or "turn" or "rallyfrance" or "returnseat" or "maritimecollapse" or
+            "belts" or "northhelp" or "northatlantic" or "balticbase" or "vilna" or "helsinki" or
+            "aegean" or "pledgebroken" or "oilmission" or "standfirm" or "talksbreak" or
+            "wanpeace" or "wanrefusal" or "chungkingoffice" or "tonkin" or "saigon" or
+            "stronghold" or "stand" or "bridgehead" or "pocketlost" or "isolated" or "breakout" or
+            "navalbattle" or "airbattle" or "convoyloss" => true,
+            "alliance" or "pact"=>story.Actor!="" && story.Other!="" &&
+                C(story.Actor).Def.GreatPower && C(story.Other).Def.GreatPower,
             "war"=>story.Severity>=3,
             "beach"=>story.At>0 && Map[story.At].Port && (Map[story.At].Value>=4 || ChartedPort(story.At)>=4),
             "city" or "liberate" or "restoreally"=>story.At>0 && Map[story.At].IsHub &&
@@ -29,11 +36,52 @@ public sealed partial class Simulation
         };
     }
 
+    private string FieldDispatch(Engagement battle)
+    {
+        int span=TotalHours-battle.BeganAt;
+        string route=!battle.Landing && Rivers.Crossing(battle.From,battle.To) is {} barrier?
+            $"主攻方向经过{barrier.Name}。":"";
+        string prisoners=battle.Prisoners>0?$"另有约 {battle.Prisoners:N0} 人被俘。":"";
+        return $"自 {Format(battle.Begin,battle.BeginHour)} 接敌，已作战 {Elapsed(span)}。"+
+            route+$"双方战斗损失合计约 {battle.LossA+battle.LossB:N0} 人。"+prisoners;
+    }
+
+    private void AttachEvidence(Notice n,Engagement? battle)
+    {
+        if(battle!=null)
+        {
+            n.Battle=battle.Id;n.Conflict=battle.War;
+            string where=At(battle.From);
+            if(where.Length>11)where=where[..10]+"…";
+            n.Evidence=$"战报 #{battle.Id}    {where}方向    {Format(battle.Begin,battle.BeginHour)} 接敌";
+            return;
+        }
+        if(n.Topic is "east" or "china" or "war" or "pacific" or "peace" or "defeat" or "civil")
+        {
+            var w=S.Wars.FindLast(x=>x.Involves(n.Actor) && x.Involves(n.Other));
+            if(w!=null)
+            {
+                n.Conflict=w.Id;
+                n.Evidence=$"交战记录 #{w.Id}    {Name(w.A)} / {Name(w.B)}    {Format(w.Start,w.StartHour)} 开战";
+            }
+            return;
+        }
+        if(Headline(n) && n.At>0 && n.Actor!="" && n.Topic is not ("convoyloss" or "navalbattle" or "loss" or "world"))
+        {
+            var p=Map[n.At];
+            n.Evidence=$"{p.DistrictName}   ·   {p.Name}   #{n.At}    当时控制方  {Name(R(n.At).Control)}";
+        }
+    }
+
     // Joins in a single defensive call are recorded in the war ledger.
     // Do not print dozens of declarations or duplicate a signed settlement.
     private static bool SameEdition(Notice a,Notice b)
     {
         if(a.Day!=b.Day)return false;
+        if(b.Topic=="defeat" && a.Topic=="capital" && a.Other==b.Other && a.Actor==b.Actor && a.Hour==b.Hour)return true;
+        if(b.Topic=="easttalks" && a.Topic=="pact" && a.Actor==b.Actor && a.Other==b.Other)return true;
+        if(b.Topic=="steel" && a.Topic=="alliance" && a.Actor is "GER" or "ITA" && a.Other is "GER" or "ITA")return true;
+        if(b.Topic=="defeat" && a.Topic=="maritimecollapse" && a.Actor==b.Other)return true;
         if(a.Topic==b.Topic && a.Actor==b.Actor && a.Other==b.Other && a.At==b.At)return true;
         if(b.Topic=="eastentry" && a is {Topic:"war",Actor:"SOV",Other:"POL"})return true;
         if(b.Topic=="prague" && a is {Topic:"occupation",Other:"CZE"})return true;
@@ -61,6 +109,12 @@ public sealed partial class Simulation
                     S.Journal.Add(story);
                     TrimLedger(S,S.Journal,600,100);
                     return;
+                }
+                if(S.HasJournal && former.Topic=="capital" && story.Topic=="defeat")
+                {
+                    story.Text=former.Title+"。"+story.Text;
+                    story.Battle=former.Battle;
+                    if(former.Evidence!="")story.Evidence=former.Evidence;
                 }
                 S.News.RemoveAt(i);
                 int position=S.Journal.FindLastIndex(x=>x.Id<former.Id)+1;

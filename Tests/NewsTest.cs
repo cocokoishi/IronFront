@@ -22,7 +22,8 @@ internal static class NewsTest
         var n=g.S.News.Count;
         check(g.Declare(g.C("GER"),g.C("POL"),true).Ok && g.S.News.Count==n+1 &&
             g.S.News[^1] is {Topic:"war",Actor:"GER",Other:"POL"} &&
-            cmd.Run("news 1").Message.Contains(g.S.News[^1].Title),
+            cmd.Run("news 1").Message.Contains(g.S.News[^1].Title) &&
+            g.S.News[^1].Conflict==g.Conflict("GER","POL")!.Id && g.S.News[^1].Evidence.Contains(g.Timestamp),
             "A real declaration reaches both the newspaper and CLI");
         g.Report("war","GER","POL",g.C("POL").Capital);
         check(g.S.News.Count==n+1 && g.S.Journal[^1].Topic=="war","Duplicate reports from the same crisis stay in the ledger");
@@ -41,6 +42,27 @@ internal static class NewsTest
         var live=Simulation.Deserialize(g.Serialize());
         check(live.Serialize()==g.Serialize() && live.S.News[0].Id==issue.Id && old==factory.Id,
             "Both ledgers survive a full round trip without renumbering archived decisions");
+        var war=g.Conflict("GER","POL")!;
+        var frozen=g.S.News.Single(n=>n.Conflict==war.Id);
+        string evidence=frozen.Evidence;
+        g.AdvanceHours(5);g.Peace(g.C("GER"),g.C("POL"),true);
+        check(frozen.Evidence==evidence && g.S.News[^1].Topic=="peace" && g.S.News[^1].Hour==5 &&
+            g.S.News[^1].Conflict==war.Id && g.Archive("交战记录").Any(n=>n.Id==frozen.Id),
+            "A signed peace and the original declaration point to the same archived war without revising the first report");
+        int count=g.S.News.Count;
+        foreach(string topic in new[]{"bomb","factory","fuel","resist","discharge","air","capture","attack","redirect","muster"})
+            g.Report(topic,"GER","POL",1,"业务回执。",severity:4);
+        check(g.S.News.Count==count && !g.S.News.Any(n=>n.Text.Contains("业务回执")),
+            "Even a high urgency field message requires an eligible event for the front page");
+        var battle=Simulation.Practice("assault",44);
+        var exercise=battle.S.Exercise!;
+        battle.Direct(battle.Player!,exercise.Lead,"attack",exercise.Goal);
+        battle.Direct(battle.Player!,exercise.Support,"support",exercise.Goal);
+        battle.AdvanceHours(3);
+        var fight=battle.S.Battles.Single(b=>b.To==exercise.Goal);
+        var report=battle.S.Journal.Single(t=>t.Topic=="attack" || t.Topic=="siege");
+        check(report.Hour==1 && battle.S.News.All(n=>n.Id!=report.Id) && fight.Active,
+            "Initial contact remains a staff report even when a player controls one of the forces");
         g.ValidateNewsroom();
     }
 }
