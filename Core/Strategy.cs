@@ -155,6 +155,8 @@ public sealed partial class Simulation
         // belligerent must have its own decision or a defence commitment.
         OpenWar(c,b,best.Motive,true);
         if(best.Kind=="buffer" && Conflict(c.Tag,b.Tag) is {} borderWar)borderWar.Type="limited";
+        if(best.Kind=="depth" && Conflict(c.Tag,b.Tag) is {Eastern:true} east)
+            east.Milestones.TryAdd("staff/depth",D);
         if(choice.Detour is {} flank && Conflict(c.Tag,b.Tag) is {} opened &&
             Conflict(c.Tag,flank.Against) is {} main)
         {

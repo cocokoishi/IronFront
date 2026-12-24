@@ -35,6 +35,59 @@ public sealed partial class Simulation
             string.Join("、",powers.Select(c=>c.Name)));
     }
 
+    // A decision to go to war does not prove an offensive happened. Use
+    // newly opened ground actions, checked after the entire watch. At most
+    // one first large offensive per side and conflict can reach the press.
+    private void ReviewOffensives(int firstBattle)
+    {
+        if(S.Exercise!=null)return;
+        var checkedFronts=new HashSet<(int War,string Side)>();
+        foreach(var action in S.Battles)
+        {
+            if(action.Id<firstBattle || action.Landing || !checkedFronts.Add((action.War,action.Attacker)))continue;
+            var a=C(action.Attacker);var b=C(action.Defender);
+            if(!a.Def.GreatPower && !b.Def.GreatPower)continue;
+            var war=Conflict(a.Tag,b.Tag);
+            string mark="offensive/"+a.Tag;
+            if(war==null || war.Id!=action.War || war.Type is "civil" or "limited" || war.Milestones.ContainsKey(mark))continue;
+
+            // Do not pool unrelated armies, fronts, naval landings or
+            // old fights. Count a supporting unit only once in the wave.
+            var attacks=S.Battles.Where(e=>e.War==war.Id && e.Attacker==a.Tag && !e.Landing &&
+                e.Assault.Divisions>0 && TotalHours-e.BeganAt<72).DistinctBy(e=>e.To).ToArray();
+            if(attacks.Length<5)continue;
+            int divisions=attacks.SelectMany(e=>e.Troops).Where(t=>t.Role!="defend" && t.Left<0 && t.Committed>0)
+                .DistinctBy(t=>t.Unit).Sum(t=>t.Committed);
+            if(divisions<18)continue;
+            double span=0;int left=0,right=0;
+            for(int i=0;i<attacks.Length;i++)
+                for(int j=0;j<i;j++)
+                {
+                    double distance=Distance(attacks[i].To,attacks[j].To);
+                    if(distance<=span)continue;
+                    span=distance;left=attacks[i].To;right=attacks[j].To;
+                }
+            if(span<220)continue;
+
+            var main=attacks.MaxBy(e=>(e.Garrison.Divisions>0,e.Assault.Divisions,e.LossA+e.LossB))!;
+            int fighting=attacks.Count(e=>e.Garrison.Divisions>0);
+            // Undefended advances are possible. They are not clashes or
+            // victories, and no objective has necessarily changed hands.
+            string resistance=fighting==0?"截至发稿，尚未收到这些部队与成建制守军交火的报告。":
+                $"在{DispatchPlace(main.To)}方向，{b.Name}守军已经投入战斗。";
+            string topic=war.Eastern && war.A==a.Tag && war.Type=="land" &&
+                war.Milestones.ContainsKey("staff/depth") && D-war.Start<=30?"barbarossa":
+                war.B==a.Tag && war.HighWater>=12?"riposte":"offensive";
+            var start=attacks.Min(e=>e.BeganAt);
+            string when=start==TotalHours?"本小时":$"自 {AtHour(start)} 以来";
+            var story=Report(topic,a.Tag,b.Tag,main.To,
+                $"{when}，{a.Name}陆军已分多路向{b.Name}控制的阵地发起进攻。" +
+                $"从{DispatchPlace(left)}到{DispatchPlace(right)}，相距约 {Math.Round(span/10)*10:N0} 公里。"+resistance,battle:main);
+            story.Evidence=$"综合 {attacks.Length} 份前线战报    主战报 #{main.Id}    {AtHour(start)} 至 {Timestamp}";
+            war.Milestones.Add(mark,D);
+        }
+    }
+
     // A gate can already be shut (e.g. by an expeditionary garrison). Take
     // the same before/after test used to dispatch real convoys, so a change
     // of flag alone cannot produce a fictitious blockade or reopening.

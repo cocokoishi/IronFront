@@ -121,6 +121,37 @@ internal static class NewsTest
         check(!news.Text.Contains('·') && news.Text.Contains("东北") && news.At==rural &&
             expansion.Archive(Map[rural].Name).Contains(news) && Simulation.DispatchPlace(121)==Map[121].Name,
             "Public dispatches hide parcel serials but keep their exact map locations and search keys");
+        // Manual orders over a real border. An empty sector is evidence of
+        // movement, not proof of fighting. A declaration alone is neither.
+        var front=new Simulation(32,"GER");front.S.GlobalAI=false;
+        var invader=front.C("GER");var local=front.C("POL");
+        front.RemoveUnits(invader,0,false);front.RemoveUnits(local,0,false);
+        front.Declare(invader,local,true);
+        var positions=Map.Where(p=>p.Tag==local.Tag && p.Adjacent.Any(i=>Map[i].Tag==invader.Tag))
+            .OrderBy(p=>p.Latitude).ToArray();
+        int routes=0;
+        foreach(var site in positions.Where((p,i)=>i%Math.Max(1,positions.Length/10)==0))
+        {
+            int from=site.Adjacent.First(i=>Map[i].Tag==invader.Tag);
+            var column=front.Raise(invader,"infantry",5,from);
+            if(front.Direct(invader,column.Id,"attack",site.Id).Ok)routes++;
+        }
+        var resistance=front.Fork();
+        foreach(var site in positions)resistance.Raise(resistance.C("POL"),"infantry",2,site.Id).Order="hold";
+        check(routes>=5 && front.S.News.All(n=>n.Topic!="offensive" && n.Topic!="barbarossa"),
+            "A war plan and dispatched orders alone do not make a front-page offensive");
+        front.AdvanceHours(1);resistance.AdvanceHours(1);
+        var drive=front.S.News.Single(n=>n.Topic=="offensive");
+        var opposed=resistance.S.News.Single(n=>n.Topic=="offensive");
+        check(drive.Hour==1 && drive.Battle>0 && drive.Conflict==front.Conflict("GER","POL")!.Id &&
+            drive.Evidence.Contains("前线战报") && drive.Text.Contains("尚未收到") &&
+            opposed.Text.Contains("波兰守军") && !opposed.Text.Contains("尚未收到"),
+            "A broad attack distinguishes an unopposed advance from resistance on a verified axis");
+        var campaign=Simulation.Deserialize(front.Serialize());
+        campaign.Advance(3);
+        check(campaign.S.News.Count(n=>n.Topic=="offensive")==1 &&
+            campaign.S.News.All(n=>n.Topic!="barbarossa") && campaign.Article(drive.Id)?.Text==drive.Text,
+            "The publication snapshot survives further movement and never assigns an unrelated codename");
         var north=new Simulation(12,"GER");
         north.S.GlobalAI=false;
         var sea=Oceans.Zone("NS")!;

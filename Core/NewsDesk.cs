@@ -23,6 +23,7 @@ public sealed partial class Simulation
             "belts" or "northhelp" or "northatlantic" or "balticbase" or "vilna" or "helsinki" or
             "aegean" or "pledgebroken" or "oilmission" or "standfirm" or "talksbreak" or
             "wanpeace" or "wanrefusal" or "chungkingoffice" or "tonkin" or "saigon" or
+            "offensive" or "riposte" or "barbarossa" or
             "stronghold" or "stand" or "bridgehead" or "pocketlost" or "isolated" or "breakout" or
             "navalbattle" or "airbattle" or "convoyloss" or "seagate" => true,
             "alliance" or "pact"=>story.Actor!="" && story.Other!="" &&

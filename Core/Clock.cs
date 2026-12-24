@@ -21,6 +21,7 @@ public sealed partial class Simulation
         int start=TotalHours;
         for(int i=0;i<hours;i++)
         {
+            int firstBattle=S.NextBattle;
             if(++S.Hour==24)
             {
                 S.Hour=0;
@@ -34,6 +35,7 @@ public sealed partial class Simulation
                 WatchHour();
                 if(_returns.Count!=0)CloseReturns();
             }
+            if(firstBattle!=S.NextBattle && S.Battles.Count>=5)ReviewOffensives(firstBattle);
             if(stopAfterHour?.Invoke(this)==true)break;
         }
         return TotalHours-start;
