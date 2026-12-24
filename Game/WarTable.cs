@@ -47,9 +47,11 @@ public sealed class WarTable
     // Perspective must be reprojected on every movement. No extra pixels
     // outside the frame are needed there, preserving the full near-view detail.
     private const float PanApron=1.28f;
-    private float _parallelApron=PanApron;
+    private float _parallelApron=PanApron,_parallelHeight=PanApron;
     private bool _fixedRaster,_restoring;
     private float Apron=>Perspective || _movingRaster?1f:_parallelApron;
+    private float VerticalApron=>Perspective || _movingRaster?1f:_parallelHeight;
+    private float SurveyApron=>Math.Max(Apron,VerticalApron);
     // Parallel camera motion is an exact translation for an orthographic lens.
     // Keep extra terrain around the viewport and only re-render when it runs out.
     public Rect2 Source
@@ -103,7 +105,10 @@ public sealed class WarTable
         if(movement)_stableCalls=0;
         else if(_stableCalls<5)_stableCalls++;
         bool pan=movement && !optics && !Perspective;
-        bool useSmall=!preserve && _capturedZoom>0 && !pan && (_movingRaster?_stableCalls<3:movement);
+        // A clock update can already require a repaint on the penultimate
+        // settling frame. Restore once instead of painting twice in a row.
+        bool settling=_stableCalls<3 && !(_stableCalls==2 && _repaint);
+        bool useSmall=!preserve && _capturedZoom>0 && !pan && (_movingRaster?settling:movement);
         if(useSmall==_movingRaster)return;
         // A short drag commonly follows a wheel gesture. Restore the
         // full parallel pan cache on this frame, even on the CPU.
@@ -114,7 +119,14 @@ public sealed class WarTable
         // this one spacing for the entire frame.
         if(Stride!=MeshSpacing)
         {
-            if(_viewPin is {} pin)FramePoint(pin.World,pin.Pixel,Zoom,Tilt,Yaw);
+            if(_viewPin is {} pin)
+            {
+                FramePoint(pin.World,pin.Pixel,Zoom,Tilt,Yaw);
+                // Restoring relief can shift the center under a pinned
+                // cursor. A weather update on the next tick must not
+                // interpret that correction as another drag.
+                _sampledCenter=Center;
+            }
             else Stride=MeshSpacing;
         }
         _terrain.SetShaderParameter("in_motion",useSmall);
@@ -139,14 +151,21 @@ public sealed class WarTable
         // density. The first pan miss gets the full look-ahead distance.
         var full=StillSize;
         var size=full;
-        _parallelApron=PanApron;
+        _parallelApron=_parallelHeight=PanApron;
         if(_movingRaster)
             size=Quality switch {0=>new(528,297),1=>new(672,378),_=>new(960,540)};
-        else if(economize && !_restoring && !Perspective &&
-            (_panDirection==Vector2.Zero || _repaint && _stableCalls>=3))
+        else if(economize && !_restoring && !Perspective)
         {
-            size=Quality==0?new(992,558):new(1344,756);
+            var trim=Quality==0?new Vector2I(992,558):new Vector2I(1344,756);
+            var travel=_panDirection.Abs();
+            if(_panDirection==Vector2.Zero || _repaint && _stableCalls>=3)size=trim;
+            // A one-axis drag benefits from a long cache in the direction
+            // of movement. Trim only the transverse margin, matching the
+            // crop in both axes of the orthographic projection.
+            else if(travel.X>16*travel.Y)size.Y=trim.Y;
+            else if(travel.Y>16*travel.X)size.X=trim.X;
             _parallelApron=PanApron*size.X/full.X;
+            _parallelHeight=PanApron*size.Y/full.Y;
         }
         if(View.Size!=size)View.Size=size;
     }
@@ -375,6 +394,22 @@ public sealed class WarTable
     // ground contact; panning and turning the camera merely reproject it.
     private readonly float[] _anchorHeight=new float[Map.Length];
     private readonly int[] _anchorStride=new int[Map.Length];
+
+    // The perspective camera has no off-screen translation cache. During
+    // a gesture, skip lots outside the frustum before constructing their
+    // meshes. Bound all rooftops, plumes and terrain heights together.
+    internal bool TownInFrame(int id)
+    {
+        var place=Map[id];
+        var p=Eye(new Vector2(place.X,place.Y)-Center);
+        const float radius=14;
+        float far=1-((p.Y-radius)*_cos-_sin)*_inverseDistance;
+        float scale=far/Zoom;
+        return (Math.Abs(p.X)-radius)<=ScreenMid.X*scale &&
+            (p.Y-radius)*_sin-50*_cos<=ScreenMid.Y*scale &&
+            -(p.Y+radius)*_sin-_cos<=ScreenMid.Y*scale;
+    }
+
     public Vector2 Project(int id)
     {
         var p=Map[id];
@@ -495,7 +530,7 @@ public sealed class WarTable
     {
         get
         {
-            var rect=Coverage(Apron).Grow(20);
+            var rect=Coverage(SurveyApron).Grow(20);
             rect.Position+=Center;
             return rect;
         }
@@ -607,6 +642,29 @@ public sealed class WarTable
     internal bool AtlasOnly;
     internal bool FrontVisible(string from,string to)=>_front[_nationIds[from]+256*_nationIds[to]]!=0;
 
+    // The season uniform is local to a hemisphere. Check every cached
+    // mesh, including the margins for a pan and high ridges on the far
+    // side of a tilted view. Use the shader's cold threshold and allow
+    // for quantization of vertex elevation in the color attribute.
+    private bool SeasonVisible(Vector2 old,Vector2 next)
+    {
+        if(_visible.Count==0)return true;
+        foreach(var key in _visible)
+        {
+            var (_,y,stride)=key;
+            int span=Span(stride);
+            const int equator=84*32;
+            float north=old.X!=next.X?(equator-y*span)/32f:-1;
+            float south=old.Y!=next.Y?((y+1)*span-equator)/32f:-1;
+            float latitude=Math.Max(north,south);
+            if(latitude<0)continue;
+            float height=_tiles[key].GetAabb().End.Y/25+.005f;
+            float cold=.20f*Mathf.SmoothStep(43,68,latitude+.05f)+.38f*Mathf.SmoothStep(.3f,.97f,height);
+            if(cold>.094f)return true;
+        }
+        return false;
+    }
+
     private readonly byte[] _colors=new byte[PaletteWidth*PaletteRows*4*PalettePlanes];
     public void Recolor(Simulation sim,bool playback=false,bool updateWeather=true)
     {
@@ -622,7 +680,7 @@ public sealed class WarTable
         bool changed=reset || Mode==NavalMode,control=reset;
         bool fronts=MarkFronts(sim,!AtlasOnly);
         bool redraw=changed || !playback || fronts;
-        var window=Coverage(Apron).Grow(120);
+        var window=Coverage(SurveyApron).Grow(120);
         window.Position+=_capturedCenter;
         bool close=Zoom>=3;
         for(int i=1;i<Map.Length;i++)
@@ -662,7 +720,12 @@ public sealed class WarTable
                 var condition=sim.Weather(i);
                 byte rain=(byte)(condition switch {"阴雨"=>107,"季风"=>255,"泥泞"=>178,_=>0});
                 byte frost=(byte)(condition=="严寒"?255:0);
-                mark|=pixels[k+1]!=rain || pixels[k+2]!=frost;
+                bool wet=pixels[k+1]!=rain,snow=pixels[k+2]!=frost;
+                // Always publish the new survey. A low-scale chart may
+                // still have zero weight for rain or snow in the shader.
+                changed|=wet || snow;
+                mark|=Mode==1 ? _capturedZoom>.48f && (wet || snow) :
+                    _capturedZoom>1.05f && wet || _capturedZoom>.4f && snow;
                 pixels[k+1]=rain;pixels[k+2]=frost;
             }
             changed|=mark;
@@ -687,8 +750,11 @@ public sealed class WarTable
         static float Winter(int month)=>month switch {1=>1,12 or 2=>.85f,3 or 11=>.35f,_=>0};
         if(month!=_paintedMonth)
         {
-            _terrain.SetShaderParameter("season",new Vector2(Winter(month),Winter((month+5)%12+1)));
-            _paintedMonth=month;redraw=true;
+            static Vector2 Season(int m)=>new(Winter(m),Winter((m+5)%12+1));
+            var next=Season(month);
+            _terrain.SetShaderParameter("season",next);
+            if(!redraw && SeasonVisible(Season(_paintedMonth),next))redraw=true;
+            _paintedMonth=month;
         }
         if(reset)_terrain.SetShaderParameter("map_style",Mode);
         _painted=sim.S;_paintedMode=Mode;
@@ -766,15 +832,16 @@ public sealed class WarTable
         if(!NeedsRender()){Dirty=false;return;}
         FitRaster();
         _capturedCenter=Center;
-        if(Software && !Perspective && !_repaint && _panDirection!=Vector2.Zero && _capturedZoom==Zoom)
+        if(Software && !Perspective && (!_repaint || _stableCalls==0) &&
+           _panDirection!=Vector2.Zero && _capturedZoom==Zoom)
         {
             // During a pan spend most of the off-screen pixels ahead of the
             // camera. Source still addresses the exact requested world center.
             Vector2 line=_panDirection.Normalized();
-            float travel=(Apron-1)*.42f/Zoom;
+            float travel=(SurveyApron-1)*.42f/Zoom;
             _capturedCenter+=World(new(line.X*ScreenW,line.Y*ScreenH/_sin))*travel;
         }
-        SetLens(Camera,_capturedCenter,Apron);
+        SetLens(Camera,_capturedCenter,VerticalApron);
         _capturedYaw=Yaw;_capturedPerspective=Perspective;_capturedStride=Stride;
         _capturedTilt=Tilt;_capturedZoom=Zoom;_capturedSelection=Selected;_repaint=false;
         _terrain.SetShaderParameter("magnification",Zoom);
@@ -782,7 +849,7 @@ public sealed class WarTable
         _terrain.SetShaderParameter("selected",(float)Selected);
         int stride=Stride;
         int cell=Span(stride);
-        var footprint=Coverage(Apron).Grow(Perspective?32:66);
+        var footprint=Coverage(SurveyApron).Grow(Perspective?32:66);
         int tx0=Math.Max(0,(int)Math.Floor((_capturedCenter.X+footprint.Position.X)/cell));
         int tx1=Math.Min(Width/cell-1,(int)Math.Floor((_capturedCenter.X+footprint.End.X)/cell));
         int ty0=Math.Max(0,(int)Math.Floor((_capturedCenter.Y+footprint.Position.Y)/cell));

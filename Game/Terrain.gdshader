@@ -172,7 +172,10 @@ void fragment(){
             land=mix(land,vec3(.736,.605,.43),smoothstep(.54,.918,aridity));
         }
         float stone=smoothstep(.105,.47,COLOR.g);
-        if(landscape && detail_level>.001){
+        // The country wash needs less texture work while the software
+        // lens is in transit. Keep its relief and coast samples unchanged.
+        bool travel=coarse_fields && in_motion;
+        if(landscape && detail_level>.001 && !(travel && magnification<4.2)){
             // World-aligned fields with a second, rotated woodland layer.
             // Neither sample is attached to a mesh tile or country border.
             vec2 parcel=pixel*vec2(.0074,.00625);
@@ -185,7 +188,7 @@ void fragment(){
             // without bilinear filtering every tap of each mip on the CPU.
             if(coarse_fields){
                 crop=texture(parcel_marks,cut).rgb;
-                brush=texture(parcel_marks,fold).rgb;
+                brush=travel && magnification<9.?vec3(.396):texture(parcel_marks,fold).rgb;
             }else{
                 crop=texture(farmland,cut).rgb;
                 brush=texture(farmland,fold).rgb;

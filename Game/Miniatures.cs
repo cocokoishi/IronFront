@@ -100,7 +100,7 @@ internal sealed partial class ModelBuilder
 public sealed partial class Miniatures
 {
     private readonly WarTable _table;
-    private readonly record struct TownKey(int Id,int Stride,bool Near,bool Works,bool Depot,bool Winter);
+    private readonly record struct TownKey(int Id,int Stride,bool Near,bool Works,bool Depot,bool Winter,bool Moving);
     private readonly Dictionary<TownKey,(ArrayMesh? Mesh,Vector3? Plume)> _towns=[];
     private readonly Queue<TownKey> _townOrder=[];
     private (GameState? Owner,int Revision) _sites;
@@ -127,19 +127,21 @@ public sealed partial class Miniatures
         if(current!=mesh){obj.Mesh=mesh;_pool[slot]=(obj,mesh);}
         if(slot>=_previous)obj.Visible=true;
     }
-    private bool InView(int id) => new Rect2(-446,-262,2492,1424).HasPoint(_table.Project(id));
+    private bool Reduced=>_table.FastMotion && _table.Quality<2 && _table.Zoom<9;
+    private bool InView(int id)=>Reduced && _table.Perspective && _table.Zoom>=5.1f ?
+        _table.TownInFrame(id) : new Rect2(-446,-262,2492,1424).HasPoint(_table.Project(id));
     private void PlaceTown(Simulation sim,Place p)
     {
         var r=sim.R(p.Id);
         bool shared=sim.SharesGround(sim.Controller(p.Id));
         bool works=shared && r.Arsenal+r.Industry+r.Refinery>0 || p.Flags.Contains('i') && p.Value>=5;
         bool detailed=_table.Zoom>=5.1f && _table.Quality>=1 || _table.Zoom>9;
-        var key=new TownKey(p.Id,_table.GridStep,detailed,works,shared && r.Depot>0,detailed && sim.Weather(p.Id)=="严寒");
+        var key=new TownKey(p.Id,_table.GridStep,detailed,works,shared && r.Depot>0,detailed && sim.Weather(p.Id)=="严寒",detailed && Reduced);
         if(!_towns.TryGetValue(key,out var site))
         {
             bool major=Nations[p.Tag].Population>=12 || p.Flags.Contains('i') && p.Value>=7 && !p.Capital;
             int level=!p.IsHub?0:p.Value>=7 && major?3:p.Value>=4?2:1;
-            site=ModelBuilder.Settlement(_table,p,level,detailed,key.Works,key.Depot,key.Winter);
+            site=ModelBuilder.Settlement(_table,p,level,detailed,key.Works,key.Depot,key.Winter,key.Moving);
             if(_towns.Count>=450)_towns.Remove(_townOrder.Dequeue());
             _townOrder.Enqueue(key);_towns[key]=site;
         }

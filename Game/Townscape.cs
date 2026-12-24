@@ -6,7 +6,7 @@ namespace IronFront.Game;
 
 internal sealed partial class ModelBuilder
 {
-    private bool _frost;
+    private bool _frost,_moving;
     // Y is vertical. A roof is formed by a ridge and two end slopes.
     private void Roof(float x,float y,float z,float sx,float height,float sz,string tone,float hip=.11f)
     {
@@ -71,15 +71,17 @@ internal sealed partial class ModelBuilder
             }
             Roof(0,wall,0,w+(east?.24f:.12f),east?.23f:.31f,d+(east?.27f:.12f),roof,
                 east?.42f:wood || type==Quarter.Gables?0:.38f);
-            if(near && east)Block(0,wall+.20f,0,w*.79f,.06f,.09f,"87806e");
-            if(near && !east && r.Next(3)==0)Block(-w*.27f,wall+.08f,-d*.2f,.12f,.39f,.13f,"836451");
+            if(near && east && !_moving)Block(0,wall+.20f,0,w*.79f,.06f,.09f,"87806e");
+            // Consume the same draw in either LOD so the following lots
+            // keep their positions, types and paint when the camera stops.
+            if(near && !east && r.Next(3)==0 && !_moving)Block(-w*.27f,wall+.08f,-d*.2f,.12f,.39f,.13f,"836451");
         }
         else
         {
             Block(0,wall,0,w+.064f,.071f,d+.064f,"716d62");
-            if(near)Block(-w*.19f,wall+.05f,.054f,w*.4f,.15f,d*.4f,"a49076");
+            if(near && !_moving)Block(-w*.19f,wall+.05f,.054f,w*.4f,.15f,d*.4f,"a49076");
         }
-        if(!near)return;
+        if(!near || _moving)return;
         for(int story=0;story<levels;story++)
         {
             float sill=.11f+story*.36f;
@@ -187,9 +189,10 @@ internal sealed partial class ModelBuilder
         return id>0 && (id==p.Id || Map[id].Hub==p.Id);
     }
 
-    public static (ArrayMesh? Mesh,Vector3? Plume) Settlement(WarTable table,Place p,int size,bool detailed,bool works,bool depot,bool winter)
+    public static (ArrayMesh? Mesh,Vector3? Plume) Settlement(WarTable table,Place p,int size,bool detailed,bool works,bool depot,bool winter,bool moving)
     {
-        var b=new ModelBuilder{_frost=winter};
+        var b=new ModelBuilder{_frost=winter,_moving=moving};
+        bool ornaments=detailed && !moving;
         var shade=new ModelBuilder();
         var style=Vernacular(p);
         var r=new Random(p.Id*191+731);
@@ -225,18 +228,18 @@ internal sealed partial class ModelBuilder
             float turn=angle,shadow=1.12f;
             if(landmark && !hasLandmark)
             {
-                b.Landmark(style,size==3,detailed);hasLandmark=true;shadow=2.1f;
+                b.Landmark(style,size==3,ornaments);hasLandmark=true;shadow=2.1f;
             }
             else if(works && chimney==null && (d>1.2f || size==0))
             {
-                b.Foundry(detailed);
+                b.Foundry(ornaments);
                 var offset=new Vector3(-.52f,2.29f,-.25f).Rotated(Vector3.Up,turn)*scale;
                 chimney=new Vector3(mx,floor,mz)+offset;
                 shadow=1.57f;
             }
             else if(depot && !hasDepot)
             {
-                b.Warehouse(detailed);hasDepot=true;
+                b.Warehouse(ornaments);hasDepot=true;
             }
             else if(size==0)continue;
             else
@@ -245,11 +248,11 @@ internal sealed partial class ModelBuilder
                 b.House(r,style,size>=2 && d<4.1f,detailed);
             }
             b.TurnLot(first,turn,new(mx,floor,mz),scale);
-            if(detailed)shade.ShadeLot(table,mx,mz,.93f*scale,shadow*scale);
+            if(ornaments)shade.ShadeLot(table,mx,mz,.93f*scale,shadow*scale);
         }
         if(b._v.Count==0)return (null,null);
         var mesh=b.Make();
-        if(detailed)shade.Surface(mesh,true);
+        if(ornaments)shade.Surface(mesh,true);
         return (mesh,chimney);
     }
 }

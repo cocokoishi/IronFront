@@ -40,6 +40,7 @@ internal sealed partial class ModelBuilder
             {
                 var a=root+height*.36f+u*.39f;
                 var b=root+height*.36f+v*.39f;
+                if(_moving){Tri(a,b,crown,tip,light*1.06f);continue;}
                 var c=middle+u*.3f;
                 var d=middle+v*.3f;
                 if(!sparse)Tri(root+height*.11f,a,b,ink,light*.55f);
@@ -58,9 +59,9 @@ internal sealed partial class ModelBuilder
         }
     }
 
-    public static (ArrayMesh? Mesh,int Count) Grove(WarTable table,int tx,int tz,int side,bool winter,bool sparse)
+    public static (ArrayMesh? Mesh,int Count) Grove(WarTable table,int tx,int tz,int side,bool winter,bool sparse,bool moving)
     {
-        var b=new ModelBuilder();var shade=new ModelBuilder();
+        var b=new ModelBuilder{_moving=moving};var shade=new ModelBuilder();
         var r=new Random(unchecked(tx*78521+tz*32233+1829));
         int trees=0;
         for(int area=0;area<36;area++)
@@ -109,7 +110,7 @@ internal sealed partial class ModelBuilder
 
 public sealed partial class Miniatures
 {
-    private readonly record struct Stand(int X,int Y,int Step,bool Winter,bool Sparse);
+    private readonly record struct Stand(int X,int Y,int Step,bool Winter,bool Sparse,bool Moving);
     private readonly Dictionary<Stand,(ArrayMesh? Mesh,int Count)> _woods=[];
     private readonly Queue<Stand> _standOrder=[];
     public int Trees { get;private set; }
@@ -129,10 +130,10 @@ public sealed partial class Miniatures
             if(_shown==Capacity)return;
             int nearest=_table.Id(i*size+size/2,j*size+size/2);
             bool winter=nearest>0 && sim.Weather(nearest)=="严寒";
-            var key=new Stand(i,j,_table.GridStep,winter,sparse);
+            var key=new Stand(i,j,_table.GridStep,winter,sparse,Reduced);
             if(!_woods.TryGetValue(key,out var patch))
             {
-                patch=ModelBuilder.Grove(_table,i,j,size,winter,sparse);
+                patch=ModelBuilder.Grove(_table,i,j,size,winter,sparse,key.Moving);
                 if(_woods.Count>=145)_woods.Remove(_standOrder.Dequeue());
                 _standOrder.Enqueue(key);_woods.Add(key,patch);
             }
