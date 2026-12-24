@@ -54,6 +54,12 @@ internal static class MirrorTest
         check(true,"Repeated publications across combat, supplies, commands and nightfall match a synchronous replay");
         runner.Start(display,default,1,0);Wait();
         check(!runner.Receive(ui,out _) && ui.Serialize()==world.Serialize(),"Loading a different world discards any outstanding result");
+        bool unrelated=false;
+        try{ui.PublishFrom(new Simulation(183,"GER"));}catch(InvalidOperationException){unrelated=true;}
+        check(unrelated && ui.Serialize()==world.Serialize(),"Two new campaigns with the same seed cannot share a background result");
+        runner.Start(display,default,48,0);
+        runner.Stop();
+        check(!runner.Busy && display.Serialize()==copy.Serialize(),"Shutdown cancels and joins the writer without publishing another hour");
         var player=new Simulation(1411,"GER");player.S.GlobalAI=false;player.Player!.NextInitiative=1;
         var policy=new ClockPolicy(Headlines:true);
         var wake=policy.Run(player,240);

@@ -73,6 +73,17 @@ public sealed class CampaignRunner
         _resync=true;
     }
 
+    public void Stop()
+    {
+        Interrupt();
+        if(_pending!=null)
+        {
+            try{_pending.GetAwaiter().GetResult();}
+            finally{_pending=null;_cancel!.Dispose();_cancel=null;}
+        }
+        _worker=_origin=null;
+    }
+
     public void Start(Simulation origin,ClockPolicy policy,int hours,int budgetMs)
     {
         if(_pending!=null)throw new InvalidOperationException("还有未接收的推演结果");

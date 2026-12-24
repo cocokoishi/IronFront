@@ -9,7 +9,7 @@ public partial class IronFront
     private void PassageMap(PassageReport trip,SeaCourse course)
     {
         var line=course.Points;
-        double distance=_aboard?.Convoy is {} lift?lift.Progress(_aboard,S.Day)*course.Length:0;
+        double distance=_aboard?.Convoy is {} lift?lift.Progress(_aboard,DisplayDay)*course.Length:0;
         if(!trip.AtSea || _map.Zoom<2.95f)
         for(int i=1;i<line.Length;i++)
         {

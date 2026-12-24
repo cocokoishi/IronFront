@@ -132,7 +132,7 @@ internal static class CampaignMirror
         dst??=new(src.Count,src.Comparer);
         // Preserve insertion order, including after a government or convoy
         // disappears. The country objects also back the territorial index.
-        bool reuse=typeof(V)==typeof(Country) || typeof(V)==typeof(Snapshot);
+        bool reuse=typeof(V)==typeof(Country);
         if(!reuse || dst.Count!=src.Count)dst.Clear();
         if(src.Count==0)return dst;
         if(!reuse || dst.Count==0)
@@ -149,8 +149,11 @@ internal static class CampaignMirror
 
 public sealed partial class Simulation
 {
+    // Two campaigns started with the same public seed remain independent.
+    private readonly object _lineage=new();
     private Simulation(Simulation source)
     {
+        _lineage=source._lineage;
         S=CampaignMirror.Publish(source.S);
         Reindex();
     }
@@ -162,7 +165,7 @@ public sealed partial class Simulation
     public void PublishFrom(Simulation source)
     {
         if(ReferenceEquals(this,source))return;
-        if(S.Seed!=source.S.Seed || S.Countries.Count!=source.S.Countries.Count)
+        if(!ReferenceEquals(_lineage,source._lineage) || S.Countries.Count!=source.S.Countries.Count)
             throw new InvalidOperationException("不能跨战局合并进度");
         CampaignMirror.Publish(source.S,S);
         for(int id=1;id<Map.Length;id++)
@@ -176,6 +179,9 @@ public sealed partial class Simulation
             ChangeHolder(id,C(owner));
         }
         _networks.Clear();_allocations.Clear();_trunkLines.Clear();
+        // Cancelled work can have crossed a future maintenance boundary.
+        // No abandoned garrison stamp may count in a replay of that week.
+        Array.Clear(_guarded);_mapChangedToday=false;
         _berthDay=_estimateDay=-1;
         Array.Clear(_expedition);Array.Fill(_expeditionDay,-1);
         _freight=null;

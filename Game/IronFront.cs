@@ -597,6 +597,7 @@ public partial class IronFront : Control
         if(_closing)return;
         _closing=true;
         InterruptPlayback();CheckSave(true);
+        try{_clock.Stop();}catch(Exception ex){GD.PushError(ex.ToString());}
         // Give the audio mixer time to retire active Vorbis playback before
         // the scene tree and its audio resources are destroyed.
         foreach(var player in _sounds.Values){player.Stop();player.Stream=null;}

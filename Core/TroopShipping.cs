@@ -20,7 +20,7 @@ public sealed class TroopConvoy
         new SeaCourse(a.At,reverse.Destination,reverse.Course).TurnBack(reverse.Turn):new(a.At,a.To,Track,Diverted>0);
     public void Replot(int[] route){Track=route;Recall=null;_course=null;}
     public double Progress(Army a,double now)=>Stranded>0?1:
-        Math.Clamp((now-a.Depart)/Math.Max(1,a.Arrive-a.Depart),0,1);
+        Math.Clamp((now*24-a.DepartedAt)/Math.Max(1,a.ArrivesAt-a.DepartedAt),0,1);
     public SeaPosition Position(Army a,double now)=>Course(a).Position(Progress(a,now));
 }
 

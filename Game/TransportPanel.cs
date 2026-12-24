@@ -134,7 +134,7 @@ public partial class IronFront
         string zone=area>=0?Game.MaritimeName(area):"航路中断";
         string progress=trip.AtSea?(trip.Assault?"抵滩  ":"靠港  ")+Format(trip.Arrival):"预计航程 "+trip.Days+" 天";
         Section(Left,577,Pane,trip.Name,progress);
-        double part=_aboard?.Convoy is {} sea?sea.Progress(_aboard,S.Day):0;
+        double part=_aboard?.Convoy is {} sea?sea.Progress(_aboard,DisplayDay):0;
         Meter(Left,615,Pane,9,part,Brass);
         string current=trip.Zone>=0?Game.MaritimeName(trip.Zone):trip.Status;
         KeyValue(636,trip.AtSea?"当前海区":"出发状态",current,trip.AtSea?Paper:Gold);
