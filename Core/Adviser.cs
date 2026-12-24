@@ -146,7 +146,7 @@ public sealed partial class Desk
         var units=b.Troops.Where(t=>t.Left<0).Select(t=>
             $"{t.Tag} #{t.Unit} {t.Name} {t.Committed}/{t.Divisions} 师  组织 {t.Org:P0}  兵力 {t.Strength:P0}  装备 {t.Kit:P0}  补给 {t.Supply:P0}  损失 {t.Loss:0}");
         var orders=b.Instructions.TakeLast(4).Select(i=>
-            $"{i.Tag}  {Simulation.FieldMethods[i.Code].Name}  {Format(i.Day+1)} 至 {Format(i.Through)}");
+            $"{i.Tag}  {Simulation.FieldMethods[i.Code].Name}  {Simulation.AtHour(i.StartsAt)} 至 {Simulation.AtHour(i.EndsAt)}");
         return title+"\n"+line+"\n"+string.Join("\n",orders.Concat(units));
     }
 

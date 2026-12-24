@@ -34,10 +34,18 @@ internal static class MethodTest
             b.Assault.Tactic=="" && b.CurrentOrder(own.Tag,game.D)?.Code=="barrage" &&
             own.CommandPower==power-5 && Math.Abs(before-Carry()-b.Instructions[0].Cargo)<.00001 &&
             own.Armies.Single(a=>a.Id==drill.Reserve).Stocks==reserve,
-            "A confirmed order charges only deployed participants, once, with a one-day delay");
+            "A confirmed order charges deployed participants once before the next hourly exchange");
         var one=game.Serialize();
         check(!desk.Run("tactic 通县 flank").Ok && one==game.Serialize(),
             "Locked orders cannot be overwritten to stack bonuses");
+        var immediate=Simulation.Deserialize(one);
+        immediate.AdvanceHours(1);
+        var atHour=immediate.S.Battles.Single(e=>e.Id==b.Id);
+        check(atHour.Assault.Tactic=="barrage" && atHour.Pending is {Hours:1} && immediate.Hour==1 &&
+            atHour.Direction(own.Tag,immediate.D,immediate.Hour)?.Code=="barrage" &&
+            b.Instructions[0].StartsAt==game.TotalHours+1 && b.Instructions[0].EndsAt==
+                game.TotalHours+Simulation.FieldMethods["barrage"].Days*24,
+            "An order on the clock takes effect exactly one hour later for its stated duration");
         var undeflected=Simulation.Deserialize(one);
         check(game.OrderTactic(other,b,"elastic").Ok,"The defending commander can answer by trading space");
         var resume=Simulation.Deserialize(game.Serialize());

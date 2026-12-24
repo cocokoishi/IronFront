@@ -293,7 +293,7 @@ public sealed partial class Simulation
             }
             Need(b.Instructions.Count<=200 && b.Instructions.All(v=>
                 (v.Tag==b.Attacker || v.Tag==b.Defender) && FieldMethods.TryGetValue(v.Code,out var method) &&
-                method.Attack==(b.Attacker==v.Tag) && v.Day>=b.Begin && v.Day<=b.Last &&
+                method.Attack==(b.Attacker==v.Tag) && v.Day>=b.Begin && v.Day<=b.Last && Clock(v.Hour) && v.StartsAt-1<=TotalHours &&
                 v.Through==v.Day+method.Days && v.Cost==method.Cost && Useful(v.Cargo)) &&
                 (b.Assault.Tactic=="" || FieldMethods.ContainsKey(b.Assault.Tactic)) &&
                 (b.Garrison.Tactic=="" || FieldMethods.ContainsKey(b.Garrison.Tactic)),"战术命令");

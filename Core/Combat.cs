@@ -143,7 +143,7 @@ public sealed partial class Simulation
             if(i>=S.Battles.Count)continue;
             var e=S.Battles[i];
             bool newOrder=e.BeganAt==TotalHours;
-            bool assess=newOrder || e.Reassemble;
+            bool assess=newOrder || e.Reassemble || e.TacticChanged(TotalHours);
             var w=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
             var lead=C(e.Attacker).Armies.Find(u=>u.Id==e.Lead)!;

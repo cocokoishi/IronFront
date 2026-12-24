@@ -294,7 +294,7 @@
 | `battleair 地块 [场次]` | 查看最近一次交火中基地分配、支援架次、损失与用油 | `battleair 但泽` | `cas`  `airbattle` |
 | `combatdays 地块 [场次]` | 查询该地块的逐日交战记录，场次从最近的一场向前数 | `combatdays 但泽` | `daylog` |
 | `tactics [地块]` | 查询全部战术，或列出指定战斗可下达的命令和不可用原因 | `tactics 但泽` | `maneuvers` |
-| `tactic 地块 战术代号` | 在当前交战中消耗指挥点和随军储备，次日开始执行战术 | `tactic 但泽 probe` | `maneuver` |
+| `tactic 地块 战术代号` | 在当前交战中消耗指挥点和随军储备，下个整点执行战术 | `tactic 但泽 probe` | `maneuver` |
 | `battle 地块` | 查询一场地面战斗的交战双方、进度、天气和伤亡 | `battle 华沙` |  |
 | `losses [TAG]` | 按战区统计陆海空消耗 | `losses ITA` | `casualties` |
 | `depots [TAG]` | 查找占领区铁路转运站和改轨工期 | `depots GER` | `railheads` |

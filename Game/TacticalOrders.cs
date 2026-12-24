@@ -24,7 +24,7 @@ public partial class IronFront
         var counters=Simulation.FieldMethods.Values.Where(other=>other.Counter==method.Code).Select(other=>other.Name);
         string avoid=string.Join("、",counters);
         return $"{method.Name}   {method.Cost} 指挥点   携行物资 {method.Stock:0.##} 天\n"+
-            $"次日生效，持续 {method.Days} 天。{method.Effect}"+
+            $"下个整点生效，持续 {method.Days} 天。{method.Effect}"+
             (method.Counter==""?"":"\n克制 "+Simulation.FieldMethods[method.Counter].Name)+
             (avoid==""?"":"\n受制于 "+avoid);
     }
@@ -48,7 +48,7 @@ public partial class IronFront
                 float y=607+i*34;
                 Flag(item.Tag,36,y+5,32,20);
                 LabelAt(80,y+4,method.Name,15,Bone,134,_bold);
-                Small(209,y+4,$"{Format(item.Day+1)} 至 {Format(item.Through)}",Muted,248);
+                Small(209,y+4,$"{Simulation.AtHour(item.StartsAt)[5..]} 至 {Simulation.AtHour(item.EndsAt)[5..]}",Muted,248);
                 Right(530,y+4,item.Automatic?"参谋部":"手动",14,Gold,_zh);
                 HitArea(Rect(31,y,503,33),method.Name,null,MethodHint(method)+$"\n消耗 {item.Cargo:0.0} 师日物资");
             }
@@ -56,7 +56,7 @@ public partial class IronFront
             return;
         }
 
-        var active=b.CurrentOrder(S.Player,S.Day);
+        var active=b.CurrentOrder(S.Player,S.Day,S.Hour);
         for(int i=0;i<choices.Length;i++)
         {
             var option=choices[i];var method=option.Method;
@@ -73,12 +73,12 @@ public partial class IronFront
             ProjectArt(art,Rect(x+5,y+7,57,57),!option.Available && !selected);
             LabelAt(x+66,y+6,method.Name,16,option.Available || selected?White:Muted,104,_bold);
             Right(x+239,y+7,selected?"已下令":$"{method.Cost} 点",14,selected?Green:Brass,_zh,68);
-            string title=selected && active!=null?active.Day==S.Day?"次日生效":$"持续至 {Format(active.Through)}":
+            string title=selected && active!=null?active.StartsAt>Game.TotalHours?"下个整点生效":$"至 {Simulation.AtHour(active.EndsAt)[5..]}":
                 !option.Available && active==null?why:detail;
             LabelAt(x+66,y+36,title,14,selected?Bone:option.Available?Paper:Muted,174);
         }
-        var note=active==null?"点选战术，次日执行。悬停查看消耗和克制关系。":
-            $"{Simulation.FieldMethods[active.Code].Name}   {Format(active.Day+1)} 至 {Format(active.Through)}   已扣 {active.Cost} 指挥点";
+        var note=active==null?"点选战术，下个整点执行。悬停查看消耗和克制关系。":
+            $"{Simulation.FieldMethods[active.Code].Name}   {Simulation.AtHour(active.StartsAt)[5..]} 至 {Simulation.AtHour(active.EndsAt)[5..]}   已扣 {active.Cost} 指挥点";
         Small(34,737,note,active==null?Muted:Gold,499);
     }
 

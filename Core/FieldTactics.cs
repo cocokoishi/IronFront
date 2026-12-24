@@ -7,15 +7,25 @@ public sealed record MethodChoice(BattleMethod Method,string Block)
 {
     public bool Available=>Block=="";
 }
-public sealed record BattleInstruction(string Tag,string Code,int Day,int Through,int Cost,double Cargo,bool Automatic);
+public sealed record BattleInstruction(string Tag,string Code,int Day,int Through,int Cost,double Cargo,bool Automatic,int Hour=0)
+{
+    public int StartsAt=>Day*24+Hour+1;
+    public int EndsAt=>Through*24+Hour;
+}
 
 public sealed partial class Engagement
 {
     public List<BattleInstruction> Instructions=[];
-    public BattleInstruction? Direction(string side,int day)=>Instructions.FindLast(
-        i=>i.Tag==side && i.Day<day && i.Through>=day);
-    public BattleInstruction? CurrentOrder(string side,int day)=>Instructions.FindLast(
-        i=>i.Tag==side && i.Day<=day && i.Through>day);
+    public BattleInstruction? Direction(string side,int day,int hour=0)=>Instructions.FindLast(
+        i=>i.Tag==side && i.StartsAt<=day*24+hour && i.EndsAt>=day*24+hour);
+    public BattleInstruction? CurrentOrder(string side,int day,int hour=0)=>Instructions.FindLast(
+        i=>i.Tag==side && i.StartsAt-1<=day*24+hour && i.EndsAt>day*24+hour);
+    internal bool TacticChanged(int stamp)
+    {
+        foreach(var order in Instructions)
+            if(stamp==order.StartsAt || stamp==order.EndsAt+1 || order.Code=="probe" && stamp==order.EndsAt+73)return true;
+        return false;
+    }
 }
 
 public sealed partial class Simulation
@@ -56,7 +66,7 @@ public sealed partial class Simulation
     {
         if(!b.Active || !S.Battles.Contains(b))return "战斗已结束";
         if((method.Attack?b.Attacker:b.Defender)!=c.Tag)return "只有该方向的指挥方可以下令";
-        if(b.CurrentOrder(c.Tag,D) is {} active)return FieldMethods[active.Code].Name+"持续至 "+Format(active.Through);
+        if(b.CurrentOrder(c.Tag,D,Hour) is {} active)return FieldMethods[active.Code].Name+"持续至 "+AtHour(active.EndsAt);
         if(c.CommandPower<method.Cost)return "指挥点不足";
         bool gun=c.Has("artillery"),engineer=c.Has("engineer");
         double stock=0;int n=0;
@@ -111,21 +121,22 @@ public sealed partial class Simulation
             u.Stocks=Limit(u.Stocks-days/u.Divisions,0,StorageLimit(c,u));
         }
         c.CommandPower-=method.Cost;
-        b.Instructions.Add(new(c.Tag,code,D,D+method.Days,method.Cost,spent,staff));
-        return Result.Yes($"{At(b.To)} · {method.Name}，次日生效，持续至 {Format(D+method.Days)}");
+        var order=new BattleInstruction(c.Tag,code,D,D+method.Days,method.Cost,spent,staff,Hour);
+        b.Instructions.Add(order);
+        return Result.Yes($"{At(b.To)} · {method.Name}，{AtHour(order.StartsAt)} 生效，持续至 {AtHour(order.EndsAt)}");
     }
 
     private void Maneuvers(Engagement b)
     {
         var left=b.Assault;var right=b.Garrison;
-        left.Tactic=b.Direction(b.Attacker,D)?.Code??"";
-        right.Tactic=b.Direction(b.Defender,D)?.Code??"";
+        left.Tactic=b.Direction(b.Attacker,D,Hour)?.Code??"";
+        right.Tactic=b.Direction(b.Defender,D,Hour)?.Code??"";
         if(left.Tactic!="" && right.Tactic!="")
         {
             left.Countered=FieldMethods[right.Tactic].Counter==left.Tactic;
             right.Countered=FieldMethods[left.Tactic].Counter==right.Tactic;
         }
-        if(b.Instructions.Any(i=>i.Code=="probe" && i.Through<D && i.Through+3>=D))
+        if(b.Instructions.Any(i=>i.Code=="probe" && i.EndsAt<TotalHours && i.EndsAt+72>=TotalHours))
             left.TacticalFire*=1.12;
         switch(left.Tactic)
         {
@@ -167,7 +178,7 @@ public sealed partial class Simulation
     {
         if(!b.Active || b.Assault.Divisions==0 || b.Garrison.Divisions==0)return;
         var c=C(attack?b.Attacker:b.Defender);
-        if(!AI(c) || b.CurrentOrder(c.Tag,D)!=null || c.CommandPower<6)return;
+        if(!AI(c) || b.CurrentOrder(c.Tag,D,Hour)!=null || c.CommandPower<6)return;
         var p=Map[b.To];
         bool key=p.Value>=5 || b.To==c.Priority || b.To==c.Capital || b.Landing;
         if(c.CommandPower<(key?6:28) || b.Forecast is <.14 or >.91)return;

@@ -95,7 +95,7 @@ public sealed partial class Simulation
         if(instruction=="plan")return MarkPlan(c,[armyId],"advance",at);
         if(instruction=="execute" && a.FieldPlan>0)return Operate(c,a.FieldPlan,"toggle");
         var result=DirectArmy(c,a,instruction,at);
-        if(result.Ok)RetireOrders();
+        if(result.Ok){RetireOrders();ReviewContactOrder(a);}
         return result;
     }
     private Result DirectArmy(Country c,Army a,string instruction,int at)
@@ -205,6 +205,7 @@ public sealed partial class Simulation
         MarchWear(c,army,from,dest,kind);
         CargoChanged(c);
         army.At=dest;army.LastMoved=D;army.Dig=0;
+        if(kind=="march")ReviewContactOrder(army);
         // An ordinary rail transfer across several small cells must not
         // cost more organization than a fighting withdrawal of equal length.
         double fatigue=kind switch

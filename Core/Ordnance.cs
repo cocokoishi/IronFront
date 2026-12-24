@@ -148,7 +148,7 @@ public sealed partial class Simulation
 
     private double Volley(Engagement e,Army a,Contingent t,bool attack,BattleWing side)
     {
-        var instruction=e.Direction(attack?e.Attacker:e.Defender,D);
+        var instruction=e.Direction(attack?e.Attacker:e.Defender,D,Hour);
         double tempo=instruction?.Code switch
         {
             "barrage"=>1.58,"riposte"=>1.26,"flank"=>1.1,"probe"=>.61,"elastic"=>.72,_=>1

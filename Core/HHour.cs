@@ -33,10 +33,20 @@ public sealed partial class Simulation
         foreach(var u in units)
             if(!CanSchedule(u))return Result.No($"#{u.Id} 需要尚未出发的陆上移动、进攻或支援命令，编组未改动");
         int stamp=hours>0?TotalHours+hours:0;
-        foreach(var u in units){u.ExecuteAt=stamp;u.Executing=stamp==0;}
+        foreach(var u in units){u.ExecuteAt=stamp;u.Executing=stamp==0;ReviewContactOrder(u);}
         S.Revision++;
         return Result.Yes(hours==0?$"{units.Length} 支部队取消等待，下个整点按原令行动":
             $"{units.Length} 支部队约定在 {AtHour(stamp)} 开始行动");
+    }
+
+    private void ReviewContactOrder(Army unit)
+    {
+        foreach(var battle in S.Battles)
+        {
+            bool joined=unit.Objective==battle.To && unit.Executing && unit.Order is "attack" or "support";
+            if(joined || unit.At==battle.To || battle.Garrison.Divisions>0 && battle.Attacking(unit.Id))
+                battle.Reassemble=true;
+        }
     }
 
     private bool AwaitOrders(Country side,Army unit)

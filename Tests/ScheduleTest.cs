@@ -39,6 +39,13 @@ internal static class ScheduleTest
         late.AdvanceHours(1);
         check(action.Attacking(p.Support) && action.DailyLog.Count==0,
             "A delayed supporting axis can join a live fight between fire reports");
+        var lateHelp=late.Player!.Armies.Single(a=>a.Id==p.Support);
+        double stock=lateHelp.Carried;
+        late.Direct(late.Player!,p.Support,"hold");
+        var leaving=Simulation.Deserialize(late.Serialize());
+        late.AdvanceHours(1);leaving.AdvanceHours(1);
+        check(!action.Attacking(p.Support) && Math.Abs(lateHelp.Carried-stock)<1e-6 &&
+            late.Serialize()==leaving.Serialize(),"Withdrawing support ends fire from that axis at the next hour, including after reloading");
         late.Validate();
         var road=new Simulation(119,"GER");var desk=new Desk(road);
         var first=road.Player!.Armies.First();int town=Find("马格德堡");

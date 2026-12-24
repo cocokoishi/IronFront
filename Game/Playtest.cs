@@ -663,7 +663,7 @@ public partial class IronFront
         Step("order a coordinated attack",()=>{Check(_tab==4);Tap("侧翼包抄");});
         Step("paid tactical order",()=>
         {
-            Check(CurrentContact?.CurrentOrder(S.Player,S.Day)?.Code=="flank");
+            Check(CurrentContact?.CurrentOrder(S.Player,S.Day,S.Hour)?.Code=="flank");
             Tap("调集增援");
         });
         double beforeAttack=0;

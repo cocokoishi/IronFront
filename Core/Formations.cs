@@ -38,7 +38,7 @@ public sealed partial class Simulation
             }
             pending.Add((unit,draft));
         }
-        foreach(var (a,b) in pending)a.Accept(b);
+        foreach(var (a,b) in pending){a.Accept(b);ReviewContactOrder(a);}
         RetireOrders();
         return Result.Yes($"{pending.Count} 支部队已接令"+(target>0?$" → {At(target)}":""));
     }
