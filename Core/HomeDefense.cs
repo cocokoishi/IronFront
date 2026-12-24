@@ -302,7 +302,7 @@ public sealed partial class Simulation
         }
         if(!CanSupply(side,id))return;
         int here=0,posts=0;
-        bool foot=false;
+        bool foot=false,armour=false;
         foreach(var u in side.Armies)
         {
             if(u.Afloat || u.Withdrawing(D))continue;
@@ -310,8 +310,18 @@ public sealed partial class Simulation
             if(u.At!=id || !StandingGuard(u))continue;
             here+=u.Divisions;posts++;
             if(!Mobile(u) && FreshColumn(u))foot=true;
+            if(Mobile(u) && u.Duty=="screen" && u.Post==id && u.Order=="auto" &&
+                u.FieldPlan==0 && u.Host=="" && u.Org>=.45 && u.Strength>=.5)armour=true;
         }
         int need=Math.Max(3,BaseWidth(id)/18)+(open>=3?1:0);
+        // Even an intact tank corps needs infantry to hold an important
+        // road when it moves on. Send a real second echelon only if its
+        // former post, route and supply line can spare that formation.
+        if(armour && !foot && posts==1 && side!=Player && side.Posture is not ("hold" or "cautious") &&
+            ValuablePost(id) && FuelReadiness(side,7)>.55)
+        {
+            if(SendReserve(side,foe,op,id,Math.Max(2,need/2),false,true))return;
+        }
         if(here>=need || posts>=2 || open<3 && foot)return;
         SendReserve(side,foe,op,id,need-here,false);
     }
@@ -348,10 +358,10 @@ public sealed partial class Simulation
                 u.Strength<.2 || InAction(u.Id) || Pinned(u.At) || !Map[u.At].Adjacent.Contains(tile))continue;
             if(Posted(u,D) && u.Duty!="reserve" || u.At==c.Capital || Map[u.At].Value>=Math.Max(6,place.Value))continue;
             if(!CanRelieve(c,u,tile))continue;
-            int days=LegDays(c,u,u.At,tile);
+            double days=LegHours(c,u,u.At,tile)/24d;
             if(days>5 && place.Value<5)continue;
             if(battle.Progress>.54 && battle.LastChange>0 &&
-                battle.Progress+battle.LastChange*Math.Max(0,days-1)>=1.1)continue;
+                battle.Progress+battle.LastChange*days>=1.1)continue;
             double score=FieldWeight(c,u)+u.Org*2-days*1.6-Map[u.At].Value*.54+
                 (u.Duty=="reserve"?3:0)+(u.Theatre==battle.Attacker?1:0)-Map[u.At].Adjacent.Count(i=>c.Hostile(R(i).Control))*.75;
             if(score<=value)continue;

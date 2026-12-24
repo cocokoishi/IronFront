@@ -8,12 +8,12 @@ public sealed partial class Simulation
     private bool DueAt(Country side,Army u,int at)
     {
         if(u.Route.Count==0 || u.Route[^1]!=at || u.Withdrawing(D) || u.Afloat)return false;
-        int eta=Math.Max(D,u.RestUntil),place=u.At;
+        int eta=Math.Max(TotalHours,u.RestUntil*24),place=u.At;
         foreach(int step in u.Route)
         {
             if(!Map[place].Adjacent.Contains(step) || !Friendly(side,step) || step!=at && Pinned(step))return false;
-            eta=step==u.To && place==u.At?Math.Max(eta,u.Arrive):eta+LegDays(side,u,place,step);
-            if(eta>D+7)return false;
+            eta=step==u.To && place==u.At?Math.Max(eta,u.ArrivesAt):eta+LegHours(side,u,place,step);
+            if(eta>TotalHours+7*24)return false;
             place=step;
         }
         return true;
@@ -70,7 +70,7 @@ public sealed partial class Simulation
 
     // The field staff may use an adjoining road or one intermediate
     // station, provided the original position remains protected.
-    private bool SendReserve(Country side,Country foe,Offensive op,int target,int missing,bool staging)
+    private bool SendReserve(Country side,Country foe,Offensive op,int target,int missing,bool staging,bool infantryOnly=false)
     {
         if(missing<=0 || Pinned(target) || !HostileBase(side,foe,target))return false;
         Army? pick=null;
@@ -78,24 +78,24 @@ public sealed partial class Simulation
         double best=double.NegativeInfinity;
         foreach(var u in side.Armies)
         {
-            if(u.At==target || !ReserveCandidate(u,foe))continue;
+            if(u.At==target || !ReserveCandidate(u,foe) || infantryOnly && (Mobile(u) || u.Divisions<2))continue;
             bool near=op.Active && op.Staging>0 && (u.At==op.Staging || Map[op.Staging].Adjacent.Contains(u.At));
             // Do not take a second count of a column already in the muster,
             // or consume its only assault force to reinforce a remote flank.
             if(near && op.Preparation>=.4 && (!staging || Map[u.At].Adjacent.Any(n=>Controller(n)==foe)))continue;
-            int mid=0,days=8;
-            if(Map[target].Adjacent.Contains(u.At))days=LegDays(side,u,u.At,target);
+            int mid=0,hours=7*24+1;
+            if(Map[target].Adjacent.Contains(u.At))hours=LegHours(side,u,u.At,target);
             else
             {
                 foreach(int step in Map[target].Adjacent)
                 {
                     if(!Map[step].Adjacent.Contains(u.At) || !Friendly(side,step) || Pinned(step))continue;
-                    int travel=LegDays(side,u,u.At,step)+LegDays(side,u,step,target);
-                    if(travel>=days)continue;
-                    mid=step;days=travel;
+                    int travel=LegHours(side,u,u.At,step)+LegHours(side,u,step,target);
+                    if(travel>=hours)continue;
+                    mid=step;hours=travel;
                 }
             }
-            if(days>7 || !CanRelieve(side,u,target))continue;
+            if(hours>7*24 || !CanRelieve(side,u,target))continue;
             if(Map[u.At].Adjacent.Any(i=>side.Hostile(Controller(i).Tag)))
             {
                 if(!side.Armies.Any(v=>v!=u && v.At==u.At && StandingGuard(v)))continue;
@@ -108,16 +108,16 @@ public sealed partial class Simulation
             double delivery=traffic.Forecast(target,demand);
             if(delivery<(staging?.50:.42) || mid>0 && traffic.Forecast(mid,demand)<.30)continue;
             double quality=Math.Min(missing,u.Divisions)*3.5-Math.Max(0,u.Divisions-missing)*1.9+
-                FieldWeight(side,u)+delivery*8-days*1.8+(u.Duty=="reserve"?2:0)+
+                FieldWeight(side,u)+delivery*8-hours*(1.8/24)+(u.Duty=="reserve"?2:0)+
                 (Mobile(u)?staging?1.5:-4:0);
             if(quality<=best)continue;
-            pick=u;best=quality;via=mid;eta=days;
+            pick=u;best=quality;via=mid;eta=(Hour+hours)/24;
         }
         if(pick==null)return false;
         pick.Route=via==0?[target]:[via,target];
         // Assembly reserves must be eligible to lead on the first review
         // after arrival. A relief column holds the new post for two pulses.
-        if(!PostUnit(side,pick,foe.Tag,target,staging?"reserve":"relief",staging?eta-1:eta+2*Pulse))
+        if(!PostUnit(side,pick,foe.Tag,target,staging?"reserve":"relief",staging?Math.Max(0,eta-1):eta+2*Pulse))
         {pick.Route.Clear();return false;}
         StartMarch(side,pick,pick.Route[0]);
         return true;

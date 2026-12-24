@@ -223,6 +223,7 @@ public sealed partial class Simulation
         {
             ResetOrder(army);army.Order="hold";
         }
+        if(kind=="march" && army.Route.Count==0 && army.Duty=="relief")TakeOverScreen(c,army);
         if(kind=="march" && army.Duty=="recover" && army.Order=="auto" &&
             army.Post==dest && army.Route.Count==0 && c.Hostile(army.Theatre))
             army.Until=D+RecoveryWindow(c);

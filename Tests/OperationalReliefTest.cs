@@ -3,8 +3,42 @@ using static IronFront.Core.Catalog;
 
 internal static class OperationalReliefTest
 {
+    private static void ScreenHandover(Action<bool,string> check)
+    {
+        var g=new Simulation(728,"FRA");
+        foreach(var c in g.Active)c.Auto=false;
+        var side=g.C("GER");var enemy=g.C("POL");
+        var post=side.Capital;
+        int rear=Map[post].Adjacent.First(i=>g.Controller(i)==side);
+        g.RemoveUnits(side,0,false);
+        g.Declare(side,enemy,true);
+        side.Auto=true;side.Posture="rapid";
+        Army Raise(string type,int at,string duty)
+        {
+            if(!g.Spawn(side,type,at,3).Ok)throw new Exception("Cannot form reserve");
+            var u=side.Armies[^1];
+            u.Magazine=u.DailyRounds*2;
+            u.Order="auto";u.Post=u.Front=post;u.Duty=duty;u.Until=9;u.Theatre=enemy.Tag;
+            return u;
+        }
+        var tank=Raise("armor",post,"screen");
+        var relief=Raise("infantry",rear,"relief");
+        relief.From=rear;relief.To=post;relief.Route=[post];relief.ArriveHour=5;
+        g.AdvanceHours(4);
+        check(tank.Duty=="screen" && relief.At==rear,
+            "A relief dispatch does not release the armoured screen before physical arrival");
+        var tired=Simulation.Deserialize(g.Serialize());
+        tired.C(side.Tag).Armies.Single(u=>u.Id==relief.Id).Org=.24;
+        g.AdvanceHours(1);tired.AdvanceHours(1);
+        check(tank.Duty=="" && relief.At==post && relief.Duty=="relief" &&
+            tired.C(side.Tag).Armies.Single(u=>u.Id==tank.Id).Duty=="screen",
+            "Only formed infantry arriving on the same road can relieve a mobile rear guard");
+        g.Validate();tired.Validate();
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        ScreenHandover(check);
         var game=new Simulation(722,"GER");
         foreach(var c in game.Active)c.Auto=false;
         var own=game.Player!;var other=game.C("POL");

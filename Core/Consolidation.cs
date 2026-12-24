@@ -40,6 +40,30 @@ public sealed partial class Simulation
         return roads;
     }
 
+    // A dispatch, a passing unit and a formed replacement are different.
+    // The existing screen is released only on actual arrival. Rest and
+    // supply checks still apply when it next asks to go on the offensive.
+    private void TakeOverScreen(Country side,Army relief)
+    {
+        if(!AI(side) || side==Player || side.Posture is "hold" or "cautious" ||
+            relief.Order!="auto" || relief.Host!="" || relief.FieldPlan!=0 || Mobile(relief) ||
+            relief.Post!=relief.At || !Posted(relief,D) || !side.Hostile(relief.Theatre) ||
+            Controller(relief.At)!=side || Pinned(relief.At) || !StandingGuard(relief) ||
+            !FreshColumn(relief) || relief.Divisions<2 || !CanSupply(side,relief.At))return;
+        // Exchange one guard duty at a time. A second tank group may cover
+        // the other side of an exposed junction and needs its own relief.
+        foreach(var point in side.Armies)
+        {
+            if(point.At!=relief.At || point.Theatre!=relief.Theatre || !Mobile(point) ||
+                point.Duty!="screen" || point.Post!=point.At || !Posted(point,D) ||
+                point.Order!="auto" || point.Host!="" || point.FieldPlan!=0 ||
+                !StandingGuard(point) || point.BeachLift>0)continue;
+            relief.Until=Math.Max(point.Until,relief.Until);
+            CancelPost(point);
+            return;
+        }
+    }
+
     private bool CoverJunction(Country c,PocketRisk risk)
     {
         if(!ValuablePost(risk.At) || risk.Depth>2 || risk.Org<.28 ||
