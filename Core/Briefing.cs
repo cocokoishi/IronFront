@@ -100,7 +100,7 @@ public sealed partial class Desk
                 resources=Deposits[id],weather=Game.Weather(id),localHour=Game.LocalHour(id),daylight=Game.Daylight(id),dawnIn=Game.ToDawn(id),
                 corridors=Departures[id].Concat(Junctions[id]).Select(x=>x.Name),
                 orders=c.Armies.Where(a=>contact.Visible && !a.Afloat && a.At==id).Select(a=>new{a.Divisions,a.Type}),
-                battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(b=>new{b.Attacker,b.Defender,b.To,b.Begin})};
+                battles=S.Battles.Where(b=>b.To==id && Game.GroundBattleVisible(b)).Select(b=>new{b.Attacker,b.Defender,b.To,b.Begin,b.BeginHour})};
         return new {contact,id,p.Name,p.District,p.DistrictName,p.Hub,p.IsHub,p.Coastal,core=p.Tag,r.Owner,r.Control,p.Terrain,p.Value,p.Port,p.River,rivers=Rivers.At(id),crossings=Rivers.Exits(id),p.Adjacent,
             p.Longitude,p.Latitude,r.Rail,warehouse=r.Depot,r.Industry,r.Arsenal,r.Airfield,portLevel=r.Port,
             r.Fort,r.Flak,r.Radar,r.Refinery,r.Damage,r.Resistance,r.Entrenchment,resources=Deposits[id],extracted=Game.Accessible(id),through=Game.Passing(id),
@@ -112,7 +112,7 @@ public sealed partial class Desk
     private object VisibleEngagement(Engagement battle)
     {
         if(Game.GroundBattleShared(battle))return battle;
-        return new {battle.Id,battle.From,battle.To,battle.Attacker,battle.Defender,battle.Begin,contactOnly=true};
+        return new {battle.Id,battle.From,battle.To,battle.Attacker,battle.Defender,battle.Begin,battle.BeginHour,contactOnly=true};
     }
     private string ContactText(Engagement battle)=>$"{battle.Attacker} → {Map[battle.To].Name}   目视交火，详报未共享";
     private Reply Province(int i)
@@ -269,7 +269,9 @@ public sealed partial class Desk
                     $"#{e.Id}  {e.Timestamp}  {e.Category}  {e.Title}")),items);
             case "article":
                 var notice=Game.Article(Number(1,1));
-                return notice==null?Reply.No("没有这期报纸"):Reply.Yes(notice.Title+"\n"+notice.Text,notice);
+                return notice==null?Reply.No("没有这期报纸"):Reply.Yes(
+                    notice.Title+"\n"+notice.Timestamp+"  #"+notice.Id+"\n"+notice.Text+
+                    (notice.Evidence==""?"":"\n"+notice.Evidence),notice);
             case "wars":
                 var wars=Key(1)=="all"?S.Wars:Game.Fighting.ToList();
                 return Reply.Yes(string.Join("  ",wars.Select(w=>$"#{w.Id} {w.A}—{w.B}")),wars);

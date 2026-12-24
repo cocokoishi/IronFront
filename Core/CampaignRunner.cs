@@ -6,11 +6,14 @@ namespace IronFront.Core;
 public readonly record struct ClockPolicy(bool Battles=false,bool Headlines=false,bool Autosave=false,
     int SeenChoice=0,int SeenEnding=-1)
 {
+    public static bool Bulletin(Notice n,string tag)=>tag!="" && (n.Severity>=4 ||
+        n.Severity>=3 && (n.Actor==tag || n.Other==tag));
+
     public ClockResult Run(Simulation game,int hours,int budgetMs=0,CancellationToken token=default)
     {
         var state=game.S;
         var player=game.Player;
-        int first=state.NextNotice,seen=first,attack=0,battle=state.NextBattle;
+        int seen=state.NextNotice,attack=0,battle=state.NextBattle;
         bool stop=false,save=false;
         long start=Stopwatch.GetTimestamp();
         var policy=this;
@@ -38,7 +41,7 @@ public readonly record struct ClockPolicy(bool Battles=false,bool Headlines=fals
                 for(int i=state.News.Count-1;i>=0 && state.News[i].Id>=seen;i--)
                 {
                     var n=state.News[i];
-                    if(n.Severity>=4 || n.Severity>=3 && (n.Actor==player.Tag || n.Other==player.Tag))
+                    if(Bulletin(n,player.Tag))
                     {stop=true;break;}
                 }
                 seen=state.NextNotice;

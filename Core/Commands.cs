@@ -61,15 +61,10 @@ public sealed partial class Desk
                     var tag=NationAt(1);
                     Game.Switch(tag.Tag);return Summary(tag);
                 case "advance" or "step" or "tick" or "run" or "wait":
-                    if(Key(1).EndsWith('h'))
-                    {
-                        if(!int.TryParse(Key(1)[..^1],NumberStyles.None,CultureInfo.InvariantCulture,out int hours))return Reply.No("请输入小时数，如 step 6h");
-                        return Step(hours);
-                    }
-                    return Step(Number(1,0,36525,1)*24);
+                    return Step(Duration(1,1,true));
                 case "hour":return Step(Number(1,0,876600,1));
                 case "until":return Step(HourIndex(string.Join(' ',_args.Skip(1)))-Game.TotalHours);
-                case "next":return Step(24*Number(2,1,36525,365),Number(1,0,4,3));
+                case "next":return Step(Duration(2,365),Number(1,0,4,3));
                 case "save":
                     var target=PathFor(Arg(1,"quick"));
                     Game.Save(target);return Reply.Yes("已保存 "+Arg(1,"quick"),new{path=target});
@@ -347,6 +342,17 @@ public sealed partial class Desk
         return Reply.Yes("已取消该项目");
     }
 
+    // Bare limits keep their historical unit of days. Explicit hours let
+    // callers put the very same bound on an unconditional step or a wait.
+    private int Duration(int n,int days,bool allowZero=false)
+    {
+        string token=Key(n);
+        if(!token.EndsWith('h'))return Number(n,allowZero?0:1,36525,days)*24;
+        if(!int.TryParse(token[..^1],NumberStyles.None,CultureInfo.InvariantCulture,out int hours) ||
+            hours<(allowZero?0:1) || hours>876600)throw new ArgumentException("请输入有效小时数，如 6h");
+        return hours;
+    }
+
     private Reply Step(int hours,int severity=5)
     {
         if(hours<0 || hours>876600)return Reply.No("只能向前推进，单次上限为 36525 天");
@@ -355,8 +361,10 @@ public sealed partial class Desk
         var taken=Game.AdvanceHours(hours,severity>4?null:sim=>
         {
             if(sim.S.NextNotice==stop)return false;
-            bool hit=sim.S.News.AsEnumerable().Reverse().TakeWhile(p=>p.Id>=stop).Any(n=>n.Severity>=severity);
-            stop=sim.S.NextNotice;return hit;
+            int low=stop;stop=sim.S.NextNotice;
+            for(int j=sim.S.News.Count-1;j>=0 && sim.S.News[j].Id>=low;j--)
+                if(sim.S.News[j].Severity>=severity)return true;
+            return false;
         });
         return Reply.Yes($"推进 {Elapsed(taken)} · {Game.Timestamp} · {S.News.Count(n=>n.Id>=first)} 条要闻",
             new { days=taken/24,hours=taken,date=Game.Today,Game.Hour,Game.Timestamp, tension=Math.Round(S.Tension,1),wars=Game.Fighting.Count(),S.Ending,S.EndDay,

@@ -53,19 +53,25 @@ public sealed partial class Desk
         var now=copy.Game.Player;
         var details=now==null?null:copy.Facts(now);
         return Reply.Yes("试算 · "+result.Message+"\n现有战局保持原状",
-            new{command,before=Game.Today,after=copy.Game.Today,player=copy.S.Player,
+            new{command,before=Game.Today,after=copy.Game.Today,beforeTime=Game.Timestamp,afterTime=copy.Game.Timestamp,player=copy.S.Player,
                 details,result=result.Data,orders=now?.Armies.Where(a=>a.Order!="auto").ToArray()});
     }
     private Reply ToCondition()
     {
         string reason=One(1,"decision","battle","war","peace","tech","event","end");
-        int max=Number(2,1,36525,365);
+        int maxHours=Duration(2,365);
         var player=Game.Player;
         bool local=player!=null;
         if(!local && reason is "decision" or "tech")return Reply.No("这个条件需要先接管政权");
         bool Involved(War w)=>player==null || w.Involves(player.Tag);
         int first=S.NextNotice,tech=player?.Technologies.Count??0;
         int ended=S.Wars.Count(w=>!w.Active && Involved(w)),wars=S.NextWar;
+        bool Bulletin()
+        {
+            for(int j=S.News.Count-1;j>=0 && S.News[j].Id>=first;j--)
+                if(local?ClockPolicy.Bulletin(S.News[j],S.Player):S.News[j].Severity>=3)return true;
+            return false;
+        }
         bool Trigger(Simulation game)=>reason switch
         {
             "decision"=>S.Choices.Any(q=>q.Tag==S.Player),
@@ -73,14 +79,14 @@ public sealed partial class Desk
             "war"=>S.Wars.Any(w=>w.Id>=wars && Involved(w)),
             "peace"=>S.Wars.Count(w=>!w.Active && Involved(w))>ended,
             "tech"=>player!.Technologies.Count>tech,
-            "event"=>S.News.Count>0 && S.News[^1].Id>=first && S.News.Any(n=>n.Id>=first && n.Severity>=3 && (!local || n.Actor==S.Player || n.Other==S.Player || n.Severity==4)),
+            "event"=>Bulletin(),
             _=>S.EndDay>=0
         };
         bool Stop(Simulation game)=>Trigger(game) || player?.Defeated==true || S.EndDay>=0 ||
             local && S.Choices.Any(q=>q.Tag==S.Player);
-        int elapsedHours=Stop(Game)?0:Game.AdvanceHours(max*24,Stop);
+        int elapsedHours=Stop(Game)?0:Game.AdvanceHours(maxHours,Stop);
         int elapsed=elapsedHours/24;
-        string status=Trigger(Game)?reason:player?.Defeated==true?"defeat":S.EndDay>=0?"end":elapsed>=max?"limit":"decision";
+        string status=Trigger(Game)?reason:player?.Defeated==true?"defeat":S.EndDay>=0?"end":S.Exercise?.Finished==true?"exercise":elapsedHours>=maxHours?"limit":"decision";
         return Reply.Yes($"推进 {Elapsed(elapsedHours)} · {Game.Timestamp} · 停止条件 {status}",
             new{requested=reason,stopped=status,elapsed,elapsedHours,Game.Timestamp,agenda=S.Choices.Where(q=>q.Tag==S.Player).ToArray(),
                 recent=S.News.Where(n=>n.Id>=first && n.Severity>=2).TakeLast(10).ToArray()});

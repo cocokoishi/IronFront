@@ -16,6 +16,13 @@ internal static class HourlyTest
         check(!desk.Run("until 1936-01-01 12:00").Ok && !desk.Run("until 1936-01-02 24:00").Ok &&
             !desk.Run("until 1936-01-02T23:30").Ok && !desk.Run("hour -1").Ok && !desk.Run("step -2h").Ok &&
             g.Serialize()==saved,"Backward, out of range and fractional-hour commands do not mutate the world");
+        var timed=new Desk(Simulation.Deserialize(saved));
+        var limit=timed.Run("rununtil war 4h");
+        check(limit.Ok && limit.Message.Contains("limit") && timed.Game.Hour==17 &&
+            timed.Run("next 4 2h").Ok && timed.Game.Hour==19 &&
+            !timed.Run("rununtil event 0h").Ok && !timed.Run("next 4 4.5h").Ok &&
+            timed.Game.Hour==19 && timed.Run("preview step 9h").Ok && timed.Game.Hour==19,
+            "News and conditional waits accept a bounded number of hours and preserve the preview clock");
         var other=Simulation.Deserialize(saved);
         check(desk.Run("until 1936-01-02T00:00").Ok && g.TotalHours==24 && g.Player.Ledger.Samples==before+1 &&
             desk.Run("until 1936-01-02 13:00").Ok && other.Advance(1)==1 && other.Hour==13 &&
@@ -42,7 +49,7 @@ internal static class HourlyTest
         var drill=Simulation.Practice("assault",44);var task=drill.S.Exercise!;
         drill.Direct(drill.Player!,task.Support,"support",task.Goal);
         drill.Direct(drill.Player!,task.Lead,"attack",task.Goal);
-        var stop=new Desk(drill).Run("rununtil battle 3");
+        var stop=new Desk(drill).Run("rununtil battle 72h");
         var contact=drill.S.Battles.Single(b=>b.To==task.Goal);
         check(stop.Ok && contact.BeganAt==1 && drill.TotalHours==1 && contact.Width>0 && contact.Troops.Count>0,
             "Manual contact and a playable battle panel are available one hour after dispatch");

@@ -32,7 +32,7 @@
 | `step [天数或Nh]` | 按天推进，默认一天，step 6h 推进六小时 | `step 30` | `advance`  `tick`  `run`  `wait` |
 | `hour [小时数]` | 按小时推进，默认一小时 | `hour 6` | `hours`  `tickhour` |
 | `until YYYY-MM-DD [HH:00]` | 推演至指定整点，省略时间为零点 | `until 1939-09-01 06:00` |  |
-| `next [重要度] [上限天数]` | 遇到达到重要度的新电讯时暂停 | `next 3 90` |  |
+| `next [重要度] [天数或Nh]` | 遇到达到重要度的新要闻时暂停 | `next 3 72h` |  |
 | `new [种子] [TAG]` | 开始全新战局，替换当前进度 | `new 1936 GER` |  |
 | `saves` | 列出可读的存档槽 | `saves` | `list_saves` |
 | `save [名称]` | 保存至本地，省略名称时使用 quick | `save east` | `savegame` |
@@ -275,7 +275,7 @@
 | `brief [TAG]` | 综合兵力、军备瓶颈、待办、接壤方与威胁 | `brief CHI` | `briefing` |
 | `actions [分类]` | 依据当前局势给出可执行指令、用途与理由 | `actions` | `suggest`  `recommendations` |
 | `preview 命令 参数...` | 在隔离的同一战局副本上试算一条命令 | `preview move 1 马格德堡` | `dryrun` |
-| `rununtil 条件 [天数]` | 推演至内阁决策、战斗、开战、停战、科研完成 | `rununtil decision 90` | `autoplay` |
+| `rununtil 条件 [天数或Nh]` | 推演至决策、接敌、开战、停战、科研完成、要闻或终局，按小时检查 | `rununtil event 72h` | `autoplay` |
 | `forecast 军号 地块` | 预览通行路线、里程、抵达和补给风险 | `forecast 1 马格德堡` | `eta` |
 | `fronts [TAG]` | 列出活跃陆地前线、接触长度和损失 | `fronts ITA` |  |
 | `odds 军号列表 地块` | 按当前地形和实际兵力试算局部战斗，显示火力份额和投入宽度 | `odds 1 但泽` | `estimate` |
