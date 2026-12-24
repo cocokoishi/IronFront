@@ -43,7 +43,7 @@ public partial class IronFront
         };
         bool allowed=true;
         if(troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
-        else if(_order=="" && troops.Any(u=>Game.Encounter(u.Id)!=null))
+        else if(_order=="" && !extend && troops.Any(u=>Game.Encounter(u.Id)!=null))
             text="部队正在交火，点「查看战斗」可指挥或撤出";
         else if(target>0 && !_moving && !_selecting &&
             (_order!="" || _hoverSince<0 || _now-_hoverSince>.16))
@@ -57,7 +57,11 @@ public partial class IronFront
             var color=allowed?PlanGold:Red;
             if(_lastAnswer.Path is {Length:>0} path)
             {
-                if(_order=="border")FrontStroke(path,color,true);
+                if(_order=="border")
+                {
+                    string enemy=_borderStart>0?_borderTarget:Game.FrontOpponent(Side,target)?.Tag??"";
+                    if(!TraceFront(path,enemy,color,true))FrontStroke(path,color,true);
+                }
                 else if(_order=="guard")GuardMarks(path,color,true);
                 else if(!DrawsFront)
                 {
@@ -133,6 +137,13 @@ public partial class IronFront
             return new($"{name}   可登记命令，部分部队须先恢复组织度或兵力",false);
         bool append=q.Extend && q.Tool=="";
         int start=append?lead.Route.LastOrDefault(lead.At):lead.At;
+        if(append && lead.Order=="attack" && lead.Route.Count>0)
+        {
+            if(!war || group.Any(u=>u.Order=="attack" && (u.Theatre!=host.Tag ||
+                !Map[u.Route.LastOrDefault(u.At)].Adjacent.Contains(target) || u.Route.Contains(target))))
+                return new("请在攻击路线末端追加同一交战方的相邻地块",false);
+            return new($"追加进攻 → {name}    攻克前一地块、完成整顿后再推进",true,[target]);
+        }
         if(start==target)return new($"{name}   部队已在此地或正在前往");
         if(war && !append && group.All(a=>Map[a.At].Adjacent.Contains(target)) &&
             Game.Estimate(Side,group.Select(a=>a.Id).ToArray(),target,out var battle).Ok && battle!=null)

@@ -212,18 +212,28 @@ public sealed class WarTable
     private readonly byte[] _previousFront=new byte[256*256];
     // Pack both distance fields with the 16-bit picking index. Opposite
     // signs across a boundary allow subpixel contour reconstruction.
-    private static ImageTexture AtlasTexture(byte[] ids,byte[] edges)
+    // Reuse this one pass over the picking atlas to index row spans.
+    // Fronts can then trace just the selected land, even in a zoomed view.
+    internal readonly List<(int Start,int End)>?[] Strips=new List<(int,int)>?[Map.Length];
+    private ImageTexture AtlasTexture(byte[] ids,byte[] edges)
     {
         byte[] distance=Bytes("Insets",Width*Height*2);
         byte[] texels=new byte[Width*Height*4];
+        int previous=0,begin=0;
         for(int i=0;i<ids.Length;i+=2)
         {
             int other=edges[i*2]+(edges[i*2+1]<<8);
             int self=ids[i]+(ids[i+1]<<8);
+            if(self!=previous || (i/2)%Width==0)
+            {
+                if(previous!=0)(Strips[previous]??=[]).Add((begin,i/2));
+                begin=i/2;previous=self;
+            }
             texels[2*i]=ids[i];texels[2*i+1]=ids[i+1];
             texels[2*i+2]=(byte)(128+(self>other?4:-4)*distance[i]);
             texels[2*i+3]=(byte)(8*distance[i+1]);
         }
+        if(previous!=0)(Strips[previous]??=[]).Add((begin,ids.Length/2));
         using var image=Image.CreateFromData(Width,Height,false,Image.Format.Rgba8,texels);
         return ImageTexture.CreateFromImage(image);
     }

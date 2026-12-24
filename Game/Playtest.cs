@@ -200,6 +200,24 @@ public partial class IronFront
             Check(ActivePlan() is {Kind:"border",Line.Length:2} span &&
                 span.Line[0]==frontier && span.Line[^1]==limit);
         });
+        Vector2 PickStroke()
+        {
+            foreach(var trace in _planTraces)
+            foreach(var vertex in trace.Path)
+            {
+                var pos=vertex+(UseChart?_chartOffset-_startOffset:Vector2.Zero);
+                if(!Full.HasPoint(pos) || HitAt(pos)>=0 || PlanUnder(pos)!=trace.Plan)continue;
+                return pos;
+            }
+            throw new Exception("No visible line segment is selectable");
+        }
+        Step("front follows the shared cell edges",()=>
+        {
+            Check(_planTraces.Count>0 && _planTraces.Any(t=>t.Path.Length>2));
+            var prior=ActivePlan()!.Id;
+            Click(PickStroke());
+            Check(_team.Count==2 && ActivePlan()?.Id==prior && _tab==1);
+        });
         Step("right drag across the frontier",()=>
         {
             var prior=ActivePlan()!.Line.ToArray();
@@ -219,6 +237,21 @@ public partial class IronFront
             Check(ActivePlan() is {Running:true,ExecuteAt:>0} && !Side.AtWar);
             Press(Key.Enter);
             Check(ActivePlan() is {Running:false,ExecuteAt:0});
+        });
+        Step("detach one formation",()=>
+        {
+            var id=Chosen[0].Id;
+            SelectArmy(id);Press(Key.H);
+            Check(Unit?.ReturnPlan>0 && Unit.Order=="hold" && _team.Count==1);
+        });
+        Step("attach by clicking the drawn line",()=>
+        {
+            var pos=PickStroke();
+            _Input(new InputEventMouseButton{Position=pos,ButtonIndex=MouseButton.Left,Pressed=true,CtrlPressed=true});
+            _Input(new InputEventMouseButton{Position=pos,ButtonIndex=MouseButton.Left,Pressed=false,CtrlPressed=true});
+            Check(ActivePlan() is {} current && Game.Inspect(current).Units.Length==2 && Unit?.ReturnPlan==0);
+            Click(pos);
+            Check(_team.Count==2 && ActivePlan()!=null);
         });
         Step("abort an incomplete stroke",()=>
         {

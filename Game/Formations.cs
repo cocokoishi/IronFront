@@ -77,7 +77,8 @@ public partial class IronFront
         var start=_pressedMapHit;_pressedMapHit=null;
         if(r.Size.Length()<7)
         {
-            if(start!=null && start.Left!=null){Sound("click");start.Left();}
+            if(start==null && PickPlan(PlanUnder(_pointer)))Sound("click");
+            else if(start!=null && start.Left!=null){Sound("click");start.Left();}
             else {MapPulse(_pointer);Select(_map.Pick(_pointer));Sound("tick");}
             _extend=false;_singleClick=false;RequestRedraw();return;
         }

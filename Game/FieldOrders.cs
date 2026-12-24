@@ -93,7 +93,7 @@ public partial class IronFront
     {
         if(!_drawingLine || mouse.ButtonIndex!=_strokeButton)return false;
         bool click=mouse.Position.DistanceTo(_strokeOrigin)<5;
-        bool caption=click && _strokeButton==MouseButton.Left && _strokeLabel>0;
+        bool caption=click && _strokeLabel>0 && (_strokeButton==MouseButton.Left || AttackLine);
         int hit=HitAt(mouse.Position);
         int end=hit>=0 && _hits[hit].Tile==0?0:caption?_strokeLabel:_map.Pick(mouse.Position);
         int from=_order=="border"?_borderStart:_lineStart;

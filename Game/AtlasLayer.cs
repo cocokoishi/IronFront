@@ -408,6 +408,7 @@ public partial class IronFront
         foreach(var tag in new[]{war.A,war.B})
         {
             var plan=war.For(tag);
+            if(_map.Mode==5 && plan.Fronts.Count>0)continue;
             if(!plan.Active || plan.Staging<=0 || S.Player!=tag && (_map.Mode!=5 || Player!=null && S.Fog && !Game.Allies(Player,Game.C(tag))))continue;
             Vector2 end=_map.Project(plan.Goal);
             if(!VisibleMap.HasPoint(end))continue;

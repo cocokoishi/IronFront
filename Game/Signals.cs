@@ -98,6 +98,9 @@ public partial class IronFront
                     }
                 }
                 if(unit.Route.Count==0 || _map.Zoom<.47f || Game.Encounter(unit.Id)!=null)continue;
+                // Group deployment routes are drawn below the counters and
+                // their labels. Keep the live chevrons for individual orders.
+                if(unit.FieldPlan>0 && _map.Mode is not (6 or WarTable.NavalMode))continue;
                 var ink2=unit.Order=="attack"?Red:selected?Gold:Green;
                 float advance=t*38;
                 int previous=unit.At;
