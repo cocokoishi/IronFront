@@ -4,13 +4,13 @@
 
 ![IronFront 1936 年主菜单](Docs/Screenshots/menu.png)
 
-从 1936 年元旦接掌一个政权，或让各国内阁自行决策。在前线调动军队，在后方争取油料、训练人员、修复铁路。一条运河被切断，可能先改变进口账单，再影响一次蓄谋几个月的进攻。时钟可以随时暂停。
+从 1936 年元旦接掌一个政权，或让各国内阁自行决策。在前线调动军队，在后方争取油料、训练人员、修复铁路。一条运河被切断，可能先改变进口账单，再影响一次蓄谋几个月的进攻。时钟按小时推进，可以随时暂停。
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
-[下载 v0.0.4](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.4) · [更新说明与存档提示](Docs/Releases/v0.0.4.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
+[下载 v0.0.5](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.5) · [更新说明与存档提示](Docs/Releases/v0.0.5.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
 
-![华北战区与地块边界](Docs/Screenshots/china-v004.png)
+![南京、浦口与长江入海口的实机画面](Docs/Screenshots/nanjing-v005.png)
 
 **86 个初始政权，21,952 个独立地块，1,577 个命名据点。** 在地块详情打开区域总览，或在终端执行 `district 河北`、`neighbors 卢沟桥`、`tiles 江苏`。详见[制图范围与校验](Docs/Map.md)。
 
@@ -18,7 +18,17 @@
 
 ![根据实时库存提出合练计划](Docs/Screenshots/council.png)
 
-## v0.0.4 的战争与外交
+## v0.0.5 中的一次拂晓行动
+
+选中军牌，右键下达行军或进攻指令。在部队出发前点「拂晓」，命令会等到目标所在地的下一次 06:00 执行。沿河选路时留意提示里的河名。南京到浦口要渡长江，去句容则在同岸。战斗中，K 打开前线指挥，Shift + 句点可以逐小时查看结果。
+
+![柏林的装甲军定于次日当地拂晓出发](Docs/Screenshots/dawn-v005.png)
+
+- 世界地图有 10,551 块陆地包含河段，17,473 条相邻路线需要渡河。河道影响行军、进攻、转运和参谋部选路。查看[河网与工兵](Docs/Rivers.md)。
+- 前线电讯只刊登影响战局的重要消息，日常事项进入军政日志。N 阅读最新一期，F9 浏览档案，Ctrl + F 搜索。查看[要闻判据与来源](Docs/Newsroom.md)。
+- 五速下，后台线程推进世界，界面在整点接收结果。控制台输入 `fps` 同时观察帧率与实际推进速度。查看[性能与排查](Docs/Performance.md)。
+
+## 战争与外交
 
 在 **E → 谈判** 查看外交条件、提交照会或追踪历史答复。按 **~** 输入 `talks`、`talks history` 或 `agenda`，在输入框按 **F1** 查命令。观察员和 AI 终端读写同一份战局。
 
@@ -30,7 +40,7 @@
 
 **U → 守备 → 敌后联络** 可以查阅当地活动、安排空运或在收复首都后恢复政府。**E → 援助** 可以比较不同线路，**R → 合同** 可以追踪货单。
 
-## v0.0.4 上手指南
+## v0.0.5 上手指南
 
 点「战术演练」进入协同进攻、守城增援、标绘突破或敦刻尔克撤离的独立教学局。选军后左键点相邻敌格可先看攻防因素，右键进攻，Ctrl 加右键支援。按 K 查看交战部队、调集增援和检查战报。用 Z 标绘前线，X 画进攻目标，Shift + X 指定突破方向，Enter 执行或暂停计划。
 
@@ -46,15 +56,15 @@
 
 ![在海面跟踪登陆船队](Docs/Screenshots/convoy.png)
 
-## [下载 IronFront v0.0.4](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.4)
+## [下载 IronFront v0.0.5](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.5)
 
 | 平台 | 发行包 | 解压后运行 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.4/IronFront-win-x64.zip) | `IronFront.exe` |
-| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.4/IronFront-linux-x64.zip) | `./IronFront` |
-| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.4/IronFront-linux-arm64.zip) | `./IronFront` |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.5/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.5/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.5/IronFront-linux-arm64.zip) | `./IronFront` |
 
-[更新说明与存档提示](Docs/Releases/v0.0.4.md)
+[更新说明与存档提示](Docs/Releases/v0.0.5.md)
 
 请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。解压目录中的 `开始游戏.txt` 和 `Docs/` 提供离线操作说明。
 
@@ -93,7 +103,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 1. 在「新建战局」选国，保持暂停。点击国旗，打开「局势」，按眼前的科研空位、建设能力和物资缺口作决定。也可以直接按空格开始推演。
 2. 在「生产」检查军工配比与原料库存。进口合同同时显示路线和到货量。石油、钢铁、橡胶和煤炭会受地区控制权和运输线影响。燃料厂按收到的煤炭生产合成油和橡胶。
 3. 点击部队标记，右键下达移动或攻击命令。可以先画定集结方向，再执行进攻计划，也可以在「陆军 → 指令」委托参谋部。占领区需要守备兵力。
-4. 按空格启停时钟，用加减号调速，句点推进一天。战报和内阁议题可从「电讯」及提示栏打开。
+4. 按空格启停时钟，用加减号调速。Shift + 句点推进一小时，句点推进一天。战报和内阁议题可从「电讯」及提示栏打开。
 
 默认使用经典键位。可在「设置 → 经典键位」切回旧版，或以 `--keys legacy` 启动。经典布局参考了[常见战役计划操作](https://hoi4.parawikis.com/wiki/%E7%83%AD%E9%94%AE)，保留了本作的摄像机、后勤和战斗检查入口。
 
@@ -116,8 +126,8 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 | 政区、海区、空域、补给图 | F1、F2、F3、F4 |
 | 地形、战线、工业、资源、阵营图 | F5、F6、F7、F8、F10。Tab 轮换 |
 | 军牌、国名语言、纯地图、小地图 | M、Alt + L、Ctrl + F9、Alt + M |
-| 暂停、单步、调速 | 空格、句号、加减号。未记组的 1 至 5 可调速 |
-| 电讯、搜索、翻页 | F9、Ctrl + F、左右方向键 |
+| 暂停、走一小时、走一天、调速 | 空格、Shift + 句点、句点、加减号。未记组的 1 至 5 可调速 |
+| 电讯、最新一期、搜索、翻页 | F9、N、Ctrl + F、左右方向键 |
 | 帮助、返回或系统菜单 | F12、Esc |
 | 快存、快读、控制台 | Ctrl + F5、Ctrl + L、反引号或 / |
 
@@ -133,11 +143,12 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ![作战控制台，分类检索与实时补全](Docs/Screenshots/command-console.png)
 
-命令行与游戏内控制台使用同一个 C# 指令处理器和存档格式。可以按天推进，也可以在重要新闻或内阁议题出现时停下。GUI 与 CLI 支持相互读档。
+命令行与游戏内控制台使用同一个 C# 指令处理器和存档格式。可以按小时或天推进，也可以在重要新闻或内阁议题出现时停下。GUI 与 CLI 支持相互读档。
 
 ```sh
 ./ironfront --country CHI
-./ironfront --observe -c 'until 1942-03-01' -c 'wars' -c 'operations GER'
+./ironfront --country GER --hours 9 -c 'move 1 马格德堡' -c 'delay 1 dawn' -c 'step 20h' -c 'unit 1'
+./ironfront --observe -c 'until 1942-03-01 06:00' -c 'wars' -c 'operations GER' -c 'news 8'
 ./ironfront -c 'tag GER' -c 'suppliers oil' -c 'trade ROM oil 2' -c 'step 10' -c 'deals'
 ./ironfront --json
 ```
@@ -155,9 +166,9 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## 推演范围
 
-- v0.0.4 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
-- 经济、贸易、外交、科研、人力动员、作战、运输和战争压力按日结算。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
-- 新闻系统提供 60 幅插图，涵盖外交、占领、救援、工业和作战等主题。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
+- v0.0.5 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- 陆上命令、行军、交火、撤退和限期答复能够在整点发生。经济、贸易、科研和补员等保留日结，空海任务和参谋评估各有工作周期。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
+- `news 12` 阅读要闻，`journal 12` 查看军政日志。新闻系统提供 60 幅插图，涵盖外交、占领、救援、工业和作战等主题。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
 
 [战局实验与原始数据](Docs/Experiments/README.md) · [素材、字体、地理数据与制作流程](Docs/Assets.md)
