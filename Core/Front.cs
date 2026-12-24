@@ -354,7 +354,7 @@ public sealed partial class Simulation
         if(engaged.Count>=limit)return;
         bool free=AI(a) && (a.Posture!="hold" || counter) || !a.Auto && a.Decisions.Contains("delegate");
         var available=a.Armies.Where(u=>u.Theatre==b.Tag && !u.Afloat && !u.Withdrawing(D) && u.RestUntil<=D && u.To==0 && u.Org>.13 &&
-            u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.Executing && u.Order is "plan" or "attack" or "front") &&
+            u.Strength>.09 && (u.Order=="auto" && free && !Posted(u,D) || u.FieldPlan==0 && u.Executing && u.Order is "plan" or "attack" or "front") &&
             !InAction(u.Id) && !Pinned(u.At)).ToLookup(u=>u.At);
         if(!available.Any())return;
         var candidates=new List<(Edge edge,double score,Army lead)>();

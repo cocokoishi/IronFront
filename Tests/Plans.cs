@@ -5,6 +5,7 @@ internal static class Plans
 {
     internal static void Run(Action<bool,string> check)
     {
+        PlanCommandTest.Run(check);
         BorderAndGuard(check);
         LineManeuvers(check);
         var s=new Simulation(614,"CHI");
@@ -173,7 +174,8 @@ internal static class Plans
         var parallel=Simulation.Deserialize(initial);
         var first=Add(parallel);var second=Add(parallel);var separate=Add(parallel);
         Order(parallel,[first],pass);Order(parallel,[second],flank);Order(parallel,[separate],pass);
-        parallel.Advance(4);
+        // Inspect at contact. Undefended ground can now fall before day four.
+        parallel.AdvanceHours(96,s=>s.S.Battles.Count(e=>e.Attacker==country.Tag)>=2);
         check(parallel.S.Battles.Any(b=>b.To==pass && b.Lead==first.Id) &&
             parallel.S.Battles.Any(b=>b.To==flank && b.Lead==second.Id) &&
             parallel.S.Battles.All(b=>!b.TakingPart(separate.Id)),

@@ -66,7 +66,7 @@ public sealed partial class Simulation
     // road may have been ordered to strike in different directions.
     private bool CanAdvance(Country side,Army u,Country enemy,int to)
     {
-        if(FormationPlan(u) is not {Running:true,ContactLost:false} plan || !plan.Line.Contains(u.At) ||
+        if(FormationPlan(u) is not {Running:true,ContactLost:false} plan || plan.ExecuteAt>TotalHours || !plan.Line.Contains(u.At) ||
             u.Objective<=0 || Controller(u.Objective)!=enemy || CheckAdvance(side,u)!=Delay.None)return false;
         if(Map[u.At].Adjacent.Contains(u.Objective))return to==u.Objective;
         return plan.Kind!="thrust" || Distance(to,u.Objective)<=Distance(u.At,u.Objective)+12;

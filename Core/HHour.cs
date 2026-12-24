@@ -59,7 +59,7 @@ public sealed partial class Simulation
         if(goal<=0 || (unit.Order=="move"?!Friendly(side,goal):
            !side.Hostile(unit.Theatre) || R(goal).Control!=unit.Theatre))
         {
-            ResetOrder(unit);unit.Order="hold";
+            ManualOrder(unit);unit.Order="hold";
             return true;
         }
         unit.Executing=true;

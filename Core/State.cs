@@ -190,7 +190,7 @@ public sealed partial class Army
     }
     internal void Accept(Army order)
     {
-        FieldPlan=order.FieldPlan;Station=order.Station;
+        FieldPlan=order.FieldPlan;Station=order.Station;ReturnPlan=order.ReturnPlan;
         Post=order.Post;Until=order.Until;Duty=order.Duty;Host=order.Host;
         Order=order.Order;Route=order.Route;Objective=order.Objective;Theatre=order.Theatre;
         Executing=order.Executing;Front=order.Front;ReadyDay=order.ReadyDay;PlanDay=order.PlanDay;

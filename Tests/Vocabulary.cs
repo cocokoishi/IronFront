@@ -83,6 +83,7 @@ internal static class Vocabulary
                             break;
                         case "attack":Need("declarewar GER POL");break;
                         case "land":Need("declarewar GER ENG");Need("tp 4 汉堡");break;
+                        case "rejoin":Need("plan 1 华沙");Need("order 1 hold");break;
                         case "operation":Need("plan 1 华沙");break;
                         case "execute":Need("front 1 汉堡");break;
                         case "release":Need("annex LUX");break;

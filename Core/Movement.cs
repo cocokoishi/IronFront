@@ -81,7 +81,7 @@ public sealed partial class Simulation
     public static void ResetOrder(Army a)
     {
         if(a.Retreat!=null)return;
-        a.FieldPlan=a.Station=0;a.Host="";
+        a.FieldPlan=a.Station=a.ReturnPlan=0;a.Host="";
         a.Order="auto";a.Objective=a.Front=0;
         if(!a.Afloat)a.To=a.Depart=a.Arrive=a.From=a.DepartHour=a.ArriveHour=0;
         a.Executing=false;a.ExecuteAt=0;a.Route.Clear();a.Theatre="";CancelPost(a);
@@ -107,7 +107,8 @@ public sealed partial class Simulation
         if(a.Withdrawing(D))return Result.No($"部队正在撤退整编，预计 {Format(a.RegroupUntil)} 可调动");
         if(instruction is "hold" or "auto" or "stop")
         {
-            ResetOrder(a);a.Order=instruction=="auto"?"auto":"hold";
+            if(instruction=="auto")ResetOrder(a);
+            else {ManualOrder(a);a.Order="hold";}
             return Result.Yes(instruction=="auto"?"交还参谋部调度":"保持阵地");
         }
         if(instruction=="execute")
@@ -124,7 +125,7 @@ public sealed partial class Simulation
         {
             if(!Map[a.At].Adjacent.Contains(at) || !HostileBase(c,Controller(at),a.At))
                 return Result.No("支援部队须在相邻的参战方地块上");
-            ResetOrder(a);a.Order="support";a.Objective=at;a.Theatre=R(at).Control;
+            ManualOrder(a);a.Order="support";a.Objective=at;a.Theatre=R(at).Control;
             a.Executing=true;
             return Result.Yes($"从{At(a.At)}支援对{At(at)}的攻击，攻克后不跟进");
         }
@@ -157,7 +158,16 @@ public sealed partial class Simulation
             if(hostile && Map[at].Port && Map[a.At].Port)return DirectArmy(c,a,"land",at);
             return Result.No("没有连续的友方路线，不能穿越中立国或跳过敌军防线");
         }
-        ResetOrder(a);
+        // Reissuing the order or changing a distant destination must not
+        // teleport a marching column back to the start of the same leg.
+        bool ongoing=a.To!=0 && a.To==route[0] && a.ArrivesAt>TotalHours;
+        int departed=a.DepartedAt,arrival=a.ArrivesAt;
+        ManualOrder(a);
+        if(ongoing)
+        {
+            a.From=a.At;a.To=route[0];a.Depart=departed/24;a.DepartHour=departed%24;
+            a.Arrive=arrival/24;a.ArriveHour=arrival%24;
+        }
         a.Order=instruction;a.Route=route;a.Objective=at;
         a.Theatre=hostile?R(at).Control:"";a.Executing=true;
         return Result.Yes($"{a.Name} → {At(at)} · 共 {route.Count} 段");
@@ -221,7 +231,7 @@ public sealed partial class Simulation
         army.From=0;army.Depart=army.Arrive=0;army.To=0;army.DepartHour=army.ArriveHour=0;
         if(army.At==army.Objective && army.Order is "move" or "attack" or "land")
         {
-            ResetOrder(army);army.Order="hold";
+            ManualOrder(army);army.Order="hold";
         }
         if(kind=="march" && army.Route.Count==0 && army.Duty=="relief")TakeOverScreen(c,army);
         if(kind=="march" && army.Duty=="recover" && army.Order=="auto" &&

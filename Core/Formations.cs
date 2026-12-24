@@ -29,7 +29,7 @@ public sealed partial class Simulation
             var draft=unit.Draft();
             if(command=="move" && goal==unit.At)
             {
-                ResetOrder(draft);draft.Order="hold";
+                ManualOrder(draft);draft.Order="hold";
             }
             else
             {
@@ -112,7 +112,7 @@ public sealed partial class Desk
             case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
-            case "plans" or "operation" or "borderplan" or "guardarea" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
+            case "plans" or "rejoin" or "operation" or "borderplan" or "guardarea" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
             case "delay":
             {
                 var selection=ListOfUnits(1);
@@ -158,6 +158,7 @@ public sealed partial class Desk
                     $"兵力 {a.Strength:P0} 组织度 {a.Org:P0} 补给 {a.Supply:P0} 指挥官 {Simulation.Commander(c,a)?.Name??"未任命"}\n"+
                     $"今日申请 {a.RequestedCargo:0.0}  到货 {a.Issued:P0}  随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(c,a):0} 天  "+
                     string.Join(" → ",a.Route.Select(i=>Map[i].Name))+rotation+
+                    (a.ReturnPlan>0?$"\n手操中 · rejoin {a.Id} 返回计划 #{a.ReturnPlan}":"")+
                     (a.ExecuteAt>0?$"\n约定行动 {Simulation.AtHour(a.ExecuteAt)}，距今 {a.ExecuteAt-Game.TotalHours} 小时":""),a);
             case "cp" or "command_power":
                 c.CommandPower=Limit(c.CommandPower+Number(1,-100,100,100),0,100);

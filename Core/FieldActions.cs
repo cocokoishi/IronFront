@@ -72,6 +72,7 @@ public sealed partial class Simulation
                 if(conflict!=null)Begin(conflict,side,other,unit.At,target,unit,false);
             }
         }
+        ExecutePlans();
     }
 
     private Engagement? _resolving;
@@ -273,7 +274,7 @@ public sealed partial class Simulation
             foreach(var u in c.Armies.Where(a=>!a.Withdrawing(D) &&
                 (e.Attacking(a.Id) || a.Order is "attack" or "support" && a.Objective==tile)))
             {
-                ResetOrder(u);u.Order="hold";u.RestUntil=D+2;
+                ManualOrder(u);u.Order="hold";u.RestUntil=D+2;
             }
             Record(e,"cancel","主动停止进攻");
             return Result.Yes("已停止进攻，部队留在出发地整顿");

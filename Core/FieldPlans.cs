@@ -5,7 +5,7 @@ namespace IronFront.Core;
 
 public sealed class FieldPlan
 {
-    public int Id,Created,Started=-1,Finished=-1,NextReview;
+    public int Id,Created,Started=-1,Finished=-1,NextReview,ExecuteAt;
     public string Tag="",Enemy="",Kind="",Note="";
     public int[] Line=[],Goals=[],Anchors=[];
     public bool Running,ContactLost;
@@ -17,7 +17,11 @@ public sealed class FieldPlan
 }
 
 public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,string Phase,string Note,
-    int[] Line,int[] Goals,int[] Units,int Divisions,int Ready,int Fighting,int Taken,double Preparation,bool Running);
+    int[] Line,int[] Goals,int[] Units,int Divisions,int Ready,int Fighting,int Taken,double Preparation,bool Running)
+{
+    public int[] Detached { get; init; }=[];
+    public int ExecuteAt { get; init; }
+}
 
 public sealed partial class Simulation
 {
@@ -26,6 +30,7 @@ public sealed partial class Simulation
     {
         var c=C(p.Tag);
         var force=c.Armies.Where(a=>a.FieldPlan==p.Id).ToArray();
+        int[] detached=c.Armies.Where(a=>a.ReturnPlan==p.Id).Select(a=>a.Id).ToArray();
         int size=force.Sum(a=>a.Divisions);
         int ready=force.Where(a=>a.Route.Count==0 && a.To==0 && a.RestUntil<=D && a.Org>=.3 &&
             a.Strength>.08 && !a.Afloat && !a.Withdrawing(D) && !InAction(a.Id)).Sum(a=>a.Divisions);
@@ -35,17 +40,23 @@ public sealed partial class Simulation
             p.Offensive?GoalLabel(p.Goals):GoalLabel(p.Line);
         double prep=force.Sum(a=>a.Divisions*a.Prepared)/Math.Max(1,size);
         string phase=p.Finished>=0?(held==p.Goals.Length?"达成目标":"计划结束"):
-            p.Running && !c.Hostile(p.Enemy)?"等待开战":count>0?"交火":p.ContactLost?"战线中断":
+            size==0?"等待归队":p.Running && !c.Hostile(p.Enemy)?"等待开战":p.ExecuteAt>TotalHours?"等待发起":count>0?"交火":p.ContactLost?"战线中断":
             p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
         return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
-            size,ready,count,held,prep,p.Running);
+            size,ready,count,held,prep,p.Running){Detached=detached,ExecuteAt=p.ExecuteAt};
     }
     private static string GoalLabel(int[] ids)=>ids.Length==0?"":ids[0]==ids[^1]?Map[ids[0]].Name:
         Map[ids[0]].Name+" — "+Map[ids[^1]].Name;
 
     private void RetireOrders()
     {
-        S.FieldPlans.RemoveAll(p=>!C(p.Tag).Active || !C(p.Tag).Armies.Any(u=>u.FieldPlan==p.Id));
+        S.FieldPlans.RemoveAll(p=>
+        {
+            var c=C(p.Tag);
+            if(c.Active && c.Armies.Any(u=>u.FieldPlan==p.Id || p.Finished<0 && u.ReturnPlan==p.Id))return false;
+            foreach(var u in c.Armies)if(u.ReturnPlan==p.Id)u.ReturnPlan=0;
+            return true;
+        });
     }
     private static int Spread(int n,int count,int slots)=>count==1?slots/2:
         (int)Math.Round(n*(slots-1.0)/(count-1));
@@ -233,15 +244,19 @@ public sealed partial class Simulation
         var units=c.Armies.Where(u=>u.FieldPlan==id).ToArray();
         if(action=="erase")
         {
-            foreach(var u in units){ResetOrder(u);u.Order="hold";}
+            foreach(var u in units){ResetOrder(u);u.Order="hold";ReviewContactOrder(u);}
+            foreach(var u in c.Armies)if(u.ReturnPlan==id)u.ReturnPlan=0;
             S.FieldPlans.Remove(plan);
             return Result.Yes("已撤销计划，各军就地驻守");
         }
+        if(units.Length==0)return Result.No("全军正在手操，请先归队");
         if(!plan.Offensive)return Result.No("这是防御部署，请先标绘进攻目标");
         if(plan.Finished>=0)return Result.No("已达成目标，请重新标绘");
-        if(action is not ("run" or "pause" or "toggle"))return Result.No("计划可用 run / pause / erase");
-        bool go=action=="toggle"?!plan.Running:action=="run";
+        if(action is not ("run" or "dawn" or "pause" or "toggle"))return Result.No("计划可用 run / dawn / pause / erase");
+        if(action=="dawn" && plan.Running && plan.ExecuteAt==0)return Result.No("请先暂停正在执行的计划");
+        bool go=action=="toggle"?!plan.Running:action is "run" or "dawn";
         plan.Running=go;plan.ContactLost=false;plan.NextReview=D;
+        plan.ExecuteAt=action=="dawn"?TotalHours+ToDawn(plan.Goals[plan.Goals.Length/2]):0;
         if(go && plan.Started<0)plan.Started=D;
         foreach(var u in units)u.Executing=go;
         if(!go)
@@ -256,16 +271,17 @@ public sealed partial class Simulation
                 Record(e,"cancel","暂停战役计划");
         }
         plan.Note=!go?"暂停推进，部队在当前位置整顿":!c.Hostile(plan.Enemy)?"等待开战，不会自动宣战":"执行推进，部队将自行跟随前线";
+        if(plan.ExecuteAt>0)plan.Note=$"预定 {AtHour(plan.ExecuteAt)} 发起，未开战时只集结。";
         return Result.Yes($"计划 #{plan.Id} · {plan.Note}");
     }
 
-    private void GuidePlans()
+    private void GuidePlans(bool prompt=false)
     {
         if(S.FieldPlans.Count==0)return;
         RetireOrders();
         foreach(var plan in S.FieldPlans)
         {
-            if(plan.Finished>=0)continue;
+            if(plan.Finished>=0 || prompt && (!plan.Running || plan.NextReview>D))continue;
             var c=C(plan.Tag);
             // Recheck promptly after a breakthrough instead of pointing a
             // column at an already occupied objective for another pulse.
@@ -274,13 +290,15 @@ public sealed partial class Simulation
             plan.NextReview=D+3;
             plan.ContactLost=false;
             var units=c.Armies.Where(u=>u.FieldPlan==plan.Id).ToArray();
+            if(units.Length==0)continue;
             if(plan.Kind=="guard"){ReviewGuard(c,plan,units);continue;}
             bool war=plan.Enemy!="" && c.Hostile(plan.Enemy);
             var other=plan.Enemy==""?null:C(plan.Enemy);
             int[] open=plan.Offensive?plan.Goals.Where(i=>Controller(i)==other).ToArray():[];
             if(plan.Offensive && (other==null || !other.Active || open.Length==0 || Allies(c,other)))
             {
-                plan.Finished=D;plan.Running=false;
+                plan.Finished=D;plan.Running=false;plan.ExecuteAt=0;
+                foreach(var u in c.Armies)if(u.ReturnPlan==plan.Id)u.ReturnPlan=0;
                 plan.Note=plan.Goals.All(i=>Allies(c,Controller(i)))?"已控制全部目标":"目标方或领土控制发生改变，终止推进";
                 foreach(var u in units)
                 {
@@ -383,6 +401,7 @@ public sealed partial class Simulation
             else if(gaps>0)plan.Note=$"{gaps} 军正沿友方道路前往战线空隙。";
             else if(screens>0)plan.Note=$"{screens} 军留守侧翼，前锋继续向目标推进。";
             else if(plan.Running && !war)plan.Note="尚未开战，部队只集结到边境";
+            else if(plan.ExecuteAt>TotalHours)plan.Note=$"等待 {AtHour(plan.ExecuteAt)} 同步发起。";
             else if(advance)plan.Note=orders>0?$"{orders} 支部队调整出发阵地":"按目标方向推进，疲惫的部队就地休整";
             else plan.Note=plan.Offensive?"集结后等待执行命令":"就地防守，修筑野战工事";
         }
@@ -403,7 +422,7 @@ public sealed partial class Simulation
             var suffix=Route(c,from,point,attack);
             if(suffix.Count==0)return Result.No($"{u.Name} 无法从{At(from)}到达{At(point)}，保留原路线");
             var order=u.Draft();
-            if(order.Route.Count==0)ResetOrder(order);
+            if(order.Route.Count==0)ManualOrder(order);
             order.Route.AddRange(suffix);order.Objective=point;
             order.Order=attack?"attack":"move";order.Executing=true;
             order.Theatre=attack?Controller(point).Tag:"";
@@ -422,13 +441,15 @@ public sealed partial class Desk
         if(verb=="plans")
         {
             var owner=Arg(1)==""?Me:NationAt(1);
-            var plans=S.FieldPlans.Where(p=>p.Tag==owner.Tag).Select(Game.Inspect).Where(p=>p.Units.Length>0).ToArray();
+            var plans=S.FieldPlans.Where(p=>p.Tag==owner.Tag).Select(Game.Inspect).Where(p=>p.Units.Length+p.Detached.Length>0).ToArray();
             return Reply.Yes(plans.Length==0?"没有已部署的战役计划":string.Join("\n",plans.Select(p=>
                 $"#{p.Id} {p.Title}  {p.Mode}  {p.Phase}   就绪 {p.Ready}/{p.Divisions} 师   准备 {p.Preparation:P0}"+
+                (p.Detached.Length==0?"":$"   手操 {string.Join(',',p.Detached)}")+
                 (p.Goals.Length==0?"":$"   目标 {p.Taken}/{p.Goals.Length}")+$"\n{p.Note}")),plans);
         }
-        if(verb=="operation")return Game.Operate(Me,Number(1,1),One(2,"run","pause","erase","toggle"));
+        if(verb=="operation")return Game.Operate(Me,Number(1,1),One(2,"run","dawn","pause","erase","toggle"));
         var ids=ListOfUnits(1);
+        if(verb=="rejoin")return Game.Attach(Me,ids,Arg(2)==""?0:Number(2,1));
         if(verb=="borderplan")return Game.MarkPlan(Me,ids,"border",Arg(3)==""?0:Loc(3),Arg(4)==""?0:Loc(4),NationAt(2).Tag);
         if(verb=="guardarea")return Game.MarkPlan(Me,ids,"guard",0,areas:_args.Skip(2).Select((_,i)=>Loc(i+2)).ToArray());
         if(verb=="waypoint")return Game.Waypoint(Me,ids,Loc(2));

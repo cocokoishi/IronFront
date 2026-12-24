@@ -188,7 +188,7 @@ public sealed partial class Simulation
         {
             if(!e.Attacking(unit.Id))continue;
             unit.RestUntil=Math.Max(unit.RestUntil,D+(unit.Org<.23?8:4));
-            if(unit.Order is "attack" or "support" or "land"){ResetOrder(unit);unit.Order="hold";}
+            if(unit.Order is "attack" or "support" or "land"){ManualOrder(unit);unit.Order="hold";}
         }
         if(Map[to].Value>=8 || e.Landing)w.Milestones.TryAdd("repulse/"+At(to),D);
         if((Map[to].Value>=8 || e.Landing || S.Player==a.Tag || S.Player==b.Tag) && Mark("repulse/"+to,90))
@@ -225,6 +225,8 @@ public sealed partial class Simulation
         var passage=PassageBefore(id);
         var traffic=Passing(id);
         Transfer(id,recipient.Tag);
+        foreach(var order in S.FieldPlans)
+            if(order.Running && (order.Enemy==b.Tag || order.Line.Contains(id)))order.NextReview=D;
         if(traffic.Oil+traffic.Steel*.5+traffic.Rubber+traffic.Coal*.34>8 && Mark("supply_cut/"+id,120))
             Report("supply_cut",a.Tag,b.Tag,id,$"预计受影响的每日转运量为燃料 {traffic.Oil:0.#}、钢铁 {traffic.Steel:0.#}、橡胶 {traffic.Rubber:0.#}、煤炭 {traffic.Coal:0.#}。");
         var r=R(id);
@@ -241,7 +243,7 @@ public sealed partial class Simulation
             if(unit.Strength<=.00001)continue;
             if(item.Role=="support")
             {
-                if(unit.Order=="support"){ResetOrder(unit);unit.Order="hold";}
+                if(unit.Order=="support"){ManualOrder(unit);unit.Order="hold";}
                 continue;
             }
             if(unit.Order=="auto")unit.Route.Clear();
