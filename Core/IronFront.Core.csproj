@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../Data/*.json;../Data/*.psv" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../Data/Openings/*.br;../Data/Openings/Index.psv" LogicalName="Openings.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

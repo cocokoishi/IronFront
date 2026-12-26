@@ -7,3 +7,5 @@
 *.otf binary
 *.bin binary
 *.wav binary
+
+*.br binary

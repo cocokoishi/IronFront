@@ -2,6 +2,12 @@ using IronFront.Core;
 using static IronFront.Core.Catalog;
 using static System.Console;
 
+if(args.FirstOrDefault()=="rebuild-openings")
+{
+    if(args.Length<2)throw new ArgumentException("Specify an output directory");
+    OpeningBookTest.Rebuild(args[1],args.Length>2?int.Parse(args[2]):1936);return;
+}
+if(args.FirstOrDefault()=="openings"){OpeningBookTest.Run(Check);return;}
 if(args.FirstOrDefault()=="mirror"){MirrorTest.Run(Check);return;}
 if(args.FirstOrDefault()=="hourly"){HourlyTest.Run(Check);return;}
 if(args.FirstOrDefault()=="rivers"){RiverTest.Run(Check);return;}
@@ -120,6 +126,7 @@ CivilDefenceTest.Run(Check);
 Coalitions.Run(Check);
 ExerciseTest.Verify(Check);
 Plans.Run(Check);
+OpeningBookTest.Run(Check);
 Tactics.Run(Check);
 if(args.FirstOrDefault()=="tactics")return;
 var baseline = new Simulation();
