@@ -103,7 +103,8 @@ public partial class IronFront : Control
             StartGame(S.Player,true);
         }
         else if(Has("setup"))Setup();
-        else if(Has("at") || Has("atlas") || Has("map") || Has("record") || Has("tactical") || Has("country") || Has("observe") || Has("sea") || _bench)
+        else if(Has("at") || Has("atlas") || Has("field-view") || Has("map") || Has("record") || Has("tactical") ||
+            Has("country") || Has("observe") || Has("sea") || _bench)
         {
             if(Has("at"))Prepare(Has("observe")?"":_pickedTag,Opt("at"));
             else StartGame(Has("observe")?"":_pickedTag);
@@ -208,7 +209,7 @@ public partial class IronFront : Control
         int target=Has("focus")?Find(Opt("focus")):Side.Capital;
         if(target>0 && Has("focus"))_area=target;
         float z=Side.Tag is "SOV" or "CHI" or "USA" or "CAN" or "JAP"?1.05f:1.80f;
-        z=float.Parse(Opt("zoom",Has("tactical")?"9.4":z.ToString(CultureInfo.InvariantCulture)));
+        z=float.Parse(Opt("zoom",Has("tactical") || Has("field-view")?"9.4":z.ToString(CultureInfo.InvariantCulture)));
         _map.Tilt=float.Parse(Opt("tilt",(_map.Flat?65:SurveyPitch(z)).ToString(CultureInfo.InvariantCulture)));
         _map.Focus(target==0?Side.Capital:target,z,new Vector2(745,430));
         _map.Recolor(Game);
