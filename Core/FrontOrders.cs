@@ -13,6 +13,45 @@ public sealed partial class Simulation
             .ThenBy(g=>g.Key.Tag,StringComparer.Ordinal).Select(g=>g.Key).FirstOrDefault();
     }
 
+    // Cells on either side of a concave frontier sometimes meet only at
+    // one corner. They belong to the same sector if both face the very
+    // same enemy field AND share a land road immediately behind the turn.
+    // This adds a drawing link, never a shortcut to the movement graph.
+    private IEnumerable<int> AlongFront(HashSet<int> cells,int from,Country side,Country foe)
+    {
+        foreach(int n in Map[from].Adjacent)
+            if(cells.Contains(n))yield return n;
+        foreach(int back in Map[from].Adjacent)
+        {
+            if(cells.Contains(back) || !Allies(side,Controller(back)))continue;
+            foreach(int next in Map[back].Adjacent)
+            {
+                if(next==from || !cells.Contains(next) || Map[from].Adjacent.Contains(next))continue;
+                foreach(int across in Map[from].Adjacent)
+                {
+                    if(Controller(across)!=foe || !Map[next].Adjacent.Contains(across))continue;
+                    yield return next;
+                    break;
+                }
+            }
+        }
+    }
+
+    private int[] ConnectedFront(HashSet<int> cells,int start,Country side,Country foe)
+    {
+        var order=new List<int>();
+        var seen=new HashSet<int>();
+        void Explore(int root)
+        {
+            order.Clear();seen.Clear();order.Add(root);seen.Add(root);
+            for(int j=0;j<order.Count;j++)
+                foreach(int next in AlongFront(cells,order[j],side,foe))
+                    if(seen.Add(next))order.Add(next);
+        }
+        Explore(start);Explore(order[^1]);
+        return [..order];
+    }
+
     // Trace the player's side of a frontier. A disconnected enclave must
     // never attract units assigned to a different stretch of the border.
     public int[] FrontSector(Country side,Country other,int first,int last=0)
@@ -36,12 +75,12 @@ public sealed partial class Simulation
         }
         int start=Snap(first),end=last>0?Snap(last):0;
         if(start==0 || last>0 && end==0)return [];
-        if(end==0)return ConnectedFront(cells,start);
+        if(end==0)return ConnectedFront(cells,start,side,other);
         var parent=new Dictionary<int,int>{{start,0}};
         var order=new List<int>{start};
         for(int j=0;j<order.Count && !parent.ContainsKey(end);j++)
-            foreach(int next in Map[order[j]].Adjacent)
-                if(cells.Contains(next) && parent.TryAdd(next,order[j]))order.Add(next);
+            foreach(int next in AlongFront(cells,order[j],side,other))
+                if(parent.TryAdd(next,order[j]))order.Add(next);
         if(!parent.ContainsKey(end))return [];
         var path=new List<int>();
         for(int i=end;i!=0;i=parent[i])path.Add(i);

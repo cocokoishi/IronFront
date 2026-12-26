@@ -237,6 +237,17 @@ internal static class Plans
         int home=side.Capital,port=Find("汉堡");
         int[] border=game.Lands(side.Tag).Where(i=>Map[i].Adjacent.Any(n=>game.Controller(n)==next)).ToArray();
         int[] whole=border.Select(tile=>game.FrontSector(side,next,tile)).MaxBy(a=>a.Length)!;
+        int[] mainland=game.FrontSector(side,next,2115);
+        check(mainland.Contains(6511) && mainland.Contains(2579) && !mainland.Contains(1997) &&
+            mainland.ToHashSet().SetEquals(game.FrontSector(side,next,2158)),
+            "A front follows both sides of the Poznan bend but does not jump across the Polish corridor");
+        check(game.FrontSector(side,next,2115,2158).SequenceEqual([2115,2158]) &&
+            !Map[2115].Adjacent.Contains(2158) && game.Route(side,2115,2158).SequenceEqual([2157,2158]),
+            "Troops still march through the actual rear junction when the drawing connects diagonal posts");
+        var severed=game.Fork();
+        severed.Reassign(severed.C("CZE"),[2157],true);
+        check(severed.FrontSector(severed.Player!,severed.C("POL"),2115,2158).Length==0,
+            "A corner has no connecting front when its rear road is neutral");
         int local=whole[0],other=whole[^1];
         int picked=Map[local].Adjacent.First(i=>game.Controller(i)==next);
         int remote=border.Except(whole).First();
@@ -255,7 +266,9 @@ internal static class Plans
         check(desk.Run($"borderplan {ids} POL {local} {stop}").Ok,"A bounded border segment accepts two endpoints");
         var span=game.S.FieldPlans.Single();
         check(span.Line[0]==local && span.Line[^1]==stop && span.Line.Length<whole.Length &&
-            span.Line.Zip(span.Line.Skip(1)).All(pair=>Map[pair.First].Adjacent.Contains(pair.Second)) &&
+            span.Line.Zip(span.Line.Skip(1)).All(pair=>Map[pair.First].Adjacent.Contains(pair.Second) ||
+                Map[pair.First].Adjacent.Any(t=>game.Controller(t)==side && Map[t].Adjacent.Contains(pair.Second)) &&
+                Map[pair.First].Adjacent.Any(t=>game.Controller(t)==next && Map[t].Adjacent.Contains(pair.Second))) &&
             troops.Select(u=>u.Station).ToHashSet().SetEquals([local,stop]),
             "A drawn sector keeps both flank posts and never crosses a neutral shortcut");
         check(desk.Run($"guardarea {ids} {home} {port} {home}").Ok &&

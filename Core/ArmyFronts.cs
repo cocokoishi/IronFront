@@ -46,7 +46,7 @@ public sealed partial class Simulation
         foreach(int start in fields)
         {
             if(!unassigned.Contains(start))continue;
-            var line=ConnectedFront(unassigned,start);
+            var line=ConnectedFront(unassigned,start,side,foe);
             var front=new ArmyFront{Line=line,Drawn=TotalHours};
             foreach(int at in line){unassigned.Remove(at);sections.Add(at,front);}
             fronts.Add(front);
@@ -95,21 +95,6 @@ public sealed partial class Simulation
             }
         }
         fronts.RemoveAll(f=>f.Anchor==0 || f.Strength==0);
-    }
-
-    private static int[] ConnectedFront(HashSet<int> cells,int start)
-    {
-        var order=new List<int>();
-        var seen=new HashSet<int>();
-        void Explore(int root)
-        {
-            order.Clear();seen.Clear();order.Add(root);seen.Add(root);
-            for(int j=0;j<order.Count;j++)
-                foreach(int next in Map[order[j]].Adjacent)
-                    if(cells.Contains(next) && seen.Add(next))order.Add(next);
-        }
-        Explore(start);Explore(order[^1]);
-        return [..order];
     }
 
     private void AssembleWave(Country side,Country foe,Offensive plan)
