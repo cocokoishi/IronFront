@@ -61,7 +61,7 @@ public sealed partial class Simulation
             {
                 var u=item.Army;
                 if(u.Afloat || u.Org>.068 || u.Strength<=.00001 || u.At!=to)continue;
-                int exit=SafeExit(item.Side,to,a);
+                int exit=SafeExit(item.Side,to,a,u);
                 if(exit>0)Withdraw(e,item.Side,u,exit,true);
             }
         }
@@ -108,6 +108,8 @@ public sealed partial class Simulation
         e.LastChange=change/FrontDepth(e);
     }
 
+    private static int MinimumContact(Engagement e)=>e.Garrison.Divisions>0 || e.RearDelay>.20?48:24;
+
     private bool MarchOnObjective(Engagement e)
     {
         double span=FrontDepth(e);
@@ -116,7 +118,7 @@ public sealed partial class Simulation
         double light=e.Landing?1:Daylight(e.To)?1.25:.75;
         e.AdvanceKm=Limit(e.AdvanceKm+light*e.LastChange*span/24,0,span);
         e.Progress=Limit(e.AdvanceKm/span);
-        int minimum=e.Garrison.Divisions>0 || e.RearDelay>.20?48:24;
+        int minimum=MinimumContact(e);
         if(TotalHours-e.BeganAt<minimum && e.Progress>.96)e.Progress=.96;
         return e.Progress>=.999;
     }
@@ -228,7 +230,7 @@ public sealed partial class Simulation
             {
                 var u=side.Armies[k];
                 if(u.Afloat || u.Retreat!=null || u.At!=id || u.Strength<=.00001)continue;
-                Withdraw(e,side,u,SafeExit(side,id,a),true);
+                Withdraw(e,side,u,SafeExit(side,id,a,u),true);
             }
         }
         var passage=PassageBefore(id);

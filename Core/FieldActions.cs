@@ -199,7 +199,7 @@ public sealed partial class Simulation
             // At midnight Fight also reviews the uncommitted reserves.
             if(!offense && Hour!=0 && unit.Org<=.068 && unit.Strength>.00001 && !unit.Afloat && unit.At==e.To)
             {
-                int exit=SafeExit(side,e.To,C(e.Attacker));
+                int exit=SafeExit(side,e.To,C(e.Attacker),unit);
                 if(exit>0)Withdraw(e,side,unit,exit,true);
             }
         }
@@ -212,7 +212,7 @@ public sealed partial class Simulation
         if(c.Tag==w.A)w.LossA+=lost;else w.LossB+=lost;
     }
 
-    private int SafeExit(Country side,int tile,Country attacker)
+    private int SafeExit(Country side,int tile,Country attacker,Army? routed=null)
     {
         int best=0;double score=double.PositiveInfinity;
         foreach(int n in Map[tile].Adjacent)
@@ -235,10 +235,21 @@ public sealed partial class Simulation
                 weight+=Math.Min(310,148*present/Handling(side,n,routes.Parent[n]));
                 weight+=R(n).Damage*45;
             }
-            weight+=RoadCost(tile,n)*.35-ExitScreen(side,attacker,n)*92;
-            if(Pinned(n))weight+=245;
-            foreach(int other in Map[n].Adjacent)
-                if(Controller(other)==attacker)weight+=15;
+            double screen=ExitScreen(side,attacker,n);
+            var (edges,outlets,rear,breach)=ReceivingGround(side,attacker,tile,n);
+            weight+=RoadCost(tile,n)*.35-screen*92+edges*27;
+            // A crowded safe road is better than an undefended cul-de-sac.
+            // A force that can cover a flank buys a little more latitude.
+            if(outlets==0)weight+=Map[n].Port?140:460;
+            else if(rear==0)weight+=128;
+            else if(rear>1)weight-=32;
+            int hours=0;
+            if(routed!=null)hours=WithdrawalHours(side,routed,n,true);
+            else foreach(var u in side.Armies)
+                if(u.At==tile && !u.Afloat && !u.Withdrawing(D))
+                    hours=Math.Max(hours,WithdrawalHours(side,u,n,false));
+            weight+=Math.Min(235,Math.Max(0,hours-24)*(1-.54*screen));
+            if(Pinned(n))weight+=breach is {} eta && eta<=hours?610:245;
             if(weight>=score)continue;
             best=n;score=weight;
         }

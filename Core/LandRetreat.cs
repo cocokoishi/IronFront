@@ -55,8 +55,16 @@ public sealed record LandExit(int From,int To,int Divisions,int Days,int Gather,
 {
     public int Hours {get;init;}
     public int ArrivalAt {get;init;}
+    public int Outlets {get;init;}
+    public int RearOutlets {get;init;}
+    public int? BreachHours {get;init;}
+    public bool Late=>BreachHours is {} eta && eta<=Hours;
+    public string Outlook=>Late?$"或在 {BreachHours} 时内失守":
+        Pinned?"接收地交火中":Outlets==0?"没有后续陆路":
+        RearOutlets==0?$"仅 {Outlets} 条前沿出路":$"后路 {Outlets} 条 · 纵深 {RearOutlets} 条";
     public string Summary=>$"{Map[From].Name} → {Map[To].Name}   {Divisions} 师   约 {Elapsed(Hours)} 抵达   再整编 {Gather} 天   掩护 {Cover:P0}"+
-        (Pinned?"   接收地交火中":Edges>0?$"   接收地毗邻 {Edges} 处敌区":"")+
+        "   "+Outlook+(Edges>0?$"   接收地毗邻 {Edges} 处敌区":"")+
+        (BreachHours is {} span?$"   按当前推进速度，约 {span} 小时后敌军可能抵达":"")+
         (Stocks<Days?$"   最少仅携粮 {Stocks} 天":"");
 }
 
@@ -107,6 +115,37 @@ public sealed partial class Simulation
         return (int)Math.Ceiling(Math.Clamp(24*RoadCost(u.At,to)/pace,24,95*24));
     }
 
+    // Judge the next move as if the abandoned tile had already fallen.
+    // Only map control and a friendly position's current battle reports are
+    // known. A quiet continuation cannot be inferred from unseen units.
+    private (int edges,int exits,int rear,int? hours) ReceivingGround(Country side,Country enemy,int from,int to)
+    {
+        int edges=0,exits=0,rear=0;
+        foreach(int next in Map[to].Adjacent)
+        {
+            if(next==from)continue;
+            var host=Controller(next);
+            if(side.Hostile(host.Tag)){edges++;continue;}
+            if(host!=side && !SharesDefence(side,host,enemy,next) || Pinned(next))continue;
+            exits++;
+            bool exposed=false;
+            foreach(int flank in Map[next].Adjacent)
+                if(flank==from || side.Hostile(_holder[flank].Tag)){exposed=true;break;}
+            if(!exposed)rear++;
+        }
+        int? hours=null;
+        foreach(var battle in S.Battles)
+        {
+            if(battle.To!=to || !side.Hostile(battle.Attacker) || battle.LastChange<=.001)continue;
+            // Express the reported daily rate in hours. Do not forecast an
+            // earlier occupation than the battle's own minimum duration.
+            int travel=(int)Math.Ceiling((1-battle.Progress)*24/battle.LastChange);
+            hours=Math.Max(1,Math.Max(travel,battle.BeganAt+MinimumContact(battle)-TotalHours));
+            break;
+        }
+        return (edges,exits,rear,hours);
+    }
+
     public LandExit? InspectRetreat(Country side,int from,int to=0)
     {
         var battle=S.Battles.Find(b=>b.To==from && b.Attacker!=side.Tag && b.Involves(side.Tag));
@@ -125,10 +164,10 @@ public sealed partial class Simulation
             cover+=terms.cover*u.Divisions;count+=u.Divisions;
             stocks=Math.Min(stocks,(int)(u.Stocks*.96/ConsumptionRate(side,u)));
         }
-        int edges=Map[to].Adjacent.Count(i=>side.Hostile(_holder[i].Tag));
+        var (edges,outlets,rear,breach)=ReceivingGround(side,enemy,from,to);
         int eta=TotalHours+hours;
         return count==0?null:new LandExit(from,to,count,(hours+23)/24,ready-eta/24,cover/count,Pinned(to),edges,stocks)
-            {Hours=hours,ArrivalAt=eta};
+            {Hours=hours,ArrivalAt=eta,Outlets=outlets,RearOutlets=rear,BreachHours=breach};
     }
 
     private void StartWithdrawal(Engagement e,Country side,Army u,int to,bool forced)

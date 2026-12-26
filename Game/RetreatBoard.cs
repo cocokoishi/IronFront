@@ -41,8 +41,8 @@ public partial class IronFront
             Bevel(572,y,719,60,chosen?Olive:hot?Worn:Gun,chosen?Gold:Line);
             Flag(Game.Controller(road.To).Tag,585,y+16,42,26);
             LabelAt(640,y+5,$"{index+1}    {AtName(road.To)}",17,Paper,192,_bold);
-            string risk=road.Pinned?"接收地正在交火":road.Edges==0?"后方阵地":$"毗邻 {road.Edges} 处敌区";
-            Small(640,y+31,(road.To==staff?.To?"建议  ·  ":"")+risk,road.Pinned?Red:road.To==staff?.To?Gold:Muted,224);
+            Small(640,y+31,(road.To==staff?.To?"建议  ·  ":"")+road.Outlook,
+                road.Pinned || road.Outlets==0?Red:road.To==staff?.To?Gold:Muted,224);
             LabelAt(868,y+5,$"行军 {road.Hours} 时   整编 {road.Gather} 天",16,Bone,191);
             Small(868,y+31,$"最少携粮 {road.Stocks} 天",road.Stocks<road.Days?Red:Muted,193);
             Color cover=road.Cover<.22?Red:road.Cover<.45?Gold:Green;

@@ -32,6 +32,22 @@ internal static class RetreatTest
         check(route is {Days:>=2,Gather:>0} && route.To==neck && route.Divisions==guard.Divisions &&
             world.InspectRetreat(c,tip,enemy)==null && start==world.Serialize(),
             "The retreat estimate counts the real road, recovery time and local troops without changing the battle");
+        var exposed=world.Fork();
+        var police=exposed.C(foe.Tag);
+        var second=exposed.Raise(police,"armor",2,flank);
+        second.Org=.85;second.Stocks=6;second.Supply=1;
+        check(route is {Outlets:>0,RearOutlets:>0,BreachHours:null,Late:false} &&
+            exposed.Direct(police,second.Id,"attack",neck).Ok,
+            "An open road counts the deeper friendly exits and ignores the position being abandoned");
+        exposed.AdvanceHours(1);
+        var rearFight=exposed.S.Battles.Single(b=>b.To==neck);
+        rearFight.Progress=.90;rearFight.LastChange=.60;
+        string threatened=exposed.Serialize();
+        check(exposed.InspectRetreat(exposed.Player!,tip) is {Pinned:true,BreachHours:24,Late:true} &&
+            exposed.Serialize()==threatened,"Threat estimates respect the minimum contact time and leave the game untouched");
+        rearFight.LastChange=-.03;
+        check(exposed.InspectRetreat(exposed.Player!,tip) is {Pinned:true,BreachHours:null,Late:false},
+            "A losing attack at the next junction cannot be extrapolated to a capture time");
         int departure=world.D;
         var desk=new Desk(world);
         check(desk.Run("retreats GER").Data is RetreatBrief brief && brief.Choices is [var choice] &&

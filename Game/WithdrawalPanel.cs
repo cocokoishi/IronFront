@@ -50,10 +50,12 @@ public partial class IronFront
         Button(Left+369,717,41,38,"",count>1?()=>Cycle(1):null,"下一条退路",glyph:"next");
         LabelAt(Left+1,762,$"行军 {route.Hours} 时    整编 {route.Gather} 天    掩护 {route.Cover:P0}",16,Paper,324);
         Right(End,763,$"{_exitChoice+1} / {count}",15,Muted,_mono);
-        string risk=route.Pinned?"接收地交火中，退路有被截断的危险":
+        string risk=route.Late?$"按当前进度，敌军或将在约 {route.BreachHours} 小时后先到":
+            route.Outlets==0?"原阵地失守后，接收地将无后续陆路可走":
+            route.Pinned?"接收地交火中，退路有被截断的危险":
             route.Stocks<route.Days?"部分部队的随军储备可能在抵达前耗尽":
-            route.Edges>1?"接收地紧邻多处敌区，留意侧翼包抄":"提前脱离能给守军争取时间，途中无法更改命令";
-        Small(Left+1,787,risk,route.Pinned?Red:Gold,Pane-2);
+            route.Outlook+(route.Edges>0?$"   邻近 {route.Edges} 处敌区":"");
+        Small(Left+1,787,risk,route.Pinned || route.Outlets==0?Red:Gold,Pane-2);
         Button(Left,818,Pane,43,$"撤出当地全部守军    {route.Divisions} 师",
             Player==null?null:()=>RunFor($"breakoff {battle.To} {route.To}"),
             route.Summary+"\n只撤出本国部队，盟军仍由其本国指挥。",true,"prev",16);
