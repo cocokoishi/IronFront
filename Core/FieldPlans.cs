@@ -266,9 +266,43 @@ public sealed partial class Simulation
 
     public Result Operate(Country c,int id,string action)
     {
-        var plan=S.FieldPlans.Find(p=>p.Id==id && p.Tag==c.Tag);
-        if(plan==null)return Result.No("未找到本国战役计划");
-        var units=c.Armies.Where(u=>u.FieldPlan==id).ToArray();
+        return OperateMany(c,[id],action);
+    }
+    public Result OperateMany(Country c,int[] ids,string action)
+    {
+        if(ids.Length==0)return Result.No("请选择进攻计划");
+        if(action is not ("run" or "dawn" or "pause" or "toggle" or "erase"))return Result.No("计划可用 run / dawn / pause / toggle / erase");
+        var orders=new List<(FieldPlan plan,Army[] force)>();
+        foreach(int id in ids.Distinct())
+        {
+            var plan=S.FieldPlans.Find(p=>p.Id==id && p.Tag==c.Tag);
+            if(plan==null)return Result.No($"未找到本国计划 #{id}");
+            var troops=c.Armies.Where(u=>u.FieldPlan==id).ToArray();
+            if(action!="erase")
+            {
+                if(troops.Length==0)return Result.No($"计划 #{id} 的部队均在手操，请先归队");
+                if(!plan.Offensive)return Result.No($"计划 #{id} 是防御部署，请先标绘进攻目标");
+                if(plan.Finished>=0)return Result.No($"计划 #{id} 已结束，请重新标绘");
+                if(action=="dawn" && plan.Running && plan.ExecuteAt==0)return Result.No($"请先暂停正在执行的计划 #{id}");
+            }
+            orders.Add((plan,troops));
+        }
+        // Validate the entire roster before changing a single clock.
+        bool toggle=action=="toggle";
+        if(toggle)action=orders.All(o=>o.plan.Running)?"pause":"run";
+        if(orders.Count==1)return SignalPlan(c,orders[0].plan,orders[0].force,action);
+        foreach(var (plan,troops) in orders)
+        {
+            if(toggle && action=="run" && plan.Running)continue; // keep a scheduled H-hour
+            SignalPlan(c,plan,troops,action);
+        }
+        string verb=action switch {"pause"=>"暂停","dawn"=>"约定各目标当地黎明发起","erase"=>"撤销",_=>"开始执行"};
+        return Result.Yes($"{orders.Count} 份计划 · {verb}");
+    }
+
+    private Result SignalPlan(Country c,FieldPlan plan,Army[] units,string action)
+    {
+        int id=plan.Id;
         if(action=="erase")
         {
             foreach(var u in units){ResetOrder(u);u.Order="hold";ReviewContactOrder(u);}
@@ -276,12 +310,7 @@ public sealed partial class Simulation
             S.FieldPlans.Remove(plan);
             return Result.Yes("已撤销计划，各军就地驻守");
         }
-        if(units.Length==0)return Result.No("全军正在手操，请先归队");
-        if(!plan.Offensive)return Result.No("这是防御部署，请先标绘进攻目标");
-        if(plan.Finished>=0)return Result.No("已达成目标，请重新标绘");
-        if(action is not ("run" or "dawn" or "pause" or "toggle"))return Result.No("计划可用 run / dawn / pause / erase");
-        if(action=="dawn" && plan.Running && plan.ExecuteAt==0)return Result.No("请先暂停正在执行的计划");
-        bool go=action=="toggle"?!plan.Running:action is "run" or "dawn";
+        bool go=action is "run" or "dawn";
         plan.Running=go;plan.ContactLost=false;plan.NextReview=D;
         plan.ExecuteAt=action=="dawn"?TotalHours+ToDawn(plan.Goals[plan.Goals.Length/2]):0;
         if(go && plan.Started<0)plan.Started=D;
@@ -290,14 +319,16 @@ public sealed partial class Simulation
         {
             foreach(var u in units)
             {
-                if(u.Afloat){u.Route=[u.To];u.Front=u.To;continue;}
-                u.Route.Clear();u.To=u.From=u.Arrive=u.Depart=0;
+                // A pause stops the offensive. Columns already marching
+                // finish their current friendly leg rather than losing time.
+                if(u.Afloat || u.To!=0 && Friendly(c,u.To)){u.Route=[u.To];u.Front=u.To;continue;}
+                u.Route.Clear();u.To=u.From=u.Arrive=u.Depart=u.DepartHour=u.ArriveHour=0;
                 u.Front=u.At;
             }
             foreach(var e in S.Battles.Where(e=>units.Any(u=>u.Id==e.Lead)).ToArray())
                 Record(e,"cancel","暂停战役计划");
         }
-        plan.Note=!go?"暂停推进，部队在当前位置整顿":!c.Hostile(plan.Enemy)?"等待开战，不会自动宣战":"执行推进，部队将自行跟随前线";
+        plan.Note=!go?"暂停推进，在途部队完成当前路段后整顿":!c.Hostile(plan.Enemy)?"等待开战，不会自动宣战":"执行推进，部队将自行跟随前线";
         if(plan.ExecuteAt>0)plan.Note=$"预定 {AtHour(plan.ExecuteAt)} 发起，未开战时只集结。";
         return Result.Yes($"计划 #{plan.Id} · {plan.Note}");
     }
@@ -507,7 +538,14 @@ public sealed partial class Desk
                 (p.Detached.Length==0?"":$"   手操 {string.Join(',',p.Detached)}")+
                 (p.Goals.Length==0?"":$"   目标 {p.Taken}/{p.Goals.Length}")+$"\n{p.Note}")),plans);
         }
-        if(verb=="operation")return Game.Operate(Me,Number(1,1),One(2,"run","dawn","pause","erase","toggle"));
+        if(verb=="operation")
+        {
+            var input=Arg(1).Replace('，',',').Split(',');
+            var list=new int[input.Length];
+            for(int i=0;i<input.Length;i++)
+                if(!int.TryParse(input[i].TrimStart('#','@'),out list[i]) || list[i]<=0)return Reply.No("请用逗号分隔计划号");
+            return Game.OperateMany(Me,list,One(2,"run","dawn","pause","erase","toggle"));
+        }
         var ids=ListOfUnits(1);
         if(verb=="rejoin")return Game.Attach(Me,ids,Arg(2)==""?0:Number(2,1));
         if(verb=="borderplan")return Game.MarkPlan(Me,ids,"border",Arg(3)==""?0:Loc(3),Arg(4)==""?0:Loc(4),NationAt(2).Tag);

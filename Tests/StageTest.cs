@@ -44,5 +44,24 @@ internal static class StageTest
             !neutral.S.FieldPlans[0].Running && neutral.S.BattleReports.All(e=>e.To!=2159),
             "A transfer to a third country during the first fight never starts an unauthorized follow-on war");
         g.Validate();neutral.Validate();replay.Validate();
+
+        var batch=new Simulation(716,"GER");
+        batch.S.GlobalAI=false;
+        var staff=new Desk(batch);
+        check(staff.Run("offensive 1 华沙").Ok && staff.Run("axis 2 2115 罗兹").Ok &&
+            staff.Run("operation 1 dawn").Ok,"Two officers can maintain independent offense timetables");
+        int hour=batch.S.FieldPlans[0].ExecuteAt;
+        var frozen=batch.Serialize();
+        check(!staff.Run("operation 1,99 pause").Ok && frozen==batch.Serialize(),
+            "A bad plan number cannot partially disarm a coordinated order");
+        check(staff.Run("operation 1,2 toggle").Ok && batch.S.FieldPlans.All(o=>o.Running) &&
+            batch.S.FieldPlans[0].ExecuteAt==hour && batch.S.FieldPlans[1].ExecuteAt==0 && !batch.Player!.AtWar,
+            "Starting a mixed selection leaves another plan's dawn order alone");
+        batch.AdvanceHours(2);
+        var legs=batch.Player!.Armies.Where(u=>u.FieldPlan>0 && u.To>0).Select(u=>(u.Id,u.To,u.ArrivesAt)).ToArray();
+        check(legs.Length>0 && staff.Run("operation 1,2 toggle").Ok && batch.S.FieldPlans.All(o=>!o.Running) &&
+            legs.All(t=>batch.Player.Armies.Any(u=>u.Id==t.Id && u.To==t.To && u.ArrivesAt==t.ArrivesAt && u.Route.SequenceEqual([t.To]))),
+            "A grouped pause lets friendly legs already in progress finish at their original arrival hour");
+        batch.Validate();
     }
 }
