@@ -1,14 +1,14 @@
 # IronFront · 铁锋
 
-**一张有纵深的世界地图，一套可以从终端直接游玩的二战大策略模拟。**
+**用 Godot 4 和 C# 开发的开源二战大策略游戏。可以在三维地图上指挥，也可以从终端接管整场战役。**
 
-![IronFront 1936 年主菜单](Docs/Screenshots/menu.png)
+![波兰战役开局后 18 小时，德军的两条进攻线与预备队](Docs/Screenshots/poland-v007.png)
 
 从 1936 年元旦接掌一个政权，或让各国内阁自行决策。在前线调动军队，在后方争取油料、训练人员、修复铁路。一条运河被切断，可能先改变进口账单，再影响一次蓄谋几个月的进攻。时钟按小时推进，可以随时暂停。
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
-[下载 v0.0.6](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.6) · [更新说明与存档提示](Docs/Releases/v0.0.6.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
+[下载 v0.0.7](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.7) · [更新说明与存档提示](Docs/Releases/v0.0.7.md) · [立即参战](Docs/CampaignOpenings.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
 
 ![南京、浦口与长江入海口的实机画面](Docs/Screenshots/nanjing-v005.png)
 
@@ -18,13 +18,21 @@
 
 ![根据实时库存提出合练计划](Docs/Screenshots/council.png)
 
-## v0.0.6 从前线到出击
+## v0.0.7 立即参战
+
+点主菜单的「立即参战」，从平津、波兰、低地、东线四场战争里选一边接手。开局默认暂停，军令不会自动恢复时间。选波兰战役的德国，点右侧「发起攻势」，按空格。选防守方时，检查「作战计划」里的空位，有可用兵力就能分队接防。
+
+![四场战争可选择攻守任一方](Docs/Screenshots/openings-v007.png)
+
+四份战局来自同一个 1936 年观察存档，日期和兵力取决于这次推演。接手后可以调动全国部队、管理生产、处理外交，或切换到其他国家。详见[开局指南](Docs/CampaignOpenings.md)和[陆军手册](Docs/ArmyOrders.md)。
+
+## 从前线到出击
 
 1. 框选军牌，按 **Z**。左键点邻国可展开整段相连的前线，按住右键拖动可以只守一段。
 2. 按 **X** 从己方拖向目标，或沿对方境内拖出一条目标线。**Shift + X** 集中突破。看清目标和集结情况后按 **Enter** 执行，**Shift + Enter** 等到目标当地黎明出击。
-3. 想亲自指挥一翼，选中它，右键进攻。**Shift + 右键** 追加相邻目标，**Ctrl + 右键** 只支援。**H** 停止，**Ctrl + Enter** 回到原计划。
+3. 想亲自指挥一翼，选中它，右键进攻。**Shift + 右键** 追加途经点或纵深目标，**Ctrl + 右键** 让相邻部队支援。**H** 停止，**Ctrl + Enter** 回到原计划。
 
-![沿地块交界部署，向华沙和罗兹之间的目标线推进](Docs/Screenshots/plan-v006.png)
+点「追加目标」安排下一段攻势。拖动地图上的数字可单独改令。用 Z 重画整份全线进攻计划的出发战线时，已经交火的部队会先打完当前一仗。地图上双箭头表示尚未接敌，圆标中心的数字表示当前火力占比，外圈是攻方推进行程。
 
 按 **F6** 查看[参谋部战线](Docs/OperationsAI.md)。夜间拟定的协同攻势可以先集结，天亮前再核对攻方兵力和战场情况。观察模式下能同时查看双方战线。命令行用 `frontorders GER` 查阅每个方向的主攻、支援和发令时刻。
 
@@ -52,7 +60,7 @@
 
 **U → 守备 → 敌后联络** 可以查阅当地活动、安排空运或在收复首都后恢复政府。**E → 援助** 可以比较不同线路，**R → 合同** 可以追踪货单。
 
-## v0.0.6 上手指南
+## 上手指南
 
 点「战术演练」进入协同进攻、守城增援、标绘突破或敦刻尔克撤离的独立教学局。选军后左键点相邻敌格可先看攻防因素，右键进攻，Ctrl 加右键支援。按 K 查看交战部队、调集增援和检查战报。用 Z 标绘前线，X 画进攻目标，Shift + X 指定突破方向，Enter 执行或暂停计划。
 
@@ -68,15 +76,15 @@
 
 ![在海面跟踪登陆船队](Docs/Screenshots/convoy.png)
 
-## [下载 IronFront v0.0.6](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.6)
+## [下载 IronFront v0.0.7](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.7)
 
 | 平台 | 发行包 | 解压后运行 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.6/IronFront-win-x64.zip) | `IronFront.exe` |
-| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.6/IronFront-linux-x64.zip) | `./IronFront` |
-| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.6/IronFront-linux-arm64.zip) | `./IronFront` |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.7/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.7/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.7/IronFront-linux-arm64.zip) | `./IronFront` |
 
-[更新说明与存档提示](Docs/Releases/v0.0.6.md)
+[更新说明与存档提示](Docs/Releases/v0.0.7.md)
 
 请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。解压目录中的 `开始游戏.txt` 和 `Docs/` 提供离线操作说明。
 
@@ -93,6 +101,8 @@ cd IronFront
 在 Linux 上，启动器依次检查 `GODOT` 环境变量、目录内的 `godot`、系统命令 `godot4` 和 `godot`。也可以在 Godot .NET 项目管理器中导入 `project.godot`，构建 C# 项目后按 F5。Windows 上可在 PowerShell 中用 `dotnet build IronFront.csproj` 构建。
 
 ```sh
+./play --opening poland --country GER
+./play --opening east --country SOV --manual
 ./play --country CHI
 ./play --atlas --focus 柏林 --zoom 1.9
 ./play --country GER --labels zh
@@ -126,6 +136,9 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 | 移动、追加路径点 | 右键友方地块，Shift + 右键 |
 | 战前评估、进攻、支援 | 左键相邻敌格，右键进攻，Ctrl + 右键支援 |
 | 前线、进攻线、集中突破 | Z、X、Shift + X |
+| 选一半、抽调一师 | 多选或单选时按 S |
+| 组建军团、编入现有军团 | Shift + J、右键将领头像 |
+| 调整目标、撤回最后一个后续目标 | 拖动目标编号、Backspace |
 | 防御线、守备区 | C、V |
 | 目标黎明进攻、返回原计划 | Shift + Enter、Ctrl + Enter |
 | 选中计划、把所选部队编入计划 | 左键点战线、Ctrl + 左键点战线 |
@@ -139,6 +152,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 | 回到首都、地名搜索 | Home、F |
 | 政区、海区、空域、补给图 | F1、F2、F3、F4 |
 | 地形、战线、工业、资源、阵营图 | F5、F6、F7、F8、F10。Tab 轮换 |
+| 只看立体部队与战场、回到指挥 | F11 切换，Esc 或右键返回 |
 | 军牌、国名语言、纯地图、小地图 | M、Alt + L、Ctrl + F9、Alt + M |
 | 暂停、走一小时、走一天、调速 | 空格、Shift + 句点、句点、加减号。未记组的 1 至 5 可调速 |
 | 电讯、最新一期、搜索、翻页 | F9、N、Ctrl + F、左右方向键 |
@@ -176,11 +190,11 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 {"id":4,"command":"step 7"}
 ```
 
-[示例代理](Tools/agent.py)演示如何通过标准输入输出驱动战局。`IRONFRONT_SAVE_DIR` 可为 GUI 与 CLI 指定同一个存档目录。
+[示例代理](Tools/agent.py)通过标准输入输出读取战役简报、下达军令和处理内阁议题。运行 `python3 Tools/agent.py --opening poland --tag GER --months 1 --save campaign.save`，再用 `./play --load campaign.save` 接管。`IRONFRONT_SAVE_DIR` 可为 GUI 与 CLI 指定同一个存档目录。
 
 ## 推演范围
 
-- v0.0.6 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- v0.0.7 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
 - 陆上命令、行军、交火、撤退和限期答复能够在整点发生。经济、贸易、科研和补员等保留日结，空海任务和参谋评估各有工作周期。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
 - `news 12` 阅读要闻，`journal 12` 查看军政日志。新闻系统提供 60 幅插图，涵盖外交、占领、救援、工业和作战等主题。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
@@ -194,6 +208,8 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 ```sh
 dotnet run -c Release --project Tests
 dotnet run -c Release --project Tests -- commands
+dotnet run -c Release --project Tests -- openings
+dotnet run -c Release --project Tests -- trial poland 30
 dotnet run -c Release --project Tests -- replay
 dotnet run -c Release --project Tests -- campaign 1936 42 777
 ./play --smoke --no-save
