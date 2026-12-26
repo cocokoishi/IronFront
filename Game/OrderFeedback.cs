@@ -35,6 +35,7 @@ public partial class IronFront
             "guard"=>"左键点本国地区守备要地    Shift 加点可追加地区",
             "plan"=>"右键拖出目标线或点选城市    Enter 执行    Shift + Enter 黎明出击",
             "thrust"=>"从前线右键拖向纵深目标，集中突破",
+            "phase"=>"点击或拖动添加后续目标    控制前段后转进    Backspace 撤回末段",
             "move"=>"左键指定目的地，向敌方移动将发起进攻",
             "attack"=>"点击交战国控制的地块进攻",
             "support"=>"点击相邻战场提供火力支援，胜利后留在原地",
@@ -42,7 +43,7 @@ public partial class IronFront
             _=>"右键移动或进攻    Ctrl + 右键支援    Shift + 右键追加"
         };
         bool allowed=true;
-        if(troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
+        if(_order!="phase" && troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
         else if(_order=="" && !extend && troops.Any(u=>Game.Encounter(u.Id)!=null))
             text="部队正在交火，点「查看战斗」可指挥或撤出";
         else if(target>0 && !_moving && !_selecting &&
@@ -125,8 +126,11 @@ public partial class IronFront
             var cells=Game.DefensiveLine(Side,q.Start,target);
             return cells.Count<2?new("防御线两端需要友方陆路相连",false):new($"防御线    {Deployment(cells.Count)}");
         }
-        if(q.Tool is "plan" or "thrust")
+        if(q.Tool is "plan" or "thrust" or "phase")
         {
+            if((q.Tool=="phase" || q.Tool=="plan" && q.Extend) && ActivePlan() is {Offensive:true,Finished:<0} p)
+                return host.Tag==p.Enemy?new($"第 {p.Completed+p.Following.Count+2} 段    {name}    控制前段目标后转进"):
+                    new("请在当前对手控制的陆地上追加目标",false);
             if(Game.Allies(Side,host))return new("从己方阵地拖向目标，或在对方境内画线");
             if(q.Start>0 && !Game.Allies(Side,Game.Controller(q.Start)) && Game.Controller(q.Start)!=host)
                 return new("目标线须位于同一个非盟国境内",false);

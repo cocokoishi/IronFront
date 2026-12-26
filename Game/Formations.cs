@@ -110,8 +110,8 @@ public partial class IronFront
         string line="order "+ids+" "+instruction+(goal>0?" "+goal:"");
         SendFieldOrder(line,instruction,goal);
     }
-    private bool DrawsFront=>_order is "line" or "plan" or "thrust" or "border" or "guard";
-    private bool AttackLine=>_order is "plan" or "thrust";
+    private bool DrawsFront=>_order is "line" or "plan" or "thrust" or "border" or "guard" or "phase";
+    private bool AttackLine=>_order is "plan" or "thrust" or "phase";
     private FieldPlan? ActivePlan()
     {
         var unit=Unit;
@@ -167,6 +167,11 @@ public partial class IronFront
         else if(!Game.Friendly(Player,i)){Notify("请在己方可通行的陆地上标绘",true);return;}
         if(_lineStart==0){_lineStart=i;_area=i;RequestRedraw();return;}
         if(!AttackLine && i==_lineStart)return;
+        if(_order=="phase" || _order=="plan" && _extend && ActivePlan() is {Offensive:true,Finished:<0})
+        {
+            if(ActivePlan() is not {} p){Notify("请选择一份进攻计划，再追加目标",true);return;}
+            Mark($"phase {p.Id} {_lineStart} {i}");return;
+        }
         string command=_order=="plan"?"offensive":_order;
         Mark(_order=="line" && !_singleClick?$"deploy {Ids} line {_lineStart} {i}":$"{command} {Ids} {_lineStart} {i}");
         RequestRedraw();

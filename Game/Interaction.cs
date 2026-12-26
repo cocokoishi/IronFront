@@ -143,7 +143,9 @@ public partial class IronFront
     }
     private void Order(string command)
     {
-        if(Unit!=null && _panel=="army" && Chosen.Any(u=>!CanRetask(u)))
+        if(command=="plan" && ActivePlan() is {Offensive:true,Finished:<0} &&
+            Chosen.Any(u=>Game.Encounter(u.Id)!=null))command="phase";
+        if(command!="phase" && Unit!=null && _panel=="army" && Chosen.Any(u=>!CanRetask(u)))
         {
             Notify("所选部队含海运或撤退中的编组，请先选择可调动部队",true);return;
         }
@@ -273,6 +275,7 @@ public partial class IronFront
                         else PlanAction(key.ShiftPressed?"dawn":"toggle");
                     }
                     break;
+                case Key.Backspace:if(Unit!=null && _panel=="army")UndoStage();break;
                 case Key.Delete:if(Unit!=null && _panel=="army")PlanAction("erase");break;
                 case Key.B:TogglePanel("build");break;
                 case Key.N:if(S.News.Count>0)OpenArticle(S.News.Last().Id);break;

@@ -96,6 +96,8 @@ public sealed partial class Simulation
                 plan.Kind is "line" or "border" or "advance" or "thrust" or "guard" &&
                 plan.Anchors.Length<Map.Length && plan.Anchors.All(Land) && Index(plan.Origin) && Index(plan.Pivot) &&
                 Index(plan.Breach) && plan.Wings.All(Land) && plan.Corridor.All(Land) &&
+                plan.Completed>=0 && plan.Following.Count<=8 && (plan.Offensive || plan.Completed+plan.Following.Count==0) &&
+                plan.Following.All(stage=>stage.Goals.Length is >0 and <=96 && stage.Goals.All(Land)) &&
                 (plan.Kind!="guard" || plan.Anchors.Length>0 && !plan.Running && plan.Enemy=="" &&
                     plan.Anchors.DistinctBy(i=>Map[i].District).Count()==plan.Anchors.Length) &&
                 (plan.Kind!="border" || plan.Enemy!="" && plan.Anchors.Length<=2) &&

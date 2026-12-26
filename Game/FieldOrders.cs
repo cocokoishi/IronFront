@@ -60,7 +60,7 @@ public partial class IronFront
     {
         if(!ArmyTools || mouse.ButtonIndex is not (MouseButton.Left or MouseButton.Right))return false;
         if(_drawingLine)return true;
-        if(_order is "border" or "line" or "plan" or "thrust")
+        if(_order is "border" or "line" or "plan" or "thrust" or "phase")
         {
             int ground=_map.Pick(mouse.Position);
             if(ground<=0 && tile<=0){Notify("从陆地开始画线，Esc 取消",true);return true;}

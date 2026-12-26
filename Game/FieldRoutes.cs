@@ -66,6 +66,7 @@ public partial class IronFront
                 if(axis.goal>0 && plan.Finished<0 && !plan.ContactLost)
                     PlanRibbon(plan,start,axis.goal,Op(destination,opacity),selected);
                 Trail(plan.Goals,Op(axis.goal==0?PlanGreen:destination,opacity),true);
+                if(selected && axis.goal>0)StageRoutes(plan,axis.goal,destination);
             }
             _tracing=0;
             if(!selected && (_map.Zoom<1.55 || _team.Count>0))continue;

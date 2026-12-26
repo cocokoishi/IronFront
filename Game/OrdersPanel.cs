@@ -323,7 +323,8 @@ public partial class IronFront
             return;
         }
         var datum=Game.Inspect(p);
-        Section(Left,359,Pane,"#"+p.Id+"  "+p.Mode,datum.Phase);
+        string stage=datum.Stage>1 || datum.Following.Length>0?$"   第 {datum.Stage}/{datum.Stage+datum.Following.Length} 段":"";
+        Section(Left,359,Pane,"#"+p.Id+"  "+p.Mode+stage,datum.Phase);
         LabelAt(Left+2,395,datum.Title,19,White,Pane-3,_bold);
         Small(Left+2,427,$"就绪 {datum.Ready} / {datum.Divisions} 师     {datum.Fighting} 军交战"+
             (p.Offensive?$"     目标 {datum.Taken} / {p.Goals.Length}":""),Paper,Pane-2);
@@ -336,7 +337,8 @@ public partial class IronFront
         Button(Left,550,130,38,p.Pivot>0?"定位突破口":"定位防线",()=>CenterOn(p.Pivot>0?p.Pivot:p.Line[p.Line.Length/2]),glyph:"target",size:15);
         Button(Left+139,550,130,38,"定位目标",p.Goals.Length>0?()=>CenterOn(p.Goals[p.Goals.Length/2]):null,glyph:"flag",size:15);
         Button(Left+278,550,132,38,"选择全军",()=>ChoosePlan(datum),"选中执行同一计划的所有部队",size:15);
-        if(plans.Length>1)
+        if(p.Offensive && p.Finished<0)StageSheet(p);
+        else if(plans.Length>1)
         {
             int current=Array.FindIndex(plans,item=>item.Id==p.Id);
             Button(Left,602,61,37,"",()=>ChoosePlan(plans[(current+plans.Length-1)%plans.Length]),"上一份计划",glyph:"prev");

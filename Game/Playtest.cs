@@ -244,6 +244,23 @@ public partial class IronFront
             Press(Key.Enter);
             Check(ActivePlan() is {Running:false,ExecuteAt:0});
         });
+        Step("add a follow-on",()=>
+        {
+            Tap("追加目标");Check(_order=="phase");
+            _map.Focus(Find("华沙"),3.2f,new(847,395));
+        });
+        Step("a second phase preserves the first",()=>
+        {
+            var p=ActivePlan()!;int at=p.Goals[0];
+            Click(FieldPoint(Find("华沙")),MouseButton.Right);
+            Check(ActivePlan()==p && p.Goals[0]==at && p.Following.Single().Goals[0]==Find("华沙"));
+        });
+        Step("remove only the last objective",()=>
+        {
+            var p=ActivePlan()!;
+            Press(Key.Backspace);Check(ActivePlan()==p && p.Following.Count==0);
+            _map.Focus(frontier,5.3f,new(854,410));
+        });
         Step("detach one formation",()=>
         {
             var id=Chosen[0].Id;

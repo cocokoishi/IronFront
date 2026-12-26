@@ -7,6 +7,7 @@ internal static class Plans
     {
         DivisionalOrdersTest.Run(check);
         BreakthroughTest.Run(check);
+        StageTest.Run(check);
         PlanCommandTest.Run(check);
         BorderAndGuard(check);
         LineManeuvers(check);

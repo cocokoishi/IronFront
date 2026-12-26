@@ -14,7 +14,11 @@ public partial class IronFront
         var stamp=(S,S.Day,S.Revision);
         if(_axesTime!=stamp){_axesOnMap.Clear();_axesTime=stamp;}
         if(!_axesOnMap.TryGetValue((p.Id,start,goal),out var path))
-            _axesOnMap[(p.Id,start,goal)]=path=Game.AssaultPath(start,goal,p.Enemy);
+        {
+            bool future=Game.Controller(start).Tag==p.Enemy;
+            path=future?Game.ObjectiveLine(start,goal).Skip(1).ToArray():Game.AssaultPath(start,goal,p.Enemy);
+            _axesOnMap[(p.Id,start,goal)]=path;
+        }
         return CurveThrough(start,goal,path);
     }
 

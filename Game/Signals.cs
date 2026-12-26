@@ -179,6 +179,12 @@ public partial class IronFront
             if(end>0 && !Game.Allies(Side,Game.Controller(end)) && (across || Game.Controller(end)==Game.Controller(_lineStart)))
             {
                 var origin=across?start:_map.Project(Unit.Front>0?Unit.Front:Unit.At);
+                if((_order=="phase" || _order=="plan" && Input.IsKeyPressed(Key.Shift)) &&
+                    ActivePlan() is {Offensive:true,Finished:<0} p)
+                {
+                    var last=p.Following.Count==0?p.Goals:p.Following[^1].Goals;
+                    origin=_map.Project(last[last.Length/2]);
+                }
                 var point=_map.Project(end);
                 CampaignArrow(origin,across?point:start.Lerp(point,.5f),PlanGold,_order=="thrust",true);
                 Ring(point.X,point.Y,15,PlanGold,3);

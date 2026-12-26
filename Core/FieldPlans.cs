@@ -6,7 +6,8 @@ namespace IronFront.Core;
 public sealed class FieldPlan
 {
     public int Id,Created,Started=-1,Finished=-1,NextReview,ExecuteAt;
-    public int Origin,Pivot,Breach;
+    public int Origin,Pivot,Breach,Completed;
+    public List<OperationStage> Following=[];
     public int[] Wings=[],Corridor=[];
     public string Tag="",Enemy="",Kind="",Note="";
     public int[] Line=[],Goals=[],Anchors=[];
@@ -29,6 +30,8 @@ public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,strin
     public int Pivot { get; init; }
     public int[] Wings { get; init; }=[];
     public int[] Corridor { get; init; }=[];
+    public int Stage { get; init; }
+    public int[][] Following { get; init; }=[];
 }
 
 public sealed partial class Simulation
@@ -51,7 +54,8 @@ public sealed partial class Simulation
             size==0?"等待归队":p.Running && !c.Hostile(p.Enemy)?"等待开战":p.ExecuteAt>TotalHours?"等待发起":count>0?"交火":p.ContactLost?"战线中断":
             p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
         return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
-            size,ready,count,held,prep,p.Running){Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor};
+            size,ready,count,held,prep,p.Running){Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor,
+            Stage=p.Completed+1,Following=p.Following.Select(q=>q.Goals).ToArray()};
     }
     private static string GoalLabel(int[] ids)=>ids.Length==0?"":ids[0]==ids[^1]?Map[ids[0]].Name:
         Map[ids[0]].Name+" — "+Map[ids[^1]].Name;
@@ -317,6 +321,7 @@ public sealed partial class Simulation
             if(plan.Kind=="guard"){ReviewGuard(c,plan,units);continue;}
             bool war=plan.Enemy!="" && c.Hostile(plan.Enemy);
             var other=plan.Enemy==""?null:C(plan.Enemy);
+            ShiftObjectives(c,plan);
             int[] open=plan.Offensive?plan.Goals.Where(i=>Controller(i)==other).ToArray():[];
             if(plan.Offensive && (other==null || !other.Active || open.Length==0 || Allies(c,other)))
             {
@@ -496,6 +501,8 @@ public sealed partial class Desk
             var plans=S.FieldPlans.Where(p=>p.Tag==owner.Tag).Select(Game.Inspect).Where(p=>p.Units.Length+p.Detached.Length>0).ToArray();
             return Reply.Yes(plans.Length==0?"没有已部署的战役计划":string.Join("\n",plans.Select(p=>
                 $"#{p.Id} {p.Title}  {p.Mode}  {p.Phase}   就绪 {p.Ready}/{p.Divisions} 师   准备 {p.Preparation:P0}"+
+                (p.Stage>1 || p.Following.Length>0?$"   第 {p.Stage}/{p.Stage+p.Following.Length} 段":"")+
+                (p.Following.Length==0?"":"   后续 "+string.Join(" → ",p.Following.Select(stage=>Map[stage[0]].Name)))+
                 (p.Pivot==0?"":$"   突破口 {Map[p.Pivot].Name}")+
                 (p.Detached.Length==0?"":$"   手操 {string.Join(',',p.Detached)}")+
                 (p.Goals.Length==0?"":$"   目标 {p.Taken}/{p.Goals.Length}")+$"\n{p.Note}")),plans);

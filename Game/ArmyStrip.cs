@@ -170,7 +170,7 @@ public partial class IronFront
         {
             float x=left+7+i*73+(i>=2?9:0)+(i>=8?10:0);
             i++;
-            bool active=key==_order || key=="execute" && running;
+            bool active=key==_order || key=="plan" && _order=="phase" || key=="execute" && running;
             void Use()
             {
                 if(key=="hold")GroupOrder("hold");
@@ -196,7 +196,8 @@ public partial class IronFront
         Tool("移动","move","点击友军地块移动，敌方地块进攻。右键也可直接下令。");
         Tool("支援","support","只提供火力支援，攻克后留在原地   Ctrl + 右键");
         Tool("前线","border",planning?"左键布置整段，右键拖出一段。按住 Ctrl 可保持整编":engaged,_classicKeys?"Z":"",planning);
-        Tool("进攻线","plan",planning?"点击目标或按住右键拖出目标线，Enter 执行，Shift + Enter 黎明发起":engaged,_classicKeys?"X":"P",planning);
+        Tool(!planning && live?"追加":"进攻线","plan",planning?"点选或拖出目标线。已有进攻线时按住 Shift 可追加下一段":live?"交火时标绘后续目标，保留本场战斗":engaged,
+            _classicKeys?"X":"P",planning || live);
         Tool("突破","thrust",planning?"从己方前线向敌方纵深拖动，指定突破口并集中机动部队":engaged,_classicKeys?"⇧X":"I",planning);
         Tool("防御线","line",planning?"在友军陆地拖出一条防线，部队抵达后守备":engaged,_classicKeys?"C":"X",planning,"布置防线");
         Tool("区域防卫","guard",planning?"点本国地区保护交通要地，按住 Shift 可继续添加地区":engaged,_classicKeys?"V":"",planning);
