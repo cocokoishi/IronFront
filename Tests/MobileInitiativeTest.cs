@@ -38,5 +38,6 @@ internal static class MobileInitiativeTest
         check(new[]{dry,covered,held}.All(g=>g.S.Battles.All(b=>b.Lead!=force.Id)),
             "Empty fuel tanks, a staffed position and explicit hold orders each close an exploitation opportunity");
         game.Validate();
+        ManeuverTest.Run(check);
     }
 }

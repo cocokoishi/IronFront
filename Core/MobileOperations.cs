@@ -37,72 +37,62 @@ public sealed partial class Simulation
         // A long border is not a continuous line of occupied trenches.
         // Only near fields can be cleared by reconnaissance. Unknown ground,
         // including the reverse slope beyond visual range, counts as a risk.
-        var seen=new Dictionary<int,bool>();
-        bool Armed(int id)
-        {
-            var owner=_holder[id];
-            if(!side.Hostile(owner.Tag))return false;
-            if(seen.TryGetValue(id,out bool risk))return risk;
-            if(!InSight(side,owner,id))return seen[id]=true;
-            foreach(string tag in side.Rivals)
-            {
-                var force=C(tag);
-                if(force!=owner && !SharesDefence(force,owner,side,id))continue;
-                foreach(var u in force.Armies)
-                    if(u.At==id && !u.Afloat && u.Retreat==null && u.Strength>.05)return seen[id]=true;
-            }
-            return seen[id]=false;
-        }
-        var openings=new List<(Army Lead,int To,double Score,bool LeaveGuard)>();
+        var survey=new FlankSurvey(this,side,enemy);
+        var openings=new List<GapOrder>();
+        var screens=new List<ScreenRequest>();
+        var waiting=new List<Army>();
         foreach(var u in side.Armies)
         {
             if(!Mobile(u) || u.Stance=="cautious" || u.Order!="auto" || u.Theatre!=enemy.Tag ||
-                u.Host!="" || u.FieldPlan!=0 || Posted(u,D) || InTransit(u) || u.RestUntil>D ||
+                u.Host!="" || u.FieldPlan!=0 || u.BeachLift>0 || u.ExecuteAt>0 || u.Executing ||
+                Posted(u,D) || InTransit(u) || u.RestUntil>D ||
                 u.Regrouping(D) || !FreshColumn(u) || u.Supply<.63 || u.Org<.58 ||
                 u.FireDays<1.4 || u.Stocks<1.4 || u.Mobility<.55 || u.LastCombat>=D ||
                 _holder[u.At]!=side || InAction(u.Id) || Pinned(u.At))continue;
-            if(!initial && !op.Advancing && D-R(u.At).LastChange>7)continue;
-            if(!Map[u.At].Adjacent.Any(i=>_holder[i]==enemy) || !CanSupply(side,u.At))continue;
-            bool covered=GuardedRoad(side,u.At,u);
-            int threats=0;
-            if(!covered)
-            {
-                foreach(int next in Map[u.At].Adjacent)if(Armed(next))threats++;
-                if(threats>1 || ValuablePost(u.At))continue;
-                int exit=ExposedRoad(side,u.At);
-                if(exit!=0 && !GuardedRoad(side,exit))continue;
-            }
+            if(!initial && !op.Advancing && D-Math.Max(u.LastMoved,R(u.At).LastChange)>7)continue;
+            if(!Map[u.At].Adjacent.Any(i=>_holder[i]==enemy) || !CanSupply(side,u.At) || SupplyAt(side,u.At)<.4)continue;
+            bool covered=CoversRoad(side,u.At,u);
+            int threats=Map[u.At].Adjacent.Count(i=>survey.Strength(i)!=0);
+            int rear=ExposedRoad(side,u.At);
+            bool exposed=rear!=0 && !CoversRoad(side,rear);
+            int choices=openings.Count;
             double here=Distance(u.At,goal);
             foreach(int at in Map[u.At].Adjacent)
             {
-                if(_holder[at]!=enemy || Pinned(at) || !InSight(side,enemy,at) ||
-                    WeatherFactor(side,at)<.83 || FortCover(u.At,at)>=3 ||
-                    !Ready("rest/"+side.Tag+"/"+at,20))continue;
+                if(!survey.Open(u.At,at))continue;
                 double gain=here-Distance(at,goal);
-                if(gain<5 && at!=goal)continue;
-                // A reconnaissance report can identify a gap. A defended
-                // crossing or a new line of works goes to the main staff.
-                if(Armed(at))continue;
-                int roads=0,flanks=0;
+                int roads=0,flanks=0,opposition=0;
                 foreach(int next in Map[at].Adjacent)
                 {
                     if(_holder[next]==side && !Pinned(next) && CanSupply(side,next))roads++;
-                    else if(Armed(next))flanks++;
+                    else if(survey.Strength(next) is int n && n!=0){flanks++;opposition+=Math.Max(1,n);}
                 }
-                if(roads==0 || roads==1 && flanks>=3)continue;
+                if(roads==0 || roads==1 && (flanks>=3 || opposition>2*u.Divisions))continue;
                 bool guard=!covered && (threats!=0 || roads==1 && flanks>0);
-                if(guard && (u.Divisions<3 || side.Armies.Count*1.7>=side.Divisions))continue;
+                int cut=survey.Sealed(at);
+                double turn=survey.Beyond(u,at,goal);
+                bool independent=gain>=5 || at==goal || cut>0 ||
+                    gain>=-30 && turn>=2 && roads>=2 && (covered || threats==0);
                 double score=.14*gain+Map[at].Value*1.35+R(at).Rail+roads*1.8-flanks*1.2-
-                    LegHours(side,u,u.At,at)*.055+(covered?4:0)+FieldWeight(side,u);
+                    LegHours(side,u,u.At,at)*.055+(covered?4:0)+FieldWeight(side,u)+turn+Math.Min(24,cut*5);
                 if(op.Path.FirstOrDefault()==at)score+=8;
-                if(score>0)openings.Add((u,at,score,guard));
+                if(exposed || !covered && (threats>1 || ValuablePost(u.At)) ||
+                    guard && (u.Divisions<3 || side.Armies.Count*1.7>=side.Divisions))
+                {
+                    if(independent && score>0)screens.Add(new(u,exposed?rear:u.At,score));
+                    continue;
+                }
+                openings.Add(new(u,at,score,guard,independent && score>0));
             }
+            if(covered && !exposed && choices==openings.Count && threats>0)waiting.Add(u);
         }
-        if(openings.Count==0)return;
-        foreach(var (point,to,_,guard) in openings.OrderByDescending(p=>p.Score))
+        bool Clear(GapOrder order)=>!Pinned(order.To) && !InAction(order.Lead.Id) && !Pinned(order.Lead.At) &&
+            !S.Battles.Any(b=>b.From==order.Lead.At && b.Attacker==side.Tag);
+        void Launch(GapOrder order)
         {
-            if(Pinned(to) || InAction(point.Id) || Pinned(point.At) ||
-                S.Battles.Any(b=>b.From==point.At && b.Attacker==side.Tag))continue;
+            var point=order.Lead;
+            int to=order.To;
+            bool guard=order.LeaveGuard;
             if(guard)
             {
                 // One of the existing divisions stays on the road. It keeps
@@ -113,7 +103,23 @@ public sealed partial class Simulation
             }
             var contact=Begin(war,side,enemy,point.At,to,point,false);
             contact.Type="机动穿插";
-            if(--orders==0)break;
+            // Unoccupied fields do not need automatic supporting fire.
+            // The neighbours retain their own axes and guard assignments.
+            contact.AssignedSupport=[];
+            orders--;
         }
+        if(Pincer(survey,openings) is {} pair && Clear(pair.First) && Clear(pair.Second))
+        {
+            Launch(pair.First);Launch(pair.Second);
+        }
+        foreach(var order in openings.Where(o=>o.Independent).OrderByDescending(o=>o.Score))
+        {
+            if(orders<=0)break;
+            if(Clear(order))Launch(order);
+        }
+        foreach(var request in screens.OrderByDescending(r=>r.Value))
+            if(BringUpInfantry(side,enemy,op,request))break;
+        foreach(var point in waiting.OrderByDescending(u=>FieldWeight(side,u)))
+            if(ChangeAxis(side,enemy,op,goal,survey,point))break;
     }
 }

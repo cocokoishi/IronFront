@@ -167,6 +167,7 @@ public sealed partial class Simulation
             if(Controller(axis.To)!=foe || !front.Line.Contains(axis.From) || Pinned(axis.To) ||
                 InAction(lead.Id) || !MayLead(side,lead,foe,axis.To))
             {Cancel("战线已变或部队受到牵制");continue;}
+            if(ProtectApproach(side,lead,axis.To) is {} change){Cancel(change);continue;}
             // Recheck actual frontage, cover and weapons at H-hour.
             // An intervening manual order may have removed a whole flank.
             if(!FieldAssessment(war,side,foe,new(axis.From,axis.To),lead,axis.Counter,
