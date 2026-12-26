@@ -86,7 +86,7 @@ public partial class IronFront
                 if(!selected && unit.Order=="auto")continue;
                 var map=_field.Seat(unit);
                 var point=_map.Project(map.X,map.Y,_map.Ground(map.X,map.Y));
-                if(Full.HasPoint(point) && selected)
+                if(Full.HasPoint(point) && selected && !AtPosts && (_team.Count<=5 || unit.Id==_army))
                 {
                     float r=Math.Clamp(12+_map.Zoom*2.05f,14,35);
                     var ink=Ribbon(unit.Leader);
@@ -132,6 +132,7 @@ public partial class IronFront
         foreach(var marker in _flares)
         {
             if(marker.Events.Length!=1 || _map.Mode==6 || _panel=="supply")continue;
+            if(_flares.Count>5 && marker.Battle.Id!=_engagement && !_team.Contains(marker.Battle.Lead))continue;
             var battle=marker.Battle;
             var at=marker.Box.GetCenter()+(UseChart?_chartOffset-_startOffset:Vector2.Zero);
             if(!Full.HasPoint(at))continue;

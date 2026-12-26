@@ -1163,6 +1163,36 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="relief")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int battle=0,lead=0,other=0;
+            Step("open two assault axes",()=>
+            {
+                Check(Send("new 1936 CHI",false).Ok);S.GlobalAI=false;
+                Check(Send("declarewar CHI EHB",false).Ok && Send("tp 64 南苑",false).Ok);
+                Check(Send("order 61,64 attack 通县",false).Ok);
+                Game.AdvanceHours(2);
+                var fight=S.Battles.Single(b=>b.To==Find("通县"));
+                battle=fight.Id;lead=fight.Lead;
+                var line=fight.Troops.Single(t=>t.Role=="attack");
+                other=line.Unit;
+                BattleView(battle);InspectLine(fight,line);
+            });
+            Step("handover through the division panel",()=>
+            {
+                Tap("接替主攻");
+                Check(CurrentContact is {Handovers:1} b && b.Lead==other && b.FormerLead==lead && b.Id==battle);
+                Check(ContactHint(CurrentContact!).Contains("主攻换手"));
+            });
+            Step("the next hour keeps the original battle",()=>
+            {
+                Game.AdvanceHours(1);
+                Check(CurrentContact is {Active:true,Handovers:1} b && b.Lead==other && b.Attacking(lead));
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="armygroups")
         {
             _testSteps=new(_testSteps.Take(4));

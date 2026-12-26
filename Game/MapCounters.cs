@@ -713,8 +713,16 @@ public partial class IronFront
         Ring(x,y,r,Brass,1.5f);
         Ring(x,y,r-3,Op(Black,.5f),2.7f);
         if(b.Progress>0)_pen.DrawArc(center,r-3,-Mathf.Pi/2,(float)b.Progress*Mathf.Tau-Mathf.Pi/2,34,White,2.7f,true);
-        string label=Math.Round(b.Progress*100)+"%";
-        int size=label.Length>3?11:label.Length==3 || r<17?14:16;
+        var attack=_map.Project(b.From).DirectionTo(_map.Project(b.To));
+        if(attack.LengthSquared()>.5f)
+        {
+            var basePoint=center+attack*(r-1);
+            var cross=attack.Orthogonal();
+            Tri(basePoint+attack*8,basePoint+cross*6,basePoint-cross*6,Black);
+            Tri(basePoint+attack*6,basePoint+cross*4,basePoint-cross*4,attacking?PlanGreen:Red);
+        }
+        string label=Math.Round(fraction*100).ToString();
+        int size=label.Length==3 || r<17?14:17;
         CenterText(x-r,y-_mono.GetHeight(size)*.5f,r*2,label,size,White,_mono,2);
         if(_panel=="battle" && _engagement==b.Id)Ring(x,y,r+3,Gold,1.7f);
         HitArea(rc,"战斗",()=>{if(_order!="")Select(b.To);else BattleView(b.Id);},ContactHint(b),()=>Alternate(b.To),b.To,null,b.Id);

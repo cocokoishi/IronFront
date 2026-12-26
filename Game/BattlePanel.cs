@@ -97,7 +97,11 @@ public partial class IronFront
     {
         string heading=$"{Map[b.To].Name}  ·  {Name(b.Attacker)} → {Name(b.Defender)}\n";
         if(!Game.GroundBattleShared(b))return heading+"目视接触   点击查看战场位置";
-        return heading+$"{ContactResult(b)}   推进 {b.Progress:P0}   双方投入 {b.Assault.Divisions} / {b.Garrison.Divisions} 师\n"+
+        bool attack=TakingOffense(b,S.Player);
+        string balance=attack?"攻方":"守方";
+        string relief=b.Handovers>0?$"\n主攻换手 {b.Handovers} 次   最近 {Simulation.AtHour(b.LastHandover)}   #{b.FormerLead} → #{b.Lead}":"";
+        return heading+$"中心数字   {balance}火力 {(attack?b.Forecast:1-b.Forecast):P0}    外圈   攻方推进 {b.Progress:P0}\n"+
+            $"{ContactResult(b)}   双方投入 {b.Assault.Divisions} / {b.Garrison.Divisions} 师"+relief+"\n"+
             PressureTip(b)+"   ·   点击查看战斗";
     }
 
@@ -198,7 +202,8 @@ public partial class IronFront
         LabelAt(42,473,(preview?"战前评估":ContactResult(b))+"   "+cause,16,Bone,349,_bold);
         Right(523,473,preview?$"火力 {b.Forecast:P0}":$"推进 {b.Progress:P0}",16,Gold,_bold,128);
         Meter(42,501,481,8,preview?b.Forecast:b.Progress,AttackInk);
-        if(!preview)HitArea(Rect(31,468,503,51),"进度曲线",()=>{_tab=5;_page=0;},"查看每天的组织变化、参战师、推进和伤亡");
+        if(!preview)HitArea(Rect(31,468,503,51),"进度曲线",()=>{_tab=5;_page=0;},
+            ContactHint(b)+"\n点击查看每天的组织变化、参战师、推进和伤亡");
         string[] labels=["参战部队","攻防因素","战术命令","调集增援","逐日战况","战斗记录"];
         int[] tabs=[0,1,4,2,5,3];
         float width=preview?127:84.66f;

@@ -55,7 +55,10 @@ public partial class IronFront
         LabelAt(687,430,$"{focus.Officer}   ·   {AtName(focus.At)}   ·   {focus.Template}",15,Muted,360);
         string role=focus.Left>=0?"已撤出":focus.Role switch {"support"=>"支援","lead"=>"主攻","attack"=>"协攻",_=>"防守"};
         Right(1226,402,$"{role}  {focus.Committed} / {focus.Divisions} 师    轮换 {focus.Reliefs} 次",16,Gold,_bold,270);
-        Right(1226,431,$"每师宽度 {focus.PerDivision}",15,Paper,_zh,170);
+        if(owns && focus.Role=="attack" && !b.Landing)
+            Button(1092,425,132,30,"接替主攻",()=>RunFor($"rotation {focus.Unit} lead"),
+                "原主攻接着协攻。换到另一条路时，进度以接替者的实际参战时间为限。",size:15);
+        else Right(1226,431,$"每师宽度 {focus.PerDivision}",15,Paper,_zh,170);
         DrawRosterRows(b,focus,owns);
         Rule(572,771,720);
         if(owns)
