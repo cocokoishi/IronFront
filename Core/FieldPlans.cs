@@ -251,10 +251,14 @@ public sealed partial class Simulation
         }
         // Redrawing the entire formation also moves its recall point.
         // A partial selection leaves the parent plan with its own reserves.
-        int previous=group[0].FieldPlan;
-        if(previous>0 && group.All(u=>u.FieldPlan==previous) &&
-            !c.Armies.Any(u=>u.FieldPlan==previous && !ids.Contains(u.Id)))
-            foreach(var detached in c.Armies)if(detached.ReturnPlan==previous)detached.ReturnPlan=draft.Id;
+        var previous=group.Where(u=>u.FieldPlan>0).Select(u=>u.FieldPlan).ToHashSet();
+        if(previous.Count>0)
+        {
+            foreach(var u in c.Armies)
+                if(u.FieldPlan>0 && !ids.Contains(u.Id))previous.Remove(u.FieldPlan);
+            foreach(var detached in c.Armies)if(previous.Contains(detached.ReturnPlan))detached.ReturnPlan=draft.Id;
+            ReplaceOpeningOrders(c,draft,previous);
+        }
         ApplyColumns(c,columns);
         if(splitFrom!=null)
             foreach(var col in columns)if(!col.Original)splitFrom[col.Unit.Id]=col.Parent.Id;

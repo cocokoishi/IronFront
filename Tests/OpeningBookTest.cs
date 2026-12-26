@@ -42,6 +42,23 @@ internal static class OpeningBookTest
             sim.AdvanceHours(6);sim.Validate();
             check(sim.TotalHours==hour+6 && sim.S.Exercise==null,$"{entry.Key} keeps the world clock and other theatres running");
         }
+        var original=Simulation.StartOpening("poland","GER");
+        var branch=original.Fork();
+        var orders=branch.OpeningStatus()!;
+        var staffOrders=orders.Orders.ToArray();
+        var army=branch.Player!;
+        int first=staffOrders[0];
+        int[] formation=army.Armies.Where(a=>a.FieldPlan==first).Select(a=>a.Id).ToArray();
+        check(formation.Length>1 && branch.MarkPlan(army,[formation[0]],"advance",Find("罗兹")).Ok &&
+            branch.OpeningStatus()!.Orders.SequenceEqual(staffOrders) && !branch.OpeningStatus()!.Units.Contains(formation[0]),
+            "A separately redrawn column is not launched with the rest of the opening");
+        var joining=branch.OpeningStatus()!.Units;
+        check(branch.MarkPlan(army,joining,"advance",Find("华沙")).Ok &&
+            branch.OpeningStatus() is {Orders:[var replacement]} updated &&
+            replacement>staffOrders.Max() && updated.Units.ToHashSet().SetEquals(joining) &&
+            branch.Operate(army,replacement,"run").Ok && original.OpeningStatus()!.Orders.SequenceEqual(staffOrders),
+            "Combining the remaining full plans updates the live briefing without mutating a shared opening");
+        branch.Validate();
         var raw=Simulation.StartOpening("poland","POL",false);
         check(raw.S.FieldPlans.Count==0 && raw.OpeningStatus()!.Orders.Length==0,"Manual start leaves the staff unassigned");
     }

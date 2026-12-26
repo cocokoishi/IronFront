@@ -39,6 +39,19 @@ public sealed partial class Simulation
             c.Armies.Where(u=>e.Reserve.Contains(u.Id) && u.FieldPlan==0).Select(u=>u.Id).ToArray(),brief.Brief(c.Tag));
     }
 
+    // Follow a complete redraw on the same front, including a player
+    // combining several staff orders. A detachment or an operation against
+    // a different country never acquires the briefing's execution button.
+    private void ReplaceOpeningOrders(Country side,FieldPlan next,HashSet<int> replaced)
+    {
+        if(S.Entry is not {} entry || side.Tag!=entry.Tag || !entry.Orders.Any(replaced.Contains))return;
+        if(next.Kind=="guard" || next.Enemy!="" && next.Enemy!=entry.Opponent &&
+            !S.FieldPlans.Any(p=>entry.Orders.Contains(p.Id) && replaced.Contains(p.Id) && p.Enemy==next.Enemy))return;
+        S.Entry=new CampaignEntry{Key=entry.Key,Tag=entry.Tag,Opponent=entry.Opponent,Focus=entry.Focus,
+            Cities=entry.Cities,Reserve=entry.Reserve,Orders=entry.Orders.Select(id=>replaced.Contains(id)?next.Id:id)
+                .Distinct().ToArray()};
+    }
+
     // Only the new commander's orders change. Preserve host agreements,
     // inherited battles, voyages, mobilization, ammunition and the AI's
     // actual deployment. The player can opt out and draw the line by hand.
