@@ -240,10 +240,14 @@ public sealed partial class Desk
             case "operations":
                 var command=side??Me;
                 if(!Game.SharesGround(command))return Reply.No("无法取得对方的作战计划");
-                var plans=Game.Fighting.Where(w=>w.Involves(command.Tag)).Select(w=>w.For(command.Tag)).Where(x=>x.Active).ToArray();
-                return Reply.Yes(plans.Length==0?"暂无集中进攻计划":string.Join("\n",plans.Select(op=>
-                    $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}"+
-                    (op.Waiting==""?"":" · "+op.Waiting))),Game.OperationsOf(command));
+                var plans=Game.Fighting.Where(w=>w.Involves(command.Tag) && w.For(command.Tag).Active).Select(w=>
+                {
+                    var op=w.For(command.Tag);
+                    var usage=Simulation.OperationFuel(command,w.Other(command.Tag),op);
+                    return $"{op.Stage} {op.Preparation:P0} · {Game.At(op.Staging)} → {Game.At(op.Goal)} · {op.Reason}"+
+                        (op.Waiting==""?"":" · "+op.Waiting)+$"\n{usage.Summary} · 累计 {op.FuelCost:0.0}";
+                }).ToArray();
+                return Reply.Yes(plans.Length==0?"暂无集中进攻计划":string.Join("\n",plans),Game.OperationsOf(command));
             case "why" or "explain":return ExplainStrategy(side??Me);
             case "armies" or "army":
                 var units=(side??Me).Armies;

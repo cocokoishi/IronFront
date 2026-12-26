@@ -20,8 +20,36 @@ public sealed class Offensive
     [JsonIgnore] public string Stage=>!Active?"待命":Advancing?"集中突击":Preparation<1?"积蓄物资":"等待战机";
 }
 
+public readonly record struct OffensiveFuel(int Divisions,double DailyGround,int Days)
+{
+    public double Assembly=>DailyGround*.075*Days;
+    public double Drive=>DailyGround*.22*Days;
+    public string Summary=>$"{Divisions} 师 · 每 {Days} 天集结最多 {Assembly:0.0} 油，突击 {Drive:0.0} 油";
+}
+
 public sealed partial class Simulation
 {
+    // The army already pays for ordinary travel, air and patrols each day.
+    // Only land formations assigned to this theatre call extra fuel trains.
+    // A national priority may also stock an unassigned local reserve. There
+    // is only one such objective, even when its staging area faces two foes.
+    public static OffensiveFuel OperationFuel(Country side,string rival,Offensive op)
+    {
+        if(!op.Active || op.Staging<=0)return new(0,0,Pulse);
+        bool local=op.IsOrder && op.Goal==side.Priority;
+        int divisions=0;
+        double ground=0;
+        foreach(var u in side.Armies)
+        {
+            if(u.Afloat || u.Retreat!=null)continue;
+            if(u.Theatre!=rival && (!local || u.Theatre!="" ||
+                u.At!=op.Staging && !Map[op.Staging].Adjacent.Contains(u.At)))continue;
+            ground+=GroundUse(side,u,out _,out _);
+            divisions+=u.Divisions;
+        }
+        return new(divisions,ground,Pulse);
+    }
+
     public sealed record Objective(int At,string Name,double Score,double Distance,string Reason)
     {
         public int Axis { get; init; }
@@ -243,7 +271,7 @@ public sealed partial class Simulation
             }
             if(AI(a) && supply>=.44 && (ready<need || !present.ContainsKey(plan.Staging)))
                 FillAssembly(a,b,plan,need-ready,present.ContainsKey(plan.Staging));
-            double amount=Math.Min(a.Fuel,a.Consumption*.22*Pulse);
+            double amount=Math.Min(a.Fuel,OperationFuel(a,b.Tag,plan).Drive);
             a.Fuel-=amount;plan.FuelCost+=amount;
             return;
         }
@@ -258,7 +286,7 @@ public sealed partial class Simulation
             // plan with no connection to the rear consumes no extra fuel.
             work*=Limit(supply/.55);
             plan.Preparation=Limit(plan.Preparation+Pulse*work/days);
-            double spend=Math.Min(a.Fuel,a.Consumption*.075*Pulse*Limit(supply/.55));
+            double spend=Math.Min(a.Fuel,OperationFuel(a,b.Tag,plan).Assembly*Limit(supply/.55));
             a.Fuel-=spend;plan.FuelCost+=spend;
         }
         plan.Waiting=a.Posture=="hold"?"全军固守":
@@ -293,7 +321,7 @@ public sealed partial class Simulation
         {
             var op=w.For(c.Tag);
             yield return new {war=w.Id, enemy=w.Other(c.Tag), stage=op.Stage,
-                objective=op.Active?At(op.Goal):"",staging=op.Active?At(op.Staging):"",plan=op};
+                objective=op.Active?At(op.Goal):"",staging=op.Active?At(op.Staging):"",fuel=OperationFuel(c,w.Other(c.Tag),op),plan=op};
         }
     }
 }

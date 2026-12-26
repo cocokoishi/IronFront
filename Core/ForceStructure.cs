@@ -23,20 +23,25 @@ public sealed partial class Simulation
     // and crates at the national depot can be sold or assigned without
     // changing the cost of today's patrols. Army trucks and motor companies
     // are independent fleets.
+    private static double GroundUse(Country c,Army unit,out double armor,out double motor)
+    {
+        var needs=unit.Needs;
+        armor=unit.Divisions*needs.Tanks*Math.Min(unit.ArmorFleet,unit.Strength);
+        motor=unit.Divisions*needs.Trucks*Math.Min(unit.MotorPool,unit.Strength);
+        if(unit.Afloat)return 0;
+        double tempo=unit.To>0?1.12:unit.Executing && unit.Order is "attack" or "support"?1.22:
+            c.AtWar?.38+.62*unit.Request:.225;
+        if(c.Posture=="rapid" && c.AtWar)tempo*=1.11;
+        return (unit.Divisions*.067*unit.Strength+armor*.0031+motor*.00085)*tempo;
+    }
+
     public static ServiceFuel FuelUse(Country c)
     {
         double ground=0,tanks=0,trucks=0;
         foreach(var unit in c.Armies)
         {
-            var needs=unit.Needs;
-            double armor=unit.Divisions*needs.Tanks*Math.Min(unit.ArmorFleet,unit.Strength);
-            double motor=unit.Divisions*needs.Trucks*Math.Min(unit.MotorPool,unit.Strength);
+            ground+=GroundUse(c,unit,out double armor,out double motor);
             tanks+=armor;trucks+=motor;
-            if(unit.Afloat)continue;
-            double tempo=unit.To>0?1.12:unit.Executing && unit.Order is "attack" or "support"?1.22:
-                c.AtWar?.38+.62*unit.Request:.225;
-            if(c.Posture=="rapid" && c.AtWar)tempo*=1.11;
-            ground+=(unit.Divisions*.067*unit.Strength+armor*.0031+motor*.00085)*tempo;
         }
         double ready=ReadyPlanes(c),free=ready,flying=0;
         // Prioritize the same wings as SortiePlan when damaged runways

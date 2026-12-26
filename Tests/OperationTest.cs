@@ -31,6 +31,26 @@ internal static class OperationTest
         check(op.Active && op.IsOrder && op.Goal==goal && op.Preparation is >0 and <1 &&
             op.FuelCost>0 && op.Waiting!="" && desk.Run("operations").Message.Contains(op.Waiting),
             "The order shows actual assembly costs and explains why the operation cannot start yet");
+        var offer=Simulation.OperationFuel(a,b.Tag,op);
+        check(offer.Divisions>0 && offer.Assembly>0 && offer.Drive>offer.Assembly &&
+            desk.Run("operations").Message.Contains(offer.Summary),
+            "The staff shows the same formation-based assembly and drive estimate used by the simulation");
+        var separate=game.Fork();var army=separate.C("GER");
+        var order=separate.Conflict("GER","POL")!.For("GER");
+        var second=new Offensive{Goal=Find("巴黎"),Staging=army.Capital};
+        var mobile=separate.Raise(army,"armor",6,op.Staging);
+        mobile.Theatre="FRA";army.Ships+=100;army.Aircraft+=300;
+        var west=Simulation.OperationFuel(army,"FRA",second);
+        check(west.Divisions==6 && west.Drive>0 && Simulation.OperationFuel(army,"POL",order)==offer &&
+            offer.DailyGround+west.DailyGround<=Simulation.FuelUse(army).Ground+1e-8,
+            "Other fronts, patrols and aircraft add no extra fuel train to a land operation");
+        mobile.ArmorFleet=0;mobile.MotorPool=0;
+        check(Simulation.OperationFuel(army,"FRA",second).Drive<west.Drive &&
+            Simulation.OperationFuel(army,"POL",order)==offer,"A formation missing its vehicles can no longer draw fuel for them");
+        mobile.Theatre="POL";
+        check(Simulation.OperationFuel(army,"FRA",second).Drive==0 &&
+            Simulation.OperationFuel(army,"POL",order).Divisions==offer.Divisions+6,
+            "Reassignment transfers the fuel burden from one theatre to the other");
         check(desk.Run("priority off").Ok,"Theatre focus can be withdrawn");
         game.Advance(4);
         check(!op.Active && op.LastResult!="" && !a.Armies.Any(u=>u.Order=="attack"),
