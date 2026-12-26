@@ -99,7 +99,8 @@ public partial class IronFront
         var radius=MapSpacing*.88f;
         bool Pinned(Engagement e)=>e.Id==_engagement && _panel=="battle";
         foreach(var b in S.Battles.OrderByDescending(Pinned)
-            .ThenByDescending(LocalReport).ThenByDescending(e=>Map[e.To].Value).ThenBy(e=>e.Id))
+            .ThenByDescending(LocalReport).ThenBy(e=>Game.GroundBattleShared(e) && e.Unopposed)
+            .ThenByDescending(e=>Map[e.To].Value).ThenBy(e=>e.Id))
         {
             var at=_map.Project(b.To);
             if(!VisibleMap.HasPoint(at) || !CanSee(b) || UnitFilter==0 && !LocalReport(b))continue;
@@ -679,18 +680,19 @@ public partial class IronFront
         var battles=mark.Events;
         bool ours=Player!=null && LocalReport(mark.Battle);
         double Balance(Engagement b)=>TakingOffense(b,S.Player)?b.Forecast:1-b.Forecast;
-        int pressed=ours?battles.Count(b=>Balance(b)<.42):0;
+        int pressed=ours?battles.Count(b=>!b.Unopposed && Balance(b)<.42):0;
+        int underway=battles.Count(b=>Game.GroundBattleShared(b) && b.Unopposed);
         var shade=!ours?new Color("554736"):pressed>0?new Color("80362c"):new Color("3a5843");
         Box(x+2,y+3,w,h,Op(Black,.71f));
         Bevel(x,y,w,h,shade,Black);Frame(x+1,y+1,w-2,h-2,ours?Gold:Brass);
-        Icon("army",x+14,y+h*.5f,18,Paper);
+        Icon(underway==battles.Length?"next":"army",x+14,y+h*.5f,18,Paper);
         CenterText(x+21,y+(h-22)*.5f,w-23,battles.Length.ToString(),16,White,_mono,1);
         string text=string.Join("\n",battles.Take(5).Select(e=>$"{AtName(e.To)}   {e.Attacker} → {e.Defender}   "+
-            (Game.GroundBattleShared(e)?e.Progress.ToString("P0"):"目视")));
-        if(battles.Length>5)text+=$"\n另有 {battles.Length-5} 处交战";
+            (Game.GroundBattleShared(e)?(e.Unopposed?"推进 ":"交战 ")+e.Progress.ToString("P0"):"目视")));
+        if(battles.Length>5)text+=$"\n另有 {battles.Length-5} 处行动";
         string note=ours && pressed>0?$"   本方火力吃紧 {pressed} 处":"";
         void Zoom()=>ExpandSector(battles.Select(e=>e.To));
-        HitArea(rc,"展开战斗",Zoom,$"{battles.Length} 处交战{note}\n{text}\n点击放大查看每一场战斗",Zoom,mark.Battle.To);
+        HitArea(rc,"展开战斗",Zoom,$"{battles.Length} 处行动{note}\n{text}\n点击放大查看各处行动",Zoom,mark.Battle.To);
     }
     private void ContactSeal(ContactMarker mark)
     {
@@ -707,7 +709,8 @@ public partial class IronFront
         }
         bool attacking=TakingOffense(b,S.Player);
         double fraction=attacking?b.Forecast:1-b.Forecast;
-        var tone=fraction>=.58?new Color("426447"):fraction<.42?new Color("903b30"):new Color("886433");
+        var tone=b.Unopposed?attacking?new Color("294f65"):new Color("79382c"):
+            fraction>=.58?new Color("426447"):fraction<.42?new Color("903b30"):new Color("886433");
         Dot(x+1,y+2,r+2,Op(Black,.56f));
         Dot(x,y,r+1,Black);Dot(x,y,r-1,tone);
         Ring(x,y,r,Brass,1.5f);
@@ -721,9 +724,23 @@ public partial class IronFront
             Tri(basePoint+attack*8,basePoint+cross*6,basePoint-cross*6,Black);
             Tri(basePoint+attack*6,basePoint+cross*4,basePoint-cross*4,attacking?PlanGreen:Red);
         }
-        string label=Math.Round(fraction*100).ToString();
-        int size=label.Length==3 || r<17?14:17;
-        CenterText(x-r,y-_mono.GetHeight(size)*.5f,r*2,label,size,White,_mono,2);
+        if(b.Unopposed)
+        {
+            var dir=attack.LengthSquared()>.5f?attack:Vector2.Right;
+            var edge=dir.Orthogonal();
+            for(int n=-1;n<=1;n+=2)
+            {
+                var tip=center+dir*(n*3+2);
+                _pen.DrawLine(tip-dir*5+edge*6,tip,White,2.5f,true);
+                _pen.DrawLine(tip,tip-dir*5-edge*6,White,2.5f,true);
+            }
+        }
+        else
+        {
+            string label=Math.Round(fraction*100).ToString();
+            int size=label.Length==3 || r<17?14:17;
+            CenterText(x-r,y-_mono.GetHeight(size)*.5f,r*2,label,size,White,_mono,2);
+        }
         if(_panel=="battle" && _engagement==b.Id)Ring(x,y,r+3,Gold,1.7f);
         HitArea(rc,"战斗",()=>{if(_order!="")Select(b.To);else BattleView(b.Id);},ContactHint(b),()=>Alternate(b.To),b.To,null,b.Id);
     }

@@ -1163,6 +1163,42 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="approach")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int approaching=0;
+            Step("enter a vacant field",()=>
+            {
+                Check(Send("new 1936 CHI",false).Ok);S.GlobalAI=false;
+                Check(Send("declarewar CHI EHB",false).Ok);
+                Game.RemoveUnits(Game.C("EHB"),0,false);
+                Check(Send("attack 61 通县",false).Ok);
+                Game.AdvanceHours(1);
+                var b=Game.Encounter(61)!;
+                Check(b.Unopposed && Game.ApproachHours(b)>0);
+                approaching=b.Id;SelectForces([61]);_flight=null;
+                _map.Focus(Find("通县"),7.5f,new(875,404));
+            });
+            Step("read an arrival estimate on the map",()=>
+            {
+                Check(_hits.Any(h=>h.Battle==approaching && h.Hint.Contains("未遇守军") && h.Hint.Contains("抵达")));
+                BattleView(approaching);
+            });
+            Step("move fresh defenders into the same field",()=>
+            {
+                Check(_hits.Any(h=>h.Label=="抵达时间"));
+                var b=CurrentContact!;
+                Game.Raise(Game.C("EHB"),"infantry",3,b.To);
+                b.Reassemble=true;Game.AdvanceHours(1);_map.Invalidate();
+            });
+            Step("replace the road marker with fire balance on contact",()=>
+            {
+                Check(CurrentContact is {Unopposed:false} b && b.Id==approaching && b.Garrison.Divisions>0 &&
+                    _hits.Any(h=>h.Label=="有效火力") && !_hits.Any(h=>h.Label=="抵达时间"));
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="newarmy")
         {
             _testSteps=new(_testSteps.Take(4));

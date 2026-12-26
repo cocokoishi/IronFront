@@ -44,7 +44,8 @@ public partial class IronFront
     private bool LocalReport(Engagement e)=>Player==null || e.Involves(S.Player);
     private void BattleView(int id=0,bool center=true)
     {
-        var item=id>0?KnownContact(id):S.Battles.FirstOrDefault(LocalReport)??S.BattleReports.LastOrDefault(LocalReport);
+        var item=id>0?KnownContact(id):S.Battles.FirstOrDefault(b=>LocalReport(b) && !b.Unopposed)??
+            S.Battles.FirstOrDefault(LocalReport)??S.BattleReports.LastOrDefault(LocalReport);
         _engagement=item?.Id??0;
         _allContacts=Player==null || item!=null && !LocalReport(item);
         Panel("battle");
@@ -65,10 +66,19 @@ public partial class IronFront
         int index=Array.FindIndex(available,b=>b.Id==_engagement);
         BattleView(available[(Math.Max(index,0)+step+available.Length)%available.Length].Id);
     }
-    private Engagement[] Contacts()=>S.Battles.Concat(S.BattleReports.AsEnumerable().Reverse())
-        .Where(t=>_allContacts?CanSee(t):LocalReport(t)).ToArray();
-    private static string ContactResult(Engagement e)=>e.Active?e.Landing?"抢滩中":"交战中":e.Outcome switch
-        {"taken"=>"攻方占领","repelled"=>"守军击退",_=>"接触中断"};
+    private Engagement[] Contacts()=>S.Battles.OrderBy(t=>Game.GroundBattleShared(t) && t.Unopposed)
+        .Concat(S.BattleReports.AsEnumerable().Reverse()).Where(t=>_allContacts?CanSee(t):LocalReport(t)).ToArray();
+    private string ContactResult(Engagement e)
+    {
+        if(!Game.GroundBattleShared(e))return "目视接触";
+        if(e.Active)return e.Landing?"抢滩中":e.Unopposed?"未接敌":e.RoadColumns>0?"追击中":"交战中";
+        return e.Outcome switch
+        {
+            "taken"=>e.Unopposed?"进驻":"攻方占领","repelled"=>"守军击退",_=>"接触中断"
+        };
+    }
+    private string ApproachTime(Engagement b)=>Game.ApproachHours(b) is {} span?
+        $"预计 {Simulation.AtHour(Game.TotalHours+span)} 抵达":"等待道路通报";
     private static bool TakingOffense(Engagement e,string player)=>player=="" || e.Attacker==player ||
         player!=e.Defender && !e.Troops.Any(p=>p.Tag==player && p.Role=="defend");
     private static string PressureTip(Engagement b)
@@ -98,6 +108,8 @@ public partial class IronFront
     {
         string heading=$"{Map[b.To].Name}  ·  {Name(b.Attacker)} → {Name(b.Defender)}\n";
         if(!Game.GroundBattleShared(b))return heading+"目视接触   点击查看战场位置";
+        if(b.Unopposed && b.Active)return heading+$"未遇守军   攻方 {b.Assault.Divisions} 师   推进 {b.Progress:P0}\n"+
+            ApproachTime(b)+"   ·   道路、昼夜和接防会改变进度\n点击查看部队或派遣援军";
         bool attack=TakingOffense(b,S.Player);
         string balance=attack?"攻方":"守方";
         string relief=b.Handovers>0?$"\n主攻换手 {b.Handovers} 次   最近 {Simulation.AtHour(b.LastHandover)}   #{b.FormerLead} → #{b.Lead}":"";
@@ -160,7 +172,15 @@ public partial class IronFront
         WingHeader(b,true,31);WingHeader(b,false,287);
         float f=(float)b.Forecast;
         Bevel(31,293,503,22,Black,Line,true);
-        if(b.Attack+b.Defense>0)
+        bool approaching=b.Unopposed && b.Active && !preview;
+        if(approaching)
+        {
+            Box(34,296,497*(float)b.Progress,16,Blue.Darkened(.30f));
+            CenterText(31,292,503,"未接敌    "+ApproachTime(b),15,White,_bold,2);
+            HitArea(Rect(30,292,505,25),"抵达时间",null,
+                "按当前推进速度和当地昼夜换算，尚未形成交火。\n守军抵达后会重新评估火力和推进速度。");
+        }
+        else if(b.Attack+b.Defense>0)
         {
             Box(34,296,497*f,16,AttackInk.Darkened(.17f));
             Box(34+497*f,296,497*(1-f),16,DefenseInk.Darkened(.21f));
@@ -168,11 +188,14 @@ public partial class IronFront
             Box(cursor-1,294,2,20,White);
             Tri(new(cursor-5,290),new(cursor+5,290),new(cursor,297),Gold);
         }
-        LabelAt(40,293,$"{b.Attack:0.0}",15,White,98,_mono,outline:2);
-        Right(524,293,$"{b.Defense:0.0}",15,White,_mono);
-        CenterText(125,292,316,"有效火力",15,White,_bold,2);
-        HitArea(Rect(30,292,505,25),"有效火力",null,
-            $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n火力随部署更新，交火损失与阵地推进按小时累计。");
+        if(!approaching)
+        {
+            LabelAt(40,293,$"{b.Attack:0.0}",15,White,98,_mono,outline:2);
+            Right(524,293,$"{b.Defense:0.0}",15,White,_mono);
+            CenterText(125,292,316,"有效火力",15,White,_bold,2);
+            HitArea(Rect(30,292,505,25),"有效火力",null,
+                $"攻方份额 {b.Forecast:P0}，按当前火力、装甲与防护计算\n火力随部署更新，交火损失与阵地推进按小时累计。");
+        }
         var first=b.LineState(true);var second=b.LineState(false);
         BattleMeter(317,"组织度",first.Org,second.Org,Green);
         BattleMeter(338,"兵力",first.Strength,second.Strength,Gold);

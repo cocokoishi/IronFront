@@ -138,6 +138,7 @@ public partial class IronFront
             if(!Full.HasPoint(at))continue;
             float u=(t*.71f+battle.Lead*.161f)%1;
             var color=Game.GroundBattleShared(battle)?
+                battle.Unopposed?(TakingOffense(battle,S.Player)?Blue:Red):
                 (TakingOffense(battle,S.Player)==(battle.Forecast>=.5)?Green:Red):Brass;
             Ring(at.X,at.Y,marker.Box.Size.X*.5f+u*9,Op(color,.91f*(1-u)),2);
         }
