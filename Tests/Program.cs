@@ -7,6 +7,7 @@ if(args.FirstOrDefault()=="rebuild-openings")
     if(args.Length<2)throw new ArgumentException("Specify an output directory");
     OpeningBookTest.Rebuild(args[1],args.Length>2?int.Parse(args[2]):1936);return;
 }
+if(args.FirstOrDefault()=="trial"){OpeningTrial.Run(args);return;}
 if(args.FirstOrDefault()=="openings"){OpeningBookTest.Run(Check);return;}
 if(args.FirstOrDefault()=="mirror"){MirrorTest.Run(Check);return;}
 if(args.FirstOrDefault()=="hourly"){HourlyTest.Run(Check);return;}
