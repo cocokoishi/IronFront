@@ -1163,6 +1163,48 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="amend")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int when=0;
+            Vector2 Grip(int number)
+            {
+                var target=_hits.LastOrDefault(h=>h.Stage?.Number==number);
+                Check(target!=null,"Missing map objective #"+number);
+                return target!.Rect.GetCenter();
+            }
+            Step("post a two-stage order",()=>
+            {
+                Check(Send("offensive 1,2 波兹南",false).Ok && Send("phase 1 华沙",false).Ok &&
+                    Send("operation 1 dawn",false).Ok);
+                SelectForces([1,2]);_tab=1;_flight=null;
+                when=ActivePlan()!.ExecuteAt;
+                _map.Focus(Find("罗兹"),3.3f,new(866,385));
+            });
+            Step("move a numbered target",()=>
+            {
+                Drag(Grip(2),FieldPoint(Find("罗兹")));
+                Check(ActivePlan() is {Running:true} op && op.ExecuteAt==when && when>0 &&
+                    op.Goals[0]==Find("波兹南") && op.Following.Single().Goals[0]==Find("罗兹"));
+            });
+            Step("stretch a target into a line",()=>
+            {
+                Drag(Grip(2),FieldPoint(Find("华沙")),true);
+                Check(ActivePlan()!.Following.Single().Goals is [var origin,..,var goal] &&
+                    origin==Find("罗兹") && goal==Find("华沙"));
+            });
+            Step("cancel a live edit",()=>
+            {
+                var p=Grip(1);
+                _Input(new InputEventMouseButton{Position=p,ButtonIndex=MouseButton.Left,Pressed=true});
+                Check(_stageMove!=null);
+                Press(Key.Escape);
+                _Input(new InputEventMouseButton{Position=p,ButtonIndex=MouseButton.Left,Pressed=false});
+                Check(_stageMove==null && ActivePlan()?.Goals[0]==Find("波兹南") && _panel=="army");
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="coverage")
         {
             _testSteps.Clear();

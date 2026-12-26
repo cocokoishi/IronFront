@@ -17,7 +17,7 @@ public partial class IronFront
     {
         _borderStart=_lineStart=0;_lastQuery=null;
         _addingDistrict=_drawingLine=_placingSecond=false;
-        _strokeLabel=0;
+        _stageMove=null;_strokeLabel=0;
         _borderTarget=_order="";
     }
     private void LocateSelection(Army[] group)

@@ -290,7 +290,7 @@ public partial class IronFront
         if(ev is InputEventMouseMotion move)
         {
             _pointer=move.Position;
-            if(_selecting || _drawingLine){MapChanged();return;}
+            if(_selecting || _drawingLine || _stageMove!=null){MapChanged();return;}
             if(_moving && HasMap && _modal=="")
             {
                 if(move.Position.DistanceTo(_dragAt)>4){_moved=true;if(!_orbit)_followVessel=false;}
@@ -322,6 +322,7 @@ public partial class IronFront
         _pointer=m.Position;
         _extend=m.ShiftPressed;_singleClick=m.CtrlPressed;
         if(m.Pressed)_doubleClick=m.DoubleClick;
+        if(_stageMove!=null && StageMouse(m))return;
         if(!m.Pressed && ReleaseFront(m))return;
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}
         if(!m.Pressed)
@@ -388,6 +389,11 @@ public partial class IronFront
                 _moving=true;_moved=false;_dragAt=m.Position;_flight=null;
                 _orbit=m.ShiftPressed && m.ButtonIndex==MouseButton.Middle;
                 return;
+            }
+            if(ArmyTools && _order=="" && !_singleClick && m.ButtonIndex==MouseButton.Left && marker?.Stage is {} grip)
+            {
+                _stageMove=grip;_strokeOrigin=m.Position;_flight=null;
+                MapChanged();return;
             }
             if(ArmyTools && ArmyMapTool(m,marker?.Tile??_map.Pick(m.Position)))return;
             if(m.ButtonIndex==MouseButton.Left && Player!=null && !_atlasOnly)

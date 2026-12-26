@@ -43,7 +43,8 @@ public partial class IronFront
             _=>"右键移动或进攻    Ctrl + 右键支援    Shift + 右键追加"
         };
         bool allowed=true;
-        if(_order!="phase" && troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
+        if(_stageMove is {} edit)(text,allowed)=StageGuide(edit,extend);
+        else if(_order!="phase" && troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
         else if(_order=="" && !extend && troops.Any(u=>Game.Encounter(u.Id)!=null))
             text="部队正在交火，点「查看战斗」可指挥或撤出";
         else if(target>0 && !_moving && !_selecting &&
@@ -83,7 +84,7 @@ public partial class IronFront
                 }
             }
         }
-        bool active=_order!="";
+        bool active=_order!="" || _stageMove!=null;
         string count=$"{troops.Length} 军  {troops.Sum(a=>a.Divisions)} 师";
         Bevel(OrdersLeft,705,OrdersWidth,31,Op(Ink,.96f),allowed?Line:Rust);
         Box(OrdersLeft+2,707,4,27,allowed?active?Gold:Green:Red);

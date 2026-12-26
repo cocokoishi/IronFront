@@ -342,7 +342,7 @@ public partial class IronFront : Control
             if(previous!="")Modal(previous);
         }
         else if(_atlasOnly)ToggleAtlas();
-        else if(_order!=""){_selecting=false;ClearArmyTool();Notify("已取消地图指令");}
+        else if(_order!="" || _stageMove!=null){_selecting=false;ClearArmyTool();Notify("已取消地图指令");}
         else if(_showSupport){_showSupport=false;RequestInterface();}
         else if(_showLine){_showLine=false;RequestInterface();}
         else if(_panel=="battle")LeaveContact();
