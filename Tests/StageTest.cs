@@ -27,6 +27,28 @@ internal static class StageTest
         var battle=g.Encounter(a.Id);
         check(battle!=null && battle.To==2116 && p.Completed==0 && p.Running && g.Controller(2159)==enemy,
             "An assault in progress is not sufficient evidence of possession");
+        var orders=g.Fork();
+        var clerk=new Desk(orders);
+        var busy=orders.S.FieldPlans.Single();
+        int action=orders.Encounter(a.Id)!.Id;
+        var acting=orders.Player!.Armies.Single();
+        var initial=orders.Serialize();
+        check(!clerk.Run("retarget 1 1 2159").Ok && !clerk.Run("retarget 1 3 华沙").Ok &&
+            !clerk.Run("retarget 1 1 柏林").Ok && !clerk.Run("retarget 1 2 华沙 巴黎").Ok &&
+            orders.Serialize()==initial,"An invalid, duplicate or out-of-range edit leaves the whole live plan intact");
+        check(clerk.Run("retarget 1 2 罗兹").Ok && busy.Following.Single().Goals.SequenceEqual([Find("罗兹")]) &&
+            busy.Goals.SequenceEqual([2116]) && acting.Objective==2116 && orders.Encounter(a.Id)?.Id==action,
+            "Redrawing a future order never redirects the current attack");
+        var road=acting.Route.ToArray();
+        check(clerk.Run("retarget 1 1 华沙").Ok && acting.Objective==Find("华沙") && busy.Running &&
+            acting.Route.SequenceEqual(road) && busy.Following.Count==1 && acting.At==2115 &&
+            orders.Encounter(a.Id)?.Id==action && orders.Encounter(a.Id)?.To==2116,
+            "Changing the final bearing while fighting preserves this battle, route and subsequent phase");
+        var copy=Simulation.Deserialize(orders.Serialize());
+        orders.AdvanceHours(8);copy.AdvanceHours(8);
+        check(orders.Serialize()==copy.Serialize() && orders.Encounter(a.Id)?.Id==action && busy.Goals.SequenceEqual([Find("华沙")]),
+            "Revised orders survive the next command review and a mid-contact save");
+        orders.Validate();
         var replay=Simulation.Deserialize(g.Serialize());
         var neutral=g.Fork();neutral.Reassign(neutral.C("FRA"),[2159],true);
         g.AdvanceHours(360,s=>s.S.FieldPlans[0].Completed>0);
@@ -34,6 +56,9 @@ internal static class StageTest
             g.Controller(2116)==side && g.Controller(2159)==enemy && a.At==2116 && a.Objective==2159 &&
             a.RestUntil>=g.D && g.S.BattleReports.Any(e=>e.Id==battle!.Id && e.Outcome=="taken"),
             "Taking the first line releases the follow-on from the real field without teleporting or cancelling recovery");
+        var advanced=g.Serialize();
+        check(!d.Run("retarget 1 1 华沙").Ok && g.Serialize()==advanced,
+            "An edit from an old map cannot change a new current stage");
         int wait=g.TotalHours-replay.TotalHours;
         replay.AdvanceHours(wait);
         check(replay.Serialize()==g.Serialize(),"The order queue and its active index survive save/load and worker publication");
@@ -59,6 +84,9 @@ internal static class StageTest
             "Starting a mixed selection leaves another plan's dawn order alone");
         batch.AdvanceHours(2);
         var legs=batch.Player!.Armies.Where(u=>u.FieldPlan>0 && u.To>0).Select(u=>(u.Id,u.To,u.ArrivesAt)).ToArray();
+        check(staff.Run("retarget 1 1 波兹南").Ok && batch.S.FieldPlans[0].ExecuteAt==hour &&
+            legs.All(t=>batch.Player!.Armies.Any(u=>u.Id==t.Id && u.To==t.To && u.ArrivesAt==t.ArrivesAt)),
+            "Amending a scheduled attack does not reset dawn or a running march");
         check(legs.Length>0 && staff.Run("operation 1,2 toggle").Ok && batch.S.FieldPlans.All(o=>!o.Running) &&
             legs.All(t=>batch.Player.Armies.Any(u=>u.Id==t.Id && u.To==t.To && u.ArrivesAt==t.ArrivesAt && u.Route.SequenceEqual([t.To]))),
             "A grouped pause lets friendly legs already in progress finish at their original arrival hour");

@@ -121,6 +121,7 @@ public sealed partial class Desk
             case "deploy":return DeployDesk();
             case "fillline":return FillLineDesk();
             case "phase":return StageDesk();
+            case "retarget":return RetargetDesk();
             case "detach":return DetachDesk();
             case "plans" or "rejoin" or "operation" or "borderplan" or "guardarea" or "waypoint" or "axis" or "thrust" or "offensive":return PlanDesk(verb);
             case "delay":

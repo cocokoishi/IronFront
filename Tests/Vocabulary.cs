@@ -85,7 +85,7 @@ internal static class Vocabulary
                         case "land":Need("declarewar GER ENG");Need("tp 4 汉堡");break;
                         case "rejoin":Need("plan 1 华沙");Need("order 1 hold");break;
                         case "operation":Need("plan 1 华沙");break;
-                        case "phase":Need("offensive 1 波兹南");break;
+                        case "retarget":case "phase":Need("offensive 1 波兹南");break;
                         case "fillline":Need("borderplan 1 POL 2115");break;
                         case "execute":Need("front 1 汉堡");break;
                         case "release":Need("annex LUX");break;

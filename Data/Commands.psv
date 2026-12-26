@@ -141,6 +141,7 @@
 指挥|offensive 军号列表 目标起点 [终点]|标绘进攻目标线，保留已有的集结线|offensive 1,2 华沙 罗兹|offensive_line
 指挥|axis 军号列表 出发格 目标 [终点]|从指定阵地集中突破，优先以机动部队领攻|axis 1,2 2115 华沙|breakthrough
 指挥|thrust 军号列表 目标 [终点]|沿窄正面向纵深目标集中突破|thrust 1,2 华沙|spearhead
+指挥|retarget 计划号 段号 新目标 [终点]|原地调整当前或后续进攻目标，保持军令、行军和正在进行的战斗|retarget 1 1 华沙|
 指挥|phase 计划号 目标 [终点] / undo|追加下一段进攻目标，或只撤回队尾一段。控制当前目标后再推进|phase 1 华沙|nextline
 指挥|operation 计划号列表 run/dawn/pause/erase/toggle|用逗号分隔计划号，统一执行、约定各地黎明、暂停或撤销|operation 1 run|battleplan
 指挥|rejoin 军号列表 [计划号]|让手操部队归队，指定计划号时可把新部队编入该计划|rejoin 1|joinplan

@@ -33,6 +33,44 @@ public sealed partial class Simulation
         return Result.Yes($"计划 #{number}   第 {plan.Completed+plan.Following.Count+1} 段 · {GoalLabel(goals)}   控制前段后转进");
     }
 
+    // An amendment belongs to the numbered operation, even if its first
+    // phase finished between pressing and releasing the mouse. Never apply
+    // an old handle to the new first phase.
+    public Result Retarget(Country side,int number,int stage,int start,int end=0)
+    {
+        var p=S.FieldPlans.Find(x=>x.Id==number && x.Tag==side.Tag && x.Offensive && x.Finished<0);
+        if(p==null)return Result.No("请选择一份尚未结束的进攻计划");
+        int index=stage-p.Completed-1;
+        if(index<0 || index>p.Following.Count)return Result.No("该段已完成或不存在，原命令保持不变");
+        var goals=ObjectiveLine(start,end==0?start:end).ToArray();
+        if(goals.Length is 0 or >96 || Controller(start).Tag!=p.Enemy)
+            return Result.No("请在同一对手的连通陆地上标绘新目标，最多 96 格");
+        int[] AtStage(int i)=>i==0?p.Goals:p.Following[i-1].Goals;
+        if(AtStage(index).SequenceEqual(goals))return Result.No("目标没有变化");
+        if(index>0 && !AtStage(index-1).Any(i=>Connected(i,start)) ||
+            index<p.Following.Count && !AtStage(index+1).Any(i=>Connected(i,start)) ||
+            index==0 && !p.Line.Any(i=>Friendly(side,i) && FacesObjective(i,start)))
+            return Result.No("新目标与接触线或相邻阶段之间没有连续陆路");
+        for(int i=0;i<=p.Following.Count;i++)
+            if(i!=index && (goals.All(AtStage(i).Contains) || AtStage(i).All(goals.Contains)))
+                return Result.No("另一阶段已包含该目标");
+        if(index>0)p.Following[index-1].Goals=goals;
+        else
+        {
+            p.Goals=goals;p.ContactLost=false;p.NextReview=D;
+            // Active co-attackers keep the same bearing. The battle already
+            // underway, its casualties and each road leg remain untouched.
+            foreach(var u in side.Armies)
+            {
+                if(u.FieldPlan!=p.Id || u.Order!="plan")continue;
+                int origin=Encounter(u.Id)?.To??u.Front;
+                if(origin==0)origin=u.At;
+                u.Objective=goals.MinBy(i=>Distance(origin,i));
+            }
+        }
+        return Result.Yes($"计划 #{number}   第 {stage} 段改向{GoalLabel(goals)}，保留现有交战与行军");
+    }
+
     private void ShiftObjectives(Country side,FieldPlan p)
     {
         if(!p.Running || p.Following.Count==0 || !side.Hostile(p.Enemy))return;
@@ -50,6 +88,14 @@ public sealed partial class Simulation
 
 public sealed partial class Desk
 {
+    private Reply RetargetDesk()
+    {
+        if(_args.Length is <4 or >5)return Reply.No("retarget 计划号 段号 新目标 [终点]");
+        int id=Number(1,1);
+        var result=Game.Retarget(Me,id,Number(2,1),Loc(3),_args.Length==5?Loc(4):0);
+        return result.Ok?Reply.Yes(result.Message,Game.Inspect(S.FieldPlans.Single(p=>p.Id==id))):result;
+    }
+
     private Reply StageDesk()
     {
         int id=Number(1,1);
