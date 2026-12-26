@@ -127,9 +127,16 @@ internal static class PlanCommandTest
             !desk.Run($"dispatch {support.Id},999999 support {task.Goal}").Ok &&
             !desk.Run($"dispatch {ids} attack {side.Capital}").Ok && save==g.Serialize(),
             "Strict orders, invalid ids and a wholly illegal order never leave partial changes");
+        int[] mixed=[lead.Id,support.Id,far.Id,reserve.Id];
+        var preview=g.PreviewDispatch(side,mixed,"support",task.Goal);
+        check(preview is {Issued:[var ready],Retained.Length:3} && ready==support.Id &&
+            g.PreviewDispatch(side,[reserve.Id,lead.Id],"support",task.Goal) is {Issued.Length:0,Retained.Length:2} &&
+            g.PreviewDispatch(side,[support.Id,999999],"move",lead.At)==null &&
+            g.PreviewDispatch(side,[far.Id],"move",lead.At) is {Issued.Length:1} && save==g.Serialize(),
+            "Inspecting mixed selections previews real routes and every rejection without changing orders or contacts");
         var receipt=desk.Run($"dispatch {ids} support {task.Goal}");
         check(receipt is {Ok:true,Data:DispatchReceipt {Issued:[var active],Retained:var held}} &&
-            active==support.Id && held.Select(q=>q.Unit).ToHashSet().SetEquals([lead.Id,far.Id,reserve.Id]) &&
+            active==support.Id && preview!=null && held.SequenceEqual(preview.Retained) && held.Select(q=>q.Unit).ToHashSet().SetEquals([lead.Id,far.Id,reserve.Id]) &&
             held.All(q=>q.Reason.Length>0) && far.Order=="hold" && reserve.Regrouping(g.D) &&
             lead.Order=="attack" && lead.Objective==task.Goal && support.Order=="support",
             "An area support command keeps the attacker, distant units and recovering divisions on their original orders");

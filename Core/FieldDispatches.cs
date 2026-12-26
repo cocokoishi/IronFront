@@ -21,7 +21,15 @@ public sealed partial class Simulation
 
     // The map can dispatch the available part of a mixed selection. The
     // 'order' command retains its all-or-nothing contract for automation.
-    public Reply Dispatch(Country c,int[] ids,string action,int target=0)
+    public Reply Dispatch(Country c,int[] ids,string action,int target=0)=>
+        PrepareDispatch(c,ids,action,target,true);
+
+    // The map preview must use the very same route, permissions and mixed
+    // selection checks. Never publish the drafts or trigger a new volley.
+    public DispatchReceipt? PreviewDispatch(Country c,int[] ids,string action,int target=0)=>
+        PrepareDispatch(c,ids,action,target,false).Data as DispatchReceipt;
+
+    private Reply PrepareDispatch(Country c,int[] ids,string action,int target,bool apply)
     {
         bool spatial=action is "move" or "attack" or "support";
         if(!spatial && action is not ("auto" or "hold" or "stop"))return Reply.No("未知的现场指令");
@@ -51,6 +59,7 @@ public sealed partial class Simulation
             retained.Add(new(unit.Id,unit.Name,unit.Divisions,issue));
         }
         var receipt=new DispatchReceipt(action,target,issued.Select(q=>q.unit.Id).ToArray(),[..retained]);
+        if(!apply)return new(issued.Count>0,"",receipt);
         if(issued.Count==0)return new(false,"没有部队接令 · "+retained[0].Reason,receipt);
         // Publish only after all routes have been resolved against the
         // same front. Contact reviews may alter the active battle roster.
