@@ -8,6 +8,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+from xml.etree import ElementTree
 import zipfile
 
 
@@ -33,7 +34,21 @@ def check_campaign(run, cli):
         raise RuntimeError("Campaign control, hours or orders did not survive export and reload")
 
 
-def check(rid, tag, commit):
+def expected_version(ref, ref_type):
+    # Manual builds pass the branch name in GITHUB_REF_NAME. A release
+    # tag must still agree with the product in the checked-out revision.
+    source = Path(__file__).resolve().parents[1]
+    prefix = ElementTree.parse(source / "Directory.Build.props").findtext("./PropertyGroup/VersionPrefix")
+    if not prefix:
+        raise RuntimeError("Missing project version")
+    tag = "v" + prefix
+    if ref_type != "branch" and tag != ref:
+        raise RuntimeError(f"Release tag {ref} does not match project version {tag}")
+    return "IronFront " + tag
+
+
+def check(rid, ref, commit):
+    expected_product = expected_version(ref, os.environ.get("GITHUB_REF_TYPE"))
     archive = Path("dist") / f"IronFront-{rid}.zip"
     expected = archive.with_suffix(".zip.sha256").read_text().strip().split()
     with archive.open("rb") as stream:
@@ -69,7 +84,7 @@ def check(rid, tag, commit):
         def run(*args):
             return subprocess.check_output(args, cwd=root, env=env, timeout=150, encoding="utf-8")
         version = run(cli, "--version").strip()
-        if version != "IronFront " + tag:
+        if version != expected_product:
             raise RuntimeError("Wrong CLI version " + version)
         commands = ["district 河北", "neighbors 卢沟桥", "step 4", "hospitals", "hour 17",
                     "tile 600", "journal 5 CHI", "news 3", "save releasecheck",
@@ -93,7 +108,7 @@ def check(rid, tag, commit):
         # Windows has no interactive display in Actions. Exercise the export
         # without graphics there. Linux runs the actual GL renderer under Xvfb.
         args = ["--headless", "--quit-after", "45"] if win else ["--resolution", "1280x720"]
-        for part in (["opening"] if win else ["home", "openings"]):
+        for part in (["opening"] if win else ["home", "openings", "contactcards", "counters"]):
             log = Path(tmp) / f"engine-{part}.log"
             scenario = (["--opening", "poland", "--country", "GER"] if win else
                         ["--smoke", "--smoke-part", part])
