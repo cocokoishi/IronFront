@@ -1163,6 +1163,37 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="armygroups")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int officer=0;
+            Step("select second column and draw independent lines",()=>
+            {
+                Close();officer=Side.Armies[0].Leader;
+                Check(Send("offensive 1 华沙").Ok && Send("axis 2 2115 波兹南").Ok);
+                SelectForces([2]);
+            });
+            Step("reassign via the command strip",()=>
+            {
+                var post=_hits.Single(h=>h.Label=="选中 "+Side.Officers[officer-1].Name);
+                Click(post.Rect.GetCenter(),MouseButton.Right);
+                Check(Unit?.Leader==officer && _team.SetEquals([2]) && S.FieldPlans.Count==2);
+            });
+            Step("signal both plans without moving the camera",()=>
+            {
+                var at=_map.Center;
+                Tap("执行 "+Side.Officers[officer-1].Name+" 的计划");
+                Check(S.FieldPlans.All(p=>p.Running) && _map.Center==at && _team.SetEquals([2]));
+                Tap("选中 "+Side.Officers[officer-1].Name);
+            });
+            Step("pause all from the toolbar",()=>
+            {
+                Check(_team.Contains(1) && _team.Contains(2));Tap("暂停 2");
+                Check(S.FieldPlans.All(p=>!p.Running));Press(Key.Enter,shift:true);
+                Check(S.FieldPlans.All(p=>p.Running && p.ExecuteAt>0));Game.Validate();
+            });
+            return;
+        }
         if(part=="counters")
         {
             _testSteps=new(_testSteps.Take(4));

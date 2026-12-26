@@ -35,17 +35,18 @@ public partial class IronFront
         float width=136+Math.Max(1,n)*89;
         float x=OrdersLeft+(OrdersWidth-width)*.5f;
         Casting(x,811,width,89,Iron,true);
-        HitArea(Rect(x,811,width,89),"军团栏",hint:"左键选中军团，Shift 追加选择，右键查看将领");
+        HitArea(Rect(x,811,width,89),"军团栏",hint:"左键选择，Shift 增减，右键编入所选部队。点三角标志启停计划。");
         void SideButton(float at,string label,int stamp,Action open,string tip)
         {
             bool small=pages>1;
             float h=small?49:76;
-            bool hot=HitArea(Rect(at,818,54,h),label,open,tip);
+            bool hot=HitArea(Rect(at,818,54,h),label,open,tip,label=="陆军"?
+                ()=>SelectForces(c.Armies.Select(a=>a.Id)):null);
             Bevel(at,818,54,h,hot?Worn:Gun,Black);
             Badge(stamp,at+27,small?833:842,small?23:32,hot);
             CenterText(at+1,small?847:864,52,label,14,hot?Gold:Bone,_bold);
         }
-        SideButton(x+7,"陆军",5,()=>ToggleDesk("military"),"现役部队、训练与学说   "+Binding("O","F6"));
+        SideButton(x+7,"陆军",5,()=>ToggleDesk("military"),"现役部队、训练与学说   "+Binding("O","F6")+"\n右键选择全部陆军    Ctrl + A");
         SideButton(x+width-61,"将领",12,()=>OpenStaff(),"编组、任命和限时指令   J");
         if(pages>1)
         {
@@ -79,14 +80,23 @@ public partial class IronFront
             .Select(g=>(int?)g.Key).Min();
         if(slot.HasValue)title+="    快捷组 "+slot.Value;
         var names=troops.Select(a=>AtName(a.Retreat!=null?a.To:a.At)).Distinct().Take(3);
+        int add=_team.Count>selected?Chosen.Where(u=>u.Leader!=id).Sum(u=>u.Divisions):0;
+        string right=add==0?"右键查看将领":officer==null?$"右键解除 {add} 师的隶属关系":
+            $"右键编入 {add} 师，编入后 {divisions+add}/{officer.Capacity} 师"+(divisions+add>officer.Capacity?"（超出上限）":"");
         string hint=$"{title}\n{troops.Length} 军   {divisions} 师   交战 {fighting} 军   在途或整编 {locked} 军"+
-            $"\n组织 {org:P0}    补给 {supply:P0}    {string.Join("、",names)}\n左键选军，再点定位   Shift 增减   右键管理";
+            $"\n组织 {org:P0}    补给 {supply:P0}    {string.Join("、",names)}\n左键选军，再点定位   Shift 增减\n{right}";
         void Choose()
         {
             if(full && _extend)SelectForces(_team.Except(troops.Select(a=>a.Id)));
             else SelectForces(troops.Select(a=>a.Id),!_extend && full,_extend);
         }
-        bool hot=HitArea(Rect(x,top,85,896-top),"选中 "+name,Choose,hint,()=>OpenStaff(id));
+        void Assign()
+        {
+            if(add==0 || _extend){OpenStaff(id);return;}
+            var reply=Send(id>0?$"assign {Ids} {id}":$"unassign {Ids}");
+            if(reply.Ok && id>0)_leader=id;
+        }
+        bool hot=HitArea(Rect(x,top,85,896-top),"选中 "+name,Choose,hint,Assign);
         var color=id==0?Line:Ribbon(id);
         Bevel(x,top,85,896-top,selected>0?Bronze:hot?Worn:Gun,full?Gold:Black);
         Box(x+2,top+1,81,4,color);
@@ -106,7 +116,21 @@ public partial class IronFront
             Bevel(x+4,top+6,17,18,Ink,Brass);
             CenterText(x+4,top+6,17,slot.Value.ToString(),13,Gold,_mono);
         }
-        CenterText(x+3,top+52,79,name,13,selected>0?Paper:Bone,_bold);
+        var plans=OrderedPlans(troops);
+        CenterText(x+3,top+52,plans.Length==0?79:56,name,13,selected>0?Paper:Bone,_bold);
+        if(plans.Length!=0)
+        {
+            bool run=plans.All(p=>p.Running);
+            var control=Rect(x+58,top+45,25,25);
+            string description=string.Join("\n",plans.Select(p=>$"#{p.Id}  {p.Mode}   {AtName(p.Goals[0])}"));
+            bool focus=HitArea(control,(run?"暂停 ":"执行 ")+name+" 的计划",()=>SignalPlans(plans,"toggle"),
+                description+"\n切换整份计划，包括其他将领协同的部队。右键约定黎明发起。",
+                ()=>SignalPlans(plans,"dawn"));
+            var at=control.GetCenter();
+            Dot(at.X,at.Y,12,Ink);
+            Ring(at.X,at.Y,10,focus?Gold:run?PlanGreen:Brass,1.7f);
+            Icon(run?"pause":"play",at.X,at.Y,14,focus?White:run?PlanGreen:Gold);
+        }
         Meter(x+4,889,77,5,org,supply<.45?Red:Green);
     }
 
@@ -149,21 +173,29 @@ public partial class IronFront
         Casting(left,740,OrdersWidth,68,Iron,true);
         HitArea(Rect(left,740,OrdersWidth,68),"作战指令");
         var selected=Chosen;
+        var operations=OrderedPlans(selected);
         int busy=selected.Count(u=>!CanRetask(u));
         if(busy>0)
         {
             int available=selected.Length-busy;
             string message=available==0?"部队正在撤退、整编或海运":$"{busy} 军暂时不能调动";
-            LabelAt(left+21,750,message,17,Gold,424,_bold);
-            Small(left+21,777,"抵达并完成整编后可接令，当前任务继续执行。",Muted,449);
+            bool planned=operations.Length>0;
+            LabelAt(left+21,750,message,17,Gold,planned?240:424,_bold);
+            Small(left+21,777,planned?"整份计划仍可启停":"抵达并完成整编后可接令，当前任务继续执行。",Muted,planned?240:449);
+            if(planned)
+            {
+                bool going=operations.All(p=>p.Running);
+                Button(left+270,751,198,45,going?"暂停计划":"执行计划",()=>SignalPlans(operations,"toggle"),
+                    "按现有计划下达信号，撤退和整编中的部队不会被调走",true,going?"pause":"play",16);
+            }
             Button(left+478,751,268,45,available>0?$"只选择可调动的 {available} 军":"定位当前部队",available>0?
                 ()=>SelectForces(selected.Where(CanRetask).Select(a=>a.Id)):()=>CenterOn(selected[0].To>0?selected[0].To:selected[0].At),
                 glyph:available>0?"army":"target",size:16);
             return;
         }
         var plan=ActivePlan();
-        bool live=plan is {Offensive:true,Finished:<0};
-        bool running=live && plan!.Running;
+        bool live=operations.Length>0;
+        bool running=live && operations.All(p=>p.Running);
         bool planning=selected.All(u=>Game.Encounter(u.Id)==null);
         int i=0;
         void Tool(string label,string key,string help,string shortcut="",bool enabled=true,string? hit=null)
@@ -196,14 +228,16 @@ public partial class IronFront
         Tool("移动","move","点击友军地块移动，敌方地块进攻。右键也可直接下令。");
         Tool("支援","support","只提供火力支援，攻克后留在原地   Ctrl + 右键");
         Tool("前线","border",planning?"左键布置整段，右键拖出一段。按住 Ctrl 可保持整编":engaged,_classicKeys?"Z":"",planning);
-        Tool(!planning && live?"追加":"进攻线","plan",planning?"点选或拖出目标线。已有进攻线时按住 Shift 可追加下一段":live?"交火时标绘后续目标，保留本场战斗":engaged,
-            _classicKeys?"X":"P",planning || live);
+        Tool(!planning && plan?.Offensive==true?"追加":"进攻线","plan",planning?"点选或拖出目标线。已有进攻线时按住 Shift 可追加下一段":live?"交火时标绘后续目标，保留本场战斗":engaged,
+            _classicKeys?"X":"P",planning || plan is {Offensive:true,Finished:<0});
         Tool("突破","thrust",planning?"从己方前线向敌方纵深拖动，指定突破口并集中机动部队":engaged,_classicKeys?"⇧X":"I",planning);
         Tool("防御线","line",planning?"在友军陆地拖出一条防线，部队抵达后守备":engaged,_classicKeys?"C":"X",planning,"布置防线");
         Tool("区域防卫","guard",planning?"点本国地区保护交通要地，按住 Shift 可继续添加地区":engaged,_classicKeys?"V":"",planning);
         bool port=selected.All(a=>Map[a.At].Port && Game.R(a.At).Port>0);
         Tool("登陆","land",port?"点击敌方港口，开始准备登陆行动":"所选部队需在可用港口集结","",port);
         Tool("停止","hold","停止机动和进攻，保留归队入口   Ctrl + Enter 归队","H");
-        Tool(running?"暂停":"执行","execute",!live?"先绘制进攻线或突破目标":running?"停止推进，保留原计划":"执行攻势。尚未开战时只集结，Shift + Enter 黎明发起","↵",live);
+        string toggle=running?"暂停":"执行";
+        if(operations.Length>1)toggle+=" "+operations.Length;
+        Tool(toggle,"execute",!live?"先绘制进攻线或突破目标":running?"停止推进，保留原计划":"执行攻势。尚未开战时只集结，Shift + Enter 黎明发起","↵",live);
     }
 }

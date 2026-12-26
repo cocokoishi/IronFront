@@ -282,8 +282,10 @@ public partial class IronFront
         if(p==null)
         {
             bool manual=units.Any(u=>u.ReturnPlan>0);
-            Section(Left,364,Pane,manual?"独立手操":units.Any(u=>u.FieldPlan>0)?"多份计划":"选中部队尚无计划",plans.Length+" PLANS");
-            Small(Left,402,manual?"Ctrl + Enter 归队，也可 Ctrl 单击战线改编。":"沿界布防后，可以点选一座城市或拖出进攻线。",Muted,Pane);
+            bool mixed=units.Any(u=>u.FieldPlan>0);
+            if(mixed)plans=plans.Where(p=>p.Units.Any(_team.Contains)).ToArray();
+            Section(Left,364,Pane,manual?"独立手操":mixed?"不同任务":"选中部队尚无计划",plans.Length+" 份计划");
+            Small(Left,402,manual?"Ctrl + Enter 归队，也可 Ctrl 单击战线改编。":mixed?"点击一份计划，或按 Enter 统一启停攻势。":"沿界布防后，可以点选一座城市或拖出进攻线。",Muted,Pane);
             Small(Left,430,"按 Enter 执行或暂停，开战前部队只集结。",Muted,Pane);
             int first=LimitPage(plans.Length,3);
             for(int i=0;i<3 && first+i<plans.Length;i++)

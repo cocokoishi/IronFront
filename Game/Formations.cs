@@ -119,12 +119,29 @@ public partial class IronFront
         if(unit==null || unit.FieldPlan==0 || Chosen.Any(a=>a.FieldPlan!=unit.FieldPlan))return null;
         return Game.FormationPlan(unit);
     }
+    private FieldPlan[] OrderedPlans(Army[] troops)
+    {
+        if(S.FieldPlans.Count==0)return [];
+        return S.FieldPlans.Where(p=>p.Tag==S.Player && p.Offensive && p.Finished<0 &&
+            troops.Any(u=>u.FieldPlan==p.Id && u.Order=="plan")).ToArray();
+    }
+    private void SignalPlans(FieldPlan[] plans,string action)
+    {
+        if(plans.Length==0){Notify("请先选择部队并标绘进攻目标",true);return;}
+        var result=Send($"operation {string.Join(',',plans.Select(p=>p.Id))} {action}");
+        if(result.Ok && ArmyTools)
+        {
+            ClearArmyTool();
+            _tab=action=="erase" || ActivePlan()==null?0:1;
+            _page=0;
+        }
+    }
     private void PlanAction(string action)
     {
         var plan=ActivePlan();
-        if(plan==null){Notify("请选择同一计划内的部队",true);return;}
-        var result=Send($"operation {plan.Id} {action}");
-        if(result.Ok){ClearArmyTool();_tab=action=="erase"?0:1;}
+        if(plan!=null){SignalPlans([plan],action);return;}
+        if(action=="erase"){Notify("请点击要删除的战线，再按 Delete",true);return;}
+        SignalPlans(OrderedPlans(Chosen),action);
     }
     private void TrackColumns(Dictionary<int,int> origins)
     {
