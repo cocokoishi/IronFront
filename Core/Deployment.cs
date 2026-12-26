@@ -38,6 +38,7 @@ public sealed partial class Simulation
     {
         if((D+1)%14==0)ReviewOverseasRelief();
         if((D+1)%28!=0)return;
+        var alerts=new List<(Country Side,Country Foe,List<Edge> Line,double Share)>();
         foreach(var actor in Active)
         {
             if(!AI(actor) || actor.Aim=="" || actor.Pressure<.28 || actor.VictoryLoss>.1)continue;
@@ -53,7 +54,7 @@ public sealed partial class Simulation
                 double commitment=Limit(actor.Pressure+.13,.32,.91)*(other>0?.25:1);
                 StageReserves(actor,target,border,commitment);
             }
-            if(actor.Pressure<.68 || !AI(target) || target.AtWar && target.VictoryLoss>.06)continue;
+            if(actor.Pressure<.68 || !AI(target) || target==Player || target.AtWar && target.VictoryLoss>.06)continue;
             // The defending staff sees troop concentrations, not the hidden
             // next move of an adversary.
             var line=border.Select(e=>e.From).Distinct().ToArray();
@@ -62,8 +63,16 @@ public sealed partial class Simulation
             if(seen<2)continue;
             var forward=border.Select(e=>new Edge(e.To,e.From)).ToList();
             double alarm=.19+Limit(seen/(double)Math.Max(1,target.Armies.Count))*.43;
-            StageReserves(target,actor,forward,target.AtWar?alarm*.46:alarm);
+            if(!target.AtWar && line.Length>=15 && target.Divisions>=36)
+                alerts.Add((target,actor,forward,alarm));
+            else StageReserves(target,actor,forward,target.AtWar?alarm*.46:alarm);
         }
+        // The same frontier needs only one call-up. A quiet sector, a
+        // different threat or an unavailable reserve keeps the old warning.
+        var covered=WatchConcentrations();
+        foreach(var alert in alerts)
+            if(!covered.Contains((alert.Side,alert.Foe)))
+                StageReserves(alert.Side,alert.Foe,alert.Line,alert.Share);
     }
 
     // Trace short approaches backwards from the actual departure fields.
@@ -92,22 +101,27 @@ public sealed partial class Simulation
         return visited;
     }
 
-    private void StageReserves(Country side,Country enemy,List<Edge> edges,double share)
+    private bool StageReserves(Country side,Country enemy,List<Edge> edges,double share,int visibleLimit=0)
     {
-        if(edges.Count==0 || side.Divisions==0)return;
+        if(edges.Count==0 || side.Divisions==0)return false;
         // Budget divisions, including committed columns still travelling.
         // Counting only the available corps would reissue the same call-up
         // every month until even a small frontier absorbed the entire army.
-        int opposition=3+(int)Math.Ceiling(Intelligence(side,enemy).Divisions.Estimate*1.45);
+        int opposition=visibleLimit>0?visibleLimit:
+            3+(int)Math.Ceiling(Intelligence(side,enemy).Divisions.Estimate*1.45);
         int amount=Math.Clamp((int)Math.Ceiling(side.Divisions*share),1,opposition);
         var stations=edges.Select(e=>e.From).ToHashSet();
         foreach(var u in side.Armies)
         {
             if(u.Theatre!=enemy.Tag || u.Withdrawing(D))continue;
             bool committed=InTransit(u) || u.Order!="auto" || u.FieldPlan>0 || Posted(u,D) && !AtDisposal(u);
-            if(committed && stations.Contains(u.Route.LastOrDefault(u.At)))amount-=u.Divisions;
+            int target=u.Route.LastOrDefault(u.At);
+            // A supply yard one road behind the screen belongs to this
+            // commitment too. Its reinforcements cannot be called twice.
+            if(committed && (stations.Contains(target) || visibleLimit>0 && u.Post==target &&
+                u.Duty is "reserve" or "relief" or "recover"))amount-=u.Divisions;
         }
-        if(amount<=0)return;
+        if(amount<=0)return true;
         var center=edges.MinBy(e=>Distance(e.To,enemy.Capital)).From;
         var candidates=side.Armies.Where(a=>!InTransit(a) && !a.Regrouping(D) && a.Order=="auto" &&
                 a.FieldPlan==0 && a.RestUntil<=D && (!Posted(a,D) || AtDisposal(a)) && !InAction(a.Id) && !Pinned(a.At))
@@ -139,6 +153,8 @@ public sealed partial class Simulation
             a.Route.Clear();a.To=a.Arrive=a.Depart=a.From=0;a.Front=0;
         }
         Distribute(side,enemy,edges,reserves,true);
+        return reserves.Any(u=>stations.Contains(u.Route.LastOrDefault(u.At)) ||
+            u.Post>0 && u.Post==u.Route.LastOrDefault(u.At) && u.Duty=="reserve");
     }
 
     // The cheapest map route can include a coastal voyage even when the
@@ -222,6 +238,10 @@ public sealed partial class Simulation
         var units=source.Where(u=>!u.Afloat && !u.Withdrawing(D)).ToArray();
         if(units.Length==0 || edges.Count==0)return;
         var cells=edges.Select(e=>e.From).Distinct().ToArray();
+        units=LineColumns(side,units,cells.Length);
+        bool spread=AI(side) && side!=Player && S.Exercise==null &&
+            (assembling?side.Aim!=foe.Tag:Conflict(side.Tag,foe.Tag)?.B==side.Tag) &&
+            cells.Length>=15 && units.Length>=8 && cells.Count(i=>Connected(side.Capital,i))>=15;
         var front=cells.ToHashSet();
         var used=new Dictionary<int,int>();
         var held=new HashSet<int>();
@@ -284,7 +304,7 @@ public sealed partial class Simulation
             int place=cells[k];
             overseas[k]=autonomous && NeedsSeaSupply(side,place);
             double ahead=Distance(place,goal);
-            charges[k]=ahead*(assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
+            charges[k]=ahead*(spread?.05:assembling?.34:.14)-Map[place].Value*8-R(place).Rail*3;
             if(side.Posture=="hold")charges[k]-=R(place).Fort*12;
             charges[k]+=Math.Min(225,partners.GetValueOrDefault(place)*16);
             if(!assembling && !held.Contains(place) && used.ContainsKey(place))
@@ -327,7 +347,7 @@ public sealed partial class Simulation
                 // A full quay at the nearest one must leave the others
                 // eligible. Troops already on the ground prefer their coast.
                 double distance=Distance(army.At,id)*(domestic && allOverseas?.21:1);
-                double price=distance+charges[k]+assigned*(assembling?45:66);
+                double price=distance*(spread?.26:1)+charges[k]+assigned*(spread?122:assembling?45:66);
                 int seats=army.Divisions;
                 if(domestic && overseas[k])
                 {
@@ -351,14 +371,14 @@ public sealed partial class Simulation
                 double delivery=estimate.Forecast(id,seats*army.Demand);
                 if(domestic && overseas[k] && delivery<(assigned==0?.35:.48))continue;
                 if(assigned>0 && delivery<.39 && assault.Contains(id))continue;
-                price+=(1-delivery)*(assigned>0?435:176);
+                price+=(1-delivery)*(spread?390:assigned>0?435:176);
                 if(price>=least)continue;
                 least=price;pick=id;send=seats;
             }
             if(pick==0){estimate.Add(army.At,army);continue;}
             bool allied=_holder[pick]!=side && HostileBase(side,foe,pick);
-            if(send==army.Divisions && !assembling &&
-                (tired || (allied || used.GetValueOrDefault(pick)>=4) && estimate.Forecast(pick,load)<.53))
+            if(send==army.Divisions && (spread && (used.GetValueOrDefault(pick)>=3 || estimate.Forecast(pick,load)<.50) ||
+                !assembling && (tired || (allied || used.GetValueOrDefault(pick)>=4) && estimate.Forecast(pick,load)<.53)))
             {
                 // Keep follow-on formations in an adjacent second line
                 // while the assault echelon consumes the available lift.
@@ -372,6 +392,7 @@ public sealed partial class Simulation
                     if(arriving<(allied?.34:tired?.47:.38))return;
                     double spare=arriving-tight;
                     double value=spare*640-Distance(pick,id)-used.GetValueOrDefault(id)*15;
+                    if(spread)value+=125*arriving;
                     if(tired)value+=290*arriving-.45*Distance(army.At,id);
                     if(allied && tired && army.Supply<.41)value+=350*arriving;
                     if(value<=score)return;

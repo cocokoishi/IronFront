@@ -72,6 +72,7 @@ internal static class ManeuverTest
         ChangeAxis(check);
         Counterstroke(check);
         Cordon(check);
+        FrontageReserveTest.Run(check);
     }
 
     private static void Relief(Action<bool,string> check)

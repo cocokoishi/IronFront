@@ -15,6 +15,7 @@ public sealed partial class Simulation
             var a=C(war.A);var b=C(war.B);
             if(LocalHour(war.Trigger>0?war.Trigger:b.Capital)!=6)continue;
             if(!Contact(a,b))continue;
+            if(D-war.Start<10){AlarmFront(b,a);AlarmFront(a,b);}
             ExploitGap(war,a,b);
             ExploitGap(war,b,a);
         }
