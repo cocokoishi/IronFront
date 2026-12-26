@@ -2,13 +2,15 @@
 
 **用 Godot 4 和 C# 开发的开源二战大策略游戏。可以在三维地图上指挥，也可以从终端接管整场战役。**
 
-![波兰战役开局后 18 小时，德军的两条进攻线与预备队](Docs/Screenshots/poland-v007.png)
+![开发版波兰战役开局后 18 小时，德军的两条进攻线与预备队](Docs/Screenshots/field-command.png)
 
 从 1936 年元旦接掌一个政权，或让各国内阁自行决策。在前线调动军队，在后方争取油料、训练人员、修复铁路。一条运河被切断，可能先改变进口账单，再影响一次蓄谋几个月的进攻。时钟按小时推进，可以随时暂停。
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
 [下载 v0.0.7](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.7) · [更新说明与存档提示](Docs/Releases/v0.0.7.md) · [立即参战](Docs/CampaignOpenings.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
+
+当前下载版为 v0.0.7。`main` 开发分支进一步调整了密集战线上的军牌位置、机动部队出发时的接防和战区燃油核算。详见[作战指挥](Docs/ArmyOrders.md)和[东线 240 天对照](Docs/Experiments/README.md)。
 
 ![南京、浦口与长江入海口的实机画面](Docs/Screenshots/nanjing-v005.png)
 
