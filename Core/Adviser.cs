@@ -144,9 +144,10 @@ public sealed partial class Desk
         yield return new("rununtil decision 30","时间","推进至待选议题或 30 天后");
     }
 
-    private static string BattleText(Engagement b)
+    private string BattleText(Engagement b)
     {
         string title=$"#{b.Id} · {Map[b.From].Name} → {Map[b.To].Name}   {b.Attacker} {b.Attack:0.0} / {b.Defender} {b.Defense:0.0}   推进 {b.Progress:P0}";
+        if(b.Unopposed)title+="   未遇守军"+(Game.ApproachHours(b) is {} hours?$"   预计 {Simulation.AtHour(Game.TotalHours+hours)} 抵达":"");
         string line=$"{b.Ground} · {b.Weather} · {b.Directions} 个方向 · 正面 {b.Assault.Width}/{b.Width} 对 {b.Garrison.Width}/{b.Width}";
         line+=$"   弹药 {b.Assault.Ammo:P0} / {b.Garrison.Ammo:P0}";
         var units=b.Troops.Where(t=>t.Left<0).Select(t=>

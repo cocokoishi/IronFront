@@ -137,10 +137,7 @@ public sealed partial class Simulation
         foreach(var battle in S.Battles)
         {
             if(battle.To!=to || !side.Hostile(battle.Attacker) || battle.LastChange<=.001)continue;
-            // Express the reported daily rate in hours. Do not forecast an
-            // earlier occupation than the battle's own minimum duration.
-            int travel=(int)Math.Ceiling((1-battle.Progress)*24/battle.LastChange);
-            hours=Math.Max(1,Math.Max(travel,battle.BeganAt+MinimumContact(battle)-TotalHours));
+            hours=ApproachHours(battle);
             break;
         }
         return (edges,exits,rear,hours);

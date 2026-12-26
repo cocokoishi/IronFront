@@ -115,12 +115,33 @@ public sealed partial class Simulation
 
     private static int MinimumContact(Engagement e)=>e.Garrison.Divisions>0 || e.RearDelay>.20?48:24;
 
+    private static double AdvanceLight(Engagement e,int hour)=>e.Landing?1:LocalHour(e.To,hour) is >=6 and <18?1.25:.75;
+
+    // Hold the last assessed rate constant, accounting for day/night, the
+    // securing time and already travelled distance. No future weather, orders
+    // or reserve arrivals are consulted. Recompute when staff reports change.
+    public int? ApproachHours(Engagement e)
+    {
+        if(!e.Active || e.LastChange<=.001 || e.Id==0)return null;
+        double left=.999-Math.Max(e.Progress,e.AdvanceKm/FrontDepth(e));
+        // Every full day has twelve hours of each watch.
+        int days=Math.Max(0,(int)Math.Floor(left/e.LastChange)-1);
+        left-=days*e.LastChange;
+        int hours=days*24;
+        while(left>1e-10 && hours<days*24+48)
+        {
+            hours++;
+            left-=AdvanceLight(e,Hour+hours)*e.LastChange/24;
+        }
+        return Math.Max(1,Math.Max(hours,e.BeganAt+MinimumContact(e)-TotalHours));
+    }
+
     private bool MarchOnObjective(Engagement e)
     {
         double span=FrontDepth(e);
         // The two watches sum to a full day of movement on a stable front.
         // Night orders still move at once but make slower progress.
-        double light=e.Landing?1:Daylight(e.To)?1.25:.75;
+        double light=AdvanceLight(e,Hour);
         e.AdvanceKm=Limit(e.AdvanceKm+light*e.LastChange*span/24,0,span);
         e.Progress=Limit(e.AdvanceKm/span);
         int minimum=MinimumContact(e);

@@ -66,6 +66,11 @@ public sealed partial class Engagement
     public BattleWing Assault=new(),Garrison=new();
     public List<Contingent> Troops=[];
     [JsonIgnore] public bool Active=>Finish<0;
+    // Reserve an actual fire-balance reading for a contested approach.
+    // Once defenders have fought, withdrawal cannot erase that history.
+    [JsonIgnore] public bool Unopposed=>!Landing && Garrison.Divisions==0 && Rearguard==0 &&
+        RoadColumns==0 && LossA+LossB==0 && Withdrawal==0 && Prisoners==0 &&
+        !Troops.Exists(t=>t.Role=="defend" && (t.Fought || t.Committed>0));
     public bool Involves(string tag)=>Attacker==tag || Defender==tag || Troops.Any(p=>p.Tag==tag);
     public bool TakingPart(int id)=>Lead==id || Troops.Any(p=>p.Unit==id && p.Left<0);
     public bool Attacking(int id)=>Lead==id || Troops.Any(p=>p.Unit==id && p.Left<0 && p.Role!="defend");

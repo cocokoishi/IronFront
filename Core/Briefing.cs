@@ -277,9 +277,10 @@ public sealed partial class Desk
                 var wars=Key(1)=="all"?S.Wars:Game.Fighting.ToList();
                 return Reply.Yes(string.Join("  ",wars.Select(w=>$"#{w.Id} {w.A}—{w.B}")),wars);
             case "battles":
-                var known=S.Battles.Where(Game.GroundBattleVisible).ToArray();
+                var known=S.Battles.Where(Game.GroundBattleVisible).OrderBy(b=>Game.GroundBattleShared(b) && b.Unopposed).ToArray();
                 return Reply.Yes(string.Join("  ",known.Select(b=>Game.GroundBattleShared(b)?
-                    $"{b.Attacker} → {Map[b.To].Name} {b.Progress:P0}":ContactText(b))),known.Select(VisibleEngagement).ToArray());
+                    $"#{b.Id} {b.Attacker} → {Map[b.To].Name} {(b.Unopposed?"未接敌":"交战")} {b.Progress:P0}"+
+                    (b.Unopposed && Game.ApproachHours(b) is {} h?$" 约 {h} 时":""):ContactText(b))),known.Select(VisibleEngagement).ToArray());
             case "corridors":
                 string filter=Key(1)=="all"?"":Arg(1)==""?S.Player:NationAt(1).Tag;
                 var lines=Corridors.Where(p=>filter=="" || filter==p.Tag).Select(p=>new {

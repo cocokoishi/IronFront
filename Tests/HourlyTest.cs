@@ -53,6 +53,8 @@ internal static class HourlyTest
         var contact=drill.S.Battles.Single(b=>b.To==task.Goal);
         check(stop.Ok && contact.BeganAt==1 && drill.TotalHours==1 && contact.Width>0 && contact.Troops.Count>0,
             "Manual contact and a playable battle panel are available one hour after dispatch");
+        check(!contact.Unopposed && drill.ApproachHours(contact)>=48,
+            "A defended field reports a contact, not an empty road or an immediate capture");
         double km=contact.AdvanceKm;
         var leader=drill.Player!.Armies.Find(u=>u.Id==task.Lead)!;
         check(contact.LastChange>0 && contact.LastChange<=.500001 &&
@@ -106,7 +108,21 @@ internal static class HourlyTest
         relief.Direct(own,plan.Support,"support",plan.Goal);
         own.Armies.Find(u=>u.Id==plan.Lead)!.Divisions=5;
         own.Armies.Find(u=>u.Id==plan.Support)!.Divisions=5;
-        relief.AdvanceHours(24);
+        relief.AdvanceHours(1);
+        var advance=relief.Encounter(plan.Lead)!;
+        string travelling=relief.Serialize();
+        check(advance.Unopposed && relief.ApproachHours(advance) is >=24 &&
+            new Desk(relief).Run("battles").Message.Contains("未接敌") && relief.Serialize()==travelling,
+            "An open field shows approach time instead of a fight and a read-only ETA cannot advance the clock");
+        var reliefFork=Simulation.Deserialize(travelling);
+        var clashCopy=reliefFork.Encounter(plan.Lead)!;
+        int offset=reliefFork.ApproachHours(clashCopy)!.Value;
+        reliefFork.Raise(reliefFork.Controller(plan.Goal),"infantry",3,plan.Goal);
+        clashCopy.Reassemble=true;reliefFork.AdvanceHours(1);
+        check(!clashCopy.Unopposed && clashCopy.Id==advance.Id && clashCopy.Garrison.Divisions>0 &&
+            reliefFork.ApproachHours(clashCopy) is null or >=47 && offset>0,
+            "Fresh relief turns the same road order into a real fight and supersedes the empty-field ETA");
+        relief.AdvanceHours(23);
         var clash=relief.S.Battles.Single(b=>b.To==plan.Goal);
         var width=clash.Width;
         int actual=clash.Assault.Width;
