@@ -211,6 +211,11 @@ public partial class IronFront
             {
                 Modal("countries");GetViewport().SetInputAsHandled();return;
             }
+            if(key.CtrlPressed && key.Keycode==Key.A && _screen==Screen.Campaign && Player!=null && !_atlasOnly)
+            {
+                SelectForces(Side.Armies.Select(u=>u.Id));
+                GetViewport().SetInputAsHandled();return;
+            }
             if(HandleCampaignKey(key))
             {
                 RequestRedraw();GetViewport().SetInputAsHandled();return;
@@ -316,6 +321,7 @@ public partial class IronFront
         if(ev is not InputEventMouseButton m)return;
         _pointer=m.Position;
         _extend=m.ShiftPressed;_singleClick=m.CtrlPressed;
+        if(m.Pressed)_doubleClick=m.DoubleClick;
         if(!m.Pressed && ReleaseFront(m))return;
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}
         if(!m.Pressed)

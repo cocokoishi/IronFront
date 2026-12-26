@@ -1441,6 +1441,28 @@ public partial class IronFront
         foreach(var button in all[begin..end])_testSteps.Enqueue(button);
         if(part=="orders")
         {
+            Step("select every formation from the map",()=>
+            {
+                Press(Key.A,ctrl:true);
+                Check(_team.Count==Side.Armies.Count && Chosen.Sum(u=>u.Divisions)==37);
+            });
+            Step("filter armored and motor formations",()=>
+            {
+                Tap("机动 12");
+                Check(Chosen.All(FastFormation) && Chosen.Sum(u=>u.Divisions)==12 && _rosterPool.Length==Side.Armies.Count);
+            });
+            Step("only selected formations receive a stance",()=>
+            {
+                var old=Side.Armies.Where(u=>!FastFormation(u)).Select(u=>u.Stance).ToArray();
+                Tap("突进");
+                Check(Chosen.All(u=>u.Stance=="rapid") && Side.Armies.Where(u=>!FastFormation(u)).Select(u=>u.Stance).SequenceEqual(old));
+                Tap("全部 37");Check(_team.Count==Side.Armies.Count);
+            });
+            Step("pick a single formation without losing its roster",()=>
+            {
+                Tap(Side.Armies[0].Name);
+                Check(_army==Side.Armies[0].Id && _team.Count==1 && _rosterPool.Length==Side.Armies.Count);
+            });
             Step("deploy a column on the frontier",()=>
             {
                 Close();

@@ -193,7 +193,7 @@ public partial class IronFront : Control
         _tripStamp=default;_beforeConvoys=0;_tripUnit=0;_trip=null;_course=null;
         _homeField=_sortieTarget=_wingNumber=_beforeAirMap=0;_mission="support";
         _reliefPartner="";_reliefTile=_reliefUnit=_reliefWar=0;_sendingAid=false;
-        _team.Clear();_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
+        _team.Clear();_rosterPool=[];_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
         _map.Selected=-1;
         _atlasOnly=initial && Has("atlas");

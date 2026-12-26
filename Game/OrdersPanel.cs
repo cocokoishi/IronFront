@@ -69,11 +69,14 @@ public partial class IronFront
             Button(Left+104*i,310,98,36,tabs[i],()=>{_tab=index;_page=0;},active:_tab==i,size:15);
         }
         var plan=ActivePlan();
+        if(_tab==0 && (!single || _rosterPool.Length>1))
+        {
+            ArmyRoster(units,plan);return;
+        }
         if(_tab==1)PlanSheet(plan,units);
         else if(_tab==2)CompositionSheet(units,lead);
         else if(_tab==3)Replenishment(units);
-        else if(single)FormationSheet(lead);
-        else FormationList(units);
+        else FormationSheet(lead);
 
         if(units.Any(u=>u.Withdrawing(S.Day)))
         {
@@ -211,36 +214,6 @@ public partial class IronFront
         if(a.Order=="plan")return a.Executing?Side.Hostile(a.Theatre)?"向目标推进":"等待开战":"计划待命";
         return Orders.GetValueOrDefault(a.Order,a.Order);
     }
-    private void FormationList(Army[] units)
-    {
-        int start=LimitPage(units.Length,5);
-        for(int i=0;i<5 && start+i<units.Length;i++)
-        {
-            var u=units[start+i];float y=356+i*52;
-            bool hot=HitArea(Rect(Left,y,Pane,49),u.Name,()=>SelectArmy(u.Id,true),
-                $"{u.Name} · {u.Divisions} 师   组织度 {u.Org:P0}   兵力 {u.Strength:P0}\n左键单选，右键移出当前选择",
-                ()=>SelectForces(_team.Where(id=>id!=u.Id)));
-            Bevel(Left,y,Pane,49,hot?Worn:Inset,hot?Gold:Line);
-            Box(Left+1,y+1,4,47,Ribbon(u.Leader));
-            UnitMark(u.Type,Left+27,y+24,22,Paper);
-            LabelAt(Left+48,y+1,u.Name,16,Bone,208,_bold);
-            Icon(ReadyInField(u)?"shield":"target",End-116,y+13,16,ReadyInField(u)?Green:Gold);
-            LabelAt(Left+48,y+23,(u.Retreat!=null?"→ "+AtName(u.To):AtName(u.At))+" · "+UnitTask(u),14,Muted,222);
-            Right(End-10,y+2,u.Divisions+" 师",15,Gold,_bold);
-            Meter(End-134,y+26,123,7,u.Org,Green);Meter(End-134,y+36,123,7,u.Strength,Gold);
-        }
-        if(units.Length>5)Pager(Left,620,Pane,_page,units.Length,5,v=>_page=v);
-        else
-        {
-            float top=363+units.Length*52;
-            if(units.Length<5)
-            {
-                Small(Left+3,top,"左键单选一支部队，右键从编组移除。",Muted,Pane);
-                if(units.Length<=3)Small(Left+3,top+29,Binding("Ctrl + 数字记组，数字选组，再按一次居中。","Ctrl + 数字记住编组，Alt + 数字调回。"),Muted,Pane);
-            }
-        }
-    }
-
     private void FormationSheet(Army a)
     {
         if(a.Withdrawing(S.Day)){WithdrawalSheet(a);return;}

@@ -49,6 +49,7 @@ public partial class IronFront
     private void SelectForces(IEnumerable<int> source,bool center=false,bool extend=false)
     {
         if(Player==null)return;
+        _rosterPool=[];
         var requested=source.Where(id=>Side.Armies.Any(a=>a.Id==id)).Distinct().ToArray();
         if(!extend)_team.Clear();
         foreach(int id in requested)_team.Add(id);
@@ -151,7 +152,7 @@ public partial class IronFront
         if(result.Data is PlanStatus {SplitFrom:{ } origins} report)
         {
             TrackColumns(origins);
-            _team.Clear();_team.UnionWith(report.Units);
+            _team.Clear();_team.UnionWith(report.Units);_rosterPool=[];
         }
         ClearArmyTool();_tab=1;_page=0;
     }
