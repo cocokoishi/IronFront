@@ -76,7 +76,7 @@ public partial class IronFront
         public readonly Vector2 Anchor=anchor;
         public readonly bool Highlighted=highlighted;
         public readonly List<Army> Units=[];
-        public int Places=1;
+        public int Places=1,Pin=-1;
     }
 
     // Screen distances follow projection and roll, without joining a chain
@@ -238,6 +238,19 @@ public partial class IronFront
         bool Groupable(District d)=>!d.Highlighted && d.Destination==0 && d.Units[0].Retreat==null &&
             !multinational.Contains(d.Tile) && !contacts.Contains(d.Tile);
 
+        // Do not let a high-priority stack occupy the ground another
+        // formation will need. Reserve the point, not the whole card:
+        // a departing column can still sit beside the stationary one.
+        if(AtPosts && _map.Zoom>=2.55f)
+            foreach(var district in groups)
+            {
+                district.Pin=_labels.Count;
+                _labels.Add(new Rect2(district.Anchor-Vector2.One*4,Vector2.One*8));
+            }
+        void Release(District district)
+        {
+            if(district.Pin>=0)_labels[district.Pin]=default;
+        }
         var placed=new HashSet<int>();
         foreach(var group in groups)
         {
@@ -245,10 +258,11 @@ public partial class IronFront
             {
                 if(!placed.Add(group.Tile))continue;
                 var column=groups.Where(g=>g.Tile==group.Tile && g.Destination==0 && g.Units[0].Retreat==null).ToArray();
+                foreach(var post in column)Release(post);
                 if(PlaceColumn(column))continue;
                 foreach(var post in column)PlaceStack(post);
             }
-            else PlaceStack(group);
+            else {Release(group);PlaceStack(group);}
         }
         AlignNeighbours();
     }
@@ -311,11 +325,21 @@ public partial class IronFront
         if(group.Destination>0)away=_map.Project(tile)-_map.Project(group.Destination);
         away=away.LengthSquared()<.12f?Vector2.Up:(away.Normalized()+Vector2.Up*.15f).Normalized();
 
-        bool small=AtPosts && _map.Zoom<4.05f || GroupMap && group.Places>1 && !group.Highlighted;
+        bool contested=AtPosts && _flares.Any(f=>Math.Abs(f.Point.X-pt.X)<88 && Math.Abs(f.Point.Y-pt.Y)<54);
+        bool small=AtPosts && (_map.Zoom<4.05f || contested) || GroupMap && group.Places>1 && !group.Highlighted;
         float extra=(count>=100?12:0)+(group.Destination>0?14:group.Places>1?10:0);
         bool symbol=small && group.Places==1 && group.Destination==0 && _map.Zoom>=2.55f;
         float w=(small?symbol?68:54:82)+extra,h=small?27:35;
         Rect2 marker=AtPosts?AtPost(pt,w,h,away):default;
+        if(marker.Size.X==0 && AtPosts && _map.Zoom>=2.55f)
+        {
+            // Preserve the branch symbol or movement arrow while looking
+            // for a gap between adjacent posts. Only then draw a long lead.
+            bool branch=group.Places==1 && group.Destination==0;
+            marker=BesidePost(pt,(branch?68:54)+extra,away);
+            if(marker.Size.X==0 && branch)marker=BesidePost(pt,54+extra,away);
+            if(marker.Size.X>0)small=true;
+        }
         if(marker.Size.X==0)marker=CounterSlot(pt,w,h,away,AtPosts?2:group.Rank>=700 || _map.Zoom>5?6:3,tile);
         if(marker.Size.X==0 && (!small || symbol))
         {
@@ -328,11 +352,78 @@ public partial class IronFront
         if(marker.Size.X==0)
         {
             small=true;
-            marker=CounterSlot(pt,count>=100?57:45,23,away,7);
+            float flag=count>=100?57:45;
+            if(AtPosts && _map.Zoom>=2.55f)marker=BesidePost(pt,flag,away,23);
+            if(marker.Size.X==0)marker=CounterSlot(pt,flag,23,away,7);
             if(marker.Size.X==0)return;
         }
         if(group.Destination>0)tile=MarchTile(c,troops[0]);
         _stacks.Add(new(c,tile,troops,pt,marker,small,group.Places,group.Destination,marker));
+    }
+
+    // Most usable gaps are bounded by a town, another card, or a battle
+    // marker. Their edges give us a few candidate rows and columns without
+    // scanning a grid of pixels. Keep this pass local and allocation-free.
+    private Rect2 BesidePost(Vector2 at,float width,Vector2 away,float height=27)
+    {
+        const float reach=38;
+        var size=new Vector2(width,height);
+        var origin=at-size*.5f;
+        var search=new Rect2(at-size,size*2).Grow(reach+4);
+        Span<float> xs=stackalloc float[12],ys=stackalloc float[12];
+        int nx=1,ny=1;
+        xs[0]=MathF.Round(origin.X);ys[0]=MathF.Round(origin.Y);
+        static void Edge(Span<float> values,ref int n,float x,float limit)
+        {
+            if(n==values.Length || Math.Abs(x-values[0])>limit || values[..n].Contains(x))return;
+            values[n++]=x;
+        }
+        Edge(xs,ref nx,MathF.Ceiling(_paper.Position.X+3),width*.5f+reach);
+        Edge(xs,ref nx,MathF.Floor(_paper.End.X-width-3),width*.5f+reach);
+        Edge(ys,ref ny,MathF.Ceiling(_paper.Position.Y+3),height*.5f+reach);
+        Edge(ys,ref ny,MathF.Floor(_paper.End.Y-height-3),height*.5f+reach);
+        int windows=_mapWindows.Count;
+        for(int k=0;k<windows+_labels.Count;k++)
+        {
+            var r=k<windows?_mapWindows[k]:_labels[k-windows];
+            if(!search.Intersects(r))continue;
+            Edge(xs,ref nx,MathF.Floor(r.Position.X-width-3),width*.5f+reach);
+            Edge(xs,ref nx,MathF.Ceiling(r.End.X+3),width*.5f+reach);
+            Edge(ys,ref ny,MathF.Floor(r.Position.Y-height-3),height*.5f+reach);
+            Edge(ys,ref ny,MathF.Ceiling(r.End.Y+3),height*.5f+reach);
+        }
+        Rect2 best=default;
+        float cost=float.MaxValue;
+        for(int j=0;j<ny;j++)
+        for(int i=0;i<nx;i++)
+        {
+            var box=new Rect2(new Vector2(xs[i],ys[j]),size);
+            var end=at.Clamp(box.Position,box.End);
+            float gap=at.DistanceTo(end);
+            if(gap>reach)continue;
+            var drift=box.Position-origin;
+            float value=gap+.26f*drift.Length()-.12f*away.Dot(drift);
+            if(value>=cost)continue;
+            var safe=box.Grow(3);
+            if(!OnPaper(safe,true))continue;
+            bool blocked=false;
+            foreach(var r in _labels)
+                if(r.Intersects(safe)){blocked=true;break;}
+            if(blocked)continue;
+            foreach(var line in _counterLinks)
+            {
+                if(CrossesBox(safe,line.A,line.B) || CrossesBox(line.Box,at,end))value+=16;
+                if(value>=cost || value>reach+9)break;
+            }
+            if(value>=cost || value>reach+9)continue;
+            best=box;cost=value;
+        }
+        if(best.Size.X>0)
+        {
+            _labels.Add(best.Grow(3));
+            if(!best.HasPoint(at))_counterLinks.Add((at,at.Clamp(best.Position,best.End),best));
+        }
+        return best;
     }
 
     private Rect2 AtPost(Vector2 at,float width,float height,Vector2 away)
@@ -468,6 +559,9 @@ public partial class IronFront
             OnPaper(new Rect2(s.Point-Vector2.One*10,Vector2.One*20))).ToArray();
         if(boxes.Length==0)return;
         var distances=boxes.Select(s=>s.Point.DistanceTo(s.Point.Clamp(s.Box.Position,s.Box.End))).Order().ToArray();
+        if(Has("counter-details"))
+            foreach(var s in boxes.OrderByDescending(s=>s.Point.DistanceTo(s.Point.Clamp(s.Box.Position,s.Box.End))))
+                GD.Print($"Post {s.Tile} {s.Country.Tag} {s.Troops.Length} columns   anchor {s.Point}   card {s.Box}   gap {s.Point.DistanceTo(s.Point.Clamp(s.Box.Position,s.Box.End)):0.0}");
         int overlaps=0;
         for(int i=0;i<boxes.Length;i++)
             for(int j=0;j<i;j++)if(boxes[i].Box.Intersects(boxes[j].Box))overlaps++;

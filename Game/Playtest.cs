@@ -1486,6 +1486,37 @@ public partial class IronFront
             });
             return;
         }
+        if(part=="contactcards")
+        {
+            _testSteps.Clear();
+            Step("send both wings on a busy front",()=>
+            {
+                LaunchOpening("poland","GER",true);
+                Check(Send("operation 1,2 run",false).Ok && Send("step 18h",false).Ok);
+                if(_modal=="article")Close();
+                _flight=null;_map.Tilt=56;
+                _map.Focus(Find("波兹南"),4.5f,new(745,430));_map.Invalidate();
+            });
+            Step("inspect the full command map at first contact",()=>
+            {
+                ReportCounters();
+                var cards=_stacks.Where(m=>Full.HasPoint(m.Point) && m.Column==m.Box && m.Places==1 &&
+                    OnPaper(new Rect2(m.Point-Vector2.One*10,Vector2.One*20))).ToArray();
+                Check(cards.Length>=14 && _flares.Count>0,"Missing operational cards or battle markers");
+                foreach(var m in cards)
+                {
+                    Check(!_stacks.Any(other=>m!=other && other.Box.Intersects(m.Box)) &&
+                        !_flares.Any(f=>f.Box.Intersects(m.Box)),"A formation covers another counter or a battle");
+                    var shift=UseChart?_chartOffset-_startOffset:Vector2.Zero;
+                    var hit=_hits.Single(h=>h.Units!=null && h.Rect.HasPoint(m.Box.GetCenter()+shift));
+                    Check((m.Troops[0].Retreat!=null || hit.Tile==m.Tile) &&
+                        (m.Country==Player?hit.Units!.Contains(m.Troops[0].Id):hit.Units!.Length==0),
+                        "Counter hit area changes the post or discloses enemy unit IDs");
+                }
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="counters")
         {
             _testSteps=new(_testSteps.Take(4));
