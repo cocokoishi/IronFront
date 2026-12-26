@@ -80,8 +80,9 @@ public sealed partial class Simulation
 
     public Result DeployLine(Country side,int unit,string code,int which=0)
     {
+        if(code=="lead" && which==0)return AppointAssaultLead(side,unit);
         if(code is not ("priority" or "auto" or "reserve" or "swap") || code!="swap" && which!=0)
-            return Result.No("梯队命令可用 auto、priority、reserve、swap [师序号]");
+            return Result.No("梯队命令可用 auto、priority、reserve、lead、swap [师序号]");
         var e=Encounter(unit);
         var t=e?.Troops.Find(p=>p.Unit==unit && p.Tag==side.Tag && p.Left<0);
         if(t==null || !side.Armies.Any(a=>a.Id==unit && a.At==t.At))

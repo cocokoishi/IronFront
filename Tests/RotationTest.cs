@@ -17,6 +17,7 @@ internal static class RotationTest
     }
     public static void Run(Action<bool,string> check)
     {
+        AssaultReliefTest.Run(check);
         var game=Start();var desk=new Desk(game);
         var d=game.S.Exercise!;var own=game.Player!;
         var lead=own.Armies.Single(u=>u.Id==d.Lead);

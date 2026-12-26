@@ -13,7 +13,7 @@ public sealed partial class Contingent
 {
     public GearLoss Materiel;
     public double RequestedRounds,Loaded,Expended;
-    public int Unit,At,Leader,Divisions,Committed,Width,Joined,Left=-1;
+    public int Unit,At,Leader,Divisions,Committed,Width,Joined,JoinedHour,Left=-1;
     public bool Fought;
     public string Tag="",Name="",Type="",Role="",Officer="",Template="";
     public double Kit=1,CrossingFactor=1;
@@ -229,7 +229,7 @@ public sealed partial class Simulation
         if(found==null)
         {
             found=new(){Unit=a.Id,Tag=unit.Side.Tag,At=a.At,Name=a.Name,Type=a.Type,Leader=a.Leader,
-                Officer=Commander(unit.Side,a)?.Name??"未任命",Divisions=a.Divisions,Joined=D};
+                Officer=Commander(unit.Side,a)?.Name??"未任命",Divisions=a.Divisions,Joined=D,JoinedHour=Hour};
             e.Troops.Add(found);
         }
         found.Template=a.ModelName;found.Role=unit.Role;

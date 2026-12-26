@@ -68,7 +68,9 @@ public sealed partial class Simulation
         IssueAdvance(w,e,lead,ratio,defended);
         if(MarchOnObjective(e) && TakeObjective(e,w,lead,false))return;
         int patience=lead.Stance=="cautious"?3:lead.Stance=="rapid"?9:6;
-        if(days>=patience && e.Progress<.035 || days>(w.Type=="civil"?97:47) || lead.Org<.12 || lead.Strength<.07)
+        bool stalled=days>=patience && e.Progress<.035 || days>(w.Type=="civil"?97:47);
+        if(!stalled && (lead.Org<.12 || lead.Strength<.07) && RelieveAssault(e))return;
+        if(stalled || lead.Org<.12 || lead.Strength<.07)
         {
             string reason=lead.Org<.12?"主攻部队组织度耗尽":lead.Strength<.07?"主攻部队损失过重":
                 e.Assault.CutOff?"补给线被切断":e.Supply<.42?"前线补给不足":e.Terrain>1.6?"地形和工事阻滞":
@@ -144,10 +146,10 @@ public sealed partial class Simulation
             if(i>=S.Battles.Count)continue;
             var e=S.Battles[i];
             bool newOrder=e.BeganAt==TotalHours;
-            bool assess=newOrder || e.Reassemble || e.NextAssembly>0 && e.NextAssembly<=TotalHours || e.TacticChanged(TotalHours);
             var w=Conflict(e.Attacker,e.Defender);
             if(!ClearToFight(e,w)){Record(e,"cancel","接触中断");continue;}
             var lead=FieldArmy(C(e.Attacker),e.Lead)!;
+            bool assess=newOrder || e.Reassemble || e.NextAssembly>0 && e.NextAssembly<=TotalHours || e.TacticChanged(TotalHours);
             if(assess)
             {
                 AssignFlights([e]);
@@ -159,6 +161,7 @@ public sealed partial class Simulation
             if(MarchOnObjective(e) && !newOrder && TakeObjective(e,w!,lead,true))continue;
             if(lead.Org<.12 || lead.Strength<.07)
             {
+                if(RelieveAssault(e))continue;
                 Repel(w!,e,C(e.Attacker),C(e.Defender),
                     lead.Org<.12?"主攻部队组织度耗尽":"主攻部队损失过重");
                 continue;

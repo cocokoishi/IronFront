@@ -51,12 +51,12 @@ public sealed partial class Simulation
 
     private bool ClearToFight(Engagement e,War? w)
     {
-        if(w==null || !w.Active || R(e.To).Control!=e.Defender || !Friendly(C(e.Attacker),e.From))return false;
+        if(w==null || !w.Active || R(e.To).Control!=e.Defender)return false;
         var a=C(e.Attacker);var b=C(e.Defender);
         var unit=FieldArmy(a,e.Lead);
-        if(unit==null || unit.At!=e.From || unit.To!=0 || unit.Theatre!=b.Tag)return false;
+        if(unit==null || unit.At!=e.From || unit.To!=0 || unit.Theatre!=b.Tag || !Friendly(a,e.From))return RelieveAssault(e);
         if(e.Landing)return unit.Order=="auto" || unit.Order=="land" && unit.Objective==e.To;
-        return MayLead(a,unit,b,e.To);
+        return MayLead(a,unit,b,e.To) || RelieveAssault(e);
     }
 
     private void DirectContacts(bool hourly=false)

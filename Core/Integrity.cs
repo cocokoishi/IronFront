@@ -274,6 +274,8 @@ public sealed partial class Simulation
         {
             Need(wars.Contains(b.War) && b.Id>0 && b.Id<S.NextBattle && serials.Add(b.Id) &&
                 Land(b.From) && Land(b.To) && Tag(b.Attacker) && Tag(b.Defender) &&
+                b.Handovers>=0 && (b.Handovers==0 || b.FormerLead>0 && b.FormerLead<S.NextArmy &&
+                    b.LastHandover>=b.BeganAt && b.LastHandover<=TotalHours) &&
                 (b.AssignedSupport==null || b.AssignedSupport.All(id=>id>0 && id<S.NextArmy && id!=b.Lead)) &&
                 b.NextAssembly>=0 && b.NextAssembly<=TotalHours+96 && Clock(b.BeginHour) && Clock(b.FinishHour) && b.BeganAt<=TotalHours && double.IsFinite(b.LastChange) &&
                 (b.Active || b.Finish*24+b.FinishHour>=b.BeganAt && b.Finish*24+b.FinishHour<=TotalHours) &&
@@ -323,7 +325,7 @@ public sealed partial class Simulation
             Need(b.Troops.All(t=>t.Unit>0 && Tag(t.Tag) && Land(t.At) && UnitKinds.Contains(t.Type) &&
                 t.Role is "defend" or "attack" or "lead" or "support" && t.Leader>=0 && t.Leader<=12 &&
                 t.Committed>=0 && t.Committed<=t.Divisions && t.Divisions>0 && Fraction(t.Org) &&
-                Fraction(t.Strength) && Useful(t.Loss) && t.Joined>=b.Begin && t.Joined<=D &&
+                Fraction(t.Strength) && Useful(t.Loss) && Clock(t.JoinedHour) && t.Joined>=b.Begin && t.Joined<=D &&
                 (t.Left<0 || t.Left>=t.Joined && t.Left<=D)),"参战编组");
             foreach(var t in b.Troops)
             {
