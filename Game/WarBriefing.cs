@@ -282,6 +282,13 @@ public partial class IronFront
             $"准备 {op.Preparation:P0}    推进 {op.ProgressKm:0} km    累计油耗 {op.FuelCost:0}":
             "目标根据铁路、补给、地形和前线兵力排序";
         LabelAt(541,592,status,14,Muted,407);
+        if(op.Active && !requested)
+        {
+            var quote=Simulation.OperationFuel(actor,next,op);
+            HitArea(Rect(535,565,414,49),"战役用油",hint:quote.Summary+
+                $"\n战区陆军日常用油 {quote.DailyGround:0.0}，本次战役累计追加 {op.FuelCost:0.0}"+
+                "\n只计本战区地面部队。集结受运输限制，等待战机时停止追加用油。");
+        }
         if(actor==Player && actor.Priority>0 && Game.Controller(actor.Priority).Tag==next)
             Button(961,572,101,34,"撤销主攻",()=>Send("priority off"),"停止以此处为全军优先目标",size:14);
         else if(op.Active)
