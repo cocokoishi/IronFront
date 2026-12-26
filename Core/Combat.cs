@@ -226,7 +226,7 @@ public sealed partial class Simulation
         var passage=PassageBefore(id);
         var traffic=Passing(id);
         Transfer(id,recipient.Tag);
-        if(FormationPlan(lead) is {Running:true,Kind:"thrust"} thrust)thrust.Pivot=id;
+        if(FormationPlan(lead) is {Running:true,Kind:"thrust"} thrust && thrust.Breach==id)thrust.Pivot=id;
         foreach(var order in S.FieldPlans)
             if(order.Running && (order.Enemy==b.Tag || order.Line.Contains(id)))order.NextReview=D;
         if(traffic.Oil+traffic.Steel*.5+traffic.Rubber+traffic.Coal*.34>8 && Mark("supply_cut/"+id,120))

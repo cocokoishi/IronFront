@@ -37,7 +37,7 @@ public sealed partial class Simulation
     }
 
     private bool StageBreakthrough(Country side,Country foe,Army[] troops,List<int> front,
-        FieldPlan draft,int dragFrom,ref bool keepPosts)
+        FieldPlan draft,int dragFrom,FieldPlan? prior,ref bool keepPosts)
     {
         int goal=draft.Goals[draft.Goals.Length/2];
         if(dragFrom!=0 && (dragFrom<0 || dragFrom>=Map.Length || !Friendly(side,dragFrom)))return false;
@@ -60,6 +60,8 @@ public sealed partial class Simulation
         var selected=keepPosts && draft.Line.Contains(pivot)?draft.Line.Where(posts.Contains):posts;
         var line=MusteringLine(side,foe,selected,pivot,StrikeWidth(troops));
         if(line.Length==0)return false;
+        if(keepPosts && prior?.Kind=="border" && side.Armies.Count(u=>u.FieldPlan==prior.Id)==troops.Length)
+            draft.Wings=CoverPosts(draft.Line,line,troops);
         draft.Line=line;draft.Anchors=[];keepPosts=false;
         return true;
     }
@@ -73,9 +75,14 @@ public sealed partial class Simulation
         var loads=new int[p.Line.Length];
         int centre=Array.IndexOf(p.Line,p.Pivot);
         if(centre<0)throw new InvalidOperationException("突破阵地不在集结线上");
-        var order=Enumerable.Range(0,columns.Length)
+        foreach(int wing in p.Wings)
+        {
+            int i=Array.FindIndex(columns,col=>!Mobile(col.Unit) && col.Unit.Station==wing);
+            chosen[i]=wing;
+        }
+        var order=Enumerable.Range(0,columns.Length).Where(i=>chosen[i]==0)
             .OrderByDescending(i=>Mobile(columns[i].Unit)).ThenByDescending(i=>columns[i].Unit.Divisions)
-            .ThenBy(i=>Distance(columns[i].Unit.At,p.Pivot)).ThenBy(i=>columns[i].Unit.Id);
+            .ThenBy(i=>Distance(columns[i].Unit.At,p.Pivot)).ThenBy(i=>columns[i].Unit.Id).ToArray();
         foreach(var n in order)
         {
             var u=columns[n].Unit;
@@ -88,9 +95,9 @@ public sealed partial class Simulation
                     (j==centre?0:Mobile(u)?2:.55)+Math.Min(3,Distance(u.At,post)/150);
                 if(price<low){low=price;pick=j;}
             }
-            chosen[n]=pick;loads[pick]+=u.Divisions;
+            chosen[n]=p.Line[pick];loads[pick]+=u.Divisions;
         }
-        if(loads[centre]==0)chosen[order.First()]=centre;
+        if(loads[centre]==0)chosen[order[0]]=p.Pivot;
         return chosen;
     }
 
@@ -115,15 +122,26 @@ public sealed partial class Simulation
         }
         int width=StrikeWidth(troops);
         if(p.Line.Length==2 && p.Line.Contains(p.Pivot) && p.Line.All(sites.Contains))width=Math.Max(2,width);
-        return [..MusteringLine(side,foe,sites,p.Pivot,width)];
+        var contact=MusteringLine(side,foe,sites,p.Pivot,width).ToList();
+        ReviewCorridor(side,p);
+        // Put follow-on infantry on the shoulders of the actual advance
+        // instead of ordering every train into the same captured field.
+        for(int i=p.Corridor.Length-2;i>=0 && contact.Count<troops.Length;i--)
+        {
+            int post=p.Corridor[i];
+            if(Friendly(side,post) && !contact.Contains(post) && FacesObjective(post,goal))contact.Add(post);
+        }
+        return contact;
     }
 
     // Issue one coordinated attack at the head of a narrow arrow. Troops
     // on adjoining posts can widen the battle or protect the shoulders.
     private void ExecuteBreakthrough(FieldPlan p,War war,Country side,Country enemy)
     {
+        if(ReinforceCorridor(side,enemy,war,p))return;
+        WidenBreach(p,war,side,enemy);
         foreach(var battle in S.Battles)
-            if(battle.Attacker==p.Tag && FieldArmy(side,battle.Lead)?.FieldPlan==p.Id)
+            if(battle.To==p.Breach && battle.Attacker==p.Tag && FieldArmy(side,battle.Lead)?.FieldPlan==p.Id)
             {
                 JoinApproach(p,side,battle);
                 return;
@@ -136,6 +154,7 @@ public sealed partial class Simulation
             if(u.FieldPlan!=p.Id || !u.Executing || u.Order!="plan" || u.Afloat || u.Withdrawing(D))continue;
             if(u.Front==p.Pivot && (u.To>0 || u.Route.Count!=0) && u.At!=p.Pivot)pending=true;
             if(!CanPush(u,D) || u.Route.Count!=0 || !p.Line.Contains(u.At) || InAction(u.Id) ||
+                u.At!=p.Pivot && p.Corridor.Contains(u.At) ||
                 Pinned(u.At) || !HostileBase(side,enemy,u.At) || u.Objective==0 || Controller(u.Objective)!=enemy ||
                 CheckAdvance(side,u)!=Delay.None || !FacesObjective(u.At,u.Objective))continue;
             double quality=Math.Sqrt(u.Divisions)*u.Strength*u.Org*u.Usable*(.4+.6*u.Supply);
@@ -147,6 +166,14 @@ public sealed partial class Simulation
         int next=AssaultPath(p.Pivot,lead.Objective,p.Enemy).FirstOrDefault();
         if(!Map[lead.At].Adjacent.Contains(next))return;
         if(next==0 || Pinned(next))return;
+        if(lead.Stance!="rapid" && p.Pivot!=p.Origin && !GuardedRoad(side,lead.At,lead) &&
+            Map[next].Adjacent.Count(i=>Friendly(side,i))==1 &&
+            side.Armies.Any(u=>u!=lead && u.FieldPlan==p.Id && u.Order=="plan" && u.Route.LastOrDefault()==lead.At))
+        {
+            p.Note=$"等待接防{At(lead.At)}，避免突破口被切断。";
+            return;
+        }
+        p.Breach=next;
         Begin(war,side,enemy,lead.At,next,lead,false);
     }
 

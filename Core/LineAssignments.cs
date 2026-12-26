@@ -174,9 +174,20 @@ public sealed partial class Simulation
             if(tile==u.At || !Friendly(side,tile))continue;
             double share=supply.Share(tile,load);
             double delivery=supply.Forecast(tile,load);
-            if(share<.32 || delivery<.22 && u.Stocks<2){shortage=true;continue;}
-            double cost=Distance(tile,target)*(narrow?1.93:1.02)+Distance(tile,u.At)*(narrow?.45:.85)+
-                used.GetValueOrDefault(tile)*(narrow?8:34)-Map[tile].Value*3+(1-share)*110+(1-delivery)*90;
+            if(share<.32 || delivery<.22 && u.Stocks<2 ||
+                narrow && plan.Corridor.Length>1 && !plan.Corridor.Contains(u.At) &&
+                used.GetValueOrDefault(tile)>=3 && delivery<.5)
+            {shortage=true;continue;}
+            int mass=used.GetValueOrDefault(tile);
+            bool leading=narrow && Mobile(u);
+            double cost=Distance(tile,target)*(leading?1.52:1.02)+Distance(tile,u.At)*(narrow?.52:.85)+
+                mass*(leading?18:34)-Map[tile].Value*3+(1-share)*110+(1-delivery)*90;
+            if(narrow && plan.Corridor.Length>1)
+            {
+                int limit=tile==plan.Pivot?6:4;
+                if(mass>=limit)cost+=140+75*(mass-limit);
+                if(!leading && CriticalPost(side,plan,tile) && mass<=1)cost-=85;
+            }
             posts.Add((tile,cost));
         }
         var unreachable=new HashSet<int>();
@@ -204,6 +215,9 @@ public sealed partial class Simulation
                 int road=ExposedRoad(side,u.At);
                 if(road>0)exposed.Add(road);
             }
+        foreach(int tile in plan.Corridor)
+            if(tile!=plan.Pivot && Friendly(side,tile) && CriticalPost(side,plan,tile) &&
+                Map[tile].Adjacent.Any(j=>side.Hostile(R(j).Control)))exposed.Add(tile);
         if(contact.Count<2 && exposed.Count==0)return (0,0);
         var occupied=new HashSet<int>();
         var posted=new Dictionary<int,int>();

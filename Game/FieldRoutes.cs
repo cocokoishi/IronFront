@@ -51,6 +51,7 @@ public partial class IronFront
             var destination=plan.Running && plan.ExecuteAt<=Game.TotalHours && Game.C(plan.Tag).Hostile(plan.Enemy)?
                 new Color("f07952"):PlanGold;
             int start=plan.Line[plan.Line.Length/2];
+            if(selected && (plan.Wings.Length>0 || plan.Corridor.Length>0))FlankMarks(plan,members,Op(ink,.9f));
             if(plan.Kind=="guard")GuardMarks(plan.Line,Op(ink,opacity),false);
             else if(!TraceFront(plan.Line,plan.Enemy,Op(ink,opacity),false))
             {
@@ -92,6 +93,31 @@ public partial class IronFront
         }
     }
 
+    private void FlankMarks(FieldPlan plan,Army[] members,Color ink)
+    {
+        // The movement corridor is the road behind the arrow, not another
+        // objective line. Distinguish an unguarded neck while planning relief.
+        Vector2? last=null;
+        foreach(int tile in plan.Corridor)
+        {
+            var pt=_map.Project(tile);
+            if(last is {} from && pt.DistanceTo(from)<1650 &&
+                (VisibleMap.HasPoint(pt) || VisibleMap.HasPoint(from)))
+            {
+                _pen.DrawLine(from,pt,Op(Ink,.8f),7,true);
+                _pen.DrawDashedLine(from,pt,PlanGreen,4,9,true,true);
+            }
+            last=pt;
+        }
+        foreach(var u in members)
+        {
+            if(u.Order!="front")continue;
+            var pt=_map.Project(u.Front>0?u.Front:u.At);
+            if(!VisibleMap.HasPoint(pt))continue;
+            Dot(pt.X,pt.Y,11,Ink);Ring(pt.X,pt.Y,10,ink,2);
+            Icon("shield",pt.X,pt.Y,14,u.At==u.Front?PlanGreen:PlanGold);
+        }
+    }
     private void ApproachRoutes(FieldPlan plan,Army[] members,Color ink)
     {
         var drawn=new HashSet<(int,int)>();

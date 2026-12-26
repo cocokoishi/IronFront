@@ -182,7 +182,11 @@ public sealed partial class Simulation
                 _axes.Add(u.At);
             }
         }
-        if(preview==null && !e.Landing)KeepFlanks(a,e,leader);
+        if(preview==null && !e.Landing)
+        {
+            KeepFlanks(a,e,leader);
+            if(FormationPlan(leader) is {Kind:"thrust"} plan)StaggerAdvance(plan,leader,e);
+        }
         double screen=0;int rearguard=0;
         AddGarrison(b);
         foreach(var tag in a.Rivals)

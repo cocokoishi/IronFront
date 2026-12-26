@@ -190,9 +190,11 @@ public partial class IronFront
         {
             if(plan.Finished>=0)return "计划结束";
             if(plan.Kind=="guard")return "区域防卫";
+            if(plan.Kind=="thrust" && a.Order=="front")return "侧翼警戒";
             if(plan.ContactLost)return "战线中断";
             if(a.Route.Count>0 && a.Front!=a.Station)return "沿线补位";
             if(plan.Started>=0 && !plan.Running)return "暂停推进";
+            if(plan.Kind=="thrust" && a.At==plan.Pivot && a.To==0 && a.Route.Count==0 && !plan.Running)return "突破口待命";
             string restraint=Game.AdvanceRestraint(Side,a);
             if(restraint!="")return restraint;
             if(plan.Running && a.At==a.Front && !plan.Line.Contains(a.At) &&
@@ -331,7 +333,7 @@ public partial class IronFront
         string summary=datum.ExecuteAt>Game.TotalHours?$"{Simulation.AtHour(datum.ExecuteAt)} 发起，距今 {datum.ExecuteAt-Game.TotalHours} 时":
             datum.Detached.Length>0?$"另有 {datum.Detached.Length} 军手操中。"+datum.Note:datum.Note;
         Para(Left+2,493,Pane-4,summary,15,datum.Running?Green:Gold,2,4);
-        Button(Left,550,130,38,"定位防线",()=>CenterOn(p.Line[p.Line.Length/2]),glyph:"target",size:15);
+        Button(Left,550,130,38,p.Pivot>0?"定位突破口":"定位防线",()=>CenterOn(p.Pivot>0?p.Pivot:p.Line[p.Line.Length/2]),glyph:"target",size:15);
         Button(Left+139,550,130,38,"定位目标",p.Goals.Length>0?()=>CenterOn(p.Goals[p.Goals.Length/2]):null,glyph:"flag",size:15);
         Button(Left+278,550,132,38,"选择全军",()=>ChoosePlan(datum),"选中执行同一计划的所有部队",size:15);
         if(plans.Length>1)

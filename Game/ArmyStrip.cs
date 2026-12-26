@@ -195,9 +195,9 @@ public partial class IronFront
         const string engaged="交战中的编组须先脱离接触";
         Tool("移动","move","点击友军地块移动，敌方地块进攻。右键也可直接下令。");
         Tool("支援","support","只提供火力支援，攻克后留在原地   Ctrl + 右键");
-        Tool("前线","border",planning?"左键点邻国边界，或按住右键拖出要防守的一段":engaged,_classicKeys?"Z":"",planning);
+        Tool("前线","border",planning?"左键布置整段，右键拖出一段。按住 Ctrl 可保持整编":engaged,_classicKeys?"Z":"",planning);
         Tool("进攻线","plan",planning?"点击目标或按住右键拖出目标线，Enter 执行，Shift + Enter 黎明发起":engaged,_classicKeys?"X":"P",planning);
-        Tool("突破","thrust",planning?"右键向纵深拖动，沿窄正面集中突破":engaged,_classicKeys?"⇧X":"I",planning);
+        Tool("突破","thrust",planning?"从己方前线向敌方纵深拖动，指定突破口并集中机动部队":engaged,_classicKeys?"⇧X":"I",planning);
         Tool("防御线","line",planning?"在友军陆地拖出一条防线，部队抵达后守备":engaged,_classicKeys?"C":"X",planning,"布置防线");
         Tool("区域防卫","guard",planning?"点本国地区保护交通要地，按住 Shift 可继续添加地区":engaged,_classicKeys?"V":"",planning);
         bool port=selected.All(a=>Map[a.At].Port && Game.R(a.At).Port>0);

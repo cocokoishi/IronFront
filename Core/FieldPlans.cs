@@ -6,7 +6,8 @@ namespace IronFront.Core;
 public sealed class FieldPlan
 {
     public int Id,Created,Started=-1,Finished=-1,NextReview,ExecuteAt;
-    public int Origin,Pivot;
+    public int Origin,Pivot,Breach;
+    public int[] Wings=[],Corridor=[];
     public string Tag="",Enemy="",Kind="",Note="";
     public int[] Line=[],Goals=[],Anchors=[];
     public bool Running,ContactLost;
@@ -26,6 +27,8 @@ public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,strin
     public int ExecuteAt { get; init; }
     public int Origin { get; init; }
     public int Pivot { get; init; }
+    public int[] Wings { get; init; }=[];
+    public int[] Corridor { get; init; }=[];
 }
 
 public sealed partial class Simulation
@@ -48,7 +51,7 @@ public sealed partial class Simulation
             size==0?"等待归队":p.Running && !c.Hostile(p.Enemy)?"等待开战":p.ExecuteAt>TotalHours?"等待发起":count>0?"交火":p.ContactLost?"战线中断":
             p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
         return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
-            size,ready,count,held,prep,p.Running){Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot};
+            size,ready,count,held,prep,p.Running){Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor};
     }
     private static string GoalLabel(int[] ids)=>ids.Length==0?"":ids[0]==ids[^1]?Map[ids[0]].Name:
         Map[ids[0]].Name+" — "+Map[ids[^1]].Name;
@@ -216,7 +219,7 @@ public sealed partial class Simulation
                 int axis=draft.Offensive?draft.Goals[draft.Goals.Length/2]:start;
                 draft.Line=AutoLine(c,other,fronts,axis,group,kind=="thrust");
             }
-            if(kind=="thrust" && !StageBreakthrough(c,other,group,fronts,draft,origin,ref keepPosts))
+            if(kind=="thrust" && !StageBreakthrough(c,other,group,fronts,draft,origin,prior,ref keepPosts))
                 return Result.No("该出发地与目标之间没有可突破的接触线，原计划已保留");
             if(draft.Line.Length==0)return Result.No("无法沿接触线部署");
             if(draft.Goals.Length>1 && Distance(draft.Line[0],draft.Goals[0])+Distance(draft.Line[^1],draft.Goals[^1])>
@@ -232,13 +235,14 @@ public sealed partial class Simulation
         {
             var u=columns[n].Unit;
             int priorSeat=keepPosts?Array.IndexOf(draft.Line,u.Front):-1;
-            int index=priorSeat>=0?priorSeat:stations?[n]??Spread(n,columns.Length,draft.Line.Length);
-            int destination=draft.Line[index];
+            int index=priorSeat>=0?priorSeat:Spread(n,columns.Length,draft.Line.Length);
+            int destination=stations?[n]??draft.Line[index];
             int rank=keepPosts && draft.Line.Length>=columns.Length && draft.Line.Length>1?Spread(index,draft.Line.Length,draft.Goals.Length):
                 draft.Offensive?Spread(n,columns.Length,draft.Goals.Length):0;
             int goal=draft.Offensive?draft.Goals[rank]:destination;
             if(!SetAssembly(c,u,draft,destination,goal))
                 return Result.No($"#{columns[n].Parent.Id} 无法到达{At(destination)}，未修改原命令");
+            if(draft.Wings.Contains(destination))u.Order="front";
         }
         // Redrawing the entire formation also moves its recall point.
         // A partial selection leaves the parent plan with its own reserves.
@@ -277,7 +281,7 @@ public sealed partial class Simulation
         plan.Running=go;plan.ContactLost=false;plan.NextReview=D;
         plan.ExecuteAt=action=="dawn"?TotalHours+ToDawn(plan.Goals[plan.Goals.Length/2]):0;
         if(go && plan.Started<0)plan.Started=D;
-        foreach(var u in units)u.Executing=go;
+        foreach(var u in units)u.Executing=go && u.Order=="plan";
         if(!go)
         {
             foreach(var u in units)
@@ -304,7 +308,7 @@ public sealed partial class Simulation
             var c=C(plan.Tag);
             // Recheck promptly after a breakthrough instead of pointing a
             // column at an already occupied objective for another pulse.
-            if(plan.NextReview>D && (!plan.Running || !c.Armies.Any(u=>u.FieldPlan==plan.Id &&
+            if(plan.NextReview>D && (!plan.Running || !c.Armies.Any(u=>u.FieldPlan==plan.Id && u.Order=="plan" &&
                 (u.LastMoved==D-1 && u.At!=u.Front || u.Objective<=0 || Controller(u.Objective).Tag!=plan.Enemy))))continue;
             plan.NextReview=D+3;
             plan.ContactLost=false;
@@ -334,6 +338,12 @@ public sealed partial class Simulation
             if(dynamic)
             {
                 contact=Facing(c,other!);
+                if(advance && plan.Wings.Length!=0)
+                {
+                    WatchFlanks(c,units.Where(u=>u.Order=="front").ToArray(),contact);
+                    units=units.Where(u=>u.Order=="plan").ToArray();
+                    if(units.Length==0){plan.Note="主攻部队不在队列中，防线继续驻守。";plan.ContactLost=true;continue;}
+                }
                 if(advance)
                 {
                     contact=AdvanceSector(c,other!,plan,units,contact,open);
@@ -376,15 +386,24 @@ public sealed partial class Simulation
                     {
                         // Don't let a neighbouring country's open front pull a
                         // spearhead off the axis it was explicitly given.
-                        if(!advance || Distance(u.At,u.Objective)<=contact.Min(i=>Distance(i,u.Objective))+170)
+                        bool echelon=plan.Kind=="thrust" && !Mobile(u) && plan.Corridor.Contains(u.At) &&
+                            used.GetValueOrDefault(u.At)<=4;
+                        if(!advance || echelon || Distance(u.At,u.Objective)<=contact.Min(i=>Distance(i,u.Objective))+170)
                         {u.Front=u.At;continue;}
                     }
-                    if(advance && ScreenRequired(c,u,plan.Id) && units.Any(v=>v!=u && contact.Contains(v.At) &&
+                    if(advance && ScreenRequired(c,u,plan.Id) &&
+                        (plan.Kind!="thrust" || plan.Corridor.Length<=1 || CriticalPost(c,plan,u.At) || ValuablePost(u.At)) && units.Any(v=>v!=u && contact.Contains(v.At) &&
                         Distance(v.At,u.Objective)<Distance(u.At,u.Objective)))
                     {
                         u.Front=u.At;screens++;continue;
                     }
                     approach=ReachPost(c,u,plan,contact,used,out bool shortage);
+                    if(approach.Count==0 && shortage && plan.Kind=="thrust")
+                    {
+                        int present=used.GetValueOrDefault(u.At);
+                        approach=DisperseTrains(c,plan,u,present);
+                        if(approach.Count!=0)used[u.At]=present-u.Divisions;
+                    }
                     if(approach.Count==0)
                     {
                         if(shortage)shortages++;else blocked++;
