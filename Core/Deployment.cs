@@ -238,10 +238,14 @@ public sealed partial class Simulation
         var units=source.Where(u=>!u.Afloat && !u.Withdrawing(D)).ToArray();
         if(units.Length==0 || edges.Count==0)return;
         var cells=edges.Select(e=>e.From).Distinct().ToArray();
-        units=LineColumns(side,units,cells.Length);
-        bool spread=AI(side) && side!=Player && S.Exercise==null &&
-            (assembling?side.Aim!=foe.Tag:Conflict(side.Tag,foe.Tag)?.B==side.Tag) &&
-            cells.Length>=15 && units.Length>=8 && cells.Count(i=>Connected(side.Capital,i))>=15;
+        // A reserve can fan out when assembling. A front already under
+        // attack needs short relief marches, not a new deployment on every
+        // road. Keep established corps together while posts are falling.
+        if(!side.Hostile(foe.Tag) || !FrontUnderPressure(side,foe))
+            units=LineColumns(side,units,cells.Length);
+        bool spread=assembling && !side.Hostile(foe.Tag) && side.Aim!=foe.Tag && AI(side) &&
+            side!=Player && S.Exercise==null && cells.Length>=15 && units.Length>=8 &&
+            cells.Count(i=>Connected(side.Capital,i))>=15;
         var front=cells.ToHashSet();
         var used=new Dictionary<int,int>();
         var held=new HashSet<int>();

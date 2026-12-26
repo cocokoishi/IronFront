@@ -36,6 +36,23 @@ public sealed partial class Simulation
         return covered;
     }
 
+    private bool FrontUnderPressure(Country side,Country foe)
+    {
+        int attacks=0;
+        foreach(var battle in S.Battles)
+            if(battle.Defender==side.Tag && battle.Attacker==foe.Tag && ++attacks>=3)return true;
+        // These reports are our own. Include the last staff cycle so the
+        // enemy cannot trigger a full reorganisation by briefly resting.
+        for(int i=S.BattleReports.Count-1;i>=0;i--)
+        {
+            var battle=S.BattleReports[i];
+            if(TotalHours-(battle.Finish*24+battle.FinishHour)>Pulse*24)break;
+            if(battle.Defender==side.Tag && battle.Attacker==foe.Tag &&
+                battle.Outcome=="taken" && ++attacks>=3)return true;
+        }
+        return false;
+    }
+
     // The ordinary mobilisation review is too far apart to cover the first
     // days of a new, broad land front. Screen it using forces already here.
     private void AlarmFront(Country side,Country foe)
@@ -44,7 +61,7 @@ public sealed partial class Simulation
             !side.Armies.Any(u=>u.Divisions>=6 && u.Theatre==foe.Tag))return;
         var line=ContactLine(side,foe).Select(e=>e.From)
             .Where(i=>_holder[i]==side && Connected(side.Capital,i)).ToHashSet();
-        if(line.Count<15)return;
+        if(line.Count<15 || FrontUnderPressure(side,foe))return;
         var posts=side.Armies.Where(u=>line.Contains(u.At) && !InTransit(u) && !u.Regrouping(D)).ToArray();
         if(posts.Length==0 || posts.Select(u=>u.At).Distinct().Count()*3>line.Count*2 ||
             posts.Where(u=>u.Divisions>=6 && u.Theatre==foe.Tag).Sum(u=>u.Divisions)*3<
@@ -71,7 +88,7 @@ public sealed partial class Simulation
         }
         foreach(var u in posts.OrderByDescending(u=>u.Divisions))
         {
-            if(u.Theatre!=foe.Tag || !CanDisperse(side,u))continue;
+            if(u.Theatre!=foe.Tag || !CanDisperse(side,u) || !FreshColumn(u))continue;
             int at=u.At;
             int keep=u.Duty=="guard" || ValuablePost(at)?4:3;
             if(at==side.Capital)continue;

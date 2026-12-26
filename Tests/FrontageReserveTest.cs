@@ -64,8 +64,19 @@ internal static class FrontageReserveTest
         convoy.From=convoy.At;convoy.To=2112;convoy.Depart=attack.D;convoy.Arrive=attack.D+3;
         convoy.Route=[2112,2113,2114,2157,2115,2068];
         var held=attack.Fork();held.Direct(held.C("GER"),guard.Id,"hold");
+        var pressed=attack.Fork();
+        var contact=pressed.Conflict("GER","POL")!;
+        for(int j=0;j<3;j++)
+            pressed.S.BattleReports.Add(new Engagement{Id=pressed.S.NextBattle++,War=contact.Id,
+                Attacker="POL",Defender="GER",From=2116,To=2115,Begin=pressed.D-1,Last=pressed.D,
+                Finish=pressed.D,Outcome="taken"});
         var replay=Simulation.Deserialize(attack.Serialize());
         int sunrise=attack.ToDawn(homeArmy.Capital);
+        pressed.AdvanceHours(sunrise);
+        check(pressed.C("GER").Armies.Count==2 && pressed.C("GER").Armies.Single(u=>u.Id==guard.Id).Divisions==9 &&
+            pressed.C("GER").Armies.Single(u=>u.Id==convoy.Id).Route.Count==6,
+            "A front losing multiple positions keeps its formations and reinforcement routes intact");
+        pressed.Validate();
         foreach(var world in new[]{attack,held,replay})world.AdvanceHours(sunrise);
         var arriving=homeArmy.Armies.Where(u=>u!=convoy && u.To>0).ToArray();
         check(arriving.Length>0 && arriving.All(u=>u.At==2115 && u.ArrivesAt>attack.TotalHours &&
