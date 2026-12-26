@@ -13,6 +13,17 @@ public partial class IronFront
     private bool CanRetask(Army u)=>!u.Afloat && !u.Withdrawing(S.Day);
     private bool ReadyInField(Army u)=>CanRetask(u) && u.To==0 && u.Route.Count==0 && u.RestUntil<=S.Day &&
         u.Org>=.3 && u.Strength>.08 && Game.Encounter(u.Id)==null;
+    private void CreateArmy()
+    {
+        if(!ArmyTools)return;
+        var reply=Send("formarmy "+Ids);
+        if(!reply.Ok || reply.Data is not Officer commander)return;
+        _leader=commander.Id;
+        int page=_tab;
+        SelectForces(_team.ToArray());
+        _tab=page;
+    }
+
     private void CommandStrip()
     {
         if(_atlasOnly || _modal!="" || WideDesk || _panel is "battle" or "forecast" || PassageOpen || WaybillOpen)return;
@@ -36,18 +47,23 @@ public partial class IronFront
         float x=OrdersLeft+(OrdersWidth-width)*.5f;
         Casting(x,811,width,89,Iron,true);
         HitArea(Rect(x,811,width,89),"军团栏",hint:"左键选择，Shift 增减，右键编入所选部队。点三角标志启停计划。");
-        void SideButton(float at,string label,int stamp,Action open,string tip)
+        void SideButton(float at,string label,int stamp,Action open,string tip,Action? secondary=null)
         {
             bool small=pages>1;
             float h=small?49:76;
-            bool hot=HitArea(Rect(at,818,54,h),label,open,tip,label=="陆军"?
-                ()=>SelectForces(c.Armies.Select(a=>a.Id)):null);
-            Bevel(at,818,54,h,hot?Worn:Gun,Black);
-            Badge(stamp,at+27,small?833:842,small?23:32,hot);
+            bool hot=HitArea(Rect(at,818,54,h),label,open,tip,secondary);
+            Bevel(at,818,54,h,hot?Worn:stamp<0?Olive:Gun,Black);
+            if(stamp<0)Icon("plus",at+27,small?833:842,small?20:27,hot?White:Gold);
+            else Badge(stamp,at+27,small?833:842,small?23:32,hot);
             CenterText(at+1,small?847:864,52,label,14,hot?Gold:Bone,_bold);
         }
-        SideButton(x+7,"陆军",5,()=>ToggleDesk("military"),"现役部队、训练与学说   "+Binding("O","F6")+"\n右键选择全部陆军    Ctrl + A");
-        SideButton(x+width-61,"将领",12,()=>OpenStaff(),"编组、任命和限时指令   J");
+        SideButton(x+7,"陆军",5,()=>ToggleDesk("military"),"现役部队、训练与学说   "+Binding("O","F6")+"\n右键选择全部陆军    Ctrl + A",
+            ()=>SelectForces(c.Armies.Select(a=>a.Id)));
+        if(ArmyTools && Game.VacantCommand(c,Chosen) is {} idle)
+            SideButton(x+width-61,"新军团",-1,CreateArmy,
+                $"由{idle.Name}带领选中部队   {Chosen.Sum(u=>u.Divisions)}/{idle.Capacity} 师\n"+
+                $"{Simulation.Specialties[idle.Trait].Name}    不改变行军和计划\nShift + J 组建    右键或 J 查看全部将领",()=>OpenStaff());
+        else SideButton(x+width-61,"将领",12,()=>OpenStaff(),"编组、任命和限时指令   J\n选军后按 Shift + J 交给待命将领");
         if(pages>1)
         {
             Button(x+7,871,54,24,"",_armyPage==0?null:()=>_armyPage--,$"上一页   {_armyPage+1}/{pages}",glyph:"prev");
@@ -71,6 +87,7 @@ public partial class IronFront
         bool full=selected==troops.Length;
         float top=selected>0?814:818;
         int divisions=troops.Sum(u=>u.Divisions);
+        bool excess=officer!=null && divisions>officer.Capacity;
         int fighting=troops.Count(u=>Game.Encounter(u.Id)!=null);
         int locked=troops.Count(u=>!CanRetask(u));
         double org=troops.Sum(u=>u.Divisions*u.Org)/divisions;
@@ -85,6 +102,7 @@ public partial class IronFront
             $"右键编入 {add} 师，编入后 {divisions+add}/{officer.Capacity} 师"+(divisions+add>officer.Capacity?"（超出上限）":"");
         string hint=$"{title}\n{troops.Length} 军   {divisions} 师   交战 {fighting} 军   在途或整编 {locked} 军"+
             $"\n组织 {org:P0}    补给 {supply:P0}    {string.Join("、",names)}\n左键选军，再点定位   Shift 增减\n{right}";
+        if(excess)hint+="\n现有编制超出上限。选中一部分部队，按 Shift + J 单独组建军团。";
         void Choose()
         {
             if(full && _extend)SelectForces(_team.Except(troops.Select(a=>a.Id)));
@@ -103,8 +121,8 @@ public partial class IronFront
         if(selected>0)Box(x+2,top+1,81f*selected/troops.Length,3,Gold);
         if(officer!=null)Portrait(officer,Rect(x+4,top+6,44,46),hot || selected>0);
         else Badge(5,x+26,top+28,33,hot);
-        CenterText(x+48,top+5,35,divisions.ToString(),18,full?Gold:White,_bold);
-        CenterText(x+48,top+29,35,officer==null?"师":"/"+officer.Capacity,13,Muted,_mono);
+        CenterText(x+48,top+5,35,divisions.ToString(),18,excess?Red:full?Gold:White,_bold);
+        CenterText(x+48,top+29,35,officer==null?"师":"/"+officer.Capacity,13,excess?Red:Muted,_mono);
         if(fighting>0 || locked>0)
         {
             Dot(x+12,top+14,9,Ink);

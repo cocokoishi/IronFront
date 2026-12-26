@@ -1163,6 +1163,32 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="newarmy")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int leader=0;
+            Step("prepare a field army",()=>
+            {
+                Check(Send("offensive 1,2 华沙",false).Ok);
+                SelectForces([1,2]);leader=Game.VacantCommand(Side,Chosen)!.Id;
+            });
+            Step("appoint an idle general",()=>
+            {
+                Tap("新军团");
+                Check(_leader==leader && _team.SetEquals([1,2]) && ActivePlan()?.Id==1 &&
+                    Chosen.All(u=>u.Leader==leader));
+            });
+            Step("operate via the new portrait",()=>
+            {
+                Tap("执行 "+Side.Officers[leader-1].Name+" 的计划");
+                Check(ActivePlan() is {Running:true});
+                SelectForces([1]);
+                Press(Key.J,shift:true);
+                Check(_leader!=leader && Unit!.Leader==_leader && ActivePlan() is {Id:1,Running:true});
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="mixed")
         {
             _testSteps=new(_testSteps.Take(4));
@@ -1243,6 +1269,16 @@ public partial class IronFront
             Step("select the contested sector",()=>Tap("平津战局"));
             Step("take the defending army",()=>Tap("接管 中国"));
             Step("enter at the first midnight",()=>Tap("以中国参战"));
+            Step("draw one outpost back if the entire line is manned",()=>
+            {
+                var coverage=Game.Coverage(ActivePlan()!);
+                if(coverage.Vacant.Length!=0)return;
+                Check(!_hits.Any(h=>h.Label=="补齐防线"),"Already occupied posts should not request new divisions");
+                var guard=Chosen.First(u=>coverage.Held.Contains(u.At) && u.Route.Count==0 &&
+                    Side.Armies.Count(a=>a.Route.LastOrDefault(a.At)==u.At)==1 && Game.Encounter(u.Id)==null);
+                Check(Send($"move {guard.Id} 保定",false).Ok);
+                SelectForces(Game.OpeningStatus()!.Units);_tab=1;
+            });
             Step("send troops to the vacant posts",()=>
             {
                 var entry=Game.OpeningStatus()!;
