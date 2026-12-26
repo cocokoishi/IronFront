@@ -152,6 +152,15 @@ public partial class IronFront
             _savedTeams[key]=group.Concat(newIds).Distinct().ToArray();
         }
     }
+    private void ReinforceLine(FieldPlan plan)
+    {
+        var result=Send($"fillline {plan.Id}");
+        if(!result.Ok || result.Data is not PlanStatus {SplitFrom:{} parents} report)return;
+        TrackColumns(parents);
+        SelectForces(report.Units);
+        _tab=1;_page=0;
+        _map.Invalidate();
+    }
     private void TakeDivision()
     {
         if(Unit==null)return;

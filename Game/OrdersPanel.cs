@@ -308,7 +308,21 @@ public partial class IronFront
         Right(End-1,460,datum.Preparation.ToString("P0"),15,Paper,_mono);
         string summary=datum.ExecuteAt>Game.TotalHours?$"{Simulation.AtHour(datum.ExecuteAt)} 发起，距今 {datum.ExecuteAt-Game.TotalHours} 时":
             datum.Detached.Length>0?$"另有 {datum.Detached.Length} 军手操中。"+datum.Note:datum.Note;
-        Para(Left+2,493,Pane-4,summary,15,datum.Running?Green:Gold,2,4);
+        if(datum.Coverage is {} posts)
+        {
+            string detail=posts.Vacant.Length==0?"沿线已全部部署":
+                "空位   "+string.Join(" · ",posts.Vacant.Take(7).Select(AtName))+(posts.Vacant.Length>7?" …":"");
+            Small(Left+2,487,posts.Status,posts.Vacant.Length>0?Gold:PlanGreen,271);
+            Small(Left+2,513,summary,Muted,271);
+            HitArea(Rect(Left,484,270,61),"接防进度",null,detail+"\n"+summary);
+            if(posts.CanFill)
+                Button(Left+278,491,132,43,"补齐防线",()=>ReinforceLine(p),
+                    $"从这份计划的现有部队分出最多 {Math.Min(posts.Detachable,posts.Vacant.Length)} 支分队，经陆路接防。不会改变进攻时间或调用手操部队。\n"+detail,true,"army",15);
+            else if(posts.Vacant.Length>0)
+                Button(Left+278,491,132,43,"查看空位",()=>CenterOn(posts.Vacant[0]),detail+"\n暂无能分兵的部队，选预备队后右键增援。",glyph:"target",size:15);
+            else Right(End-3,497,"全线已部署",16,PlanGreen,_bold,125);
+        }
+        else Para(Left+2,493,Pane-4,summary,15,datum.Running?Green:Gold,2,4);
         Button(Left,550,130,38,p.Pivot>0?"定位突破口":"定位防线",()=>CenterOn(p.Pivot>0?p.Pivot:p.Line[p.Line.Length/2]),glyph:"target",size:15);
         Button(Left+139,550,130,38,"定位目标",p.Goals.Length>0?()=>CenterOn(p.Goals[p.Goals.Length/2]):null,glyph:"flag",size:15);
         Button(Left+278,550,132,38,"选择全军",()=>ChoosePlan(datum),"选中执行同一计划的所有部队",size:15);

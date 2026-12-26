@@ -127,8 +127,17 @@ public partial class IronFront
         if(plans.Length>0)
             Button(x+10,y+224,w-20,40,operating?"暂停攻势":"发起攻势",()=>SignalPlans(plans,"toggle"),
                 "一并启停开局的进攻计划。游戏时钟由空格单独控制。",true,operating?"pause":"play",16);
-        else Button(x+10,y+224,w-20,40,"查看战区",()=>OpenWarBriefing(Game.Conflict(status.Tag,status.Opponent)),
-            "查看交战局面和补给",true,"flag",16);
+        else
+        {
+            var line=S.FieldPlans.FirstOrDefault(p=>p.Tag==side.Tag && !p.Offensive &&
+                status.Orders.Contains(p.Id) && Game.Coverage(p).CanFill);
+            if(line!=null)
+                Button(x+10,y+224,127,40,"补齐防线",()=>ReinforceLine(line),
+                    "保留原部队的驻地和军令，从主力分出部队沿陆路填补空缺。预备队仍由你调动。",true,"army",16);
+            float shift=line!=null?133:0;
+            Button(x+10+shift,y+224,w-20-shift,40,"查看战区",()=>OpenWarBriefing(Game.Conflict(status.Tag,status.Opponent)),
+                "查看交战局面和补给",line==null,"flag",16);
+        }
         CenterText(x+6,y+269,w-12,_paused?"已暂停   ·   空格继续":"推进中   ·   空格暂停",14,_paused?Gold:Muted);
         float next=430;
         if(!_reports)next=BattleTicker(next);

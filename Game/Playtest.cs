@@ -1163,6 +1163,36 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="coverage")
+        {
+            _testSteps.Clear();
+            int before=0,divisions=0,gaps=0;
+            int[] reserve=[];
+            Step("bring up the north China front",()=>Tap("立即参战"));
+            Step("select the contested sector",()=>Tap("平津战局"));
+            Step("take the defending army",()=>Tap("接管 中国"));
+            Step("enter at the first midnight",()=>Tap("以中国参战"));
+            Step("send troops to the vacant posts",()=>
+            {
+                var entry=Game.OpeningStatus()!;
+                var plan=ActivePlan()!;
+                var coverage=Game.Coverage(plan);
+                Check(_paused && S.Player=="CHI" && coverage.CanFill);
+                before=Chosen.Length;divisions=Chosen.Sum(u=>u.Divisions);gaps=coverage.Vacant.Length;
+                reserve=entry.Reserve;
+                TapHint("保留原部队的驻地");
+            });
+            Step("inspect new road orders and untouched reserves",()=>
+            {
+                var entry=Game.OpeningStatus()!;
+                var coverage=Game.Coverage(ActivePlan()!);
+                Check(_paused && _tab==1 && Chosen.Length>before && Chosen.Sum(u=>u.Divisions)==divisions &&
+                    coverage.Vacant.Length<gaps && _team.SetEquals(entry.Units) && reserve.SequenceEqual(entry.Reserve));
+                Check(Chosen.All(u=>u.Station==u.At || u.Route.LastOrDefault()==u.Station));
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="openings")
         {
             _testSteps.Clear();
