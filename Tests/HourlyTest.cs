@@ -114,12 +114,21 @@ internal static class HourlyTest
         check(advance.Unopposed && relief.ApproachHours(advance) is >=24 &&
             new Desk(relief).Run("battles").Message.Contains("未接敌") && relief.Serialize()==travelling,
             "An open field shows approach time instead of a fight and a read-only ETA cannot advance the clock");
+        var leadTask=relief.DescribeOrder(own,own.Armies.Single(u=>u.Id==plan.Lead));
+        var supportTask=relief.DescribeOrder(own,own.Armies.Single(u=>u.Id==plan.Support));
+        check(leadTask is {Moving:true,Fighting:false} && leadTask.Next==plan.Goal &&
+            leadTask.Hours==relief.ApproachHours(advance) && supportTask is {Moving:false,Fighting:false,Waiting:true} &&
+            relief.Serialize()==travelling,"Advancing on an empty field moves the lead, never its fire support");
+        var sector=new ArmyFront{Orders=[new AxisOrder{State="active",Battle=advance.Id},new AxisOrder{State="queued",Start=83}]};
+        check(relief.FrontPhase(sector)=="推进 1 · 待发 1" && relief.OrderState(sector.Orders[0])=="推进",
+            "A pending second wave cannot hide an unopposed advance behind a false battle count");
         var reliefFork=Simulation.Deserialize(travelling);
         var clashCopy=reliefFork.Encounter(plan.Lead)!;
         int offset=reliefFork.ApproachHours(clashCopy)!.Value;
         reliefFork.Raise(reliefFork.Controller(plan.Goal),"infantry",3,plan.Goal);
         clashCopy.Reassemble=true;reliefFork.AdvanceHours(1);
         check(!clashCopy.Unopposed && clashCopy.Id==advance.Id && clashCopy.Garrison.Divisions>0 &&
+            reliefFork.FrontPhase(sector)=="交战 1 · 待发 1" && reliefFork.OrderState(sector.Orders[0])=="交战" &&
             reliefFork.ApproachHours(clashCopy) is null or >=47 && offset>0,
             "Fresh relief turns the same road order into a real fight and supersedes the empty-field ETA");
         relief.AdvanceHours(23);

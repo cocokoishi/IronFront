@@ -192,19 +192,39 @@ public sealed partial class Simulation
 
 public sealed partial class Simulation
 {
-    public static string OrderState(AxisOrder order)=>order.State switch
+    public string OrderState(AxisOrder order)=>order.State switch
     {
-        "queued"=>"待发","active"=>"交战","taken"=>"占领","repelled"=>"受阻",_=>"取消"
+        "queued"=>"待发","active"=>S.Battles.Find(e=>e.Id==order.Battle) switch
+        {
+            {Unopposed:true}=>"推进",{Unopposed:false}=>"交战",_=>"执行中"
+        },
+        "taken"=>"占领","repelled"=>"受阻",_=>"取消"
     };
 
-    public static string FrontPhase(ArmyFront f)
+    public string FrontPhase(ArmyFront f)
     {
-        if(f.Orders.Exists(o=>o.State=="queued"))
-            return "待发 "+AtHour(f.Orders.Where(o=>o.State=="queued").Min(o=>o.Start));
-        if(f.Orders.Exists(o=>o.State=="active"))return $"交战 {f.Orders.Count(o=>o.State=="active")} 处";
-        if(f.Orders.Exists(o=>o.State=="taken"))return $"占领 {f.Orders.Count(o=>o.State=="taken")} 格";
-        if(f.Orders.Count>0)return "重新评估";
-        return f.Task;
+        int fighting=0,moving=0,queued=0,first=int.MaxValue,taken=0;
+        foreach(var order in f.Orders)
+        {
+            if(order.State=="queued"){queued++;first=Math.Min(first,order.Start);}
+            else if(order.State=="taken")taken++;
+            else if(order.State=="active" && S.Battles.Find(e=>e.Id==order.Battle) is {} battle)
+            {
+                if(battle.Unopposed)moving++;
+                else fighting++;
+            }
+        }
+        if(fighting+moving>0)
+        {
+            var parts=new List<string>(3);
+            if(fighting>0)parts.Add($"交战 {fighting}");
+            if(moving>0)parts.Add($"推进 {moving}");
+            if(queued>0)parts.Add($"待发 {queued}");
+            return string.Join(" · ",parts);
+        }
+        if(queued>0)return "待发 "+AtHour(first);
+        if(taken>0)return $"占领 {taken} 格";
+        return f.Orders.Count>0?"重新评估":f.Task;
     }
 
     public string DescribeFront(ArmyFront f)

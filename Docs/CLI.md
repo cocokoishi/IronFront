@@ -120,6 +120,24 @@ python3 Tools/agent.py --opening poland --tag GER --months 1 --save /tmp/poland.
 ./ironfront --country GER -c 'borderplan 1,2,3 POL 2115' -c 'offensive 1,2,3 华沙 罗兹' -c 'operation 2 dawn' -c 'order 1 hold' -c 'plans' -c 'rejoin 1' -c 'plans'
 ```
 
+### 逐军检查执行情况
+
+在波兰战役里试一次定时进攻。先看 1 号计划中正在等待的军，再看实际有哪些部队开进或接敌。
+
+```sh
+./ironfront --opening poland --country GER --json \
+  -c 'operation 1 dawn' -c 'orders @1 waiting' -c 'step 24h' \
+  -c 'orders @1 moving' -c 'orders @1 fighting' -c 'orders @1'
+```
+
+`orders` 默认查本国全部部队。用 `orders 1,2,3` 选军，`orders @1` 查计划内现役军，`orders all waiting` 找等待中的部队。还可用 `posted` 筛选驻守或交给参谋部调度的部队。返回数组中保留军号、驻地、命令、计划号和手动接管前的计划号。
+
+`task.phase` 和 `task.reason` 解释当前动作，`moving`、`fighting`、`waiting` 三者互斥。未接敌的开进计入移动，支援军留在原地。遇到守军后再查看，可见同一路行动转为交战。下一个实际行军或进攻地块在 `next`，本次调令的目的地在 `goal`，零表示尚未指定。有后续阶段时，当前阶段达成后会更换目标。
+
+`hours` 是抵达下一站或当前等待结束的预计剩余小时，无法估计时为 -1。补给到货、交火和增援会使预计时间变化。`unit` 的文字简报也包含以上说明，原有 JSON 部队对象保持不变。
+
+### 下令与收回
+
 - `dispatch 1,2 support 2116` 只派能接令的部队，`retained` 说明哪些部队保留原令和原因。要让任何一支拒令时整个指令都不生效，使用 `order`。
 - `reshape 2 2115 2158` 改变 2 号计划的出发战线。`retarget 2 1 罗兹` 改变第 1 段目标。`phase 2 华沙` 追加后续目标。后续阶段何时开始取决于地块控制权。
 - `operation 2 run` 在条件具备的下一个整点接敌，`dawn` 约定目标线中央的当地黎明。下达计划不会自动宣战。

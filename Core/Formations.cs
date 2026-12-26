@@ -93,6 +93,28 @@ public sealed partial class Desk
                 throw new ArgumentException("军号列表使用逗号分隔，例如 1,2,3");
         return ids.Distinct().ToArray();
     }
+    private static string DescribeTask(ArmyOrderInfo task)=>task.Phase+
+        (task.Next>0?" · 下一站 "+Map[task.Next].Name:"")+
+        (task.Goal>0 && task.Goal!=task.Next?" · 目标 "+Map[task.Goal].Name:"")+
+        (task.Hours>=0?$" · 约 {task.Hours} 小时":"")+" · "+task.Reason;
+
+    private Reply OrderList(Country c)
+    {
+        if(_args.Length>3)return Reply.No("orders [all/军号列表/@计划号] [waiting/moving/fighting/posted]");
+        var ids=Arg(1)==""?c.Armies.Select(u=>u.Id).ToArray():ListOfUnits(1);
+        var group=c.Armies.Where(u=>ids.Contains(u.Id)).ToArray();
+        if(group.Length!=ids.Length)return Reply.No("请选择本国现役部队");
+        string filter=Arg(2)==""?"all":One(2,"waiting","moving","fighting","posted","all");
+        var rows=group.Select(u=>new{u.Id,u.At,u.Divisions,u.Order,u.FieldPlan,u.ReturnPlan,task=Game.DescribeOrder(c,u)})
+            .Where(row=>filter switch
+            {
+                "waiting"=>row.task.Waiting,"moving"=>row.task.Moving,"fighting"=>row.task.Fighting,
+                "posted"=>!row.task.Waiting && !row.task.Moving && !row.task.Fighting,_=>true
+            }).ToArray();
+        return Reply.Yes(rows.Length==0?"没有符合条件的部队":string.Join("\n",rows.Select(row=>
+            $"#{row.Id} {Map[row.At].Name} · "+DescribeTask(row.task))),rows);
+    }
+
     private Reply StaffDesk(string verb)
     {
         if(verb=="abilities")return Reply.Yes(string.Join("\n",Simulation.Directives.Select(pair=>
@@ -115,6 +137,7 @@ public sealed partial class Desk
         var c=Me;
         switch(verb)
         {
+            case "orders":return OrderList(c);
             case "formarmy":return _args.Length==2?Game.FormArmy(c,ListOfUnits(1)):Reply.No("formarmy 军号列表");
             case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
             case "promote":return Game.Promote(c,Number(1,1,12));
@@ -175,6 +198,7 @@ public sealed partial class Desk
                     $"\n{rest.Title} · {Map[rest.Post].Name} · {Format(rest.Review)} 例行复查"+
                     (rest.Travelling?"":$"\n按今日到货率继续停驻，{rest.Forecast}"):"";
                 return Reply.Yes($"#{a.Id} {a.Name} · {Map[a.At].Name} · {a.Order} · {a.Divisions} 师\n"+
+                    DescribeTask(Game.DescribeOrder(c,a))+"\n"+
                     $"兵力 {a.Strength:P0} 组织度 {a.Org:P0} 补给 {a.Supply:P0} 指挥官 {Simulation.Commander(c,a)?.Name??"未任命"}\n"+
                     $"今日申请 {a.RequestedCargo:0.0}  到货 {a.Issued:P0}  随军储备 {a.Stocks:0.0} / {Simulation.StorageLimit(c,a):0} 天  "+
                     string.Join(" → ",a.Route.Select(i=>Map[i].Name))+rotation+

@@ -392,7 +392,8 @@ public sealed partial class Desk
             case "frontorders":
                 if(!Game.SharesGround(c))return Reply.No("无法取得对方的内部调令");
                 var fronts=Game.Fighting.Where(w=>w.Involves(c.Tag)).SelectMany(w=>
-                    w.For(c.Tag).Fronts.Select(f=>new{war=w.Id,enemy=w.Other(c.Tag),phase=Simulation.FrontPhase(f),front=f})).ToArray();
+                    w.For(c.Tag).Fronts.Select(f=>new{war=w.Id,enemy=w.Other(c.Tag),phase=Game.FrontPhase(f),front=f,
+                        states=f.Orders.Select(o=>new{o.Lead,o.Battle,phase=Game.OrderState(o)}).ToArray()})).ToArray();
                 return Reply.Yes(fronts.Length==0?"尚无参谋部绘制的战线":string.Join("\n",fronts.Select(item=>
                     $"{c.Tag} / {item.enemy}   "+Game.DescribeFront(item.front))),fronts);
             case "fronts":

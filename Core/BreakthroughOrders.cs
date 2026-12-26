@@ -166,9 +166,7 @@ public sealed partial class Simulation
         int next=AssaultPath(p.Pivot,lead.Objective,p.Enemy).FirstOrDefault();
         if(!Map[lead.At].Adjacent.Contains(next))return;
         if(next==0 || Pinned(next))return;
-        if(lead.Stance!="rapid" && p.Pivot!=p.Origin && !GuardedRoad(side,lead.At,lead) &&
-            Map[next].Adjacent.Count(i=>Friendly(side,i))==1 &&
-            side.Armies.Any(u=>u!=lead && u.FieldPlan==p.Id && u.Order=="plan" && u.Route.LastOrDefault()==lead.At))
+        if(AwaitHandover(side,p,lead,next))
         {
             p.Note=$"等待接防{At(lead.At)}，避免突破口被切断。";
             return;
@@ -176,6 +174,12 @@ public sealed partial class Simulation
         p.Breach=next;
         Begin(war,side,enemy,lead.At,next,lead,false);
     }
+
+    private bool AwaitHandover(Country side,FieldPlan p,Army lead,int next)=>
+        lead.Stance!="rapid" && p.Pivot!=p.Origin && !GuardedRoad(side,lead.At,lead) &&
+        side.Armies.Any(u=>u!=lead && u.FieldPlan==p.Id && u.Order=="plan" && u.Route.LastOrDefault()==lead.At) &&
+        (next>0 || (next=AssaultPath(p.Pivot,lead.Objective,p.Enemy).FirstOrDefault())>0) &&
+        Map[next].Adjacent.Count(i=>Friendly(side,i))==1;
 
     private void JoinApproach(FieldPlan p,Country side,Engagement battle)
     {

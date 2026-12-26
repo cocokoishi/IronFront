@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-共有 294 条共享命令和 212 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+共有 295 条共享命令和 213 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -179,6 +179,7 @@
 | `abilities` | 列出限时指令、花费、持续时间与代价 | `abilities` |  |
 | `ability 军官号 能力` | 下令强行军、固守、突击或轮换 | `ability 1 march` |  |
 | `group 军官号 指令 [地块]` | 向一位指挥官指挥的所有军下令 | `group 1 move 马格德堡` | `formation` |
+| `orders [all/军号列表/@计划号] [waiting/moving/fighting/posted]` | 按行动状态筛选本国军令，列出下一站、目标、等待原因和预计剩余小时 | `orders all waiting` | `orderstatus` |
 | `dispatch 军号列表 move/attack/support/hold/stop/auto [地块]` | 仅向可执行的部队下令，回报接令名单和其余部队保留原令的原因 | `dispatch 1,2 move 马格德堡` |  |
 | `order 军号列表 指令 [地块]` | 批量下令，全部单位可执行时才生效 | `order 1,2 hold` |  |
 | `delay 军号列表 小时数/dawn/now/日期时间` | 为待发的移动、进攻或支援约定同一时刻。dawn 取首军目标当地早六点，now 取消等待 | `delay 1 6` | `schedule` |

@@ -142,7 +142,7 @@ public partial class IronFront
                     DrawRibbon(path,Op(ink,plan.Advancing?.92f:.65f),plan.Advancing?17:11);
                 }
                 if(_map.Zoom<1 || !active && (_map.Zoom<2.6f || front.Strength<4))continue;
-                string text=Simulation.FrontPhase(front);
+                string text=Game.FrontPhase(front);
                 if(text.StartsWith("待发 "))text="待发 "+text[^5..];
                 string caption=$"{text}  {front.Ready}/{front.Strength} 师";
                 float width=Measure(_bold,14,caption)+55;

@@ -107,6 +107,8 @@ public sealed partial class Desk
             ("rotation",1)=>Game.S.Battles.SelectMany(b=>b.Troops)
                 .Where(t=>t.Left<0 && t.Tag==Game.S.Player).Select(t=>t.Unit.ToString()),
             ("rotation",2)=>["auto","priority","reserve","swap","lead"],
+            ("orders",1)=>new[]{"all"}.Concat(S.FieldPlans.Where(p=>p.Tag==c?.Tag).Select(p=>"@"+p.Id)).Concat(ids),
+            ("orders",2)=>["waiting","moving","fighting","posted","all"],
             ("stance",2)=>["rapid","balanced","cautious"],
             ("delay",2)=>["6","12","24","dawn","now"],
             ("occupation",1)=>["local","standard","guard"],

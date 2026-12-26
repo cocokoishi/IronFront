@@ -144,13 +144,18 @@ internal static class Plans
             single.RequiredGuard(home,advance)==from && thrust.Note.Contains(Map[from].Name) &&
             !single.S.Battles.Any(b=>b.To==goal),
             "A single exposed road pauses a delegated attack until the supporting guard actually arrives");
+        check(single.DescribeOrder(home,advance) is {Waiting:true,Phase:"等待接应"} order &&
+            order.Reason.Contains(Map[from].Name) && order.Goal==goal &&
+            new Desk(single).Run($"orders @{thrust.Id} waiting").Message.Contains(Map[from].Name),
+            "The selected operation names the actual road that needs a relief column");
         var risk=Simulation.Deserialize(single.Serialize());
         var hasty=risk.Player!.Armies.Single(u=>u.Id==advance.Id);
         hasty.Stance="rapid";hasty.Org=.8;hasty.Magazine=2*hasty.DailyRounds;hasty.Stocks=3;
         check(risk.AdvanceRestraint(risk.Player,hasty)=="",
             "Fresh rapid troops with supplies can accept an uncovered road");
         hasty.Magazine=0;
-        check(risk.AdvanceRestraint(risk.Player,hasty)=="等待弹药",
+        check(risk.AdvanceRestraint(risk.Player,hasty)=="等待弹药" &&
+            risk.DescribeOrder(risk.Player,hasty) is {Waiting:true,Phase:"等待弹药"},
             "An empty magazine prevents an automatic assault even on a rapid order");
         hasty.Magazine=hasty.DailyRounds;hasty.Supply=.13;hasty.Stocks=0;
         check(risk.AdvanceRestraint(risk.Player,hasty)=="等待补给",

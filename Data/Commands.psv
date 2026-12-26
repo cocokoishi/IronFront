@@ -131,6 +131,7 @@
 指挥|abilities|列出限时指令、花费、持续时间与代价|abilities|
 指挥|ability 军官号 能力|下令强行军、固守、突击或轮换|ability 1 march|
 指挥|group 军官号 指令 [地块]|向一位指挥官指挥的所有军下令|group 1 move 马格德堡|formation
+指挥|orders [all/军号列表/@计划号] [waiting/moving/fighting/posted]|按行动状态筛选本国军令，列出下一站、目标、等待原因和预计剩余小时|orders all waiting|orderstatus
 指挥|dispatch 军号列表 move/attack/support/hold/stop/auto [地块]|仅向可执行的部队下令，回报接令名单和其余部队保留原令的原因|dispatch 1,2 move 马格德堡|
 指挥|order 军号列表 指令 [地块]|批量下令，全部单位可执行时才生效|order 1,2 hold|
 指挥|delay 军号列表 小时数/dawn/now/日期时间|为待发的移动、进攻或支援约定同一时刻。dawn 取首军目标当地早六点，now 取消等待|delay 1 6|schedule
