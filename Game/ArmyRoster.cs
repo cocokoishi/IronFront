@@ -41,7 +41,7 @@ public partial class IronFront
         Filter(1,"步兵",u=>!FastFormation(u));
         Filter(2,"机动",FastFormation);
         Filter(3,"就绪",ReadyInField);
-        Filter(4,"交战",u=>Game.Encounter(u.Id)!=null);
+        Filter(4,"交战",u=>Game.Encounter(u.Id) is {Unopposed:false});
         for(int i=0;i<RosterRows && page+i<all.Length;i++)
         {
             var u=all[page+i];int id=u.Id;
@@ -69,14 +69,15 @@ public partial class IronFront
             LabelAt(Left+37,y+5,u.Name,15,text,135,_bold);
             Right(Left+201,y+5,u.Divisions+"师",14,picked?Gold:Muted,_bold,38);
             var fight=Game.Encounter(u.Id);
+            bool firing=fight is {Unopposed:false},advancing=fight is {Unopposed:true};
             string status=fight!=null?action:u.Regrouping(S.Day) || u.Withdrawing(S.Day)?action:
                 u.To>0?"→"+AtName(u.To):u.Order=="plan" && u.Executing?action:AtName(u.At);
-            LabelAt(Left+212,y+6,kept??status,14,kept!=null?Gold:fight!=null?Red:picked?Bone:Muted,106);
+            LabelAt(Left+212,y+6,kept??status,14,kept!=null?Gold:firing?Red:advancing?Blue:picked?Bone:Muted,106);
             Meter(Left+321,y+6,57,5,u.Org,u.Org<.2?Rust:Green);
             Meter(Left+321,y+14,57,5,u.Strength,Gold);
             Meter(Left+321,y+22,57,5,u.Supply,u.Supply<.36?Rust:Blue);
-            string glyph=fight!=null?"army":u.Supply<.36?"truck":u.To>0?"next":"target";
-            var ink=fight!=null || u.Supply<.36?Red:picked?Gold:Muted;
+            string glyph=firing?"army":u.Supply<.36?"truck":advancing || u.To>0?"next":"target";
+            var ink=firing || u.Supply<.36?Red:advancing?Blue:picked?Gold:Muted;
             if(HitArea(Rect(Left+381,y,29,33),"定位 "+u.Name,()=>CenterOn(u.To>0?u.To:u.At),
                 hint+"\n定位部队，保留当前选择"))ink=White;
             Icon(glyph,Left+396,y+16,17,ink);
@@ -97,9 +98,9 @@ public partial class IronFront
             Button(Left+132,811,132,47,"抽调 1 师",TakeDivision,"抽调一个师并立即选中   S",glyph:"army",size:15);
         else Button(Left+132,811,132,47,"选择一半",chosen.Length>1?
             ()=>SelectRoster(all,chosen.Take((chosen.Length+1)/2).Select(u=>u.Id),true):null,"保留当前选择中的一半编组   S",size:15);
-        var battle=chosen.Select(u=>Game.Encounter(u.Id)).FirstOrDefault(b=>b!=null);
+        var battle=SelectedContact(chosen);
         if(battle!=null)
-            Button(Left+270,811,140,47,"查看战斗",()=>BattleView(battle.Id),ContactHint(battle),true,"army",15);
+            Button(Left+270,811,140,47,battle.Unopposed?"查看推进":"查看战斗",()=>BattleView(battle.Id),ContactHint(battle),true,battle.Unopposed?"next":"army",15);
         else if(chosen.All(u=>u.ReturnPlan>0))
             Button(Left+270,811,140,47,"返回战线",()=>Rejoin(),"按原计划重新集结   Ctrl + Enter",true,"flag",15);
         else Button(Left+270,811,140,47,plan==null?"布置前线":"作战计划",()=>

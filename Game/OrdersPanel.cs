@@ -6,6 +6,20 @@ namespace IronFront.Game;
 
 public partial class IronFront
 {
+    // Prefer a contested post. Use the arrival estimate when all
+    // selected formations are still approaching.
+    private Engagement? SelectedContact(IEnumerable<Army> troops)
+    {
+        Engagement? first=null;
+        foreach(var unit in troops)
+            if(Game.Encounter(unit.Id) is {} contact)
+            {
+                if(!contact.Unopposed)return contact;
+                first??=contact;
+            }
+        return first;
+    }
+
     private void OrdersPanel()
     {
         var units=Chosen;
@@ -91,16 +105,17 @@ public partial class IronFront
             Button(Left,813,Pane,43,"仅选陆上部队",units.Any(CanRetask)?()=>SelectForces(units.Where(CanRetask).Select(u=>u.Id)):null,glyph:"army");
             return;
         }
-        var battle=units.Select(u=>Game.Encounter(u.Id)).FirstOrDefault(b=>b!=null);
+        var battle=SelectedContact(units);
         if(battle!=null)
         {
-            Button(Left,664,Pane,42,"查看战斗    "+AtName(battle.To)+"    "+battle.Progress.ToString("P0"),
-                ()=>BattleView(battle.Id),ContactHint(battle),true,"army");
+            bool approach=battle.Unopposed;
+            Button(Left,664,Pane,42,(approach?"查看推进    ":"查看战斗    ")+AtName(battle.To)+"    "+battle.Progress.ToString("P0"),
+                ()=>BattleView(battle.Id),ContactHint(battle),true,approach?"next":"army");
             if(battle.Attacker!=Side.Tag && units.All(u=>u.At==battle.To)){DepartureOrders(battle);return;}
             var active=units.Where(u=>battle.TakingPart(u.Id)).ToArray();
-            Small(Left,728,$"本次投入 {active.Length} 军    合计 {active.Sum(a=>a.Divisions)} 师",Bone,Pane);
-            Button(Left,767,Pane,40,"只选本场参战部队",()=>SelectForces(active.Select(a=>a.Id)),glyph:"target");
-            if(battle.Attacker==Side.Tag)Button(Left,818,Pane,43,"撤回本场进攻",
+            Small(Left,728,approach?"未遇守军   "+ApproachTime(battle):$"本次投入 {active.Length} 军    合计 {active.Sum(a=>a.Divisions)} 师",Bone,Pane);
+            Button(Left,767,Pane,40,approach?"只选本路部队":"只选本场参战部队",()=>SelectForces(active.Select(a=>a.Id)),glyph:"target");
+            if(battle.Attacker==Side.Tag)Button(Left,818,Pane,43,approach?"停止本路推进":"撤回本场进攻",
                 ()=>RunFor("breakoff "+battle.To),"停止本战场的主攻和支援，各军在原阵地整顿",glyph:"prev");
             else Button(Left,818,Pane,43,"查看撤退路线",()=>BattleView(battle.Id),glyph:"prev");
             return;
@@ -185,6 +200,7 @@ public partial class IronFront
         if(Game.Encounter(a.Id) is {} e)
         {
             if(e.Attacker!=Side.Tag)return "阵地防御";
+            if(e.Unopposed)return e.Troops.Exists(t=>t.Unit==a.Id && t.Left<0 && t.Role=="support")?"支援待命":"推进中";
             if(e.Troops.Any(t=>t.Unit==a.Id && t.Left<0 && t.Role=="support"))return "火力支援";
             return e.Lead==a.Id?"主攻":"协同进攻";
         }
@@ -228,7 +244,7 @@ public partial class IronFront
         int guard=Game.RequiredGuard(Side,a);
         string path=a.ExecuteAt>Game.TotalHours?$"约定行动   {Simulation.AtHour(a.ExecuteAt)}    {Simulation.LocalWatch(a.Objective,a.ExecuteAt)}":a.To>0?$"下一站 {AtName(a.To)}   ·   {Format(a.Arrive,a.ArriveHour)} 到达":
             guard>0?"需要守住 "+AtName(guard)+"    点击定位退路":
-            Game.Encounter(a.Id) is {} contact?"接敌 "+Elapsed(Game.TotalHours-contact.BeganAt)+"   ·   "+AtName(contact.To):
+            Game.Encounter(a.Id) is {} contact?(contact.Unopposed?ApproachTime(contact):"接敌 "+Elapsed(Game.TotalHours-contact.BeganAt))+"   ·   "+AtName(contact.To):
             a.RestUntil>S.Day?"整顿至 "+Format(a.RestUntil):
             a.Order=="attack" && a.Objective!=target?$"首攻 {AtName(a.Objective)}    余 {a.Route.Count} 段    Shift + 右键追加":
             a.Route.Count>0?"下一站 "+AtName(a.Route[0])+"    共 "+a.Route.Count+" 段":
@@ -301,8 +317,9 @@ public partial class IronFront
         string stage=datum.Stage>1 || datum.Following.Length>0?$"   第 {datum.Stage}/{datum.Stage+datum.Following.Length} 段":"";
         Section(Left,359,Pane,"#"+p.Id+"  "+p.Mode+stage,datum.Phase);
         LabelAt(Left+2,395,datum.Title,19,White,Pane-3,_bold);
-        Small(Left+2,427,$"就绪 {datum.Ready} / {datum.Divisions} 师     {datum.Fighting} 军交战"+
-            (p.Offensive?$"     目标 {datum.Taken} / {p.Goals.Length}":""),Paper,Pane-2);
+        Small(Left+2,427,$"就绪 {datum.Ready}/{datum.Divisions} 师   交战 {datum.Fighting} 军"+
+            (datum.Advancing>0?$"   推进 {datum.Advancing} 军":"")+
+            (p.Offensive?$"   目标 {datum.Taken}/{p.Goals.Length}":""),Paper,Pane-2);
         LabelAt(Left+2,460,"战役准备",15,Muted,100);
         Meter(Left+84,467,224,10,datum.Preparation,Green);
         Right(End-1,460,datum.Preparation.ToString("P0"),15,Paper,_mono);

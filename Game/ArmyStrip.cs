@@ -88,7 +88,13 @@ public partial class IronFront
         float top=selected>0?814:818;
         int divisions=troops.Sum(u=>u.Divisions);
         bool excess=officer!=null && divisions>officer.Capacity;
-        int fighting=troops.Count(u=>Game.Encounter(u.Id)!=null);
+        int fighting=0,advancing=0;
+        foreach(var u in troops)
+            if(Game.Encounter(u.Id) is {} b)
+            {
+                if(b.Unopposed)advancing++;
+                else fighting++;
+            }
         int locked=troops.Count(u=>!CanRetask(u));
         double org=troops.Sum(u=>u.Divisions*u.Org)/divisions;
         double supply=troops.Sum(u=>u.Divisions*u.Supply)/divisions;
@@ -100,7 +106,7 @@ public partial class IronFront
         int add=_team.Count>selected?Chosen.Where(u=>u.Leader!=id).Sum(u=>u.Divisions):0;
         string right=add==0?"右键查看将领":officer==null?$"右键解除 {add} 师的隶属关系":
             $"右键编入 {add} 师，编入后 {divisions+add}/{officer.Capacity} 师"+(divisions+add>officer.Capacity?"（超出上限）":"");
-        string hint=$"{title}\n{troops.Length} 军   {divisions} 师   交战 {fighting} 军   在途或整编 {locked} 军"+
+        string hint=$"{title}\n{troops.Length} 军   {divisions} 师   交战 {fighting} 军   推进 {advancing} 军   在途或整编 {locked} 军"+
             $"\n组织 {org:P0}    补给 {supply:P0}    {string.Join("、",names)}\n左键选军，再点定位   Shift 增减\n{right}";
         if(excess)hint+="\n现有编制超出上限。选中一部分部队，按 Shift + J 单独组建军团。";
         void Choose()
@@ -123,10 +129,10 @@ public partial class IronFront
         else Badge(5,x+26,top+28,33,hot);
         CenterText(x+48,top+5,35,divisions.ToString(),18,excess?Red:full?Gold:White,_bold);
         CenterText(x+48,top+29,35,officer==null?"师":"/"+officer.Capacity,13,excess?Red:Muted,_mono);
-        if(fighting>0 || locked>0)
+        if(fighting>0 || advancing>0 || locked>0)
         {
             Dot(x+12,top+14,9,Ink);
-            Icon(fighting>0?"army":"prev",x+12,top+14,15,fighting>0?Red:Gold);
+            Icon(fighting>0?"army":advancing>0?"next":"prev",x+12,top+14,15,fighting>0?Red:advancing>0?Blue:Gold);
         }
         else if(officer?.Until>S.Day){Dot(x+12,top+14,9,Olive);Star(x+12,top+14,6,Gold);}
         else if(slot.HasValue)

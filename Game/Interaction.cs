@@ -225,7 +225,7 @@ public partial class IronFront
             if(_fieldView && _screen==Screen.Campaign)
             {
                 if(key.Keycode is Key.Shift or Key.Ctrl or Key.Alt or Key.Left or Key.Right or Key.Up or Key.Down)return;
-                bool camera=key.AltPressed && key.Keycode is Key.Z or Key.C or Key.Q or Key.E or Key.R;
+                bool camera=(key.AltPressed || !CabinetKeys) && key.Keycode is Key.Z or Key.C or Key.Q or Key.E or Key.R;
                 bool time=!key.AltPressed && key.Keycode is Key.Space or Key.Period or Key.Minus or Key.KpSubtract
                     or Key.Plus or Key.Equal or Key.KpAdd;
                 if(key.CtrlPressed || !camera && !time && key.Keycode is not (Key.G or Key.Home))

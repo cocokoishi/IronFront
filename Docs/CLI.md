@@ -11,7 +11,11 @@
 ./ironfront --opening east --observe --days 30 -c wars
 ```
 
-四场[进行中的战役](CampaignOpenings.md)都能从任一方接手。`--opening` 从推演存档读入日期和种子，不能同时传 `--start`、`--load` 或 `--seed`。默认采用参谋部拟定的计划，`--manual` 只接手现有部署。`opening status` 提供计划号、执行部队、预备队和城市控制权。`plans` 可查询各条前线的驻守、在途与空位。
+四场[进行中的战役](CampaignOpenings.md)都能从任一方接手。`--opening` 从推演存档读入日期和种子，不能同时传 `--start`、`--load` 或 `--seed`。默认采用参谋部拟定的计划，`--manual` 只接手现有部署。`opening status` 提供计划号、执行部队、预备队和城市控制权。`plans` 可查询各条前线的驻守、在途与空位。JSON 中的 `ready` 按师统计可用兵力，`fighting` 按军统计实际交战的编组，`advancing` 按军统计正在参与无抵抗推进的编组。以下命令可以对照格上的行动与每份计划的汇总。
+
+```sh
+./ironfront --opening poland --tag GER --json -c 'operation 1,2 run' -c 'step 18h' -c plans -c battles
+```
 
 ## 第一次行军
 

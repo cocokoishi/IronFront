@@ -49,8 +49,9 @@ public partial class IronFront
         bool allowed=true;
         if(_stageMove is {} edit)(text,allowed)=StageGuide(edit,extend);
         else if(_order!="phase" && (able.Length==0 || !split && troops.Any(u=>!CanRetask(u))))text="整编和海运中的部队不能立即接受新命令";
-        else if(_order=="" && !extend && !query.Support && troops.Any(u=>Game.Encounter(u.Id)!=null))
-            text="部队正在交火，点「查看战斗」可指挥或撤出";
+        else if(_order=="" && !extend && !query.Support && SelectedContact(troops) is {} contact)
+            text=contact.Unopposed?"未遇守军   "+ApproachTime(contact)+"   点「查看推进」查看路线":
+                "部队正在交火，点「查看战斗」可指挥或撤出";
         else if(target>0 && !_moving && !_selecting &&
             (_order!="" || _hoverSince<0 || _now-_hoverSince>.16))
         {

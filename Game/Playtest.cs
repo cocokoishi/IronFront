@@ -1185,7 +1185,8 @@ public partial class IronFront
             Step("restore command without issuing an invisible order",()=>
             {
                 Check(_hits.Any(h=>h.Label=="移动"));
-                Press(Key.F11);Press(Key.H);
+                Click(new(1576,786),MouseButton.Right);
+                Check(_fieldView);Press(Key.H);
                 Check(!_atlasOnly && _team.SetEquals([1,2]) && standing==Game.Serialize());
                 Press(Key.F11);Press(Key.Escape);
                 Check(!_atlasOnly && _team.SetEquals([1,2]));
@@ -1241,6 +1242,7 @@ public partial class IronFront
             Step("read an arrival estimate on the map",()=>
             {
                 Check(_hits.Any(h=>h.Battle==approaching && h.Hint.Contains("未遇守军") && h.Hint.Contains("抵达")));
+                Check(UnitTask(Unit!)=="推进中" && _hits.Any(h=>h.Label.StartsWith("查看推进")));
                 BattleView(approaching);
             });
             Step("move fresh defenders into the same field",()=>
@@ -1252,7 +1254,7 @@ public partial class IronFront
             });
             Step("replace the road marker with fire balance on contact",()=>
             {
-                Check(CurrentContact is {Unopposed:false} b && b.Id==approaching && b.Garrison.Divisions>0 &&
+                Check(UnitTask(Side.Armies.Single(u=>u.Id==61))=="主攻" && CurrentContact is {Unopposed:false} b && b.Id==approaching && b.Garrison.Divisions>0 &&
                     _hits.Any(h=>h.Label=="有效火力") && !_hits.Any(h=>h.Label=="抵达时间"));
                 Game.Validate();
             });

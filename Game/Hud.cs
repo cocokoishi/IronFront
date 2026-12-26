@@ -209,7 +209,8 @@ public partial class IronFront
         Button(1562,682,28,28,"3D",ToggleGround,"切换近景   G\n"+Binding("Alt + Q / E 俯仰   Alt + Z / C 环视\nShift + 中键拖动   Alt + R 复位","俯仰 Q / E   环视 Z / C\nShift + 中键拖动   R 复位"),_map.Perspective,size:13);
         Button(1562,712,28,28,"",()=>Dolly(WarTable.ScreenMid,1.21f),"放大",glyph:"plus");
         Button(1562,742,28,28,"",()=>Dolly(WarTable.ScreenMid,1/1.21f),"缩小",glyph:"minus");
-        Button(1562,772,28,28,"",ToggleAtlas,"隐藏界面   "+Binding("Ctrl + F9","F10"),glyph:"eye");
+        Button(1562,772,28,28,"",ToggleAtlas,"左键看纯地图   "+Binding("Ctrl + F9","F10")+
+            "\n右键收起界面并保留立体部队   F11\n再次右键或按 Esc 返回",glyph:"eye",secondary:ToggleFieldView);
         Button(1562,802,28,28,"M",()=>_showMini=!_showMini,"显示或收起小地图   "+Binding("Alt + M","M"),_showMini,size:14);
         if(_showTroops && _map.Mode is not (6 or WarTable.NavalMode) && _panel!="supply")
         {
