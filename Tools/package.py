@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -44,8 +45,15 @@ def source_url():
 def add_docs(dst, windows):
     manuals = dst / "Docs"
     manuals.mkdir()
+    figures = set()
     for guide in (ROOT / "Docs").glob("*.md"):
         shutil.copy2(guide, manuals)
+        figures.update(re.findall(r"\(Screenshots/([A-Za-z0-9_.-]+\.png)\)", guide.read_text(encoding="utf-8")))
+    # Keep embedded figures usable offline without shipping the gallery.
+    (manuals / "Screenshots").mkdir()
+    for name in sorted(figures):
+        shutil.copy2(ROOT / "Docs" / "Screenshots" / name, manuals / "Screenshots")
+    shutil.copytree(ROOT / "Docs" / "Experiments", manuals / "Experiments")
     (dst / "Tools").mkdir(exist_ok=True)
     shutil.copy2(ROOT / "Tools" / "agent.py", dst / "Tools" / "agent.py")
     notices = dst / "Licenses"
@@ -63,6 +71,7 @@ def add_docs(dst, windows):
 主菜单点「立即参战」可从平津、波兰、低地或东线的交战双方接手。先保持暂停，点右侧简报「发起攻势」或「主力」，再按空格。
 第一次游玩也可以先点「战术演练」。进入地图后按 F12 查看操作。
 空格暂停，滚轮缩放，中键拖动，左键点选或框选军队，右键行军或进攻。
+G 拉近部队，F11 收起界面，Shift 加中键拖动环视，右键回到指挥。地图上的双箭头表示推进，圆形火力标记表示交战。
 Shift + 句点走一小时，句点走一天。选中待发部队可约定拂晓出发。
 F9 打开电讯，N 看最新一期。要闻和军政日志分栏，Ctrl + F 检索。
 Z 左键点邻国或右键拖前线，X 拖进攻线，Shift + X 指定突破方向。Enter 执行或暂停，Shift + Enter 黎明出击。
@@ -98,7 +107,8 @@ Docs/ChinaCampaign.md  华北、淞沪与内迁
 Docs/Indochina.md  跨境援助、进驻与禁运
 Docs/Commands.md  完整指令索引
 Docs/CLI.md  终端与 AI 接口
-完整图示、数据表和更新说明见下方源码链接。
+Docs/Experiments/README.md  交战结果、对照数据和复现方法
+更多图示、数据表和更新说明见下方源码链接。
 
 建议从 1936 年新开局体验全部改动。载入旧档前请先备份，并另存到新槽位。
 

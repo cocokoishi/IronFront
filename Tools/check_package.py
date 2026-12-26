@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 import sys
@@ -53,7 +54,12 @@ def check(rid, tag, commit):
                     (Path(tmp) / name).chmod(0o755)
         gui = root / ("IronFront" + extension)
         cli = root / ("ironfront-cli" + extension)
+        manual = root / "Docs" / "CampaignOpenings.md"
+        figures = re.findall(r"!\[[^\]]*\]\((Screenshots/[^)]+)\)", manual.read_text(encoding="utf-8"))
+        if not figures:
+            raise RuntimeError("Missing campaign illustrations")
         for file in (gui, cli, root / "IronFront.pck", root / "LICENSE.txt",
+                     *(manual.parent / image for image in figures),
                      next(root.glob("data_IronFront_*/IronFront.dll"))):
             if not file.is_file() or file.stat().st_size == 0:
                 raise RuntimeError(f"Missing {file}")
@@ -86,18 +92,20 @@ def check(rid, tag, commit):
             raise RuntimeError("Missing JSONL example client")
         # Windows has no interactive display in Actions. Exercise the export
         # without graphics there. Linux runs the actual GL renderer under Xvfb.
-        log = Path(tmp) / "engine.log"
         args = ["--headless", "--quit-after", "45"] if win else ["--resolution", "1280x720"]
-        scenario = ["--country", "CHI"] if win else ["--smoke", "--smoke-part", "home"]
-        process = subprocess.run([gui, *args, "--log-file", log, "--audio-driver", "Dummy", "--",
-                                  "--no-save", "--mute", *scenario], cwd=root, env=env, timeout=360,
-                                 capture_output=True, encoding="utf-8", errors="replace")
-        output = process.stdout + process.stderr
-        if log.exists():
-            output += log.read_text(encoding="utf-8", errors="replace")
-        print(output[-2200:])
-        if process.returncode or ("IronFront ·" if win else "UI_CHECK_OK") not in output:
-            raise RuntimeError(f"Native client failed with status {process.returncode}")
+        for part in (["opening"] if win else ["home", "openings"]):
+            log = Path(tmp) / f"engine-{part}.log"
+            scenario = (["--opening", "poland", "--country", "GER"] if win else
+                        ["--smoke", "--smoke-part", part])
+            process = subprocess.run([gui, *args, "--log-file", log, "--audio-driver", "Dummy", "--",
+                                      "--no-save", "--mute", *scenario], cwd=root, env=env, timeout=360,
+                                     capture_output=True, encoding="utf-8", errors="replace")
+            output = process.stdout + process.stderr
+            if log.exists():
+                output += log.read_text(encoding="utf-8", errors="replace")
+            print(output[-2200:])
+            if process.returncode or ("IronFront ·" if win else "UI_CHECK_OK") not in output:
+                raise RuntimeError(f"Native {part} scenario failed with status {process.returncode}")
         print(version, rid, digest, "CLI, save, reload and client OK")
 
 
