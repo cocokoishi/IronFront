@@ -267,7 +267,7 @@ public partial class IronFront
             LabelAt(1112,101,$"{Engine.GetFramesPerSecond():0} FPS",14,Green,83,_mono);
             Right(1319,101,_advanceRate==""?"暂停":_advanceRate,14,Bone,_zh,124);
         }
-        if(_toastShown && _now<_notifyEnd)
+        if(_toastShown && _now<_notifyEnd && !(_fieldView && _screen==Screen.Campaign))
         {
             bool map=_screen==Screen.Campaign && _modal=="";
             float width=Math.Clamp(Measure(_zh,17,_notice)+66,245,map && WideDesk?490:map?623:850);

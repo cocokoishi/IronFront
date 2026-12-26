@@ -81,16 +81,19 @@ public partial class IronFront
         _briefExpanded=true;_reports=false;
         _clockSpeed=1;
         var op=Game.OpeningStatus()!;
-        if(op.Units.Length>0){SelectForces(op.Units);_tab=op.Orders.Length==1?1:0;}
-        else if(op.Reserve.Length>0)SelectForces(op.Reserve);
-        if(!Has("tilt"))_map.Tilt=60;
+        if(!_atlasOnly)
+        {
+            if(op.Units.Length>0){SelectForces(op.Units);_tab=op.Orders.Length==1?1:0;}
+            else if(op.Reserve.Length>0)SelectForces(op.Reserve);
+        }
         if(!Has("focus"))
         {
+            if(!Has("tilt"))_map.Tilt=60;
+            _area=entry.Focus;
             float zoom=entry.Key switch {"north"=>5.6f,"lowlands"=>5.2f,"poland"=>3.4f,_=>2.4f};
             _map.Focus(entry.Focus,Has("zoom")?_map.Zoom:zoom,new Vector2(863,417));
         }
-        _area=entry.Focus;
-        _map.Selected=entry.Focus;_map.Dirty=true;
+        _map.Selected=_atlasOnly?-1:_area;_map.Dirty=true;
     }
 
     private void OpeningCard(EntryReport status)

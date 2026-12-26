@@ -201,7 +201,7 @@ public partial class IronFront : Control
         _team.Clear();_rosterPool=[];_savedTeams.Clear();_leader=1;_armyPage=0;_lineStart=0;_selecting=false;
         _area=Side.Capital;_army=0;_order="";_seen=S.NextNotice-1;_regionRevision=-1;
         _map.Selected=-1;
-        _atlasOnly=initial && Has("atlas");
+        _fieldView=false;_atlasOnly=initial && Has("atlas");
         _map.AtlasOnly=_models.Atlas=_atlasOnly;
         _map.Mode=Math.Clamp(int.Parse(Opt("mode","0")),0,WarTable.Modes.Length-1);
         _flight=null;_map.Yaw=float.Parse(Opt("yaw","0"));_map.Flat=Has("flat");
@@ -277,6 +277,7 @@ public partial class IronFront : Control
         if(initial && Has("ground-support") && CurrentContact!=null)
             OpenSupport(Math.Clamp(int.Parse(Opt("ground-support","0")),0,3));
         if(initial && Has("run")){_paused=false;_clockSpeed=Math.Clamp(int.Parse(Opt("speed","5"))-1,0,4);}
+        if(initial && Has("field-view"))ToggleFieldView();
         if(initial)BeginRecording();
         RequestRedraw();
     }
@@ -397,8 +398,23 @@ public partial class IronFront : Control
         }
         RequestRedraw();
     }
+    private bool _fieldView;
+    private void ToggleFieldView()
+    {
+        if(_screen!=Screen.Campaign)return;
+        _fieldView=!_fieldView;
+        _atlasOnly=_map.AtlasOnly=_fieldView;
+        _models.Atlas=false;
+        _chartRevision=-1;_lastPicked=0;_hoverSince=_now;
+        _toastShown=_selecting=_moving=false;
+        ClearArmyTool();
+        _map.MarkFronts(Game,!_atlasOnly);
+        _map.Invalidate();
+        RequestRedraw();
+    }
     private void ToggleAtlas()
     {
+        if(_fieldView){ToggleFieldView();return;}
         if(!_atlasOnly)Panel("");
         _atlasOnly=!_atlasOnly;_map.AtlasOnly=_models.Atlas=_atlasOnly;
         _map.MarkFronts(Game,!_atlasOnly);
@@ -538,7 +554,7 @@ public partial class IronFront : Control
             _map.Refresh();
         }
         int old=_field.Count;
-        if(_field.Refresh(Game,_now,(float)DayFraction,_screen==Screen.Campaign && _showTroops && !_atlasOnly,
+        if(_field.Refresh(Game,_now,(float)DayFraction,_screen==Screen.Campaign && (_fieldView || _showTroops && !_atlasOnly),
             !_paused && _modal=="",dirty,Has("capture") || Recording) && (old==0 || _field.Count==0))dirty=true;
         if(!dirty && CountersMoved())
         {

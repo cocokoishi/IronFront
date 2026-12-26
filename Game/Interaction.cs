@@ -218,6 +218,23 @@ public partial class IronFront
             {
                 Modal("countries");GetViewport().SetInputAsHandled();return;
             }
+            if(_screen==Screen.Campaign && key.Keycode==Key.F11)
+            {
+                ToggleFieldView();GetViewport().SetInputAsHandled();return;
+            }
+            if(_fieldView && _screen==Screen.Campaign)
+            {
+                if(key.Keycode is Key.Shift or Key.Ctrl or Key.Alt or Key.Left or Key.Right or Key.Up or Key.Down)return;
+                bool camera=key.AltPressed && key.Keycode is Key.Z or Key.C or Key.Q or Key.E or Key.R;
+                bool time=!key.AltPressed && key.Keycode is Key.Space or Key.Period or Key.Minus or Key.KpSubtract
+                    or Key.Plus or Key.Equal or Key.KpAdd;
+                if(key.CtrlPressed || !camera && !time && key.Keycode is not (Key.G or Key.Home))
+                {
+                    // First return to the command view. Never pass this press
+                    // to an invisible selection, even if it was a hotkey.
+                    ToggleFieldView();GetViewport().SetInputAsHandled();return;
+                }
+            }
             if(key.CtrlPressed && key.Keycode==Key.A && _screen==Screen.Campaign && Player!=null && !_atlasOnly)
             {
                 SelectForces(Side.Armies.Select(u=>u.Id));
@@ -333,6 +350,24 @@ public partial class IronFront
         _pointer=m.Position;
         _extend=m.ShiftPressed;_singleClick=m.CtrlPressed;
         if(m.Pressed)_doubleClick=m.DoubleClick;
+        // A hidden unit panel must not be able to issue orders. The same
+        // camera still pans, orbits and zooms over the entire screen.
+        if(_fieldView && _screen==Screen.Campaign && _modal=="")
+        {
+            if(!m.Pressed)
+            {
+                if(m.ButtonIndex is MouseButton.Left or MouseButton.Middle)_moving=false;
+            }
+            else if(m.ButtonIndex is MouseButton.Left or MouseButton.Middle)
+            {
+                _moving=true;_moved=false;_dragAt=m.Position;_flight=null;
+                _orbit=m.ShiftPressed && m.ButtonIndex==MouseButton.Middle;
+            }
+            else if(m.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown)
+                Dolly(_pointer,m.ButtonIndex==MouseButton.WheelUp?1.195f:1/1.195f);
+            else if(m.ButtonIndex==MouseButton.Right)ToggleFieldView();
+            GetViewport().SetInputAsHandled();return;
+        }
         if(_stageMove!=null && StageMouse(m))return;
         if(!m.Pressed && ReleaseFront(m))return;
         if(!m.Pressed && m.ButtonIndex==MouseButton.Left && _selecting){SelectBox();return;}

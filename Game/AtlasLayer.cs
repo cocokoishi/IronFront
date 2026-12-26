@@ -103,6 +103,7 @@ public partial class IronFront
         _stacks.Clear();_flares.Clear();
         MapMargins();
         _countryNames.Clear();
+        if(_fieldView && _screen==Screen.Campaign)return;
         if(_panel=="nation" && _tab==4 && Side.Column is {} relief)
         {
             if(relief.Transport>0 && Side.Armies.Find(u=>u.Id==relief.Transport) is {Convoy:{} ferry} escort)

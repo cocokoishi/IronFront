@@ -1163,6 +1163,36 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="lens")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            string standing="";
+            Step("focus the camera on one field formation",()=>
+            {
+                SelectForces([1,2]);_flight=null;_map.Focus(Unit!.At,10.5f,new(800,420));
+                _map.Tilt=44;
+                standing=Game.Serialize();
+                Press(Key.F11);
+            });
+            Step("see only the table and live pieces",()=>
+            {
+                Check(_fieldView && _atlasOnly && _field.Formations>0 && _hits.Count==0 && _team.SetEquals([1,2]));
+                Click(new(710,418));Drag(new(764,451),new(772,451));
+                Check(standing==Game.Serialize() && _fieldView);
+                Click(new(831,462),MouseButton.Right);
+                Check(!_fieldView && !_atlasOnly && _panel=="army" && _team.SetEquals([1,2]) && standing==Game.Serialize());
+            });
+            Step("restore command without issuing an invisible order",()=>
+            {
+                Check(_hits.Any(h=>h.Label=="移动"));
+                Press(Key.F11);Press(Key.H);
+                Check(!_atlasOnly && _team.SetEquals([1,2]) && standing==Game.Serialize());
+                Press(Key.F11);Press(Key.Escape);
+                Check(!_atlasOnly && _team.SetEquals([1,2]));
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="sector")
         {
             _testSteps=new(_testSteps.Take(4));
