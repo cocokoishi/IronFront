@@ -31,7 +31,11 @@ public sealed partial class Simulation
             if(foe==null || border==null)continue;
             double share=.30+Limit(most/Math.Max(12,side.Divisions*.42))*.47;
             int width=border.Select(e=>e.From).Distinct().Count();
-            if(StageReserves(side,foe,border,share,width+(int)Math.Ceiling(most*1.45)))covered.Add((side,foe));
+            // In peacetime leave a third of the army for other approaches.
+            // Go beyond that only to match a larger force actually in view.
+            int screen=Math.Max(most,side.Divisions*2/3);
+            int limit=Math.Min(screen,width+(int)Math.Ceiling(most*1.45));
+            if(StageReserves(side,foe,border,share,limit))covered.Add((side,foe));
         }
         return covered;
     }

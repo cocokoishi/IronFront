@@ -118,7 +118,10 @@ public sealed partial class Simulation
             int target=u.Route.LastOrDefault(u.At);
             // A supply yard one road behind the screen belongs to this
             // commitment too. Its reinforcements cannot be called twice.
-            if(committed && (stations.Contains(target) || visibleLimit>0 && u.Post==target &&
+            // The post can expire before a long rail journey finishes.
+            // A diplomatic warning can also follow a visual one.
+            bool inbound=InTransit(u) && u.Front==target && side.Aim!=enemy.Tag && !side.Hostile(enemy.Tag);
+            if(committed && (stations.Contains(target) || inbound || u.Post==target &&
                 u.Duty is "reserve" or "relief" or "recover"))amount-=u.Divisions;
         }
         if(amount<=0)return true;
