@@ -5,6 +5,30 @@ internal static class StaffTest
 {
     public static void Run(Action<bool,string> check)
     {
+        var founding=new Simulation(94,"GER");
+        var desk=new Desk(founding);
+        var command=founding.Player!;
+        var initial=command.Armies.Select(u=>u.Leader).ToHashSet();
+        var old=founding.Serialize();
+        check(!desk.Run("formarmy all").Ok && !desk.Run("formarmy 1,999999").Ok &&
+            old==founding.Serialize(),"An invalid roster or excessive size does not evict an existing commander");
+        check(desk.Run("offensive 1,2 华沙").Ok && desk.Run("operation 1 dawn").Ok,
+            "Prepare a departing formation before appointing its commander");
+        founding.AdvanceHours(1);
+        var columns=command.Armies.Where(u=>u.Id is 1 or 2).ToArray();
+        var plan=founding.S.FieldPlans.Single();
+        var expected=founding.VacantCommand(command,columns);
+        var priorOrders=columns.Select(u=>(u.At,u.Route.Count,u.To,u.ArrivesAt,u.Men,u.Carried,u.FieldPlan)).ToArray();
+        check(desk.Run("formarmy 1,2").Data is Officer next && next==expected && !initial.Contains(next.Id) &&
+            columns.All(u=>u.Leader==next.Id) && Simulation.Assigned(command,next.Id)==columns.Sum(u=>u.Divisions) &&
+            columns.Select(u=>(u.At,u.Route.Count,u.To,u.ArrivesAt,u.Men,u.Carried,u.FieldPlan)).SequenceEqual(priorOrders) &&
+            plan.ExecuteAt>0 && plan.Running,
+            "The new officer takes exactly the selected troops and keeps their marching, supply and plan clocks");
+        expected!.Until=founding.D+1;
+        var locked=founding.Serialize();
+        check(!desk.Run("formarmy 1").Ok && locked==founding.Serialize(),"A quick appointment cannot bypass a running directive");
+        expected.Until=0;founding.Validate();
+
         // The remote exhausted group is eligible for assignment but already
         // sitting on a working depot. Its commander should let it recover.
         var game=new Simulation(184,"POL");

@@ -115,6 +115,7 @@ public sealed partial class Desk
         var c=Me;
         switch(verb)
         {
+            case "formarmy":return _args.Length==2?Game.FormArmy(c,ListOfUnits(1)):Reply.No("formarmy 军号列表");
             case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));

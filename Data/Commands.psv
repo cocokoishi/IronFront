@@ -124,6 +124,7 @@
 军事|ai [TAG] [on/off]|切换全局或单一政权的自动决策|ai JAP off|
 指挥|leaders [TAG]|列出 12 位军官及其下辖部队|leaders CHI|generals
 指挥|leader 军官号 [TAG]|查询一名军官的专长、战功与能力|leader 1 GER|general
+指挥|formarmy 军号列表|选择有余量的待命将领组建军团，按部队兵种和将领专长优先匹配，保留原计划和行军|formarmy 1,2|
 指挥|assign 军号列表 军官号|将一个或多个军编入同一指挥组|assign 1,2 1|
 指挥|unassign 军号列表|解除隶属关系|unassign 2|
 指挥|promote 军官号|消耗战功和指挥点晋升|promote 1|

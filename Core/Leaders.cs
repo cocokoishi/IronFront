@@ -92,6 +92,48 @@ public sealed partial class Simulation
             high=merit;a.Leader=person.Id;
         }
     }
+    // Recommend only an idle officer. A quick appointment never borrows a
+    // commander from another formation or changes an active directive.
+    public Officer? VacantCommand(Country c,Army[] selection)
+    {
+        if(selection.Length==0)return null;
+        int size=0,motor=0,infantry=0,naval=0;
+        foreach(var u in selection)
+        {
+            if(Commander(c,u)?.Until>D)return null;
+            size+=u.Divisions;
+            if(Mobile(u))motor+=u.Divisions;
+            if(u.Type is "infantry" or "militia")infantry+=u.Divisions;
+            if(u.Type=="marines")naval+=u.Divisions;
+        }
+        Officer? best=null;
+        double high=double.NegativeInfinity;
+        foreach(var o in c.Officers)
+        {
+            if(o.Capacity<size || o.Until>D || Assigned(c,o.Id)>0)continue;
+            int fit=o.Trait switch {"armor"=>motor,"infantry"=>infantry,"marine"=>naval,_=>0};
+            double merit=3d*fit/size+o.Rank*.4+(o.Cooldown>D?0:.6);
+            if(merit<=high)continue;
+            best=o;high=merit;
+        }
+        return best;
+    }
+
+    public Reply FormArmy(Country c,int[] ids)
+    {
+        var units=c.Armies.Where(u=>ids.Contains(u.Id)).ToArray();
+        if(!Deployable(c,units,ids))return Reply.No("请选择本国现役部队");
+        if(units.Any(u=>Commander(c,u)?.Until>D))return Reply.No("限时指令尚未结束，暂时不能改编军团");
+        if(VacantCommand(c,units) is not {} officer)
+        {
+            int capacity=c.Officers.Where(o=>o.Until<=D && Assigned(c,o.Id)==0).Select(o=>o.Capacity).DefaultIfEmpty(0).Max();
+            return Reply.No(capacity==0?"没有待命将领，右键现任将领可编入部队":$"待命将领最多接管 {capacity} 师，请缩小选区");
+        }
+        var change=Appoint(c,ids,officer.Id);
+        if(!change.Ok)return change;
+        return Reply.Yes($"组建军团 · {officer.Name}   {units.Sum(u=>u.Divisions)} / {officer.Capacity} 师   {Specialties[officer.Trait].Name}",officer);
+    }
+
     public Result Appoint(Country c,int[] ids,int officer)
     {
         if(officer<0 || officer>c.Officers.Count)return Result.No("军官编号无效");
