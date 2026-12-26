@@ -1503,12 +1503,16 @@ public partial class IronFront
                 var cards=_stacks.Where(m=>Full.HasPoint(m.Point) && m.Column==m.Box && m.Places==1 &&
                     OnPaper(new Rect2(m.Point-Vector2.One*10,Vector2.One*20))).ToArray();
                 Check(cards.Length>=14 && _flares.Count>0,"Missing operational cards or battle markers");
+                Check(cards.Count(m=>m.Box.Grow(14).HasPoint(m.Point))>cards.Length/2,
+                    "Most visible counters should cover or closely track their assigned ground");
                 foreach(var m in cards)
                 {
                     Check(!_stacks.Any(other=>m!=other && other.Box.Intersects(m.Box)) &&
                         !_flares.Any(f=>f.Box.Intersects(m.Box)),"A formation covers another counter or a battle");
                     var shift=UseChart?_chartOffset-_startOffset:Vector2.Zero;
-                    var hit=_hits.Single(h=>h.Units!=null && h.Rect.HasPoint(m.Box.GetCenter()+shift));
+                    int index=HitAt(m.Box.GetCenter()+shift);
+                    Check(index>=0 && _hits[index].Units!=null,"The counter centre must be clickable");
+                    var hit=_hits[index];
                     Check((m.Troops[0].Retreat!=null || hit.Tile==m.Tile) &&
                         (m.Country==Player?hit.Units!.Contains(m.Troops[0].Id):hit.Units!.Length==0),
                         "Counter hit area changes the post or discloses enemy unit IDs");

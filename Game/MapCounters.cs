@@ -241,7 +241,9 @@ public partial class IronFront
         // Do not let a high-priority stack occupy the ground another
         // formation will need. Reserve the point, not the whole card:
         // a departing column can still sit beside the stationary one.
-        if(AtPosts && _map.Zoom>=2.55f)
+        int pins=_labels.Count;
+        bool reserve=AtPosts && _map.Zoom>=2.55f;
+        if(reserve)
             foreach(var district in groups)
             {
                 district.Pin=_labels.Count;
@@ -264,6 +266,7 @@ public partial class IronFront
             }
             else {Release(group);PlaceStack(group);}
         }
+        if(reserve)_labels.RemoveRange(pins,groups.Count);
         AlignNeighbours();
     }
 
@@ -366,11 +369,15 @@ public partial class IronFront
     // scanning a grid of pixels. Keep this pass local and allocation-free.
     private Rect2 BesidePost(Vector2 at,float width,Vector2 away,float height=27)
     {
-        const float reach=38;
+        bool tight=height<26;
+        float reach=tight?52:38;
         var size=new Vector2(width,height);
         var origin=at-size*.5f;
         var search=new Rect2(at-size,size*2).Grow(reach+4);
-        Span<float> xs=stackalloc float[12],ys=stackalloc float[12];
+        int options=tight?24:12;
+        Span<float> xs=stackalloc float[options],ys=stackalloc float[options];
+        Span<Rect2> nearby=stackalloc Rect2[32];
+        int obstacles=0;
         int nx=1,ny=1;
         xs[0]=MathF.Round(origin.X);ys[0]=MathF.Round(origin.Y);
         static void Edge(Span<float> values,ref int n,float x,float limit)
@@ -387,6 +394,13 @@ public partial class IronFront
         {
             var r=k<windows?_mapWindows[k]:_labels[k-windows];
             if(!search.Intersects(r))continue;
+            if(k>=windows)
+            {
+                // In an exceptionally dense pile, use the ordinary outer
+                // placement pass rather than ignoring unseen obstacles.
+                if(obstacles==nearby.Length)return default;
+                nearby[obstacles++]=r;
+            }
             Edge(xs,ref nx,MathF.Floor(r.Position.X-width-3),width*.5f+reach);
             Edge(xs,ref nx,MathF.Ceiling(r.End.X+3),width*.5f+reach);
             Edge(ys,ref ny,MathF.Floor(r.Position.Y-height-3),height*.5f+reach);
@@ -407,12 +421,12 @@ public partial class IronFront
             var safe=box.Grow(3);
             if(!OnPaper(safe,true))continue;
             bool blocked=false;
-            foreach(var r in _labels)
+            foreach(var r in nearby[..obstacles])
                 if(r.Intersects(safe)){blocked=true;break;}
             if(blocked)continue;
             foreach(var line in _counterLinks)
             {
-                if(CrossesBox(safe,line.A,line.B) || CrossesBox(line.Box,at,end))value+=16;
+                if(CrossesBox(safe,line.A,line.B) || CrossesBox(line.Box,at,end))value+=tight?4:16;
                 if(value>=cost || value>reach+9)break;
             }
             if(value>=cost || value>reach+9)continue;
