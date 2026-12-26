@@ -68,9 +68,35 @@ public sealed partial class Simulation
         }
     }
 
+    // A mobile attack can clear a post before the next four-day review.
+    // If a hostile flank remains, start the infantry on the road at the
+    // signal. The detachment only provides cover when physically present.
+    private void CoverDeparture(Country side,Country foe,Offensive op,Army lead,int objective,ref HashSet<int>? tasked)
+    {
+        int post=lead.At;
+        if(!Map[post].Adjacent.Any(n=>n!=objective && side.Hostile(_holder[n].Tag)) ||
+            !CanSupply(side,post) || Pinned(post))return;
+        foreach(var u in side.Armies)
+            if(u!=lead && (u.At==post && StandingGuard(u) || DueAt(side,u,post)))return;
+        // Some axes are still waiting for daylight. Their support may not
+        // appear in an engagement until the first assessment after H-hour.
+        if(tasked==null)
+        {
+            tasked=[];
+            foreach(var front in op.Fronts)
+            foreach(var order in front.Orders)
+            {
+                if(order.State is not ("queued" or "active"))continue;
+                tasked.Add(order.Lead);
+                tasked.UnionWith(order.Support);
+            }
+        }
+        SendReserve(side,foe,op,post,2,false,true,tasked);
+    }
+
     // The field staff may use an adjoining road or one intermediate
     // station, provided the original position remains protected.
-    private bool SendReserve(Country side,Country foe,Offensive op,int target,int missing,bool staging,bool infantryOnly=false)
+    private bool SendReserve(Country side,Country foe,Offensive op,int target,int missing,bool staging,bool infantryOnly=false,HashSet<int>? tasked=null)
     {
         if(missing<=0 || Pinned(target) || !HostileBase(side,foe,target))return false;
         Army? pick=null;
@@ -79,6 +105,8 @@ public sealed partial class Simulation
         foreach(var u in side.Armies)
         {
             if(u.At==target || !ReserveCandidate(u,foe) || infantryOnly && (Mobile(u) || u.Divisions<2))continue;
+            if(tasked!=null && (tasked.Contains(u.Id) || u.FieldPlan>0 || u.ReturnPlan>0 ||
+                u.BeachLift>0 || u.ExecuteAt>0 || u.Executing))continue;
             bool near=op.Active && op.Staging>0 && (u.At==op.Staging || Map[op.Staging].Adjacent.Contains(u.At));
             // Do not take a second count of a column already in the muster,
             // or consume its only assault force to reinforce a remote flank.
@@ -98,7 +126,7 @@ public sealed partial class Simulation
             if(hours>7*24 || !CanRelieve(side,u,target))continue;
             if(Map[u.At].Adjacent.Any(i=>side.Hostile(Controller(i).Tag)))
             {
-                if(!side.Armies.Any(v=>v!=u && v.At==u.At && StandingGuard(v)))continue;
+                if(!side.Armies.Any(v=>v!=u && v.At==u.At && StandingGuard(v) && tasked?.Contains(v.Id)!=true))continue;
             }
             else if(target!=side.Capital && LastReserve(side,foe,u))continue;
             // Quote the actual transfer. Counting the unit both here and

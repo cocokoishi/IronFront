@@ -148,6 +148,7 @@ public sealed partial class Simulation
     {
         var plan=war.For(side.Tag);
         plan.NextSignal=-1;
+        HashSet<int>? tasked=null;
         foreach(var front in plan.Fronts)
         foreach(var axis in front.Orders)
         {
@@ -177,6 +178,8 @@ public sealed partial class Simulation
             var action=Begin(war,side,foe,axis.From,axis.To,lead,false);
             action.AssignedSupport=axis.Support;
             axis.State="active";axis.Battle=action.Id;
+            if(Mobile(lead) && side!=Player && AI(side) && _holder[lead.At]==side)
+                CoverDeparture(side,foe,plan,lead,axis.To,ref tasked);
         }
     }
 

@@ -71,6 +71,7 @@ internal static class ManeuverTest
         Relief(check);
         ChangeAxis(check);
         Counterstroke(check);
+        Departure(check);
         Cordon(check);
         FrontageReserveTest.Run(check);
     }
@@ -94,6 +95,44 @@ internal static class ManeuverTest
         g.AdvanceHours(1);replay.AdvanceHours(eta-replay.TotalHours);
         check(foot.At==point.At && point.Duty=="" && foot.Post==point.At && g.Serialize()==replay.Serialize(),
             "Handover on arrival releases the mobile group while preserving command through a save");
+        g.Validate();
+    }
+
+    private static void Departure(Action<bool,string> check)
+    {
+        var g=Border();var side=g.C("GER");
+        var lead=Place(g,"GER",2069,"motor",3,true);
+        var rear=Place(g,"GER",2025,"infantry",2,true);
+        Place(g,"GER",2025,"infantry",2);
+        Place(g,"GER",side.Capital,"infantry",3,true);
+        Place(g,"POL",2116,"infantry",3);
+        var plan=g.Conflict(side.Tag,"POL")!.For(side.Tag);
+        plan.NextSignal=g.TotalHours+2;
+        var axis=new AxisOrder{From=lead.At,To=2117,Lead=lead.Id,Start=plan.NextSignal};
+        plan.Fronts.Add(new ArmyFront{Drawn=g.TotalHours,Line=[lead.At],Units=[lead.Id],Anchor=lead.At,
+            Goal=axis.To,Orders=[axis],Task="突击",Ready=3,Strength=3});
+        var held=g.Fork();held.Direct(held.C("GER"),rear.Id,"hold");
+        var manned=g.Fork();Place(manned,"GER",2069,"infantry",2);
+        var booked=g.Fork();
+        if(!booked.Reassign(booked.C("POL"),[2026],false).Ok)
+            throw new InvalidOperationException("Cannot establish the second approach");
+        var wing=Place(booked,"GER",1990,"infantry",2,true);
+        var later=new AxisOrder{From=wing.At,To=2026,Lead=wing.Id,Start=plan.NextSignal+5,Support=[rear.Id]};
+        booked.Conflict("GER","POL")!.For("GER").Fronts.Add(new ArmyFront{Drawn=g.TotalHours,
+            Line=[wing.At],Units=[wing.Id],Anchor=wing.At,Goal=later.To,Orders=[later],Task="突击",Ready=2,Strength=2});
+        var human=g.Fork();human.Switch("GER");
+        foreach(var s in new[]{g,held,manned,booked,human})s.AdvanceHours(2);
+        check(axis.State=="active" && g.Encounter(lead.Id)!=null && rear.Post==2069 &&
+            rear.Duty=="relief" && rear.At==2025 && rear.To==2069 && rear.ArrivesAt>g.TotalHours,
+            "The launch signal starts a real reserve towards the exposed departure post before the spearhead leaves");
+        check(later.State=="queued" && booked.Encounter(lead.Id)!=null &&
+            new[]{held,manned,booked,human}.All(s=>s.C("GER").Armies.Single(u=>u.Id==rear.Id).To==0),
+            "The screen request respects a held reserve, an existing guard, assigned support and player control");
+        var copy=Simulation.Deserialize(g.Serialize());
+        int eta=rear.ArrivesAt;
+        g.AdvanceHours(eta-g.TotalHours);copy.AdvanceHours(eta-copy.TotalHours);
+        check(rear.At==2069 && g.Serialize()==copy.Serialize(),
+            "A covering march reaches the departure post on its own clock across a reload");
         g.Validate();
     }
 
