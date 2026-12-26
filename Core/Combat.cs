@@ -100,6 +100,11 @@ public sealed partial class Simulation
             Limit((ratio-.83)*.44,-.35,1.10)*pace/Math.Sqrt(e.Terrain);
         if(change>0)change*=e.Assault.Tempo*e.Garrison.Tempo;
         else if(e.Garrison.Tactic=="elastic" && defended)change*=.68;
+        if(change>0 && e.RoadColumns>0 && !e.Landing)
+        {
+            double transit=FrontDepth(e)*24/LegHours(a,lead,e.From,e.To);
+            change=Math.Min(change,transit*WeatherFactor(a,e.To))*(1-e.RoadDelay);
+        }
         e.LastChange=change/FrontDepth(e);
     }
 

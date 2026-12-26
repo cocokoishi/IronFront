@@ -187,7 +187,7 @@ public sealed partial class Simulation
             KeepFlanks(a,e,leader);
             if(FormationPlan(leader) is {Kind:"thrust"} plan)StaggerAdvance(plan,leader,e);
         }
-        double screen=0;int rearguard=0;
+        double screen=0,traffic=0;int rearguard=0,columns=0;
         AddGarrison(b);
         foreach(var tag in a.Rivals)
         {
@@ -198,6 +198,14 @@ public sealed partial class Simulation
         {
             foreach(var u in c.Armies)
             {
+                if(!arrival && !e.Landing && u.Retreat is {} column && u.At==e.From && u.To==e.To &&
+                    column.ArrivesAt>TotalHours && column.Enemy==e.Attacker)
+                {
+                    columns+=u.Divisions;
+                    traffic+=u.Divisions*u.Strength*(.055+.26*column.Cover+.43*u.Org*u.Usable);
+                    if(column.ArrivesAt<=TotalHours+96 && (e.NextAssembly==0 || column.ArrivesAt<e.NextAssembly))
+                        e.NextAssembly=column.ArrivesAt;
+                }
                 if(u.At!=e.To || u.Afloat || u.Retreat!=null || u.Strength<=.015 || u.Org<=.06 ||
                     u.LastRetreat>=D || u.LastPursuit>=D)continue;
                 if(!u.Regrouping(D)){defensive.Add(new(c,u,"defend"));continue;}
@@ -213,6 +221,16 @@ public sealed partial class Simulation
         // Use the fresh roster for the move. Preserve that report's width,
         // approaches and terrain together with the troops who fought.
         if(arrival)return;
+        e.RoadColumns=columns;
+        e.RoadDelay=0;
+        if(traffic>0)
+        {
+            double pressure=0;
+            foreach(var item in offensive)
+                if(item.Role!="support" && item.Army.At==e.From)
+                    pressure+=FieldWeight(a,item.Army)*(Mobile(item.Army)?1.3:1);
+            e.RoadDelay=Math.Min(.55,traffic/(1+traffic+pressure*.61));
+        }
         e.Rearguard=rearguard;
         e.RearDelay=defensive.Count>0?0:Math.Min(.55,screen/(screen+1+leader.Divisions*leader.Strength*.5));
         e.Directions=_axes.Count;

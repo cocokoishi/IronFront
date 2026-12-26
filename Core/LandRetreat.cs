@@ -35,7 +35,10 @@ public sealed class LandRetreat : WithdrawalLog
 public sealed partial class Engagement
 {
     public List<WithdrawalLog> Retreats=[];
-    public int Rearguard;
+    public int Rearguard,RoadColumns;
+    // A withdrawing force on the same edge slows overtaking. It is not
+    // available to defend the receiving tile or draw ammunition there.
+    public double RoadDelay;
     public double RearDelay;
 }
 

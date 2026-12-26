@@ -289,7 +289,7 @@ public sealed partial class Simulation
                 Useful(b.LandingLost) && b.LandingLost<=b.LandingTonnage+.00001 &&
                 b.Embarked>=0 && b.Embarked<=b.Withdrawal && b.Hulls>=0 &&
                 b.Width>=0 && b.Assault.Width<=b.Width && b.Garrison.Width<=b.Width,"交战位置和正面");
-            Need(b.Rearguard>=0 && b.RearDelay is >=0 and <=.55 && b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&
+            Need(b.RoadColumns>=0 && b.RoadDelay is >=0 and <=.55 && b.Rearguard>=0 && b.RearDelay is >=0 and <=.55 && b.Retreats.All(r=>Withdrawal(r) && r.From==b.To && r.Start>=b.Begin &&
                 r.Tag!=b.Attacker) && b.Retreats.DistinctBy(r=>(r.Unit,r.StartedAt)).Count()==b.Retreats.Count,"撤退战报");
             foreach(var side in new[]{b.Assault,b.Garrison})
                 Need(Useful(side.Expended) && Useful(side.RequestedRounds) && Useful(side.AvailableRounds) &&

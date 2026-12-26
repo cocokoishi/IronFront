@@ -89,6 +89,27 @@ internal static class RetreatTest
             g.To==neck && !routed.Direct(routed.Player!,g.Id,"auto").Ok,
             "A field lost under fire forces a slower, costlier rout and exposes the rear to an advancing mobile unit");
         var pursuit=routed.Serialize();
+        // A second attack along the exact road of a routed column
+        // cannot travel at the pace of an empty province. Compare against
+        // a fork where the column has been withdrawn from the scenario.
+        var convoy=Simulation.Deserialize(pursuit);
+        var chaser=convoy.C(foe.Tag);
+        var follow=convoy.Raise(chaser,"infantry",2,tip);
+        follow.Magazine=4;follow.Org=.86;
+        var clear=convoy.Fork();
+        clear.RemoveUnits(clear.Player!,0,false);
+        check(convoy.Direct(chaser,follow.Id,"attack",neck).Ok &&
+            clear.Direct(clear.C(foe.Tag),follow.Id,"attack",neck).Ok,"A relief column can follow the same road");
+        convoy.AdvanceHours(1);clear.AdvanceHours(1);
+        var busy=convoy.Encounter(follow.Id)!;
+        var empty=clear.Encounter(follow.Id)!;
+        check(busy.RoadColumns==g.Divisions && busy.RoadDelay>0 && empty.RoadColumns==0 && empty.RoadDelay==0 &&
+            busy.LastChange<empty.LastChange && busy.Garrison.Divisions==0 && busy.Troops.All(t=>t.Unit!=g.Id),
+            "A retreat slows an overtake without defending the destination twice");
+        var overnight=Simulation.Deserialize(convoy.Serialize());
+        convoy.AdvanceHours(23);overnight.AdvanceHours(23);
+        check(convoy.Serialize()==overnight.Serialize(),"On-road contact and pursuit keep their own clocks across a save");
+        convoy.Validate();overnight.Validate();
         double before=g.Men;
         var replay=Simulation.Deserialize(pursuit);
         routed.AdvanceHours(23);
