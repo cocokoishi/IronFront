@@ -55,6 +55,9 @@ internal static class HourlyTest
             "Manual contact and a playable battle panel are available one hour after dispatch");
         double km=contact.AdvanceKm;
         var leader=drill.Player!.Armies.Find(u=>u.Id==task.Lead)!;
+        check(contact.LastChange>0 && contact.LastChange<=.500001 &&
+            contact.LastChange<=24d/drill.LegHours(drill.Player,leader,contact.From,contact.To)*drill.WeatherFactor(drill.Player,contact.To)+.000001,
+            "An assault's rate of advance respects both the actual road and the time it takes to secure defended ground");
         double carried=leader.Carried,loss=contact.LossA,org=leader.Org;
         int stamp=drill.TotalHours;
         drill.AdvanceHours(2);
