@@ -33,6 +33,7 @@ public partial class IronFront
             _order,extend,Input.IsKeyPressed(Key.Ctrl));
         string text=_order switch
         {
+            "border" when SelectedAdvance()!=null=>"在原对手边界重画战线    保留目标和出击时间    Ctrl 另设前线",
             "border"=>"左键点邻国展开整段前线    右键拖动划定一段",
             "line"=>_lineStart==0?"在友军陆地拖出防御线":"松开鼠标或点击终点，完成防御线",
             "guard"=>"左键点本国地区守备要地    Shift 加点可追加地区",
@@ -115,6 +116,10 @@ public partial class IronFront
             if(opponent==null)return new("请从共同陆地边界开始，或点选相邻国家",false);
             var cells=Game.FrontSector(Side,opponent,q.Start>0?q.Start:target,q.Start>0?target:0);
             if(cells.Length==0)return new("两端需要位于同一段可通行的国境线上",false);
+            if(!q.Support && SelectedAdvance() is {} operation)
+                return opponent.Tag==operation.Enemy?
+                    new($"调整 #{operation.Id}   {cells.Length} 格    保留目标和出击时间    Ctrl 另设前线",true,cells):
+                    new("请选择原对手的边界，或按住 Ctrl 另设前线",false);
             return new($"{opponent.Name}方向    {Deployment(cells.Length)}"+(q.Start==0?"    右拖缩短":""),true,cells);
         }
         if(q.Tool=="guard")

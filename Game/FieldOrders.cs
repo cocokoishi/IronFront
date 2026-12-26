@@ -38,8 +38,16 @@ public partial class IronFront
     {
         opponent=opponent!=""?opponent:Game.FrontOpponent(Side,start)?.Tag??"";
         if(opponent==""){Notify("请选择邻国一侧，或与它接壤的己方地块",true);return;}
-        string command=(_singleClick?"borderplan":"deploy")+$" {Ids} {opponent} {start}"+(end>0?" "+end:"");
-        Mark(command);
+        string span=start+(end>0?" "+end:"");
+        if(!_singleClick && SelectedAdvance() is {} operation)
+        {
+            if(opponent!=operation.Enemy)
+            {
+                Notify("请选择原对手的边界。按 Ctrl 可另设前线",true);return;
+            }
+            Mark($"reshape {operation.Id} {span}");
+        }
+        else Mark((_singleClick?"borderplan":"deploy")+$" {Ids} {opponent} {span}");
     }
     private void AssignDistrict(int target)
     {

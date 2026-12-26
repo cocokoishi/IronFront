@@ -1163,6 +1163,35 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="sector")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int departure=0;
+            Step("mark an advance and a later objective",()=>
+            {
+                Check(Send("offensive 1,2 波兹南",false).Ok && Send("phase 1 罗兹",false).Ok &&
+                    Send("operation 1 dawn",false).Ok);
+                SelectForces([1,2]);departure=ActivePlan()!.ExecuteAt;_flight=null;
+                _map.Focus(2115,6,new(846,389));
+            });
+            Step("adjust the starting edge from the map",()=>
+            {
+                Press(Key.Z);Check(_order=="border" && SelectedAdvance()?.Id==1);
+                Drag(FieldPoint(2115,true),FieldPoint(2158,true),button:MouseButton.Right);
+                Check(ActivePlan() is {Id:1,Running:true} op && op.ExecuteAt==departure && _order=="" &&
+                    op.Line.SequenceEqual([2115,2158]) && op.Goals.SequenceEqual([Find("波兹南")]) &&
+                    op.Following.Single().Goals.SequenceEqual([Find("罗兹")]));
+                Game.Validate();
+            });
+            Step("order only the detached wing to screen",()=>
+            {
+                SelectForces([2]);Press(Key.Z);Check(SelectedAdvance()==null);
+                Drag(FieldPoint(2115,true),FieldPoint(2115,true),button:MouseButton.Right);
+                Check(ActivePlan() is {Kind:"border"} && S.FieldPlans.Any(p=>p.Id==1 && p.Running));
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="approach")
         {
             _testSteps=new(_testSteps.Take(4));

@@ -213,6 +213,7 @@ public partial class IronFront
         bool live=operations.Length>0;
         bool running=live && operations.All(p=>p.Running);
         bool planning=selected.All(u=>!CanRetask(u) || Game.Encounter(u.Id)==null);
+        bool adjust=SelectedAdvance()!=null;
         int i=0;
         void Tool(string label,string key,string help,string shortcut="",bool enabled=true,string? hit=null)
         {
@@ -243,7 +244,8 @@ public partial class IronFront
         const string engaged="交战中的编组须先脱离接触";
         Tool("移动","move","点击友军地块移动，敌方地块进攻。右键也可直接下令。");
         Tool("支援","support","相邻、未交战的部队提供火力，其他部队保持原令。攻克后不跟进   Ctrl + 右键");
-        Tool("前线","border",planning?"左键布置整段，右键拖出一段。按住 Ctrl 可保持整编":engaged,_classicKeys?"Z":"",planning);
+        Tool("前线","border",adjust?"重画本次攻势的出发战线，保留进攻目标和当前交战。按 Ctrl 则另设前线":
+            planning?"左键布置整段，右键拖出一段。按住 Ctrl 可保持整编":engaged,_classicKeys?"Z":"",planning || adjust);
         Tool(!planning && plan?.Offensive==true?"追加":"进攻线","plan",planning?"点选或拖出目标线。已有进攻线时按住 Shift 可追加下一段":live?"交火时标绘后续目标，保留本场战斗":engaged,
             _classicKeys?"X":"P",planning || plan is {Offensive:true,Finished:<0});
         Tool("突破","thrust",planning?"从己方前线向敌方纵深拖动，指定突破口并集中机动部队":engaged,_classicKeys?"⇧X":"I",planning);

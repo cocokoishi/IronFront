@@ -145,7 +145,7 @@ public partial class IronFront
     {
         if(command=="plan" && ActivePlan() is {Offensive:true,Finished:<0} &&
             Chosen.Any(u=>Game.Encounter(u.Id)!=null))command="phase";
-        if(command!="phase" && Unit!=null && _panel=="army" && Chosen.Any(u=>!CanRetask(u)))
+        if(command!="phase" && !(command=="border" && SelectedAdvance()!=null) && Unit!=null && _panel=="army" && Chosen.Any(u=>!CanRetask(u)))
         {
             var free=Chosen.Where(CanRetask).ToArray();
             if(free.Length==0){Notify("所选部队还在海运或撤退整编",true);return;}

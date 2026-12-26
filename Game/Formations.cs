@@ -120,6 +120,16 @@ public partial class IronFront
         if(unit==null || unit.FieldPlan==0 || Chosen.Any(a=>a.FieldPlan!=unit.FieldPlan))return null;
         return Game.FormationPlan(unit);
     }
+    // A whole advance can keep its number and objectives when the army
+    // changes its frontage. A partial selection always draws its own line.
+    private FieldPlan? SelectedAdvance()
+    {
+        if(Unit is not {FieldPlan:>0} u || Game.FormationPlan(u) is not {Kind:"advance",Finished:<0} p)return null;
+        foreach(var a in Side.Armies)
+            if((a.FieldPlan==p.Id)!=_team.Contains(a.Id))return null;
+        return p;
+    }
+
     private FieldPlan[] OrderedPlans(Army[] troops)
     {
         if(S.FieldPlans.Count==0)return [];
