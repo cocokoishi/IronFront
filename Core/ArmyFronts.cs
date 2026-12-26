@@ -40,6 +40,7 @@ public sealed partial class Simulation
         var fronts=plan.Fronts;
         fronts.Clear();plan.NextSignal=-1;
         if(!DirectsFronts(side) || edges.Count==0)return;
+        ClosePocket(war,side,foe,edges);
         var fields=edges.Select(e=>e.From).Distinct().Where(i=>HostileBase(side,foe,i)).ToArray();
         var unassigned=fields.ToHashSet();
         var sections=new Dictionary<int,ArmyFront>();

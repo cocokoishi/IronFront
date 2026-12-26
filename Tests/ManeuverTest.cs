@@ -71,6 +71,7 @@ internal static class ManeuverTest
         Relief(check);
         ChangeAxis(check);
         Counterstroke(check);
+        Cordon(check);
     }
 
     private static void Relief(Action<bool,string> check)
@@ -117,6 +118,51 @@ internal static class ManeuverTest
             g.S.Battles.All(e=>e.Lead!=point.Id) && point.At==tip && point.To==road && point.Duty=="relief",
             "A counterstroke at the only exit before H-hour brings the column back along the road");
         quiet.Validate();g.Validate();
+    }
+
+    private static void Cordon(Action<bool,string> check)
+    {
+        var g=Border();var side=g.C("GER");var foe=g.C("POL");
+        const int pocket=2114,post=2156,source=2064;
+        if(!g.Reassign(foe,[pocket],false).Ok)throw new InvalidOperationException("Invalid encirclement");
+        var trapped=Place(g,"POL",pocket,"infantry",2);
+        trapped.Org=.01;trapped.Stocks=0;trapped.Issued=trapped.Supply=.1;
+        Place(g,"POL",foe.Capital,"infantry",3);
+        var guard=Place(g,"GER",post,"infantry",2);guard.Order="hold";
+        var reserve=Place(g,"GER",source,"infantry",3,true);
+        g.S.Day+=16;
+        while(g.D%12!=3)g.S.Day++;
+        Army Foot(Simulation s)=>s.C("GER").Armies.Single(u=>u.Id==reserve.Id);
+        var open=g.Fork();open.Reassign(open.C("POL"),[2067,2115],false);
+        var recent=g.Fork();recent.R(post).LastChange=recent.D;
+        var bare=g.Fork();bare.RemoveUnits(bare.C("GER"),guard.Id,false);
+        var vacant=g.Fork();vacant.RemoveUnits(vacant.C("POL"),trapped.Id,false);
+        var dry=g.Fork();Foot(dry).Stocks=0;
+        var player=g.Fork();player.Switch("GER");player.C("GER").Auto=true;
+        var manual=g.Fork();manual.Direct(manual.C("GER"),reserve.Id,"hold");
+        var drill=g.Fork();
+        drill.S.Exercise=new FieldExercise{Key="advance",Side="GER",Enemy="POL",Goal=pocket,
+            Until=g.D+18,Lead=guard.Id,Support=reserve.Id,Reserve=reserve.Id};
+        var fed=g.Fork();
+        var fresh=fed.C("POL").Armies.Single(u=>u.Id==trapped.Id);
+        fresh.Org=fresh.Issued=fresh.Supply=1;fresh.Stocks=4;
+        var skip=new[]{open,recent,bare,vacant,dry,player,manual,drill};
+        foreach(var sample in skip.Append(g).Append(fed)){sample.Advance(1);sample.Validate();}
+        check(reserve.At==source && reserve.To!=0 && reserve.ArrivesAt>g.TotalHours &&
+            reserve.Route.Count>1 && reserve.Route.All(i=>g.Controller(i)==side) &&
+            Map[pocket].Adjacent.Contains(reserve.Route[^1]) && guard.At==post && guard.To==0 &&
+            side.Divisions==5 && g.Controller(pocket)==foe,
+            "An infantry reserve marches over friendly roads while the guard stays and the pocket holds");
+        check(skip.All(s=>Foot(s).At==source && Foot(s).To==0 && Foot(s).Route.Count==0),
+            "An open, recent, unguarded or empty ring, empty stocks, exercise or direct orders rule out the march");
+        check(Foot(fed).Route.SequenceEqual(reserve.Route) && Foot(fed).ArrivesAt==reserve.ArrivesAt,
+            "Private enemy stocks and organisation do not change the reserve dispatch");
+        var reload=Simulation.Deserialize(g.Serialize());
+        g.Advance(7);reload.Advance(7);
+        check(g.Controller(pocket)==side && guard.At==post && g.S.BattleReports.Any(e=>
+            e.Lead==reserve.Id && e.To==pocket && e.Outcome=="taken") && g.Serialize()==reload.Serialize(),
+            "Taking a surrounded district still requires a separate field order and replays after a save");
+        g.Validate();
     }
 
     private static void ChangeAxis(Action<bool,string> check)
