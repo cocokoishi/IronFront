@@ -164,15 +164,24 @@ public partial class IronFront
         }
         return "预计 "+Format(slowest/24,slowest%24)+(contact?" 接敌":" 抵达");
     }
+    private readonly Dictionary<int,string> _retainedOrders=[];
+    private double _reviewUntil;
     private bool SendFieldOrder(string line,string kind,int target=0)
     {
         var reply=Send(line,false);
+        var receipt=reply.Data as DispatchReceipt;
+        _retainedOrders.Clear();
+        if(receipt is {Retained.Length:>0})
+        {
+            foreach(var item in receipt.Retained)_retainedOrders[item.Unit]=item.Reason;
+            _reviewUntil=_now+9;
+        }
         if(!reply.Ok)
         {
             Notify(reply.Message,true);
             return false;
         }
-        var group=Chosen;
+        var group=receipt==null?Chosen:Chosen.Where(u=>receipt.Issued.Contains(u.Id)).ToArray();
         if(target>0 && group.Length>0 && group.All(u=>u.Order=="land"))kind="land";
         if(kind=="move" && group.All(u=>u.At==target)){kind="hold";target=0;}
         string what=kind switch
@@ -191,7 +200,12 @@ public partial class IronFront
         else if(target>0 && kind is "move" or "attack" or "waypoint")details+="   "+MarchReceipt(group,target);
         else if(kind=="support")details+="   只提供火力，不跟进占领";
         else if(kind=="land" && group.Length>0)details+="   "+Format(group.Max(u=>u.ReadyDay))+" 准备完毕";
-        Notify($"{group.Length} 军 {group.Sum(u=>u.Divisions)} 师   {what}"+details);
+        if(receipt is {Retained.Length:>0})
+        {
+            string more=receipt.Retained.Select(q=>q.Reason).Distinct().Count()==1?" · "+receipt.Retained[0].Reason:" · 名单标黄";
+            Notify($"{group.Length} 军{what}   {receipt.Retained.Length} 军保留原令"+more);
+        }
+        else Notify($"{group.Length} 军 {group.Sum(u=>u.Divisions)} 师   {what}"+details);
         ClearArmyTool();
         if(target>0){_area=target;_map.Selected=target;_map.Dirty=true;}
         if(_tab==1 && ActivePlan()==null)_tab=0;

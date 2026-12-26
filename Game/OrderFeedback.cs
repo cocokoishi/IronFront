@@ -26,6 +26,9 @@ public partial class IronFront
         if(!ArmyTools || Unit is not {} lead || troops.Length==0)return;
         int target=HoveredOrderTile();
         bool extend=Input.IsKeyPressed(Key.Shift);
+        bool split=!extend && _order is "" or "move" or "attack" or "support";
+        var able=split && troops.Any(u=>!CanRetask(u))?troops.Where(CanRetask).ToArray():troops;
+        if(able.Length>0 && !CanRetask(lead))lead=able[0];
         var query=new FieldQuery(S,Game.TotalHours,S.Revision,lead.Id,target,_borderStart>0?_borderStart:_lineStart,
             _order,extend,Input.IsKeyPressed(Key.Ctrl));
         string text=_order switch
@@ -44,15 +47,15 @@ public partial class IronFront
         };
         bool allowed=true;
         if(_stageMove is {} edit)(text,allowed)=StageGuide(edit,extend);
-        else if(_order!="phase" && troops.Any(u=>!CanRetask(u)))text="整编和海运中的部队不能立即接受新命令";
-        else if(_order=="" && !extend && troops.Any(u=>Game.Encounter(u.Id)!=null))
+        else if(_order!="phase" && (able.Length==0 || !split && troops.Any(u=>!CanRetask(u))))text="整编和海运中的部队不能立即接受新命令";
+        else if(_order=="" && !extend && !query.Support && troops.Any(u=>Game.Encounter(u.Id)!=null))
             text="部队正在交火，点「查看战斗」可指挥或撤出";
         else if(target>0 && !_moving && !_selecting &&
             (_order!="" || _hoverSince<0 || _now-_hoverSince>.16))
         {
             if(query!=_lastQuery)
             {
-                _lastAnswer=InspectFieldOrder(query,lead,troops);
+                _lastAnswer=InspectFieldOrder(query,lead,able);
                 _lastQuery=query;
             }
             text=_lastAnswer.Text;allowed=_lastAnswer.Allowed;
@@ -84,6 +87,7 @@ public partial class IronFront
                 }
             }
         }
+        if(_stageMove==null && able.Length>0 && able.Length<troops.Length)text=$"可调动 {able.Length} 军   "+text;
         bool active=_order!="" || _stageMove!=null;
         string count=$"{troops.Length} 军  {troops.Sum(a=>a.Divisions)} 师";
         Bevel(OrdersLeft,705,OrdersWidth,31,Op(Ink,.96f),allowed?Line:Rust);
@@ -148,8 +152,10 @@ public partial class IronFront
         }
         if(q.Tool=="support" || q.Tool=="" && q.Support && war && !q.Extend)
         {
-            if(!war || group.Any(a=>!Map[a.At].Adjacent.Contains(target)))return new("支援部队必须与敌方目标相邻",false);
-            return new($"支援 {name}   胜利后留在原阵地",true,[target]);
+            var local=group.Where(a=>Game.SupportRestriction(Side,a,target)==null).ToArray();
+            if(local.Length==0)return new(Game.SupportRestriction(Side,lead,target)??"无相邻支援部队",false);
+            string rest=local.Length==group.Length?"":$"    其余 {group.Length-local.Length} 军保留原令";
+            return new($"{local.Sum(a=>a.Divisions)} 师支援 {name}    胜利后留守"+rest,true,[target]);
         }
         if(q.Tool=="attack" && !war)return new("请选择交战国控制的目标",false);
         if(!friendly && !war)return new($"{name}   缺少通行权，无法进入中立地区",false);

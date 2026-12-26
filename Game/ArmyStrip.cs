@@ -175,10 +175,9 @@ public partial class IronFront
         var selected=Chosen;
         var operations=OrderedPlans(selected);
         int busy=selected.Count(u=>!CanRetask(u));
-        if(busy>0)
+        if(busy>0 && busy==selected.Length)
         {
-            int available=selected.Length-busy;
-            string message=available==0?"部队正在撤退、整编或海运":$"{busy} 军暂时不能调动";
+            const string message="部队正在撤退、整编或海运";
             bool planned=operations.Length>0;
             LabelAt(left+21,750,message,17,Gold,planned?240:424,_bold);
             Small(left+21,777,planned?"整份计划仍可启停":"抵达并完成整编后可接令，当前任务继续执行。",Muted,planned?240:449);
@@ -188,15 +187,14 @@ public partial class IronFront
                 Button(left+270,751,198,45,going?"暂停计划":"执行计划",()=>SignalPlans(operations,"toggle"),
                     "按现有计划下达信号，撤退和整编中的部队不会被调走",true,going?"pause":"play",16);
             }
-            Button(left+478,751,268,45,available>0?$"只选择可调动的 {available} 军":"定位当前部队",available>0?
-                ()=>SelectForces(selected.Where(CanRetask).Select(a=>a.Id)):()=>CenterOn(selected[0].To>0?selected[0].To:selected[0].At),
-                glyph:available>0?"army":"target",size:16);
+            Button(left+478,751,268,45,"定位当前部队",()=>CenterOn(selected[0].To>0?selected[0].To:selected[0].At),
+                glyph:"target",size:16);
             return;
         }
         var plan=ActivePlan();
         bool live=operations.Length>0;
         bool running=live && operations.All(p=>p.Running);
-        bool planning=selected.All(u=>Game.Encounter(u.Id)==null);
+        bool planning=selected.All(u=>!CanRetask(u) || Game.Encounter(u.Id)==null);
         int i=0;
         void Tool(string label,string key,string help,string shortcut="",bool enabled=true,string? hit=null)
         {
@@ -226,7 +224,7 @@ public partial class IronFront
         }
         const string engaged="交战中的编组须先脱离接触";
         Tool("移动","move","点击友军地块移动，敌方地块进攻。右键也可直接下令。");
-        Tool("支援","support","只提供火力支援，攻克后留在原地   Ctrl + 右键");
+        Tool("支援","support","相邻、未交战的部队提供火力，其他部队保持原令。攻克后不跟进   Ctrl + 右键");
         Tool("前线","border",planning?"左键布置整段，右键拖出一段。按住 Ctrl 可保持整编":engaged,_classicKeys?"Z":"",planning);
         Tool(!planning && plan?.Offensive==true?"追加":"进攻线","plan",planning?"点选或拖出目标线。已有进攻线时按住 Shift 可追加下一段":live?"交火时标绘后续目标，保留本场战斗":engaged,
             _classicKeys?"X":"P",planning || plan is {Offensive:true,Finished:<0});

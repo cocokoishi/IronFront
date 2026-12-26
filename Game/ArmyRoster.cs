@@ -49,9 +49,11 @@ public partial class IronFront
             bool picked=_team.Contains(id),current=id==main.Id;
             string objective=u.To!=0?" → "+AtName(u.To):"";
             string action=UnitTask(u);
+            string? kept=_now<_reviewUntil?_retainedOrders.GetValueOrDefault(id):null;
             string hint=$"#{u.Id}    {u.Name}    {u.Divisions} 师    {K(u.Men)} 人\n{AtName(u.At)}{objective}    {action}\n"+
                 $"组织度 {u.Org:P0}   兵力 {u.Strength:P0}   补给 {u.Supply:P0}   弹药 {u.FireDays:0.0} 天\n"+
                 "左键单选，Shift 增减，右键移出选择，双击定位并查看详情";
+            if(kept!=null)hint="本次保留原令 · "+kept+"\n"+hint;
             void Pick()
             {
                 if(_doubleClick){SelectForces([id],true);return;}
@@ -69,7 +71,7 @@ public partial class IronFront
             var fight=Game.Encounter(u.Id);
             string status=fight!=null?action:u.Regrouping(S.Day) || u.Withdrawing(S.Day)?action:
                 u.To>0?"→"+AtName(u.To):u.Order=="plan" && u.Executing?action:AtName(u.At);
-            LabelAt(Left+212,y+6,status,14,fight!=null?Red:picked?Bone:Muted,106);
+            LabelAt(Left+212,y+6,kept??status,14,kept!=null?Gold:fight!=null?Red:picked?Bone:Muted,106);
             Meter(Left+321,y+6,57,5,u.Org,u.Org<.2?Rust:Green);
             Meter(Left+321,y+14,57,5,u.Strength,Gold);
             Meter(Left+321,y+22,57,5,u.Supply,u.Supply<.36?Rust:Blue);
@@ -80,9 +82,9 @@ public partial class IronFront
             Icon(glyph,Left+396,y+16,17,ink);
         }
         if(all.Length>RosterRows)Pager(Left,713,Pane,_page,all.Length,RosterRows,v=>_page=v);
-        else
+        else if(all.Length<RosterRows)
         {
-            Small(Left+4,401+Math.Min(8,all.Length)*35,"Shift 增减选择    双击定位    右键移出选择",Muted,402);
+            Small(Left+4,401+all.Length*35,"Shift 增减选择    双击定位    右键移出选择",Muted,402);
         }
         for(int i=0;i<Stances.Length;i++)
         {

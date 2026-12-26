@@ -147,7 +147,14 @@ public partial class IronFront
             Chosen.Any(u=>Game.Encounter(u.Id)!=null))command="phase";
         if(command!="phase" && Unit!=null && _panel=="army" && Chosen.Any(u=>!CanRetask(u)))
         {
-            Notify("所选部队含海运或撤退中的编组，请先选择可调动部队",true);return;
+            var free=Chosen.Where(CanRetask).ToArray();
+            if(free.Length==0){Notify("所选部队还在海运或撤退整编",true);return;}
+            if(command is not ("move" or "attack" or "support"))
+            {
+                int held=_team.Count-free.Length;
+                SelectForces(free.Select(a=>a.Id));
+                Notify($"保留 {held} 军原令，选中可调动的 {free.Length} 军");
+            }
         }
         bool clear=_order==command;
         ClearArmyTool();

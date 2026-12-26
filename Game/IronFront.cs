@@ -175,7 +175,7 @@ public partial class IronFront : Control
     }
     private void StartGame(string tag,bool fromSave=false)
     {
-        InterruptPlayback();_lastAutomatic=-1;
+        InterruptPlayback();_lastAutomatic=-1;_retainedOrders.Clear();_reviewUntil=0;
         MakeTable();
         Close();_panel="";
         _screen=Screen.Campaign;

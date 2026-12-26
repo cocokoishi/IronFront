@@ -108,7 +108,8 @@ public partial class IronFront
     {
         if(Player==null || Unit==null)return;
         string ids=_team.Count>0?Ids:_army.ToString();
-        string line="order "+ids+" "+instruction+(goal>0?" "+goal:"");
+        bool partial=instruction=="support" || _team.Count>1 && instruction is "move" or "attack" or "hold" or "stop" or "auto";
+        string line=(partial?"dispatch ":"order ")+ids+" "+instruction+(goal>0?" "+goal:"");
         SendFieldOrder(line,instruction,goal);
     }
     private bool DrawsFront=>_order is "line" or "plan" or "thrust" or "border" or "guard" or "phase";

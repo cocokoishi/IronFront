@@ -1163,6 +1163,35 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="mixed")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            int action=0;
+            Step("commit the first column",()=>
+            {
+                Check(Send("new 1936 CHI",false).Ok);S.GlobalAI=false;
+                Check(Send("declarewar CHI EHB",false).Ok && Send("tp 64 南苑",false).Ok);
+                Check(Send("attack 61 通县",false).Ok);
+                Game.AdvanceHours(1);
+                action=Game.Encounter(61)!.Id;
+                SelectForces([60,61,64]);_flight=null;
+                _map.Focus(Find("通县"),7,new(888,386));
+            });
+            Step("support only with the adjacent free force",()=>
+            {
+                Drag(FieldPoint(Find("通县")),FieldPoint(Find("通县")),button:MouseButton.Right,ctrl:true);
+                Check(_team.SetEquals([60,61,64]) && _retainedOrders.Keys.ToHashSet().SetEquals([60,61]));
+                Check(Chosen.Single(u=>u.Id==64).Order=="support" && Chosen.Single(u=>u.Id==61).Order=="attack");
+                Game.AdvanceHours(1);
+                Check(Game.Encounter(61)?.Id==action && Game.Encounter(64)?.Id==action);
+            });
+            Step("keep the reasons on the original roster",()=>
+            {
+                Check(_hits.Any(hit=>hit.Hint.Contains("本次保留原令") && hit.Hint.Contains("未与目标相邻")));
+                Game.Validate();
+            });
+            return;
+        }
         if(part=="amend")
         {
             _testSteps=new(_testSteps.Take(4));
