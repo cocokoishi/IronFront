@@ -46,6 +46,8 @@ def add_docs(dst, windows):
     manuals.mkdir()
     for guide in (ROOT / "Docs").glob("*.md"):
         shutil.copy2(guide, manuals)
+    (dst / "Tools").mkdir(exist_ok=True)
+    shutil.copy2(ROOT / "Tools" / "agent.py", dst / "Tools" / "agent.py")
     notices = dst / "Licenses"
     shutil.copytree(ROOT / "Docs" / "Licenses", notices)
     for font in (ROOT / "Assets" / "Type").glob("*-OFL.txt"):
@@ -58,12 +60,14 @@ def add_docs(dst, windows):
     (dst / "开始游戏.txt").write_text(f"""IRONFRONT · 铁锋
 
 完整解压后，启动 {gui}。请保留同目录下的 .pck 文件和 data_IronFront 目录。
-第一次游玩可以从主菜单的「战术演练」开始。进入地图后按 F12 查看操作。
+主菜单点「立即参战」可从平津、波兰、低地或东线的交战双方接手。先保持暂停，点右侧简报「发起攻势」或「主力」，再按空格。
+第一次游玩也可以先点「战术演练」。进入地图后按 F12 查看操作。
 空格暂停，滚轮缩放，中键拖动，左键点选或框选军队，右键行军或进攻。
 Shift + 句点走一小时，句点走一天。选中待发部队可约定拂晓出发。
 F9 打开电讯，N 看最新一期。要闻和军政日志分栏，Ctrl + F 检索。
 Z 左键点邻国或右键拖前线，X 拖进攻线，Shift + X 指定突破方向。Enter 执行或暂停，Shift + Enter 黎明出击。
-Shift + 右键追加行军或相邻敌格，Ctrl + 右键支援。H 停止，Ctrl + Enter 归队。F6 查看参谋部战线。
+Shift + 右键追加行军或纵深目标，Ctrl + 右键支援。拖动地图上的编号调整目标。H 停止，Ctrl + Enter 归队。
+S 在多选时选一半，单选驻军时抽调一师。Shift + J 组建军团。F6 查看参谋部战线。
 Q 打开内阁，K 查看战斗，Ctrl + I 打开补给线。F1 恢复政区图。
 E 打开外交，点「谈判」查阅条款，「援助」选择线路。R 打开贸易，再选「合同」查看货单。
 U 打开陆军司令部，在「守备 → 敌后联络」中查看抵抗、空运和复国安排。
@@ -75,12 +79,16 @@ Ctrl + F5 快存，Ctrl + L 快读，Esc 返回上一级。Alt + L 切换中英�
 
 独立命令行不需要图形桌面。
 {cli} --country CHI
+{cli} --opening poland --tag GER -c "opening status" -c "plans"
 {cli} --observe -c "until 1941-06-01 09:00" -c "wars" -c "news 8"
 {cli} --country CHI --hours 6 -c "tile 600" -c "journal 8"
 {cli} --jsonl
-在命令行输入 help 查询更多指令。
+在命令行输入 help 查询更多指令。安装 Python 3 后可选用附带的命令行示例。
+python Tools/agent.py --opening poland --tag GER --months 1 --save staff.save
 
 离线手册（用文本编辑器或 Markdown 阅读器打开）
+Docs/CampaignOpenings.md  立即参战
+Docs/ArmyOrders.md  组建军团、标绘和修改战线
 Docs/FieldCommand.md  从选军到战报
 Docs/Rivers.md  地图河流、工兵和补给
 Docs/Newsroom.md  要闻门槛和报道来源

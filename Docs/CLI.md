@@ -2,6 +2,17 @@
 
 终端与 Godot 共用一个状态机。打开控制台也能运行本文的战局指令。使用 [命令索引](Commands.md) 查阅分类、示例和别名。下载发行包后，在解压目录里使用 `./ironfront-cli`，Windows PowerShell 下用 `.\ironfront-cli.exe`。下文的 `./ironfront` 是源码目录里的启动脚本。
 
+## 立即参战
+
+```sh
+./ironfront -c 'opening list'
+./ironfront --opening poland --tag GER -c 'opening status' -c plans
+./ironfront --opening north --tag CHI --manual -c armies
+./ironfront --opening east --observe --days 30 -c wars
+```
+
+四场[进行中的战役](CampaignOpenings.md)都能从任一方接手。`--opening` 从推演存档读入日期和种子，不能同时传 `--start`、`--load` 或 `--seed`。默认采用参谋部拟定的计划，`--manual` 只接手现有部署。`opening status` 提供计划号、执行部队、预备队和城市控制权。`plans` 可查询各条前线的驻守、在途与空位。
+
 ## 第一次行军
 
 ```sh
@@ -91,7 +102,11 @@ JSONL
 ```sh
 python3 Tools/agent.py --tag CHI --seed 1936 --months 24 --save /tmp/china.save.json
 ./play --load /tmp/china.save.json
+python3 Tools/agent.py --opening poland --tag GER --months 1 --save /tmp/poland.save.json
+./play --load /tmp/poland.save.json
 ```
+
+`Tools/agent.py` 通过 JSONL 读取开局简报，按实时编号启动进攻方计划。接手守方时，若阵地有空位且可分兵，会尝试沿线派出补充部队。脚本按月检查内阁、研究、生产和物资，中途遇到决策会先答复再继续。加 `--verbose` 查看每条指令。发行包内也附有这个示例，运行示例需要 Python 3，游戏和命令行程序本身无需 Python。
 
 ## 指挥与归队
 
@@ -101,6 +116,8 @@ python3 Tools/agent.py --tag CHI --seed 1936 --months 24 --save /tmp/china.save.
 ./ironfront --country GER -c 'borderplan 1,2,3 POL 2115' -c 'offensive 1,2,3 华沙 罗兹' -c 'operation 2 dawn' -c 'order 1 hold' -c 'plans' -c 'rejoin 1' -c 'plans'
 ```
 
+- `dispatch 1,2 support 2116` 只派能接令的部队，`retained` 说明哪些部队保留原令和原因。要让任何一支拒令时整个指令都不生效，使用 `order`。
+- `reshape 2 2115 2158` 改变 2 号计划的出发战线。`retarget 2 1 罗兹` 改变第 1 段目标。`phase 2 华沙` 追加后续目标。后续阶段何时开始取决于地块控制权。
 - `operation 2 run` 在条件具备的下一个整点接敌，`dawn` 约定目标线中央的当地黎明。下达计划不会自动宣战。
 - `order 1 hold` 停止该军。手操期间 `plans` 的 `detached` 保留军号。`rejoin 1` 回到原计划，`rejoin 4,5 2` 将另外两个军编入计划 2。
 - `waypoint` 可以在进攻中追加同一交战方的相邻敌格。当前战斗照常结算，部队攻克前一格后再整顿推进。

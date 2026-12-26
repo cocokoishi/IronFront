@@ -9,7 +9,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class Session:
     def __init__(self, args):
-        command = [str(ROOT / "ironfront"), "--tag", args.tag, "--seed", str(args.seed), "--jsonl"]
+        cli = args.cli or next((ROOT / name for name in ("ironfront-cli", "ironfront-cli.exe", "ironfront")
+                                if (ROOT / name).is_file()), None)
+        if not cli:
+            raise RuntimeError("Cannot find ironfront-cli. Supply the executable with --cli.")
+        command = [str(cli.resolve()), "--jsonl"]
+        if args.tag:
+            command.extend(["--tag", args.tag])
+        if args.opening:
+            command.extend(["--opening", args.opening])
+        elif args.seed is not None:
+            command.extend(["--seed", str(args.seed)])
         if args.load:
             command.extend(["--load", str(args.load)])
         if args.save:
@@ -17,9 +27,10 @@ class Session:
         self.child = Popen(command, stdin=PIPE, stdout=PIPE, text=True, encoding="utf-8")
         self.counter = self.total_hours = 0
         self.timestamp = ""
+        self.tag = args.tag
         self.verbose = args.verbose
 
-    def act(self, command):
+    def act(self, command, optional=False):
         self.counter += 1
         self.child.stdin.write(json.dumps({"id": self.counter, "command": command}) + "\n")
         self.child.stdin.flush()
@@ -33,7 +44,10 @@ class Session:
             print(packet["timestamp"], command, packet["message"].split("\n", 1)[0])
         self.total_hours = packet["day"] * 24 + packet["hour"]
         self.timestamp = packet["timestamp"]
+        self.tag = packet["tag"]
         if not packet["ok"]:
+            if optional:
+                return None
             raise RuntimeError(f"{command} — {packet['message']}")
         return packet["data"]
 
@@ -129,19 +143,47 @@ def cabinet(sim):
                     return
 
 
+def command_opening(sim):
+    """Read the current staff orders without assuming a fixed plan number or army size."""
+    briefing = sim.act("opening status")
+    active = set(briefing["orders"])
+    attacks = []
+    for plan in sim.act("plans"):
+        if plan["id"] not in active or not plan["units"]:
+            continue
+        if plan["goals"]:
+            attacks.append(str(plan["id"]))
+        elif (plan.get("coverage") or {}).get("canFill"):
+            # A road may be cut or under fire, even when a division is free.
+            sim.act(f"fillline {plan['id']}", optional=True)
+    if attacks:
+        sim.act(f"operation {','.join(attacks)} run")
+    print(sim.timestamp, sim.tag, briefing["title"], "plans", len(active),
+          "attacking", len(attacks), "reserve columns", len(briefing["reserve"]))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--tag", default="CHI")
+    parser.add_argument("--tag", help="Country tag. Defaults to the attacking side in an opening, CHI in 1936.")
+    parser.add_argument("--cli", type=Path, help="Path to an exported ironfront-cli executable")
     parser.add_argument("--months", type=int, default=24, help="Number of 30-day turns")
-    parser.add_argument("--seed", type=int, default=1936)
+    parser.add_argument("--seed", type=int)
     parser.add_argument("--save", type=Path)
-    parser.add_argument("--load", type=Path)
+    start = parser.add_mutually_exclusive_group()
+    start.add_argument("--load", type=Path)
+    start.add_argument("--opening", choices=("north", "poland", "lowlands", "east"))
     parser.add_argument("--verbose", action="store_true")
     args = parser.parse_args()
     if not 0 <= args.months <= 1200:
         parser.error("months must be between 0 and 1200")
+    if args.opening and args.seed is not None:
+        parser.error("opening positions already have a seed")
+    if not (args.tag or args.opening or args.load):
+        args.tag = "CHI"
     sim = Session(args)
     try:
+        if args.opening:
+            command_opening(sim)
         sim.act("delegate on")
         for _ in range(args.months):
             nation = sim.act("status")
@@ -163,7 +205,7 @@ def main():
                 elif not turn["elapsedHours"]:
                     raise RuntimeError("Unresolved turn boundary")
             nation = sim.act("status")
-            print(sim.timestamp, args.tag, "divisions", nation["divisions"], "fronts", len(nation["rivals"]),
+            print(sim.timestamp, sim.tag, "divisions", nation["divisions"], "fronts", len(nation["rivals"]),
                   "fuel", nation["stock"]["fuel"], "tech", len(nation["technologies"]))
             if stopped:
                 break
