@@ -46,6 +46,39 @@ internal static class DivisionalOrdersTest
         check(g.Serialize()==other.Serialize(),"Split columns travel deterministically across save and restore");
         g.Validate();
 
+        var expand=Simulation.Deserialize(baseSave);
+        var sender=expand.Player!;
+        var controls=new Desk(expand);
+        check(controls.Run("borderplan 1 POL 2115").Ok && controls.Run("offensive @1 波兹南").Ok &&
+            controls.Run("phase 2 华沙").Ok && controls.Run("operation 2 dawn").Ok,
+            "A prepared army can request more outposts without redrawing its advance");
+        var operation=expand.S.FieldPlans.Single();
+        int at=operation.ExecuteAt;
+        var core=sender.Armies.Single(a=>a.Id==1);
+        int count=core.Divisions,seat=core.Station;
+        var frontRoad=core.Route.ToArray();
+        double force=core.Men,stock=core.Carried;
+        int open=expand.Coverage(operation).Vacant.Length;
+        var fix=controls.Run("fillline 2");
+        var spread=sender.Armies.Where(a=>a.FieldPlan==operation.Id).ToArray();
+        check(fix.Ok && fix.Data is PlanStatus {Coverage:{} cover,SplitFrom:{} parents} && parents.Count>0 &&
+            parents.Keys.All(k=>k>=serial && parents[k]==1) && open-cover.Vacant.Length==parents.Count &&
+            spread.Length==parents.Count+1 && spread.Select(u=>u.Station).Distinct().Count()==spread.Length,
+            "An undeployed division is assigned only to an empty post, with its source and destination exposed");
+        check(expand.S.FieldPlans.Single()==operation && at>0 && operation.ExecuteAt==at && operation.Following.Count==1 &&
+            operation.Running && core.Station==seat && core.Route.SequenceEqual(frontRoad) &&
+            spread.All(u=>u.At==core.At && u.Executing && u.Objective==core.Objective && u.Leader==core.Leader &&
+                (u.Station==u.At || u.Route.LastOrDefault()==u.Station)) &&
+            spread.Sum(u=>u.Divisions)==count && Equal(spread.Sum(u=>u.Carried),stock) && Equal(spread.Sum(u=>u.Men),force),
+            "Filling the line retains the departure time, second objective, old route, troops, ammunition and officer");
+        string filled=expand.Serialize();
+        check(!controls.Run("fillline 2").Ok && !controls.Run("fillline 1").Ok && filled==expand.Serialize(),
+            "Repeating a full deployment neither overbooks existing routes nor consumes a new army id");
+        var twin=Simulation.Deserialize(filled);
+        expand.AdvanceHours(51);twin.AdvanceHours(51);
+        check(expand.Serialize()==twin.Serialize(),"New columns follow real orders over a save and the scheduled dawn");
+        expand.Validate();
+
         var detach=Simulation.Deserialize(baseSave);
         var commander=detach.Player!;
         var desk=new Desk(detach);

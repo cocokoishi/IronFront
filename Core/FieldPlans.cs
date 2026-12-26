@@ -23,6 +23,7 @@ public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,strin
     int[] Line,int[] Goals,int[] Units,int Divisions,int Ready,int Fighting,int Taken,double Preparation,bool Running)
 {
     public int[] Detached { get; init; }=[];
+    public FrontCoverage? Coverage { get; init; }
     // Only the reply to the deployment carries the old-to-new associations.
     public Dictionary<int,int>? SplitFrom { get; init; }
     public int ExecuteAt { get; init; }
@@ -54,7 +55,7 @@ public sealed partial class Simulation
             size==0?"等待归队":p.Running && !c.Hostile(p.Enemy)?"等待开战":p.ExecuteAt>TotalHours?"等待发起":count>0?"交火":p.ContactLost?"战线中断":
             p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
         return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
-            size,ready,count,held,prep,p.Running){Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor,
+            size,ready,count,held,prep,p.Running){Coverage=SpreadLine(p)?Coverage(p):null,Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor,
             Stage=p.Completed+1,Following=p.Following.Select(q=>q.Goals).ToArray()};
     }
     private static string GoalLabel(int[] ids)=>ids.Length==0?"":ids[0]==ids[^1]?Map[ids[0]].Name:
@@ -535,6 +536,7 @@ public sealed partial class Desk
                 (p.Stage>1 || p.Following.Length>0?$"   第 {p.Stage}/{p.Stage+p.Following.Length} 段":"")+
                 (p.Following.Length==0?"":"   后续 "+string.Join(" → ",p.Following.Select(stage=>Map[stage[0]].Name)))+
                 (p.Pivot==0?"":$"   突破口 {Map[p.Pivot].Name}")+
+                (p.Coverage is {} posts?"   "+posts.Status:"")+
                 (p.Detached.Length==0?"":$"   手操 {string.Join(',',p.Detached)}")+
                 (p.Goals.Length==0?"":$"   目标 {p.Taken}/{p.Goals.Length}")+$"\n{p.Note}")),plans);
         }

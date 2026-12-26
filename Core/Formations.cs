@@ -119,6 +119,7 @@ public sealed partial class Desk
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
             case "deploy":return DeployDesk();
+            case "fillline":return FillLineDesk();
             case "phase":return StageDesk();
             case "detach":return DetachDesk();
             case "plans" or "rejoin" or "operation" or "borderplan" or "guardarea" or "waypoint" or "axis" or "thrust" or "offensive":return PlanDesk(verb);
