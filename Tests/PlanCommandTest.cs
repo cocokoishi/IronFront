@@ -81,8 +81,45 @@ internal static class PlanCommandTest
         g.Validate();turn.Validate();shift.Validate();
     }
 
+    private static void MixedSelection(Action<bool,string> check)
+    {
+        var g=Simulation.Practice("assault",617);
+        var side=g.Player!;var task=g.S.Exercise!;
+        var desk=new Desk(g);
+        var lead=side.Armies.Single(u=>u.Id==task.Lead);
+        var support=side.Armies.Single(u=>u.Id==task.Support);
+        var far=g.Raise(side,"infantry",2,Find("南京"));
+        var reserve=g.Raise(side,"infantry",1,support.At);
+        reserve.RegroupUntil=reserve.RestUntil=g.D+2;
+        check(g.Direct(side,lead.Id,"attack",task.Goal).Ok && g.Direct(side,far.Id,"hold").Ok,
+            "Select the assault, a usable flank, a remote reserve and a column still regrouping");
+        g.AdvanceHours(1);
+        int fight=g.Encounter(lead.Id)!.Id;
+        string save=g.Serialize();
+        string ids=$"{lead.Id},{support.Id},{far.Id},{reserve.Id}";
+        check(!desk.Run($"order {ids} support {task.Goal}").Ok &&
+            !desk.Run($"dispatch {support.Id},999999 support {task.Goal}").Ok &&
+            !desk.Run($"dispatch {ids} attack {side.Capital}").Ok && save==g.Serialize(),
+            "Strict orders, invalid ids and a wholly illegal order never leave partial changes");
+        var receipt=desk.Run($"dispatch {ids} support {task.Goal}");
+        check(receipt is {Ok:true,Data:DispatchReceipt {Issued:[var active],Retained:var held}} &&
+            active==support.Id && held.Select(q=>q.Unit).ToHashSet().SetEquals([lead.Id,far.Id,reserve.Id]) &&
+            held.All(q=>q.Reason.Length>0) && far.Order=="hold" && reserve.Regrouping(g.D) &&
+            lead.Order=="attack" && lead.Objective==task.Goal && support.Order=="support",
+            "An area support command keeps the attacker, distant units and recovering divisions on their original orders");
+        g.AdvanceHours(1);
+        check(g.Encounter(lead.Id) is {} b && b.Id==fight && b.Lead==lead.Id &&
+            b.Troops.Any(t=>t.Unit==support.Id && t.Left<0 && t.Role=="support"),
+            "New support joins the existing assault on the next hour without taking it over");
+        check(desk.Run($"dispatch {far.Id},{reserve.Id} move {lead.At}").Data is DispatchReceipt {Issued:[var moving]} &&
+            far.Id==moving && far.Route.LastOrDefault()==lead.At && reserve.Regrouping(g.D),
+            "A second mixed order schedules only troops with a real route and no recovery lock");
+        g.Validate();
+    }
+
     internal static void Run(Action<bool,string> check)
     {
+        MixedSelection(check);
         var g=Simulation.Practice("assault",414);
         var task=g.S.Exercise!;var side=g.Player!;
         var lead=side.Armies.Single(u=>u.Id==task.Lead);

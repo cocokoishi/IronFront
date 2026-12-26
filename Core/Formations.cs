@@ -140,6 +140,13 @@ public sealed partial class Desk
                 return Game.Schedule(c,selection,wait);
             }
             case "line":return Game.CommandMany(c,ListOfUnits(1),"line",Loc(2),Loc(3));
+            case "dispatch":
+            {
+                string task=One(2,"move","attack","support","auto","hold","stop");
+                bool spatial=task is "move" or "attack" or "support";
+                if(_args.Length!=(spatial?4:3))return Reply.No("dispatch 军号列表 指令 [地块]");
+                return Game.Dispatch(c,ListOfUnits(1),task,spatial?Loc(3):0);
+            }
             case "order" or "group":
                 int captain=verb=="group"?Number(1,1,12):0;
                 var ids=captain>0?c.Armies.Where(a=>a.Leader==captain).Select(a=>a.Id).ToArray():ListOfUnits(1);
