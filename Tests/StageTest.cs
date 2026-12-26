@@ -27,6 +27,14 @@ internal static class StageTest
         var battle=g.Encounter(a.Id);
         check(battle!=null && battle.To==2116 && p.Completed==0 && p.Running && g.Controller(2159)==enemy,
             "An assault in progress is not sufficient evidence of possession");
+        check(g.Inspect(p) is {Fighting:0,Advancing:1,Ready:0,Phase:"推进中"},
+            "An empty approach occupies its column but does not inflate the plan's fighting count");
+        var response=g.Fork();
+        response.Raise(response.C("POL"),"infantry",2,2116);
+        response.Encounter(a.Id)!.Reassemble=true;
+        response.AdvanceHours(1);
+        check(response.Inspect(response.S.FieldPlans.Single()) is {Fighting:1,Advancing:0,Ready:0,Phase:"交火"},
+            "A defending column reaching the post switches the same operation from approach to combat");
         var orders=g.Fork();
         var clerk=new Desk(orders);
         var busy=orders.S.FieldPlans.Single();

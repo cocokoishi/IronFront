@@ -23,6 +23,7 @@ public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,strin
     int[] Line,int[] Goals,int[] Units,int Divisions,int Ready,int Fighting,int Taken,double Preparation,bool Running)
 {
     public int[] Detached { get; init; }=[];
+    public int Advancing { get; init; }
     public FrontCoverage? Coverage { get; init; }
     // Only the reply to the deployment carries the old-to-new associations.
     public Dictionary<int,int>? SplitFrom { get; init; }
@@ -46,16 +47,22 @@ public sealed partial class Simulation
         int size=force.Sum(a=>a.Divisions);
         int ready=force.Where(a=>a.Route.Count==0 && a.To==0 && a.RestUntil<=D && a.Org>=.3 &&
             a.Strength>.08 && !a.Afloat && !a.Withdrawing(D) && !InAction(a.Id)).Sum(a=>a.Divisions);
-        int count=force.Count(a=>InAction(a.Id));
+        int count=0,advancing=0;
+        foreach(var a in force)
+            if(Encounter(a.Id) is {} action)
+            {
+                if(action.Unopposed)advancing++;
+                else count++;
+            }
         int held=p.Goals.Count(i=>Allies(c,Controller(i)));
         string place=p.Kind=="guard"?Map[p.Anchors[0]].DistrictName+(p.Anchors.Length>1?$"等 {p.Anchors.Length} 区":""):
             p.Offensive?GoalLabel(p.Goals):GoalLabel(p.Line);
         double prep=force.Sum(a=>a.Divisions*a.Prepared)/Math.Max(1,size);
         string phase=p.Finished>=0?(held==p.Goals.Length?"达成目标":"计划结束"):
-            size==0?"等待归队":p.Running && !c.Hostile(p.Enemy)?"等待开战":p.ExecuteAt>TotalHours?"等待发起":count>0?"交火":p.ContactLost?"战线中断":
+            size==0?"等待归队":p.Running && !c.Hostile(p.Enemy)?"等待开战":p.ExecuteAt>TotalHours?"等待发起":count>0?"交火":advancing>0?"推进中":p.ContactLost?"战线中断":
             p.Running?"执行中":p.Started>=0?"暂停推进":ready<size?"正在集结":p.Offensive?"等待命令":"守备中";
         return new(p.Id,c.Tag,p.Mode,place,phase,p.Note,p.Line,p.Goals,force.Select(u=>u.Id).ToArray(),
-            size,ready,count,held,prep,p.Running){Coverage=SpreadLine(p)?Coverage(p):null,Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor,
+            size,ready,count,held,prep,p.Running){Advancing=advancing,Coverage=SpreadLine(p)?Coverage(p):null,Detached=detached,ExecuteAt=p.ExecuteAt,Origin=p.Origin,Pivot=p.Pivot,Wings=p.Wings,Corridor=p.Corridor,
             Stage=p.Completed+1,Following=p.Following.Select(q=>q.Goals).ToArray()};
     }
     private static string GoalLabel(int[] ids)=>ids.Length==0?"":ids[0]==ids[^1]?Map[ids[0]].Name:
