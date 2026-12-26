@@ -14,10 +14,36 @@ internal static class OpeningBookTest
             check(sim.S.GlobalAI && sim.Player==null && sim.Fighting.Any(w=>w.Involves(side.Tag) && w.Involves(rival.Tag)) &&
                 entry.Cities.All(name=>Find(name)>0) && entry.Day==sim.D && entry.Seed==sim.S.Seed,
                 $"The {entry.Key} archive opens a live observer campaign with every landmark");
+            foreach(var tag in new[]{side.Tag,rival.Tag})
+            {
+                var staff=new Desk(sim);
+                var before=sim.Serialize();
+                check(!staff.Run($"opening {entry.Key} USA").Ok && staff.Game.Serialize()==before,
+                    "An invalid opening cannot replace the existing world");
+                var start=staff.Run($"opening {entry.Key} {tag}");
+                var game=staff.Game;
+                if(!start.Ok)throw new Exception(start.Message);
+                var report=game.OpeningStatus()!;
+                Console.WriteLine($"{entry.Key} {tag}   {report.Orders.Length} plans, {report.Units.Length} columns, {report.Reserve.Length} reserves");
+                check(report.Orders.Length>0 && report.Units.Length>0 && report.Tag==tag && game.S.GlobalAI &&
+                    !game.Player!.Auto && game.S.FieldPlans.All(p=>p.Tag==tag && !p.Running) && game.TotalHours==sim.TotalHours &&
+                    game.Player.Divisions==sim.C(tag).Divisions && game.S.RandomState==sim.S.RandomState &&
+                    game.Player.Armies.Select(u=>(u.Id,u.At,u.Divisions,u.Men,u.Carried,u.Org)).SequenceEqual(
+                        sim.C(tag).Armies.Select(u=>(u.Id,u.At,u.Divisions,u.Men,u.Carried,u.Org))),
+                    "Choosing a side drafts real plans without moving or refilling any unit");
+                if(tag==entry.Attacker)check(staff.Run($"operation {string.Join(',',report.Orders)} run").Ok,
+                    "The field commander can start every proposed advance immediately");
+                var replay=Simulation.Deserialize(game.Serialize());
+                game.AdvanceHours(26);replay.AdvanceHours(26);game.Validate();
+                check(game.Serialize()==replay.Serialize() && staff.Run("opening status").Ok,
+                    "Opening selection, operations and the wider war survive a save");
+            }
             int hour=sim.TotalHours;
             sim.AdvanceHours(6);sim.Validate();
             check(sim.TotalHours==hour+6 && sim.S.Exercise==null,$"{entry.Key} keeps the world clock and other theatres running");
         }
+        var raw=Simulation.StartOpening("poland","POL",false);
+        check(raw.S.FieldPlans.Count==0 && raw.OpeningStatus()!.Orders.Length==0,"Manual start leaves the staff unassigned");
     }
 
     // Run from the repository root. Write to a separate directory so that

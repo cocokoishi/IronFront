@@ -45,6 +45,7 @@ public sealed partial class Desk
             switch(verb)
             {
                 case "exercise":return ExerciseDesk();
+                case "opening":return OpeningDesk();
                 case "fallback":return Game.FallBack(Me,Loc(1));
                 case "pockets":
                     var risks=Game.Pockets(Arg(1)==""?Me:NationAt(1));

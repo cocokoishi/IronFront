@@ -37,6 +37,7 @@ public sealed class GameState
     public int NextBattle=1,NextFieldPlan=1;
     public List<FieldPlan> FieldPlans=[];
     public FieldExercise? Exercise;
+    public CampaignEntry? Entry;
     public List<Engagement> BattleReports=[];
     public List<Movement> Movements = [];
     public List<Strike> Strikes = [];

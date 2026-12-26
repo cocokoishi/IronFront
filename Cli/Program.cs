@@ -9,7 +9,8 @@ CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 bool json=args.Contains("--json") || args.Contains("--jsonl");
 bool verbose=args.Contains("--verbose");
 int seed=1936;
-string? tag=null, load=null, save=null, start=null, folder=null;
+string? tag=null, load=null, save=null, start=null, folder=null, opening=null;
+bool staff=true;
 var list=new List<string>();
 try
 {
@@ -25,6 +26,8 @@ try
             case "--country" or "--tag": tag=Value();break;
             case "--observe": tag="";break;
             case "--start": start=Value();break;
+            case "--opening": opening=Value().ToLowerInvariant();break;
+            case "--manual": staff=false;break;
             case "--load": load=Value();break;
             case "--save": save=Value();break;
             case "--saves": folder=Value();break;
@@ -37,6 +40,7 @@ try
                 Console.WriteLine("""
                 IronFront · 铁锋     Godot 4 / C#  大战略推演
                 ./ironfront [--seed 1936] [--tag GER|--observe] [--start 1941-06-01T09:00]
+                            [--opening north|poland|lowlands|east] [--manual]
                             [--load file] [--save file] [--saves folder]
                             [-c "status"] [-c "step 30"] [--days 365] [--hours 6] [--script file]
                             [--json | --jsonl] [--verbose] [--version]
@@ -48,13 +52,16 @@ try
                 list.Add(string.Join(' ',args.Skip(i)));i=args.Length;break;
         }
     }
-    var campaign=load==null?new Simulation(seed):Simulation.Load(load);
+    if(opening!=null && (load!=null || start!=null || args.Contains("--seed")))
+        throw new ArgumentException("--opening 使用存档中的时间和种子，不能和 --load、--start 或 --seed 一起使用");
+    if(!staff && opening==null)throw new ArgumentException("--manual 仅用于 --opening");
+    var campaign=opening!=null?Simulation.StartOpening(opening,tag,staff):load==null?new Simulation(seed):Simulation.Load(load);
     if(start!=null)
     {
         campaign.Switch("");
         campaign.AdvanceHours(Catalog.HourIndex(start)-campaign.TotalHours);
     }
-    if(tag!=null)campaign.Switch(tag);
+    if(opening==null && tag!=null)campaign.Switch(tag);
     var desk=new Desk(campaign,folder);
     bool interactive=list.Count==0 && !Console.IsInputRedirected && !json;
     if(interactive)

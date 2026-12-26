@@ -89,6 +89,10 @@ public sealed partial class Simulation
             Need(Exercises.ContainsKey(exercise.Key) && Tag(exercise.Side) && Tag(exercise.Enemy) &&
                 Land(exercise.Goal) && exercise.Until>0 && exercise.End<=D && exercise.Lead>0 &&
                 exercise.Support>0 && exercise.Reserve>0 && exercise.Result is "" or "success" or "failure","战术演练");
+        if(S.Entry is {} opening)
+            Need(S.Exercise==null && Openings.Any(x=>x.Key==opening.Key) && Tag(opening.Tag) && Tag(opening.Opponent) &&
+                Land(opening.Focus) && opening.Cities.Length>0 && opening.Cities.All(Land) &&
+                opening.Orders.All(n=>n>0 && n<S.NextFieldPlan) && opening.Reserve.All(n=>n>0 && n<S.NextArmy),"战役开局");
         var plans=new HashSet<int>();
         foreach(var plan in S.FieldPlans)
         {

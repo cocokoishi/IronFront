@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-共有 288 条共享命令和 211 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+共有 289 条共享命令和 212 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -12,6 +12,7 @@
 
 | 语法 | 用途 | 示例 | 别名 |
 | --- | --- | --- | --- |
+| `opening [list/status/战役代号] [国家] [manual]` | 列出或载入即时战役开局，manual 保留原有部署。status 查看目标与参谋部计划 | `opening poland GER` | `warstart` |
 | `exercise [list/assault/defense/advance/channel/status] [种子]` | 列出演练、以独立演练替换当前战局或查看任务进展 | `exercise assault` | `drill`  `tutorial` |
 | `help [命令或分类]` | 按命令名或别名查语法、作用、示例 | `help formation` | `?`  `commands` |
 | `catalog [分类]` | 列出可用命令，JSON 包含每个参数格式和示例 | `catalog 军事` | `commandlist` |
