@@ -21,6 +21,7 @@ public partial class IronFront
     {
         CommandBar(Side);
         if(S.Exercise!=null)Lesson(S.Exercise);
+        else if(_briefExpanded && EntryVisible && Game.OpeningStatus() is {} status)OpeningCard(status);
         else TheaterList();
         CommandStrip();
         MapTools();
@@ -49,6 +50,11 @@ public partial class IronFront
         var side=Side;
         const float x=1354,w=239;
         float y=124;
+        if(EntryVisible)
+        {
+            Button(x,y,w,33,"战役简报",()=>{_briefExpanded=true;_map.Invalidate();},"返回开局目标、主力和预备队",glyph:"flag",size:15);
+            y+=39;
+        }
         var groups=side.Armies.GroupBy(a=>a.Theatre).OrderByDescending(g=>g.Sum(a=>a.Divisions)).Take(4).ToArray();
         int height=43+(_collapsedTheatres?0:Math.Max(groups.Length,1)*57);
         Casting(x,y,w,height);

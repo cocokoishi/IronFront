@@ -1163,6 +1163,34 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="openings")
+        {
+            _testSteps.Clear();
+            Step("open the campaign book",()=>Tap("立即参战"));
+            Step("choose the Polish front",()=>Tap("波兰战役"));
+            Step("choose an attacking side",()=>Tap("接管 德国"));
+            Step("open the live world",()=>Tap("以德国参战"));
+            Step("inspect the opening line",()=>
+            {
+                Check(_screen==Screen.Campaign && _paused && S.Entry?.Tag=="GER" && _briefExpanded && _team.Count>=2);
+                Check(Game.Conflict("GER","POL")!=null && S.Exercise==null);
+                Tap("发起攻势");
+                Check(S.FieldPlans.All(p=>p.Running));
+            });
+            Step("dispatch the unassigned reserve",()=>
+            {
+                Tap("预备队");
+                Check(Chosen.All(u=>u.FieldPlan==0) && _team.Count>0);
+                int[] reserve=[.._team];
+                Tap("查看 华沙");
+                Check(_map.Project(Find("华沙")).DistanceTo(new Vector2(889,454))<2 &&
+                    _team.SetEquals(reserve),"Locating an objective changed the reserve selection or missed the city");
+            });
+            Step("rally the opening group",()=>{Tap("主力");Check(_team.SetEquals(Game.OpeningStatus()!.Units));});
+            Step("pause the coordinated offensive",()=>{Tap("暂停攻势");Check(S.FieldPlans.All(p=>!p.Running));TapHint("收起任务");});
+            Step("restore ordinary theatre list",()=>{Check(!_briefExpanded);Tap("战役简报");Check(_briefExpanded);Game.Validate();});
+            return;
+        }
         if(part=="relief")
         {
             _testSteps=new(_testSteps.Take(4));

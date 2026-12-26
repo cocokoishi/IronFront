@@ -67,6 +67,7 @@ public partial class IronFront
             case "designer":DivisionEditor();break;
             case "programs":ProgramChart();break;
             case "school":School();break;
+            case "openings":ChooseOpening();break;
             case "score":LessonResult();break;
             case "article":PaperView();break;
             case "district":DistrictView();break;

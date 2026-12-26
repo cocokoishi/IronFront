@@ -91,7 +91,12 @@ public partial class IronFront : Control
         _slot=_desk.Saves().FirstOrDefault()??"";
         _pickedTag=Opt("country","GER").ToUpperInvariant();
         if(!Capitals.ContainsKey(_pickedTag))_pickedTag="GER";
-        if(Has("exercise"))PracticeStart(Opt("exercise","assault"));
+        if(Has("opening"))
+        {
+            try{LaunchOpening(Opt("opening").ToLowerInvariant(),Has("observe")?"":Has("country")?_pickedTag:null,!Has("manual"));}
+            catch(ArgumentException error){GD.PrintErr(error.Message);Shutdown(2);return;}
+        }
+        else if(Has("exercise"))PracticeStart(Opt("exercise","assault"));
         else if(Has("load"))
         {
             _desk=new Desk(Simulation.Load(Opt("load")));
@@ -208,8 +213,14 @@ public partial class IronFront : Control
         _map.Focus(target==0?Side.Capital:target,z,new Vector2(745,430));
         _map.Recolor(Game);
         _models.Enabled=_showTroops;
+        _briefExpanded=false;
         if(S.Exercise!=null)PracticeMap(S.Exercise);
-        else _former=null;
+        else
+        {
+            _former=null;
+            if(EntryVisible && S.Entry is {} front &&
+                Simulation.Openings.Any(b=>b.Key==front.Key && b.Day==S.Day))OrientOpening(front);
+        }
         if(initial && Has("foreign") && S.Countries.ContainsKey(Opt("foreign")))_foreign=Opt("foreign");
         if(initial && Has("panel"))
         {

@@ -36,10 +36,15 @@ public partial class IronFront
             _mapWindows.Add(Rect(0,100,edge,789));
         }
         if(S.Exercise!=null)_mapWindows.Add(Rect(1220,87,380,_collapseLesson?61:380));
+        else if(EntryVisible && _briefExpanded)
+        {
+            _mapWindows.Add(Rect(1307,116,293,313));
+            _mapWindows.Add(Rect(1349,428,251,235));
+        }
         else
         {
             int groups=_collapsedTheatres?0:Math.Clamp(Side.Armies.Select(a=>a.Theatre).Distinct().Take(4).Count(),1,4);
-            float bottom=180+groups*57+(Game.Fighting.Any()?42:0);
+            float bottom=180+groups*57+(Game.Fighting.Any()?42:0)+(EntryVisible?39:0);
             if(_reports)bottom+=326;
             else
             {

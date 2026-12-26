@@ -48,11 +48,12 @@ public partial class IronFront
         LabelAt(166,326,"铁   锋",27,Gold,145,_bold);
         LabelAt(284,332,"一 九 三 六",20,Op(Paper,.88f),240);
         bool cont=_slot!="";
-        MenuEntry(415,"新建战局","NEW CAMPAIGN","flag",Setup,true);
-        MenuEntry(481,"继续推演",cont?_slot.ToUpperInvariant():"CONTINUE","play",cont?()=>LoadSlot(_slot):null);
-        MenuEntry(547,"载入存档","LOAD GAME","news",cont?()=>Modal("load"):null);
-        MenuEntry(613,"观察世界","OBSERVER","eye",()=>{_desk=new Desk(new Simulation(_seed));StartGame("");});
-        MenuEntry(679,"战术演练","FIELD SCHOOL","target",()=>Modal("school"));
+        MenuEntry(371,"新建战局","NEW CAMPAIGN","flag",Setup,true);
+        MenuEntry(432,"立即参战","WAR OPENINGS","army",()=>Modal("openings"));
+        MenuEntry(493,"继续推演",cont?_slot.ToUpperInvariant():"CONTINUE","play",cont?()=>LoadSlot(_slot):null);
+        MenuEntry(554,"载入存档","LOAD GAME","news",cont?()=>Modal("load"):null);
+        MenuEntry(615,"观察世界","OBSERVER","eye",()=>{_desk=new Desk(new Simulation(_seed));StartGame("");});
+        MenuEntry(676,"战术演练","FIELD SCHOOL","target",()=>Modal("school"));
         Button(96,752,136,44,"玩法指南",()=>Modal("help"),"快捷键 F1",glyph:"search",size:16);
         Button(242,752,136,44,"设置",()=>Modal("options"),glyph:"gear",size:16);
         Button(388,752,116,44,"退出",()=>Modal("exit"),size:16);
