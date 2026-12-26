@@ -71,7 +71,11 @@ public partial class IronFront
                     {
                         var end=_map.Project(next);
                         if(left.DistanceTo(end)<1700 && (VisibleMap.HasPoint(left) || VisibleMap.HasPoint(end)))
-                            _pen.DrawDashedLine(left,end,Op(color,.85f),2.1f,7,true,true);
+                        {
+                            var leg=Side.Hostile(Game.R(next).Control)?Red:color;
+                            _pen.DrawDashedLine(left,end,Op(Black,.68f),4.4f,7,true,true);
+                            _pen.DrawDashedLine(left,end,Op(leg,.94f),2.5f,7,true,true);
+                        }
                         left=end;
                     }
                     if(VisibleMap.HasPoint(left))Ring(left.X,left.Y,12,color,2.25f);
@@ -93,13 +97,19 @@ public partial class IronFront
         string name=AtName(target);
         var host=Game.Controller(target);
         bool friendly=Game.Friendly(Side,target),war=Side.Hostile(host.Tag);
+        string Deployment(int places)
+        {
+            int formations=q.Support?group.Length:Game.DeploymentCount(group,places);
+            string reserve=places>formations?$"    缺 {places-formations} 队":string.Empty;
+            return $"{places} 格    "+(q.Support?"整编部署":formations>group.Length?$"展开为 {formations} 队    Ctrl 保持整编":"按原编组部署")+reserve;
+        }
         if(q.Tool=="border")
         {
             var opponent=q.Start>0 && _borderTarget!=""?Game.C(_borderTarget):Game.FrontOpponent(Side,target);
             if(opponent==null)return new("请从共同陆地边界开始，或点选相邻国家",false);
             var cells=Game.FrontSector(Side,opponent,q.Start>0?q.Start:target,q.Start>0?target:0);
             if(cells.Length==0)return new("两端需要位于同一段可通行的国境线上",false);
-            return new($"{opponent.Name}方向   {cells.Length} 格   "+(q.Start==0?"左键部署整段，右键拖动可缩小范围":"松开鼠标部署所选段"),true,cells);
+            return new($"{opponent.Name}方向    {Deployment(cells.Length)}"+(q.Start==0?"    右拖缩短":""),true,cells);
         }
         if(q.Tool=="guard")
         {
@@ -108,8 +118,13 @@ public partial class IronFront
             int[] sites=Game.GuardSites(Side,[..previous,target],group.Length);
             return new($"{Map[target].DistrictName}   预计设 {sites.Length} 个哨位   Shift 可追加地区",true,sites);
         }
-        if(q.Tool=="line")return friendly?new($"防御线   {name}   拖到另一友军地块"):
-            new("防御线需要画在可通行的友军陆地上",false);
+        if(q.Tool=="line")
+        {
+            if(!friendly)return new("防御线需要画在可通行的友军陆地上",false);
+            if(q.Start<=0 || q.Start==target)return new($"防御线   {name}   拖到另一友军地块");
+            var cells=Game.DefensiveLine(Side,q.Start,target);
+            return cells.Count<2?new("防御线两端需要友方陆路相连",false):new($"防御线    {Deployment(cells.Count)}");
+        }
         if(q.Tool is "plan" or "thrust")
         {
             if(Game.Allies(Side,host))return new("从己方阵地拖向目标，或在对方境内画线");
@@ -139,17 +154,17 @@ public partial class IronFront
         int start=append?lead.Route.LastOrDefault(lead.At):lead.At;
         if(append && lead.Order=="attack" && lead.Route.Count>0)
         {
-            if(!war || group.Any(u=>u.Order=="attack" && (u.Theatre!=host.Tag ||
-                !Map[u.Route.LastOrDefault(u.At)].Adjacent.Contains(target) || u.Route.Contains(target))))
-                return new("请在攻击路线末端追加同一交战方的相邻地块",false);
-            return new($"追加进攻 → {name}    攻克前一地块、完成整顿后再推进",true,[target]);
+            var extra=Game.ExtendAttack(Side,lead,target);
+            if(!war || extra.Count==0 || group.Any(u=>u!=lead && u.Order=="attack" && Game.ExtendAttack(Side,u,target).Count==0))
+                return new("请沿同一交战方的陆路追加进攻，避免折返或跨越他国",false);
+            return new($"追加进攻 → {name}    续攻 {extra.Count} 格    原队列和行动时间保留",true,[..extra]);
         }
         if(start==target)return new($"{name}   部队已在此地或正在前往");
         if(war && !append && group.All(a=>Map[a.At].Adjacent.Contains(target)) &&
             Game.Estimate(Side,group.Select(a=>a.Id).ToArray(),target,out var battle).Ok && battle!=null)
             return new($"{name}   预计火力占比 {battle.Forecast:P0}   左键评估   右键进攻",true,[target]);
-        var path=Game.Route(Side,start,target,war);
-        if(path.Count==0)return new($"{name}   主选部队没有连续可用的路线",false);
+        var path=Game.CommandRoute(Side,start,target);
+        if(path.Count==0)return new($"{name}   主选部队无合法进军路线，请检查陆路、港口和出击权限",false);
         int stamp=Math.Max(Game.TotalHours+1,lead.RestUntil*24);
         if(append)
         {
@@ -164,9 +179,10 @@ public partial class IronFront
             }
         }
         bool sea=false;GearLoss wear=default;
+        int hostile=0;
         foreach(int next in path)
         {
-            if(!Game.Friendly(Side,next))break;
+            if(!Game.Friendly(Side,next)){hostile=next;break;}
             sea|=!Map[start].Adjacent.Contains(next);
             wear+=Game.MarchAttrition(Side,lead,start,next,incurred:wear);
             if(!Map[start].Adjacent.Contains(next))stamp=(stamp+23)/24*24;
@@ -177,6 +193,8 @@ public partial class IronFront
         string kind=append?"追加":war?"进攻":sea?"海运":"行军";
         var label=$"主选约 {stamp-Game.TotalHours} 时"+(war?"接敌":"抵达");
         string risk=sea?"   需可用运力":wear.Tanks+wear.Trucks>=1?$"   车辆折损约 {wear.Tanks+wear.Trucks:0}":"";
-        return new($"{kind} → {name}   {label}"+risk,true,[..path]);
+        int depth=hostile>0?path.Count-path.IndexOf(hostile):0;
+        string advance=depth>1?$"   首攻{AtName(hostile)}，逐格推进 {depth} 格":"";
+        return new($"{kind} → {name}   {label}"+advance+risk,true,[..path]);
     }
 }

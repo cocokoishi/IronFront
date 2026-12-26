@@ -125,10 +125,34 @@ public partial class IronFront
         var result=Send($"operation {plan.Id} {action}");
         if(result.Ok){ClearArmyTool();_tab=action=="erase"?0:1;}
     }
+    private void TrackColumns(Dictionary<int,int> origins)
+    {
+        if(origins.Count==0)return;
+        foreach(var (key,group) in _savedTeams.ToArray())
+        {
+            var newIds=origins.Where(pair=>group.Contains(pair.Value)).Select(pair=>pair.Key);
+            _savedTeams[key]=group.Concat(newIds).Distinct().ToArray();
+        }
+    }
+    private void TakeDivision()
+    {
+        if(Unit==null)return;
+        int parent=Unit.Id;
+        var result=Send($"detach {parent}");
+        if(!result.Ok || result.Data is not Army child)return;
+        TrackColumns(new(){[child.Id]=parent});
+        SelectForces([child.Id]);
+        _tab=_page=0;
+    }
     private void Mark(string command)
     {
         var result=Send(command);
         if(!result.Ok)return;
+        if(result.Data is PlanStatus {SplitFrom:{ } origins} report)
+        {
+            TrackColumns(origins);
+            _team.Clear();_team.UnionWith(report.Units);
+        }
         ClearArmyTool();_tab=1;_page=0;
     }
     private void LinePoint(int i)
@@ -144,7 +168,7 @@ public partial class IronFront
         if(_lineStart==0){_lineStart=i;_area=i;RequestRedraw();return;}
         if(!AttackLine && i==_lineStart)return;
         string command=_order=="plan"?"offensive":_order;
-        Mark($"{command} {Ids} {_lineStart} {i}");
+        Mark(_order=="line" && !_singleClick?$"deploy {Ids} line {_lineStart} {i}":$"{command} {Ids} {_lineStart} {i}");
         RequestRedraw();
     }
 

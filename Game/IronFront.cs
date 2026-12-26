@@ -18,7 +18,7 @@ public partial class IronFront : Control
     private int _seen,_noticeColor,_quality=1,_regionRevision=-1,_renderDay=-1,_pausedDay=-1,_yearIndex;
     private int[] _mix=[40,20,20,20];
     private bool _paused=true,_moving,_moved,_overMap,_bench,_showNames=true,_showTroops=true;
-    private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_stopAttack=true,_toastShown,_resume;
+    private bool _music=true,_sfx=true,_autoSave=true,_stopMajor=true,_stopAttack,_toastShown,_resume;
     private double _ticks,_now,_notifyEnd,_hoverSince,_lastRefresh,_lastWeather;
     private Vector2 _dragAt;
     private string[] _args=[];

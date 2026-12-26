@@ -150,7 +150,10 @@ public partial class IronFront
             Button(Left+139*i,760,132,39,StanceNames[i],()=>RunFor($"stance {Ids} {key}"),tips[i],
                 units.All(u=>u.Stance==key),size:16);
         }
-        Button(Left,819,201,43,"指定进攻",()=>Order("attack"),"点选敌方地块进攻。右键敌格也能直接下令。",
+        if(single && Game.MayDivide(lead))
+            Button(Left,819,201,43,"抽调 1 师",TakeDivision,
+                "抽调一师并选中，可立即右键另下命令。原部队继续执行计划，抽出的部队可用 Ctrl + Enter 归队。   S",glyph:"army",size:16);
+        else Button(Left,819,201,43,"指定进攻",()=>Order("attack"),"点选敌方地块进攻。右键敌格也能直接下令。",
             _order=="attack","army",16);
         if(units.All(a=>a.ReturnPlan>0))
             Button(Left+209,819,201,43,"返回战线",()=>Rejoin(),"恢复原计划的调度，Ctrl + Enter 归队",true,"flag",16);
@@ -243,7 +246,8 @@ public partial class IronFront
         Section(Left,361,Pane,UnitTask(a),"#"+a.Id);
         UnitMark(a.Type,Left+15,410,25,Paper);
         var rotation=Game.InspectRecovery(Side,a);
-        int target=rotation?.Post??(a.Order=="front" && a.FieldPlan>0?a.Front:a.Objective);
+        int target=rotation?.Post??(a.Order=="front" && a.FieldPlan>0?a.Front:
+            a.Order=="attack"?a.Route.LastOrDefault(a.Objective):a.Objective);
         LabelAt(Left+39,396,AtName(a.At)+(target>0 && target!=a.At?"   →   "+AtName(target):""),
             18,Bone,356,_bold);
         int guard=Game.RequiredGuard(Side,a);
@@ -251,6 +255,7 @@ public partial class IronFront
             guard>0?"需要守住 "+AtName(guard)+"    点击定位退路":
             Game.Encounter(a.Id) is {} contact?"接敌 "+Elapsed(Game.TotalHours-contact.BeganAt)+"   ·   "+AtName(contact.To):
             a.RestUntil>S.Day?"整顿至 "+Format(a.RestUntil):
+            a.Order=="attack" && a.Objective!=target?$"首攻 {AtName(a.Objective)}    余 {a.Route.Count} 段    Shift + 右键追加":
             a.Route.Count>0?"下一站 "+AtName(a.Route[0])+"    共 "+a.Route.Count+" 段":
             rotation is {} rest?$"到货 {a.Issued:P0}   储备 {a.Stocks:0.0} 天    {Format(rest.Review)} 例行复查":
             a.Post>0?"受命前往 "+AtName(a.Post):"右键移动或进攻    Ctrl + 右键支援";

@@ -78,7 +78,7 @@ public partial class IronFront
                 Order(code switch {Key.Z=>"border",Key.X=>shift?"thrust":"plan",Key.C=>"line",_=>"guard"});
                 break;
             case Key.S when Unit!=null:
-                if(_team.Count<2){Notify("已选中一支部队");break;}
+                if(_team.Count<2){TakeDivision();break;}
                 SelectForces(Chosen.OrderBy(a=>a.Id).Take((_team.Count+1)/2).Select(a=>a.Id).ToArray());
                 break;
             case Key.F1:SetMode(0);break;

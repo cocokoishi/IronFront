@@ -97,23 +97,31 @@ public partial class IronFront
                         _pen.DrawArc(point,r,a,a+.88f,11,ink.Lightened(.26f),2.75f,true);
                     }
                 }
-                if(unit.Route.Count==0 || _map.Zoom<.47f || Game.Encounter(unit.Id)!=null)continue;
+                if(unit.Route.Count==0 || _map.Zoom<.47f)continue;
+                bool engaged=Game.Encounter(unit.Id)!=null;
+                if(engaged && (!selected || unit.Order!="attack" || unit.Route.Count<2))continue;
                 // Group deployment routes are drawn below the counters and
                 // their labels. Keep the live chevrons for individual orders.
                 if(unit.FieldPlan>0 && _map.Mode is not (6 or WarTable.NavalMode))continue;
-                var ink2=unit.Order=="attack"?Red:selected?Gold:Green;
+                var ink2=selected?Gold:Green;
                 float advance=t*38;
                 int previous=unit.At;
                 foreach(var id in unit.Route)
                 {
                     Vector2 next=_map.Project(id);
                     float length=point.DistanceTo(next);
-                    if(length>2 && length<2400 && (Full.Grow(75).HasPoint(point) || Full.Grow(75).HasPoint(next)))
+                    if(!(engaged && previous==unit.At) && length>2 && length<2400 && (Full.Grow(75).HasPoint(point) || Full.Grow(75).HasPoint(next)))
                     {
+                        if(unit.Order=="attack" && Side.Hostile(Game.R(id).Control))ink2=Red;
                         if(Map[previous].Adjacent.Contains(id))Direction(point,next,advance,ink2,selected);
                         else _pen.DrawDashedLine(point,next,Blue,2.5f,9,true,true);
                     }
                     advance-=length;point=next;previous=id;
+                    if(selected && unit.Id==_army && unit.Order=="attack" && Full.HasPoint(next))
+                    {
+                        if(id==unit.Objective)Ring(next.X,next.Y,11,PlanGold,2.6f);
+                        if(id==unit.Route[^1] && unit.Route.Count>1)Ring(next.X,next.Y,17,Red,3);
+                    }
                 }
             }
             var front=battalions.Where(a=>a.FieldPlan==0 && a.Order is "front" or "plan" && a.Front>0).ToArray();

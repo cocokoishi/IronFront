@@ -18,7 +18,7 @@ public partial class IronFront
         _englishMap=Opt("labels") switch {"zh"=>false,"en"=>true,_=>_prefs.GetValue("map","english",false).AsBool()};
         _showNames=_prefs.GetValue("map","names",true).AsBool();
         _showTroops=_prefs.GetValue("map","pieces",true).AsBool();
-        _stopAttack=_prefs.GetValue("clock","on_contact",true).AsBool();
+        _stopAttack=_prefs.GetValue("clock","on_contact",false).AsBool();
         _stopMajor=_prefs.GetValue("clock","bulletins",true).AsBool();
         _autoSave=_prefs.GetValue("clock","auto_save",true).AsBool();
         _quality=Has("quality")?_quality:Math.Clamp(_prefs.GetValue("map","quality",1).AsInt32(),0,2);

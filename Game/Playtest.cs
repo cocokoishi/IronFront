@@ -125,11 +125,11 @@ public partial class IronFront
             }
             throw new Exception("Field is covered by controls "+id);
         }
-        void Drag(Vector2 from,Vector2 to,bool shift=false,MouseButton button=MouseButton.Left)
+        void Drag(Vector2 from,Vector2 to,bool shift=false,MouseButton button=MouseButton.Left,bool ctrl=false)
         {
-            _Input(new InputEventMouseButton{Position=from,ButtonIndex=button,Pressed=true,ShiftPressed=shift});
+            _Input(new InputEventMouseButton{Position=from,ButtonIndex=button,Pressed=true,ShiftPressed=shift,CtrlPressed=ctrl});
             _Input(new InputEventMouseMotion{Position=to,Relative=to-from,ShiftPressed=shift});
-            _Input(new InputEventMouseButton{Position=to,ButtonIndex=button,Pressed=false,ShiftPressed=shift});
+            _Input(new InputEventMouseButton{Position=to,ButtonIndex=button,Pressed=false,ShiftPressed=shift,CtrlPressed=ctrl});
         }
         Step("box selection",()=>
         {
@@ -187,8 +187,14 @@ public partial class IronFront
         });
         Step("one click connected front",()=>
         {
+            Press(Key.Key7,ctrl:true);
+            int total=Chosen.Sum(u=>u.Divisions);
             Click(FieldPoint(rivalCell));
-            Check(ActivePlan() is {Kind:"border",Line.Length:>2} && !Side.AtWar);
+            Check(ActivePlan() is {Kind:"border",Line.Length:>2} spread && !Side.AtWar &&
+                _team.Count==Math.Min(total,spread.Line.Length) && _team.Count>2 &&
+                _team.SetEquals(_savedTeams[7]) && Chosen.Sum(u=>u.Divisions)==total);
+            Press(Key.Delete);
+            SelectForces(Side.Armies.Take(2).Select(u=>u.Id));
         });
         Step("right drag restricted front",()=>
         {
@@ -292,7 +298,7 @@ public partial class IronFront
         Step("draw deployment",()=>
         {
             int west=Find("马格德堡"),east=Find("德累斯顿");
-            Drag(EmptyPoint(west),EmptyPoint(east));
+            Drag(EmptyPoint(west),EmptyPoint(east),ctrl:true);
             Check(Chosen.All(a=>a.Order=="front") && Chosen.Select(a=>a.Front).ToHashSet().SetEquals([west,east]),"Orders did not follow the line");
         });
         Step("choose a line of advance",()=>
@@ -334,7 +340,14 @@ public partial class IronFront
         });
         Step("command selection",()=>
         {
-            Check(_team.Count==2 && Chosen.All(a=>a.Leader==_leader));
+            Check(_team.Count>=2 && _team.SetEquals(Side.Armies.Where(a=>a.Leader==_leader).Select(a=>a.Id)));
+            SelectForces([Side.Armies.First(Game.MayDivide).Id]);
+        });
+        Step("split off a single division",()=>
+        {
+            int next=S.NextArmy;
+            Tap("抽调 1 师");
+            Check(_team.SetEquals([next]) && Unit is {Divisions:1,Order:"hold"});
             Press(Key.Escape);ResetSurvey();_map.Focus(Side.Capital,1.8f,new(745,430));
         });
         Step("view",()=>
@@ -1409,6 +1422,27 @@ public partial class IronFront
         _testSteps=new(all.Take(4));
         if(part=="industry")Step("open production",()=>{Close();Tap("生产");});
         foreach(var button in all[begin..end])_testSteps.Enqueue(button);
+        if(part=="orders")
+        {
+            Step("deploy a column on the frontier",()=>
+            {
+                Close();
+                Game.S.GlobalAI=false;
+                Check(Game.Declare(Side,Game.C("POL"),true).Ok);
+                Check(Game.MoveNow(Side,Side.Armies[0],2115).Ok);
+                SelectForces([Side.Armies[0].Id]);
+                _map.Focus(Find("华沙"),3.2f,new(897,380));
+            });
+            Step("right-click into depth",()=>
+            {
+                int city=Find("华沙");
+                var path=Game.CommandRoute(Side,Unit!.At,city);
+                Check(path.Count>=3 && path[^1]==city);
+                Click(FieldPoint(city),MouseButton.Right);
+                Check(Unit.Order=="attack" && Unit.Route.SequenceEqual(path) && Unit.Objective!=city && _team.Count==1);
+                Press(Key.H);Check(Unit.Order=="hold" && Unit.Route.Count==0);
+            });
+        }
         Step("validate section",()=>Game.Validate());
     }
 }
