@@ -124,6 +124,11 @@ public partial class IronFront
             else if(!Stamp(main.Type,18,x+32,y+5))UnitMark(main.Type,x+43,y+14,18,Paper);
         }
 
+        if(small && !tight && !moving && m.Places==1 && w>=68)
+        {
+            if(retreat || rally)CenterText(x+25,y+1,19,retreat?"撤":"整",14,stripe,_bold);
+            else UnitMark(main.Type,x+34,y+12,13,Paper);
+        }
         if(!tight && moving)
         {
             var arrow=new Vector2(x+(small?33:61),y+(small?12:14));

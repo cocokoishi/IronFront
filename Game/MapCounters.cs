@@ -81,8 +81,11 @@ public partial class IronFront
 
     // Screen distances follow projection and roll, without joining a chain
     // of adjacent markers into a single group extending along the whole front.
-    // Target designation retains the original one-tile markers.
-    private bool GroupMap=>_map.Zoom<6.85f && _order=="" && !ArmyTools && S.Exercise==null;
+    // At operational scale the counter itself marks the ground. Only
+    // separate it from its province when a city, battle or model needs it.
+    private bool AtPosts=>_map.Zoom<4.85f && S.Exercise==null;
+    private bool GroupMap=>_map.Zoom<6.85f && S.Exercise==null &&
+        _order=="" && (_map.Zoom<2.55f || !ArmyTools);
     private float MapSpacing=>Math.Min(91*_map.Zoom,Mathf.Lerp(108,45,Mathf.SmoothStep(1.14f,4.65f,_map.Zoom)));
     private static float ScreenDistance(Vector2 a,Vector2 b)
     {
@@ -201,13 +204,16 @@ public partial class IronFront
                 var point=g.Key.Exit>0?MarchPoint(g.First()):_map.Project(id);
                 if(!VisibleMap.HasPoint(point) || !CanLocate(c,id))continue;
                 bool selected=ours && g.Any(u=>_team.Contains(u.Id));
-                int weight=(selected?1500:0)+(contacts.Contains(id)?700:g.Key.Retreat && ours?465:0)+
+                int weight=(selected && !AtPosts?1500:0)+(contacts.Contains(id)?700:g.Key.Retreat && ours?465:0)+
                     (ours?120:c.Hostile(S.Player)?85:0)+Math.Min(g.Sum(a=>a.Divisions),100)+Map[id].Value;
                 var district=new District(c,id,point,weight,selected,g.Key.Exit);
                 district.Units.AddRange(g);candidates.Add(district);
                 if(g.Key.Exit==0 && !g.Key.Retreat && !posts.Add(id))multinational.Add(id);
-                float radius=selected && _team.Count<=8?Math.Clamp(16+_map.Zoom*2.05f,18,39):5;
-                _labels.Add(Rect(point.X-radius,point.Y-radius,2*radius,2*radius));
+                if(!AtPosts)
+                {
+                    float radius=selected && _team.Count<=8?Math.Clamp(16+_map.Zoom*2.05f,18,39):5;
+                    _labels.Add(Rect(point.X-radius,point.Y-radius,2*radius,2*radius));
+                }
                 if(_map.Zoom>=5.2f)ProtectFigures(district.Units);
             }
         }
@@ -304,14 +310,17 @@ public partial class IronFront
         if(group.Destination>0)away=_map.Project(tile)-_map.Project(group.Destination);
         away=away.LengthSquared()<.12f?Vector2.Up:(away.Normalized()+Vector2.Up*.15f).Normalized();
 
-        bool small=GroupMap && (group.Places>1 || _map.Zoom<3.35f) && !group.Highlighted;
+        bool small=AtPosts && _map.Zoom<4.05f || GroupMap && group.Places>1 && !group.Highlighted;
         float extra=(count>=100?12:0)+(group.Destination>0?14:group.Places>1?10:0);
-        float w=(small?54:82)+extra,h=small?27:35;
-        var marker=CounterSlot(pt,w,h,away,group.Rank>=700 || _map.Zoom>5?6:3,tile);
-        if(marker.Size.X==0 && !small)
+        bool symbol=small && group.Places==1 && group.Destination==0 && _map.Zoom>=2.55f;
+        float w=(small?symbol?68:54:82)+extra,h=small?27:35;
+        Rect2 marker=AtPosts?AtPost(pt,w,h,away):default;
+        if(marker.Size.X==0)marker=CounterSlot(pt,w,h,away,AtPosts?2:group.Rank>=700 || _map.Zoom>5?6:3,tile);
+        if(marker.Size.X==0 && (!small || symbol))
         {
             small=true;
-            marker=CounterSlot(pt,54+extra,27,away,5,tile);
+            if(AtPosts)marker=AtPost(pt,54+extra,27,away);
+            if(marker.Size.X==0)marker=CounterSlot(pt,54+extra,27,away,AtPosts?3:5,tile);
         }
         // Even the smallest fallback shows its flag. A number alone is
         // ambiguous at a coalition front.
@@ -323,6 +332,32 @@ public partial class IronFront
         }
         if(group.Destination>0)tile=MarchTile(c,troops[0]);
         _stacks.Add(new(c,tile,troops,pt,marker,small,group.Places,group.Destination,marker));
+    }
+
+    private Rect2 AtPost(Vector2 at,float width,float height,Vector2 away)
+    {
+        var size=new Vector2(width,height);
+        // Try to keep the painted rectangle over its own anchor. Small
+        // shifts clear a neighbouring sign without drawing long leader lines.
+        ReadOnlySpan<Vector2> offsets=[Vector2.Zero,away*7,Vector2.Up*10,Vector2.Down*10,
+            Vector2.Left*16,Vector2.Right*16,Vector2.Up*(height*.5f+8),Vector2.Down*(height*.5f+8)];
+        foreach(var delta in offsets)
+        {
+            var box=new Rect2((at+delta-size*.5f).Round(),size);
+            var safe=box.Grow(3);
+            if(!OnPaper(safe,true))continue;
+            bool crossed=false;
+            foreach(var prior in _labels)
+                if(prior.Intersects(safe)){crossed=true;break;}
+            if(crossed)continue;
+            foreach(var link in _counterLinks)
+                if(CrossesBox(safe,link.A,link.B)){crossed=true;break;}
+            if(crossed)continue;
+            _labels.Add(safe);
+            if(!box.HasPoint(at))_counterLinks.Add((at,at.Clamp(box.Position,box.End),box));
+            return box;
+        }
+        return default;
     }
 
     private readonly List<(Vector2 A,Vector2 B,Rect2 Box)> _counterLinks=[];
@@ -425,6 +460,18 @@ public partial class IronFront
         _pen.DrawLine(start,end,Op(Black,.89f),3.2f,true);
         _pen.DrawLine(start,end,Op(ink,.88f),1.3f,true);
         Dot(start.X,start.Y,2.9f,Black);Dot(start.X,start.Y,1.8f,ink);
+    }
+    private void ReportCounters()
+    {
+        var boxes=_stacks.Where(s=>s.Places==1 && s.Column==s.Box && Full.HasPoint(s.Point) &&
+            OnPaper(new Rect2(s.Point-Vector2.One*10,Vector2.One*20))).ToArray();
+        if(boxes.Length==0)return;
+        var distances=boxes.Select(s=>s.Point.DistanceTo(s.Point.Clamp(s.Box.Position,s.Box.End))).Order().ToArray();
+        int overlaps=0;
+        for(int i=0;i<boxes.Length;i++)
+            for(int j=0;j<i;j++)if(boxes[i].Box.Intersects(boxes[j].Box))overlaps++;
+        GD.Print($"Counters {boxes.Length} on post {distances.Count(d=>d<=1)} median {distances[boxes.Length/2]:0.0} px "+
+            $"p90 {distances[9*boxes.Length/10]:0.0} px overlaps {overlaps}");
     }
     private void DrawMarkers()
     {

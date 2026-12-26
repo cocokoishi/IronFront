@@ -679,6 +679,7 @@ public partial class IronFront : Control
         {
             var err=GetViewport().GetTexture().GetImage().SavePng(Opt("capture"));
             GD.Print($"Frame {err}, {_hits.Count} controls");
+            if(HasMap && Has("counter-stats"))ReportCounters();
             if(HasMap)GD.Print($"Operations {_field.Formations} units, {_field.Sorties} planes, {_field.Ships} ships, {_field.Count} parts, {_field.Frames} frames");
             if(!_bench)Shutdown(err==Error.Ok?0:1);
         }

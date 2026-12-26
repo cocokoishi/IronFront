@@ -1163,6 +1163,36 @@ public partial class IronFront
         // Short, independent runs for software rendering and input debugging.
         // Enter through the real lobby and retain the same mouse events.
         var part=Opt("smoke-part");
+        if(part=="counters")
+        {
+            _testSteps=new(_testSteps.Take(4));
+            Vector2 prior=default;
+            Step("ground the counters on rural posts",()=>
+            {
+                Close();
+                Check(Game.MoveNow(Side,Side.Armies[0],2115).Ok);
+                _map.Focus(2115,3.8f,new(880,410));
+                Press(Key.A,ctrl:true);
+            });
+            Step("render and hit test agree on the post",()=>
+            {
+                int leader=Side.Armies[0].Id;
+                var m=_stacks.Single(b=>b.Troops.Any(a=>a.Id==leader));
+                var h=_hits.Single(h=>h.Units?.Contains(leader)==true);
+                Check(m.Box.HasPoint(m.Point) && m.Tile==2115 && h.Tile==2115,"Counter drifted off a free post");
+                prior=h.Rect.GetCenter();Click(prior);
+                Check(_team.SetEquals([leader]));
+            });
+            Step("selection leaves the counter in place",()=>
+            {
+                var h=_hits.Single(h=>h.Units?.Contains(Side.Armies[0].Id)==true);
+                Check(h.Rect.GetCenter().DistanceTo(prior)<2,"The card jumped when selected");
+                for(int i=0;i<_stacks.Count;i++)
+                    for(int j=0;j<i;j++)Check(!_stacks[i].Box.Intersects(_stacks[j].Box),"Counters overlap");
+                ReportCounters();Game.Validate();
+            });
+            return;
+        }
         if(part=="")return;
         if(part=="chronicle")
         {

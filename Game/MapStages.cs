@@ -41,7 +41,7 @@ public partial class IronFront
         {
             var at=_map.Project(tile);
             if(!VisibleMap.HasPoint(at))return;
-            var tag=Slot(at,26,24,Vector2.Up,2);
+            var tag=Slot(at,26,24,Vector2.Up,4);
             if(tag.Size.X<=0)return;
             var origin=tag.Position;
             MapLeader(at,tag,tone);
