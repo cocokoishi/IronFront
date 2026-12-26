@@ -2,15 +2,15 @@
 
 **用 Godot 4 和 C# 开发的开源二战大策略游戏。可以在三维地图上指挥，也可以从终端接管整场战役。**
 
-![开发版波兰战役开局后 18 小时，德军的两条进攻线与预备队](Docs/Screenshots/field-command.png)
+![波兰战役开局后 18 小时，德军的两条进攻线与预备队](Docs/Screenshots/field-command.png)
 
 从 1936 年元旦接掌一个政权，或让各国内阁自行决策。在前线调动军队，在后方争取油料、训练人员、修复铁路。一条运河被切断，可能先改变进口账单，再影响一次蓄谋几个月的进攻。时钟按小时推进，可以随时暂停。
 
 当前为可玩的开源早期版本。地图、界面、规则、音乐和代码均在本仓库中。中文单人游戏，无需游戏服务器或在线模型。
 
-[下载 v0.0.7](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.7) · [更新说明与存档提示](Docs/Releases/v0.0.7.md) · [立即参战](Docs/CampaignOpenings.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
+[下载 v0.0.8](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.8) · [更新说明与存档提示](Docs/Releases/v0.0.8.md) · [立即参战](Docs/CampaignOpenings.md) · [第一次指挥部队](Docs/FieldCommand.md) · [命令索引](Docs/Commands.md)
 
-当前下载版为 v0.0.7。`main` 开发分支进一步调整了密集战线上的军牌位置、机动部队出发时的接防和战区燃油核算。详见[作战指挥](Docs/ArmyOrders.md)和[东线 240 天对照](Docs/Experiments/README.md)。
+v0.0.8 调整了密集战线上的军牌位置、机动部队出发时的接防和战区燃油核算。按 **~** 输入 `orders all waiting` 可查看本国各军停留原因。详见[作战指挥](Docs/ArmyOrders.md)、[逐军检查](Docs/CLI.md#逐军检查执行情况)和[东线 240 天对照](Docs/Experiments/README.md)。
 
 ![南京、浦口与长江入海口的实机画面](Docs/Screenshots/nanjing-v005.png)
 
@@ -20,7 +20,7 @@
 
 ![根据实时库存提出合练计划](Docs/Screenshots/council.png)
 
-## v0.0.7 立即参战
+## 立即参战
 
 点主菜单的「立即参战」，从平津、波兰、低地、东线四场战争里选一边接手。开局默认暂停，军令不会自动恢复时间。选波兰战役的德国，点右侧「发起攻势」，按空格。选防守方时，检查「作战计划」里的空位，有可用兵力就能分队接防。
 
@@ -78,15 +78,15 @@
 
 ![在海面跟踪登陆船队](Docs/Screenshots/convoy.png)
 
-## [下载 IronFront v0.0.7](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.7)
+## [下载 IronFront v0.0.8](https://github.com/cocokoishi/IronFront/releases/tag/v0.0.8)
 
 | 平台 | 发行包 | 解压后运行 |
 | --- | --- | --- |
-| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.7/IronFront-win-x64.zip) | `IronFront.exe` |
-| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.7/IronFront-linux-x64.zip) | `./IronFront` |
-| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.7/IronFront-linux-arm64.zip) | `./IronFront` |
+| Windows x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.8/IronFront-win-x64.zip) | `IronFront.exe` |
+| Linux x64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.8/IronFront-linux-x64.zip) | `./IronFront` |
+| Linux ARM64 | [下载 ZIP](https://github.com/cocokoishi/IronFront/releases/download/v0.0.8/IronFront-linux-arm64.zip) | `./IronFront` |
 
-[更新说明与存档提示](Docs/Releases/v0.0.7.md)
+[更新说明与存档提示](Docs/Releases/v0.0.8.md)
 
 请先完整解压。三个发行包都带有独立的 `ironfront-cli` 和运行时。Windows 下命令行程序的文件名为 `ironfront-cli.exe`。本版本为早期公开测试版，Windows 程序未经代码签名。解压目录中的 `开始游戏.txt` 和 `Docs/` 提供离线操作说明。
 
@@ -196,7 +196,7 @@ LIBGL_ALWAYS_SOFTWARE=1 ./play --quality 0
 
 ## 推演范围
 
-- v0.0.7 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
+- v0.0.8 有 86 个初始政权，21,952 个独立陆地地块。后期开局从 1936 年按种子推演生成，版图可能偏离史实。
 - 陆上命令、行军、交火、撤退和限期答复能够在整点发生。经济、贸易、科研和补员等保留日结，空海任务和参谋评估各有工作周期。可用 `why GER`、`objectives SOV GER` 和 `corridors SOV` 追踪决策和物资。
 - `news 12` 阅读要闻，`journal 12` 查看军政日志。新闻系统提供 60 幅插图，涵盖外交、占领、救援、工业和作战等主题。新闻在发行时写入战局快照，后续领土变化不会改写旧报纸。用 `archive 1941 GER @莫斯科` 查找德国在莫斯科的当年报道，多词同时匹配。`clip 1` 收藏第 1 期，`clips` 查看，`unclip 1` 移除。收藏的电讯随存档保留，不受普通旧报清理影响。
 - 地图经过简化，政权的目标偏好、资源权重、兵力规模和决策阈值是场景假设。本项目不保证每局沿历史顺序发展，也不把模型输出当成历史事实。
