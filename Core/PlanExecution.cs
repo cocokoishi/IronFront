@@ -32,6 +32,7 @@ public sealed partial class Simulation
             var side=C(p.Tag);
             if(p.ContactLost || !side.Hostile(p.Enemy) || Conflict(p.Tag,p.Enemy) is not {} war)continue;
             var enemy=C(p.Enemy);
+            if(p.Kind=="thrust"){ExecuteBreakthrough(p,war,side,enemy);continue;}
             foreach(var u in side.Armies)
             {
                 if(u.FieldPlan!=p.Id || u.Order!="plan" || !u.Executing || !CanPush(u,D) ||
@@ -40,6 +41,7 @@ public sealed partial class Simulation
                     u.Objective==0 || Controller(u.Objective)!=enemy || CheckAdvance(side,u)!=Delay.None)continue;
                 // A circuitous approach can turn away from the final goal
                 // to avoid a fort. Only a legal continuous road can do so.
+                if(!FacesObjective(u.At,u.Objective))continue;
                 int next=AssaultPath(u.At,u.Objective,p.Enemy).FirstOrDefault();
                 if(next==0){p.Note=$"{At(u.At)}到目标的陆路已中断，请调整战线。";continue;}
                 if(Pinned(next))

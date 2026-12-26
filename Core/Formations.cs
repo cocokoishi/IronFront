@@ -120,7 +120,7 @@ public sealed partial class Desk
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
             case "deploy":return DeployDesk();
             case "detach":return DetachDesk();
-            case "plans" or "rejoin" or "operation" or "borderplan" or "guardarea" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
+            case "plans" or "rejoin" or "operation" or "borderplan" or "guardarea" or "waypoint" or "axis" or "thrust" or "offensive":return PlanDesk(verb);
             case "delay":
             {
                 var selection=ListOfUnits(1);

@@ -1,6 +1,6 @@
 # IronFront 指令索引
 
-共有 286 条共享命令和 209 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
+共有 287 条共享命令和 210 个别名。这里列出的示例用于说明参数，能否执行取决于当前政权、控制权、资源和战争状态。
 
 在战局中按反引号或 / 打开控制台。左键条目填入命令，右键条目填入例子。Tab 循环补全，Shift + Tab 反向，方向键上、下调取历史，PageUp、PageDown 翻阅输出，Ctrl + L 清屏。
 
@@ -185,6 +185,7 @@
 | `borderplan 军号列表 TAG [起点] [终点]` | 沿相邻陆地国境部署，指定一处展开连通段，指定两处只部署中间一段 | `borderplan 1,2 POL` | `borderline` |
 | `guardarea 军号列表 地块 [其他地块…]` | 分区保护本国城市、港口及受威胁的运输节点 | `guardarea 1,2 柏林 汉堡` | `areadefense` |
 | `offensive 军号列表 目标起点 [终点]` | 标绘进攻目标线，保留已有的集结线 | `offensive 1,2 华沙 罗兹` | `offensive_line` |
+| `axis 军号列表 出发格 目标 [终点]` | 从指定阵地集中突破，优先以机动部队领攻 | `axis 1,2 2115 华沙` | `breakthrough` |
 | `thrust 军号列表 目标 [终点]` | 沿窄正面向纵深目标集中突破 | `thrust 1,2 华沙` | `spearhead` |
 | `operation 计划号 run/dawn/pause/erase/toggle` | 立即或在目标黎明执行、暂停、删除或切换整份战役计划 | `operation 1 run` | `battleplan` |
 | `rejoin 军号列表 [计划号]` | 让手操部队归队，指定计划号时可把新部队编入该计划 | `rejoin 1` | `joinplan` |

@@ -24,8 +24,8 @@ public partial class IronFront
             if(delta>=best || Game.Controller(plan.Goals[i]).Tag!=plan.Enemy)continue;
             goal=plan.Goals[i];best=delta;
         }
-        int start=plan.Line[plan.Line.Length/2];
-        if(plan.Running && goal>0)
+        int start=plan.Pivot>0?plan.Pivot:plan.Line[plan.Line.Length/2];
+        if(plan.Running && goal>0 && plan.Pivot==0)
             foreach(var u in members)
                 if(u.To==0 && !u.Withdrawing(S.Day) && plan.Line.Contains(u.At) &&
                     Distance(u.At,goal)<Distance(start,goal))start=u.At;

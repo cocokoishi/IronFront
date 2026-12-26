@@ -103,6 +103,9 @@ public sealed partial class Simulation
     {
         if(contact.Count==0 || goals.Length==0)return [];
         int goal=goals[goals.Length/2];
+        contact.RemoveAll(i=>!goals.Any(g=>FacesObjective(i,g)));
+        if(contact.Count==0)return [];
+        if(plan.Kind=="thrust")return BreakthroughSector(side,other,plan,troops,contact,goal);
         if(plan.Anchors.Length==2)
         {
             // A narrow axis follows the columns posted on its two ends.
@@ -126,7 +129,7 @@ public sealed partial class Simulation
         var network=Network(side);
         if(sites.Any(i=>double.IsFinite(network[i])))sites.RemoveWhere(i=>!double.IsFinite(network[i]));
         int root=sites.MinBy(Price);
-        int size=plan.Kind=="thrust"?Math.Max(1,(troops.Length+2)/3):Math.Max(3,2*troops.Length+1);
+        int size=Math.Max(3,2*troops.Length+1);
         var local=new List<int>();
         var queue=new PriorityQueue<int,(double,int)>();
         if(plan.Kind=="advance")

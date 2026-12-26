@@ -120,7 +120,9 @@ public partial class IronFront
             else
             {
                 _lineStart=click || Game.Allies(Side,Game.Controller(from))?end:from;
-                LinePoint(end);
+                if(_order=="thrust" && !click && Game.Friendly(Side,from))
+                    Mark($"axis {Ids} {from} {end}");
+                else LinePoint(end);
                 _lineStart=0;
             }
         }

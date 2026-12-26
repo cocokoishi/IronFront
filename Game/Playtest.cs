@@ -229,7 +229,7 @@ public partial class IronFront
             var prior=ActivePlan()!.Line.ToArray();
             Press(Key.X,shift:true);
             Drag(FieldPoint(frontier,true),FieldPoint(rivalCell,true),button:MouseButton.Right);
-            Check(ActivePlan() is {Kind:"thrust",Running:false} strike && strike.Line.SequenceEqual(prior) &&
+            Check(ActivePlan() is {Kind:"thrust",Running:false} strike && strike.Line.SequenceEqual(prior) && strike.Pivot==frontier && strike.Origin==frontier &&
                 strike.Goals.SequenceEqual([rivalCell]) && _order=="" && !Side.AtWar);
         });
         Step("right drag an objective line",()=>

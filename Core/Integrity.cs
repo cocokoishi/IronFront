@@ -94,7 +94,7 @@ public sealed partial class Simulation
         {
             Need(plan.Id>0 && plan.Id<S.NextFieldPlan && plans.Add(plan.Id) && Tag(plan.Tag) && Optional(plan.Enemy) &&
                 plan.Kind is "line" or "border" or "advance" or "thrust" or "guard" &&
-                plan.Anchors.Length<Map.Length && plan.Anchors.All(Land) &&
+                plan.Anchors.Length<Map.Length && plan.Anchors.All(Land) && Index(plan.Origin) && Index(plan.Pivot) &&
                 (plan.Kind!="guard" || plan.Anchors.Length>0 && !plan.Running && plan.Enemy=="" &&
                     plan.Anchors.DistinctBy(i=>Map[i].District).Count()==plan.Anchors.Length) &&
                 (plan.Kind!="border" || plan.Enemy!="" && plan.Anchors.Length<=2) &&
