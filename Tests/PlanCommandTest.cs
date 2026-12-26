@@ -37,6 +37,50 @@ internal static class PlanCommandTest
         freedom.Validate();g.Validate();
     }
 
+    private static void DeepOrders(Action<bool,string> check)
+    {
+        var g=new Simulation(75,"GER");g.S.GlobalAI=false;
+        var side=g.Player!;var foe=g.C("POL");
+        g.RemoveUnits(side,0,false);g.RemoveUnits(foe,0,false);
+        g.Declare(side,foe,true);
+        const int from=2115;
+        int goal=Find("华沙");
+        var u=g.Raise(side,"armor",3,from);u.Org=1;u.Magazine=u.DailyRounds*3;
+        var desk=new Desk(g);
+        var path=g.CommandRoute(side,from,goal);
+        int first=path.FindIndex(i=>g.Controller(i)==foe);
+        check(first>=0 && path.Count-first>=3 && path.LastOrDefault()==goal &&
+            path.Take(first).All(i=>g.Friendly(side,i)) && path.Skip(first).All(i=>g.Controller(i)==foe) &&
+            path.Zip(path.Prepend(from)).All(p=>Map[p.Second].Adjacent.Contains(p.First)) &&
+            g.Route(side,from,goal,true).Count==0 && desk.Run($"path {from} {goal}").Data is List<int> seen && path.SequenceEqual(seen),
+            "An offensive click can plot a contiguous axis through a single enemy without opening a friendly supply route");
+        check(g.CommandMany(side,[u.Id],"move",goal).Ok && path.SequenceEqual(u.Route) && u.Order=="attack" &&
+            u.Objective==path[first] && u.Theatre==foe.Tag && g.Controller(goal)==foe,
+            "A right-click sets the first contact, not the capital behind it, as the current assault objective");
+        var old=g.Serialize();
+        check(!g.Waypoint(side,[u.Id],path[first]).Ok && !g.CommandMany(side,[u.Id],"move",Find("巴黎")).Ok &&
+            g.Serialize()==old,"A neutral target or a loop cannot destroy a queued assault");
+        var turn=Simulation.Deserialize(old);
+        int next=path[first+1];
+        turn.Reassign(turn.C("FRA"),[next],true);
+        g.AdvanceHours(24*28,s=>s.Controller(next)==side);
+        turn.AdvanceHours(24*28);
+        var reports=g.S.BattleReports.Where(e=>e.Attacker==side.Tag).OrderBy(e=>e.BeganAt).ToArray();
+        check(reports.Length>=2 && reports[0].To==path[first] && reports[1].To==next && reports[1].From==path[first] &&
+            u.At==next && u.Route.LastOrDefault()==goal && g.Controller(goal)==foe,
+            "Each intervening tile is approached, fought over and occupied in order before the army advances");
+        check(turn.Controller(next).Tag=="FRA" && turn.Player!.Armies.Single(a=>a.Id==u.Id) is {Order:"hold",Route.Count:0} stop &&
+            stop.At==path[first],"A mid-order change of control stops a drive at the new neutral border");
+        var shift=Simulation.Deserialize(old);var player=shift.Player!;
+        var tank=player.Armies.Single(a=>a.Id==u.Id);
+        int border=2116;
+        check(shift.Direct(player,tank.Id,"attack",border).Ok && shift.Schedule(player,[tank.Id],3).Ok &&
+            shift.Waypoint(player,[tank.Id],goal).Ok && tank.Route.Count>=3 && tank.Route[^1]==goal &&
+            tank.Route[0]==border && tank.Objective==border && tank.ExecuteAt==3,
+            "A distant Shift-click appends a ground route without bypassing the specified breach or losing H-hour");
+        g.Validate();turn.Validate();shift.Validate();
+    }
+
     internal static void Run(Action<bool,string> check)
     {
         var g=Simulation.Practice("assault",414);
@@ -103,6 +147,6 @@ internal static class PlanCommandTest
         check(staff.Run($"rejoin {a.Id} {id}").Ok && game.Operate(commander,id,"erase").Ok &&
             b.ReturnPlan==0 && b.Order=="hold","Erasing a plan clears its return references without moving independent units");
         other.Validate();game.Validate();
-        QueueAttack(check);
+        QueueAttack(check);DeepOrders(check);
     }
 }

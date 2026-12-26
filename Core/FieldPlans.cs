@@ -431,11 +431,10 @@ public sealed partial class Simulation
             {
                 // A player may extend a live assault. Preserve the current
                 // objective, contact, H-hour and approach until it falls.
-                if(!c.Hostile(u.Theatre) || Controller(point).Tag!=u.Theatre ||
-                    !Map[u.Route[^1]].Adjacent.Contains(point) || u.Route.Contains(point) ||
-                    u.Route.Count>=160 || InAction(u.Id) && Encounter(u.Id)?.Attacking(u.Id)!=true)
-                    return Result.No($"{u.Name} 的后续目标须紧邻队列末端，且属于同一交战方");
-                var next=u.Draft();next.Route.Add(point);changes.Add(next);
+                var extra=ExtendAttack(c,u,point);
+                if(extra.Count==0 || InAction(u.Id) && Encounter(u.Id)?.Attacking(u.Id)!=true)
+                    return Result.No($"{u.Name} 无法沿同一交战方的陆路继续进攻，请避开已排入队列的地块");
+                var next=u.Draft();next.Route.AddRange(extra);changes.Add(next);
                 continue;
             }
             if(u.Afloat || u.Withdrawing(D) || InAction(u.Id) || u.Route.Count>0 && u.Order!="move")
@@ -443,11 +442,12 @@ public sealed partial class Simulation
             int from=u.Route.LastOrDefault(u.At);
             if(from==point)return Result.No("该地已是路线终点");
             bool attack=c.Hostile(Controller(point).Tag);
-            var suffix=Route(c,from,point,attack);
+            var suffix=CommandRoute(c,from,point);
             if(suffix.Count==0)return Result.No($"{u.Name} 无法从{At(from)}到达{At(point)}，保留原路线");
             var order=u.Draft();
             if(order.Route.Count==0)ManualOrder(order);
-            order.Route.AddRange(suffix);order.Objective=point;
+            order.Route.AddRange(suffix);
+            order.Objective=attack?suffix.First(i=>Controller(i)==Controller(point)):point;
             order.Order=attack?"attack":"move";order.Executing=order.ExecuteAt==0;
             order.Theatre=attack?Controller(point).Tag:"";
             changes.Add(order);

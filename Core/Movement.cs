@@ -16,9 +16,32 @@ public sealed partial class Simulation
     private readonly bool[] _marchAccess=new bool[Nations.Count],_localMarch=new bool[Nations.Count];
     private readonly List<int> _openPiers=[];
 
-    // Dijkstra costs are in equivalent road kilometres and include transshipment
-    // at a friendly port. Enemy territory may only be the last step of an order.
+    // Supply and strategic redeployment may only touch the enemy in
+    // their final step. A player's attack can have a chain of objectives.
     public List<int> Route(Country c,int from,int to,bool attack=false,bool embark=true)
+        =>TraceRoads(c,from,to,attack,embark,false,null);
+
+    public List<int> CommandRoute(Country c,int from,int to)
+    {
+        if(from<=0 || from>=Map.Length || to<=0 || to>=Map.Length || !Friendly(c,from))return [];
+        if(!c.Hostile(R(to).Control))return Route(c,from,to);
+        if(Map[from].Adjacent.Contains(to) && HostileBase(c,Controller(to),from))return [to];
+        return TraceRoads(c,from,to,true,true,true,null);
+    }
+
+    public List<int> ExtendAttack(Country c,Army unit,int target)
+    {
+        if(unit.Order!="attack" || unit.Route.Count==0 || !c.Hostile(unit.Theatre) ||
+            target<=0 || target>=Map.Length || R(target).Control!=unit.Theatre || unit.Route.Contains(target))return [];
+        int last=unit.Route[^1];
+        if(R(last).Control!=unit.Theatre && !HostileBase(c,Controller(target),last))return [];
+        if(Map[last].Adjacent.Contains(target))return unit.Route.Count<160?[target]:[];
+        var blocked=unit.Route.ToHashSet();blocked.Add(unit.At);
+        var leg=TraceRoads(c,last,target,true,false,true,blocked);
+        return leg.Count+unit.Route.Count<=160?leg:[];
+    }
+
+    private List<int> TraceRoads(Country c,int from,int to,bool attack,bool embark,bool depth,HashSet<int>? skip)
     {
         if(from<=0 || to<=0 || from>=Map.Length || to>=Map.Length || from==to)return [];
         if(!Friendly(c,to) && !(attack && c.Hostile(R(to).Control)))return [];
@@ -36,18 +59,26 @@ public sealed partial class Simulation
         {
             if(price>costs[i])continue;
             if(i==to)break;
+            bool committed=depth && (skip!=null || _holder[i]==_holder[to]);
             foreach(var road in Roads[i])
             {
                 int next=road.To;
-                if(costs[next]<=price || next!=to && !MayPass(c,next,_marchAccess,_localMarch))continue;
-                if(next==to && invasion && !HostileBase(c,_holder[to],i))continue;
-                double cost=price+RoadCost(road);
+                if(costs[next]<=price || skip?.Contains(next)==true)continue;
+                bool hostile=invasion && (next==to || depth && _holder[next]==_holder[to]);
+                if(hostile)
+                {
+                    if(!committed && !HostileBase(c,_holder[to],i))continue;
+                }
+                else if(committed || next!=to && !MayPass(c,next,_marchAccess,_localMarch))continue;
+                // Once across the border every leg costs time to seize and
+                // reorganise. Never use hidden garrison data to pick the axis.
+                double cost=price+RoadCost(road)+(hostile && depth?45:0);
                 if(cost>=costs[next])continue;
                 costs[next]=cost;
                 prev[next]=i;
                 queue.Enqueue(next,cost);
             }
-            if(!embark || !Map[i].Port || R(i).Port<=0 || c.Convoys<2 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
+            if(committed || !embark || !Map[i].Port || R(i).Port<=0 || c.Convoys<2 || c.SeaAccess<.22 || !departures.Add(Oceans.Harbor[i]))continue;
             if(departures.Count==1)
                 foreach(var p in Ports)
                     if(R(p.Id).Port>0 && MayPass(c,p.Id,_marchAccess,_localMarch))_openPiers.Add(p.Id);
@@ -152,11 +183,11 @@ public sealed partial class Simulation
             return Result.Yes($"设定集结区 {At(front)}，选择执行后转入攻势");
         }
         if(a.At==at)return Result.No("已在目标位置");
-        var route=Route(c,a.At,at,hostile);
+        var route=CommandRoute(c,a.At,at);
         if(route.Count==0)
         {
             if(hostile && Map[at].Port && Map[a.At].Port)return DirectArmy(c,a,"land",at);
-            return Result.No("没有连续的友方路线，不能穿越中立国或跳过敌军防线");
+            return Result.No("没有合法的进军路线，请检查通行权、出击阵地与可用港口");
         }
         // Reissuing the order or changing a distant destination must not
         // teleport a marching column back to the start of the same leg.
@@ -168,9 +199,11 @@ public sealed partial class Simulation
             a.From=a.At;a.To=route[0];a.Depart=departed/24;a.DepartHour=departed%24;
             a.Arrive=arrival/24;a.ArriveHour=arrival%24;
         }
-        a.Order=instruction;a.Route=route;a.Objective=at;
+        a.Order=instruction;a.Route=route;
+        a.Objective=hostile?route.First(i=>R(i).Control==R(at).Control):at;
         a.Theatre=hostile?R(at).Control:"";a.Executing=true;
-        return Result.Yes($"{a.Name} → {At(at)} · 共 {route.Count} 段");
+        string contact=hostile && a.Objective!=at?$" · 首攻{At(a.Objective)}，逐格推进":"";
+        return Result.Yes($"{a.Name} → {At(at)} · 共 {route.Count} 段"+contact);
     }
 
     public int NearestBorder(Country c,string enemy,int target) =>
@@ -299,6 +332,7 @@ public sealed partial class Simulation
             if(a.To!=0)
             {
                 if(Friendly(c,a.To))Rebase(c,a,a.To);
+                else if(a.Order is "move" or "attack"){ManualOrder(a);a.Order="hold";}
                 else {a.To=a.Depart=a.Arrive=a.DepartHour=a.ArriveHour=0; a.Route.Clear();}
             }
             if(a.Route.Count==0 || a.To!=0)continue;

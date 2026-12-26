@@ -154,7 +154,7 @@ public sealed partial class Simulation
             {
                 if(u==leader || !Map[e.To].Adjacent.Contains(u.At) || !CanPush(u,D))continue;
                 if(arrival && !e.Attacking(u.Id))continue;
-                bool ordered=u.Order=="attack" && u.Executing && u.Objective==e.To;
+                bool ordered=u.Order=="attack" && u.Executing && u.Objective==e.To && (u.Route.Count==0 || u.Route[0]==e.To);
                 bool supporting=u.Order=="support" && u.Executing && u.Objective==e.To;
                 bool automatic=leader.FieldPlan==0 && (e.AssignedSupport==null || e.AssignedSupport.Contains(u.Id)) &&
                     u.Order=="auto" && !Posted(u,D) && u.Theatre==b.Tag && u.Route.Count==0 &&

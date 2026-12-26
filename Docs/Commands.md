@@ -55,7 +55,7 @@
 | `catchment 城市` | 列出城市和周边地块 | `catchment 延安` |  |
 | `ports [TAG]` | 列出港口与所在海区 | `ports ENG` |  |
 | `border TAG [TAG]` | 查两国接壤点和陆上通道 | `border CHI EHB` | `frontier` |
-| `path 起点 终点` | 按通行权、道路、港口计算路线 | `path 上海 南京` | `route` |
+| `path 起点 终点` | 按通行权、道路与出击权限预览移动或连续进攻路线 | `path 上海 南京` | `route` |
 
 ## 内政
 
@@ -142,7 +142,7 @@
 | `unit 军号` | 查看单支部队的指挥官、路线和状态 | `unit 1` |  |
 | `move 军号 地块` | 沿逐块路线移动，对敌占地自动转为进攻 | `move 1 马格德堡` | `march` |
 | `support 军号 地块` | 从相邻地块支援攻击，胜利后不移动 | `support 1 但泽` | `support_attack` |
-| `attack 军号 地块` | 向可达的敌军地块发起进攻 | `attack 1 但泽` |  |
+| `attack 军号 地块` | 沿路线逐格夺取敌方地块，受阻时停下 | `attack 1 但泽` |  |
 | `front 军号 地块` | 进驻指定防线或向敌方最近边境集结 | `front 1 汉堡` |  |
 | `plan 军号 地块` | 准备攻势，待执行命令 | `plan 1 华沙` |  |
 | `execute 军号` | 执行或暂停已编制的前线计划 | `execute 1` |  |
@@ -188,7 +188,7 @@
 | `thrust 军号列表 目标 [终点]` | 沿窄正面向纵深目标集中突破 | `thrust 1,2 华沙` | `spearhead` |
 | `operation 计划号 run/dawn/pause/erase/toggle` | 立即或在目标黎明执行、暂停、删除或切换整份战役计划 | `operation 1 run` | `battleplan` |
 | `rejoin 军号列表 [计划号]` | 让手操部队归队，指定计划号时可把新部队编入该计划 | `rejoin 1` | `joinplan` |
-| `waypoint 军号列表 地块` | 追加行军路径点，或在进攻队列末尾追加同一交战方的相邻地块 | `waypoint 1 马格德堡` | `via` |
+| `waypoint 军号列表 地块` | 追加行军路径点，或从队尾沿同一交战方的陆路逐格进攻 | `waypoint 1 马格德堡` | `via` |
 | `line 军号列表 起点 终点` | 沿连续的陆地部署防线 | `line 1,2 柏林 马格德堡` | `frontline` |
 | `stance 军号列表 rapid/balanced/cautious` | 调整指定部队的进攻姿态 | `stance 1,2 rapid` |  |
 | `rename 军号 名称` | 重命名一支部队 | `rename 1 机动预备军` |  |

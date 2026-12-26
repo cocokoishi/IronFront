@@ -200,7 +200,7 @@ public sealed partial class Desk
                 var matches=Map.Skip(1).Where(p=>p.Name.Contains(Arg(1)) || p.Province==Arg(1) || p.Tag==Arg(1).ToUpperInvariant()).Take(150).ToArray();
                 return Reply.Yes(string.Join("  ",matches.Select(p=>$"#{p.Id} {p.Name}")),matches.Select(p=>new {p.Id,p.Name,p.Tag,Game.R(p.Id).Control,p.Port}));
             case "path":
-                var route=Game.Route(Me,Loc(1),Loc(2),true);
+                var route=Game.CommandRoute(Me,Loc(1),Loc(2));
                 return route.Count>0?Reply.Yes(string.Join(" → ",route.Select(i=>Map[i].Name)),route):Reply.No("路线不可达");
             case "seas" or "sea":
                 if(Arg(1)=="")
