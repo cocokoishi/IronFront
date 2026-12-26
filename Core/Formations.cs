@@ -80,6 +80,12 @@ public sealed partial class Desk
     private int[] ListOfUnits(int arg)
     {
         if(Key(arg)=="all")return Me.Armies.Select(a=>a.Id).ToArray();
+        if(Arg(arg).StartsWith('@') && int.TryParse(Arg(arg)[1..],out int plan) && plan>0)
+        {
+            var assigned=Me.Armies.Where(a=>a.FieldPlan==plan).Select(a=>a.Id).ToArray();
+            if(assigned.Length==0)throw new ArgumentException("这份计划没有能接令的本国部队");
+            return assigned;
+        }
         var parts=Arg(arg).Replace('，',',').Split(',');
         int[] ids=new int[parts.Length];
         for(int i=0;i<ids.Length;i++)
@@ -112,6 +118,8 @@ public sealed partial class Desk
             case "assign" or "unassign":return Game.Appoint(c,ListOfUnits(1),verb=="unassign"?0:Number(2,1,12));
             case "promote":return Game.Promote(c,Number(1,1,12));
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
+            case "deploy":return DeployDesk();
+            case "detach":return DetachDesk();
             case "plans" or "rejoin" or "operation" or "borderplan" or "guardarea" or "waypoint" or "thrust" or "offensive":return PlanDesk(verb);
             case "delay":
             {

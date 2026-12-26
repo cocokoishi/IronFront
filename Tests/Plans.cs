@@ -5,6 +5,7 @@ internal static class Plans
 {
     internal static void Run(Action<bool,string> check)
     {
+        DivisionalOrdersTest.Run(check);
         PlanCommandTest.Run(check);
         BorderAndGuard(check);
         LineManeuvers(check);

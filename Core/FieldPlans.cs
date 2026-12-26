@@ -20,6 +20,8 @@ public sealed record PlanStatus(int Id,string Tag,string Mode,string Title,strin
     int[] Line,int[] Goals,int[] Units,int Divisions,int Ready,int Fighting,int Taken,double Preparation,bool Running)
 {
     public int[] Detached { get; init; }=[];
+    // Only the reply to the deployment carries the old-to-new associations.
+    public Dictionary<int,int>? SplitFrom { get; init; }
     public int ExecuteAt { get; init; }
 }
 
@@ -148,7 +150,8 @@ public sealed partial class Simulation
     private static bool Deployable(Country c,Army[] units,int[] ids)=>units.Length>0 &&
         units.Length==ids.Distinct().Count() && c.Active;
 
-    public Result MarkPlan(Country c,int[] ids,string kind,int start,int end=0,string enemy="",int[]? areas=null)
+    public Result MarkPlan(Country c,int[] ids,string kind,int start,int end=0,string enemy="",int[]? areas=null,bool expand=false,
+        Dictionary<int,int>? splitFrom=null)
     {
         if(kind is not ("advance" or "thrust" or "border" or "line" or "guard"))return Result.No("未知战役计划");
         var group=c.Armies.Where(a=>ids.Contains(a.Id)).ToArray();
@@ -157,6 +160,7 @@ public sealed partial class Simulation
         if(group.Any(a=>a.Afloat))return Result.No("乘船部队尚未抵达集结港");
         if(group.Any(a=>InAction(a.Id)))return Result.No("交战中的部队须先脱离战斗");
         var draft=new FieldPlan{Id=S.NextFieldPlan,Tag=c.Tag,Created=D,Kind=kind};
+        bool keepPosts=false;
         if(kind=="guard")
         {
             var sites=areas??[start];
@@ -197,10 +201,10 @@ public sealed partial class Simulation
                 draft.Line=SectorCells(c,other,fronts,start,end,false);
                 if(draft.Line.Length==0)return Result.No("所选两端不在同一段陆地边界，原部署已保留");
             }
-            else if(draft.Offensive && prior!=null && prior.Kind!="guard" && group.All(a=>a.FieldPlan==prior.Id) &&
+            else if(draft.Offensive && prior!=null && prior.Kind!="guard" && (prior.Enemy=="" || prior.Enemy==other.Tag) && group.All(a=>a.FieldPlan==prior.Id) &&
                 prior.Finished<0 && !prior.Running && prior.Line.All(i=>Friendly(c,i)))
             {
-                draft.Line=[..prior.Line];
+                draft.Line=[..prior.Line];keepPosts=true;
                 if(prior.Kind=="border" && prior.Enemy==other.Tag && prior.Anchors.Length==2)
                     draft.Anchors=[prior.Line[0],prior.Line[^1]];
             }
@@ -216,19 +220,19 @@ public sealed partial class Simulation
         }
         int west=draft.Line[0],east=draft.Line[^1];
         group=group.OrderBy(u=>Distance(u.At,west)-Distance(u.At,east)).ThenBy(u=>u.Id).ToArray();
-        var orders=new List<Army>();
-        for(int n=0;n<group.Length;n++)
+        bool spread=expand && kind is "border" or "line";
+        var columns=DeploymentColumns(group,spread?draft.Line.Length:0);
+        for(int n=0;n<columns.Length;n++)
         {
-            var unit=group[n];int destination=draft.Line[Spread(n,group.Length,draft.Line.Length)];
-            var route=Route(c,unit.At,destination);
-            if(destination!=unit.At && route.Count==0)return Result.No($"#{unit.Id} 无法到达{At(destination)}，未修改原命令");
-            var pending=unit.Draft();
-            ResetOrder(pending);
-            pending.Order=draft.Offensive?"plan":"front";
-            pending.Station=destination;pending.Front=destination;
-            pending.Objective=draft.Offensive?draft.Goals[Spread(n,group.Length,draft.Goals.Length)]:destination;
-            pending.Theatre=draft.Enemy;pending.FieldPlan=draft.Id;pending.Route=route;
-            orders.Add(pending);
+            var u=columns[n].Unit;
+            int priorSeat=keepPosts?Array.IndexOf(draft.Line,u.Front):-1;
+            int index=priorSeat>=0?priorSeat:Spread(n,columns.Length,draft.Line.Length);
+            int destination=draft.Line[index];
+            int rank=keepPosts && draft.Line.Length>=columns.Length && draft.Line.Length>1?Spread(index,draft.Line.Length,draft.Goals.Length):
+                draft.Offensive?Spread(n,columns.Length,draft.Goals.Length):0;
+            int goal=draft.Offensive?draft.Goals[rank]:destination;
+            if(!SetAssembly(c,u,draft,destination,goal))
+                return Result.No($"#{columns[n].Parent.Id} 无法到达{At(destination)}，未修改原命令");
         }
         // Redrawing the entire formation also moves its recall point.
         // A partial selection leaves the parent plan with its own reserves.
@@ -236,11 +240,14 @@ public sealed partial class Simulation
         if(previous>0 && group.All(u=>u.FieldPlan==previous) &&
             !c.Armies.Any(u=>u.FieldPlan==previous && !ids.Contains(u.Id)))
             foreach(var detached in c.Armies)if(detached.ReturnPlan==previous)detached.ReturnPlan=draft.Id;
-        for(int n=0;n<group.Length;n++)group[n].Accept(orders[n]);
+        ApplyColumns(c,columns);
+        if(splitFrom!=null)
+            foreach(var col in columns)if(!col.Original)splitFrom[col.Unit.Id]=col.Parent.Id;
         S.NextFieldPlan++;S.FieldPlans.Add(draft);
         RetireOrders();
         draft.Note=kind=="guard"?GuardNote(draft):draft.Offensive?"先行集结，再执行进攻。目标未开战时仅部署到边境。":"抵达后就地构筑阵地。";
-        return Result.Yes($"计划 #{draft.Id} · {draft.Mode} · {group.Length} 军 · {Inspect(draft).Title}");
+        string force=expand?$"{columns.Length} 个编组 / {columns.Sum(t=>t.Unit.Divisions)} 师":$"{columns.Length} 军";
+        return Result.Yes($"计划 #{draft.Id} · {draft.Mode} · {force} · {Inspect(draft).Title}");
     }
 
     public Result Operate(Country c,int id,string action)
