@@ -137,6 +137,7 @@
 指挥|plans [TAG]|查看战役计划的兵力、集结进度和目标|plans GER|battleplans
 指挥|deploy 军号列表 TAG/line 起点 [终点]|按实际师数铺开国境前线或友方防线，自动编组。后续可用 @计划号 代替军号列表|deploy 1,2 POL 2115|spread
 指挥|detach 军号 [师数]|从驻地独立抽调一支部队，在原地待命并保留归队关系|detach 1 1|detachment
+指挥|reshape 计划号 前线起点 [终点]|调整已有防区，保留进攻目标、参战部队和当前行军路段|reshape 1 2115 2158|
 指挥|fillline 计划号|从当前防线或全线进攻计划中分出部队补齐无人驻守的阵位，保留其他军令|fillline 1|
 指挥|borderplan 军号列表 TAG [起点] [终点]|沿相邻陆地国境部署，指定一处展开连通段，指定两处只部署中间一段|borderplan 1,2 POL|borderline
 指挥|guardarea 军号列表 地块 [其他地块…]|分区保护本国城市、港口及受威胁的运输节点|guardarea 1,2 柏林 汉堡|areadefense

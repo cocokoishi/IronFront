@@ -81,6 +81,32 @@ internal static class PlanCommandTest
         g.Validate();turn.Validate();shift.Validate();
     }
 
+    private static void Reshape(Action<bool,string> check)
+    {
+        var g=new Simulation(117,"GER");g.S.GlobalAI=false;
+        var desk=new Desk(g);var side=g.Player!;
+        check(desk.Run("offensive 1,2 波兹南").Ok && desk.Run("phase 1 罗兹").Ok &&
+            desk.Run("operation 1 dawn").Ok,"Set up a timed, multi-stage offensive before adjusting the sector");
+        var p=g.S.FieldPlans.Single();
+        int stamp=p.ExecuteAt;
+        g.AdvanceHours(1);
+        var roads=side.Armies.Where(u=>u.FieldPlan==1 && u.To!=0)
+            .Select(u=>(u.Id,u.To,u.DepartedAt,u.ArrivesAt)).ToArray();
+        string frozen=g.Serialize();
+        check(!desk.Run("reshape 1 巴黎 华沙").Ok && !desk.Run("reshape 2 2115").Ok &&
+            g.Serialize()==frozen,"An invalid edge or plan number cannot disturb pending orders");
+        check(roads.Length>0 && desk.Run("reshape 1 2115 2158").Ok &&
+            p.Running && p.ExecuteAt==stamp && p.Line.SequenceEqual([2115,2158]) &&
+            p.Goals.SequenceEqual([Find("波兹南")]) && p.Following.Single().Goals.SequenceEqual([Find("罗兹")]) &&
+            roads.All(r=>side.Armies.Any(u=>u.Id==r.Id && u.To==r.To && u.DepartedAt==r.DepartedAt &&
+                u.ArrivesAt==r.ArrivesAt && u.Route[0]==u.To && u.Route[^1]==u.Station)),
+            "Adjusting the front reroutes only future legs, keeps the operation number, dawn clock and later stage");
+        var replay=Simulation.Deserialize(g.Serialize());
+        g.AdvanceHours(53);replay.AdvanceHours(53);
+        check(replay.Serialize()==g.Serialize() && !side.AtWar,"A redrawn battle line remains deterministic and never declares a war");
+        g.Validate();
+    }
+
     private static void MixedSelection(Action<bool,string> check)
     {
         var g=Simulation.Practice("assault",617);
@@ -119,6 +145,7 @@ internal static class PlanCommandTest
 
     internal static void Run(Action<bool,string> check)
     {
+        Reshape(check);
         MixedSelection(check);
         var g=Simulation.Practice("assault",414);
         var task=g.S.Exercise!;var side=g.Player!;
@@ -137,6 +164,18 @@ internal static class PlanCommandTest
         check(contact is {BeginHour:3,Directions:2} && contact.Attacking(lead.Id) && contact.Attacking(flank.Id) &&
             contact.Width>Simulation.BaseWidth(task.Goal),
             "At the next hour two adjacent plan columns open one wider engagement without a four-day delay");
+        var editing=g.Fork();
+        var offered=editing.Player!;
+        var oldContact=editing.Encounter(lead.Id)!;
+        var oldLeader=offered.Armies.Single(u=>u.Id==lead.Id);
+        double ammo=oldLeader.Carried;
+        check(editing.ReshapeFront(offered,plan,lead.At,lead.At).Ok &&
+            editing.Encounter(lead.Id)==oldContact && oldLeader.Carried==ammo && oldLeader.To==0 &&
+            oldContact.Attacking(flank.Id),"Changing frontage leaves troops at the current battle and does not spend a round");
+        editing.AdvanceHours(1);
+        check(editing.Encounter(lead.Id)?.Id==oldContact.Id && oldContact.Attacking(flank.Id),
+            "The two committed axes remain engaged on the first hour of a narrower line");
+        editing.Validate();
         check(g.Operate(side,plan,"pause").Ok && g.S.Battles.All(e=>e.Attacker!=side.Tag),
             "Pausing the plan immediately cancels its pending attack");
         var desk=new Desk(copy);

@@ -112,7 +112,7 @@ public sealed partial class Simulation
             // The original station is deliberately retained on each unit
             // so a guard left one tile behind cannot drag the arrow back.
             int End(int anchor,int prior)=>troops.Where(u=>u.Station==anchor && !u.Afloat &&
-                !u.Withdrawing(D) && u.To==0 && contact.Contains(u.At)).Select(u=>u.At)
+                !u.Withdrawing(D) && u.To==0 && u.Route.Count==0 && contact.Contains(u.At)).Select(u=>u.At)
                 .OrderBy(i=>Distance(i,goal)).ThenBy(i=>i).FirstOrDefault(prior);
             int first=End(plan.Anchors[0],plan.Line[0]);
             int last=End(plan.Anchors[1],plan.Line[^1]);

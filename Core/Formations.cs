@@ -121,6 +121,7 @@ public sealed partial class Desk
             case "ability":return Game.Invoke(c,Number(1,1,12),Key(2));
             case "deploy":return DeployDesk();
             case "fillline":return FillLineDesk();
+            case "reshape":return ReshapeDesk();
             case "phase":return StageDesk();
             case "retarget":return RetargetDesk();
             case "detach":return DetachDesk();
